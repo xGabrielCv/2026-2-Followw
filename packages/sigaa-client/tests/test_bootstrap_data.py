@@ -43,7 +43,7 @@ def test_integridade_invalida_nao_grava_catalogo_parcial(tmp_path, monkeypatch):
         router.get(f"{bootstrap_data.BASE}/units.csv").mock(
             return_value=httpx.Response(200, content=b"ok")
         )
-        router.get(f"{bootstrap_data.BASE}/courses.csv").mock(
+        router.get(f"{bootstrap_data.COURSES_BASE}/courses.csv").mock(
             return_value=httpx.Response(200, content=b"alterado")
         )
         with pytest.raises(ValueError, match="integridade"):

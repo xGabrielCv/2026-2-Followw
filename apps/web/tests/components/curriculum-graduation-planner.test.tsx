@@ -48,8 +48,8 @@ const details = {
         valid_from: '2026.1',
         matrix: 'Matriz sintética',
         shift: null,
-        degree: null,
-        modality: null,
+        degree: 'Bacharelado',
+        modality: 'Presencial',
         periods: [],
         complementary: []
     },

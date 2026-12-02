@@ -51,7 +51,9 @@ class Course(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     sigaa_id: Mapped[int | None] = mapped_column(unique=True)
     name: Mapped[str] = mapped_column()
-    shift: Mapped[str | None] = mapped_column()
+    shift: Mapped[str] = mapped_column(default="DIURNO")
+    degree: Mapped[str] = mapped_column(default="Bacharelado")
+    modality: Mapped[str] = mapped_column(default="Presencial")
     unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
 
     unit: Mapped[Unit] = relationship(lazy="joined")

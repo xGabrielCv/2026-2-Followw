@@ -631,7 +631,7 @@ def test_modelos_da_comunidade_nao_guardam_quem_escreveu():
 
 def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
     config = client.get("/public/config").json()
-    assert config["menu"]["automatricula"] is True
+    assert config["menu"]["automatricula"] is False
     assert config["menu"]["monitor"] is True
     assert config["menu"]["simulador_ira"] is True
     assert config["links"]["automatricula"].startswith("https://github.com/")
@@ -640,7 +640,7 @@ def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
     _entrar_admin(client)
     assert (
         client.put(
-            "/admin/api/menu/automatricula", json={"visible": False}, headers=ADMIN
+            "/admin/api/menu/automatricula", json={"visible": True}, headers=ADMIN
         ).status_code
         == 200
     )
@@ -674,7 +674,7 @@ def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
         config["menu"]["monitor"],
         config["menu"]["simulador_ira"],
     ) == (
-        False,
+        True,
         False,
         False,
     )

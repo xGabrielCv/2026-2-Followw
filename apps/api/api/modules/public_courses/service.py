@@ -3,7 +3,7 @@ from collections.abc import Container, Iterable
 from typing import Annotated, Literal, Protocol
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.academic_calendar import parse_semester
@@ -45,6 +45,7 @@ class PublicCourse(BaseModel):
     name: str
     shift: str | None
     unit: UnitRef
+    degree: str
     # O seed só traz cursos de graduação do SIGAA; os criados pelo sync não têm nível.
     level: Literal["Graduação"] | None
 
@@ -64,17 +65,6 @@ class CurriculumOption(BaseModel):
     valid_from: str
     matrix: str
     shift: Literal["D", "N"] | None
-
-    # O SIGAA escreve a matriz como "CURSO[/HABILITAÇÃO] - GRAU - MODALIDADE - TURNO".
-    @computed_field
-    @property
-    def degree(self) -> str | None:
-        return _matrix_part(self.matrix, -3)
-
-    @computed_field
-    @property
-    def modality(self) -> str | None:
-        return _matrix_part(self.matrix, -2)
 
 
 class CurriculumSubject(DisplayedRequirements):
@@ -98,6 +88,8 @@ class CurriculumPeriod(BaseModel):
 
 class CourseCurriculum(CurriculumOption):
     course_id: int
+    degree: str
+    modality: str
     entry_semester: str
     periods: list[CurriculumPeriod]
     complementary: list[CurriculumSubject]
@@ -220,8 +212,8 @@ async def _get_course_indicators(
         shift=course.shift,
         unit_code=course.unit.code if course.unit else None,
         unit_name=course.unit.name if course.unit else None,
-        degree=degree,
-        modality=modality,
+        degree=degree or course.degree,
+        modality=modality or course.modality,
     )
 
 
@@ -232,6 +224,7 @@ def _course(course: Course) -> PublicCourse:
         name=course.name,
         shift=course.shift,
         unit=UnitRef.model_validate(course.unit),
+        degree=course.degree,
         level="Graduação" if course.sigaa_id is not None else None,
     )
 
@@ -274,6 +267,8 @@ async def _load(
     return CourseCurriculum(
         **CurriculumOption.model_validate(selected).model_dump(),
         course_id=course_id,
+        degree=course.degree,
+        modality=course.modality,
         entry_semester=entry_semester,
         periods=[
             CurriculumPeriod(period=period, subjects=items)
@@ -332,11 +327,6 @@ def revision(item: Versioned) -> tuple[int, int]:
     # O sufixo do código é a revisão da matriz (ex.: 2680/4).
     match = _REVISION_RE.search(item.code)
     return (int(match[1]) if match else 0, item.sigaa_id)
-
-
-def _matrix_part(matrix: str, index: int) -> str | None:
-    parts = [part.strip() for part in matrix.split(" - ")]
-    return parts[index] or None if len(parts) >= 4 else None
 
 
 def _subject(

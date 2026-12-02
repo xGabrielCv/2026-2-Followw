@@ -1580,6 +1580,10 @@ export interface components {
             shift: ("D" | "N") | null;
             /** Course Id */
             course_id: number;
+            /** Degree */
+            degree: string;
+            /** Modality */
+            modality: string;
             /** Entry Semester */
             entry_semester: string;
             /** Periods */
@@ -1596,10 +1600,6 @@ export interface components {
             complementary_min_workload?: number | null;
             /** Elective Max Workload */
             elective_max_workload?: number | null;
-            /** Degree */
-            readonly degree: string | null;
-            /** Modality */
-            readonly modality: string | null;
         };
         /** CourseIndicatorSummary */
         CourseIndicatorSummary: {
@@ -2616,6 +2616,8 @@ export interface components {
             /** Shift */
             shift: string | null;
             unit: components["schemas"]["UnitRef"];
+            /** Degree */
+            degree: string;
             /** Level */
             level: "Graduação" | null;
         };

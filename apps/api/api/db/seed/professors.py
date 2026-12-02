@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import Professor
 from api.db.search import lookup_sql
-from api.db.seed import read_csv, upsert
+from api.db.seed import read_csv, required, upsert
 
 _DEGREES = TypeAdapter(list[ProfessorDegree])
 
@@ -71,7 +71,7 @@ def read_professors(profiles_path: Path) -> list[Professor]:
         profiles_path,
         lambda row: Professor(
             siape=int(row["siape"]),
-            name=row["name"].strip(),
+            name=required(row, "name", profiles_path),
             unit_id=int(row["unit_id"]),
             photo=row["photo"].strip() or None,
             description=row["description"].strip() or None,
