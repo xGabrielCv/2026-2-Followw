@@ -636,6 +636,7 @@ def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
     assert config["menu"]["simulador_ira"] is True
     assert config["links"]["automatricula"].startswith("https://github.com/")
     assert config["links"]["monitor"] is None
+    assert config["links"]["monitor_github"] is None
 
     _entrar_admin(client)
     assert (
@@ -652,11 +653,28 @@ def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
         headers=ADMIN,
     )
     assert salvo.json()["monitor_url"] == "https://t.me/monitor_vagas_bot"
+    salvo_gh = client.put(
+        "/admin/api/texts/monitor_github_url",
+        json={"value": "https://github.com/xGabrielCv/monitor-vagas-unb"},
+        headers=ADMIN,
+    )
+    assert (
+        salvo_gh.json()["monitor_github_url"]
+        == "https://github.com/xGabrielCv/monitor-vagas-unb"
+    )
     # só https, sem script
     for ruim in ("javascript:alert(1)", "http://t.me/x", "https://t.me/a b"):
         assert (
             client.put(
                 "/admin/api/texts/monitor_url", json={"value": ruim}, headers=ADMIN
+            ).status_code
+            == 422
+        )
+        assert (
+            client.put(
+                "/admin/api/texts/monitor_github_url",
+                json={"value": ruim},
+                headers=ADMIN,
             ).status_code
             == 422
         )
@@ -679,6 +697,10 @@ def test_admin_esconde_cartoes_do_mais_e_define_links(client, base, painel):
         False,
     )
     assert config["links"]["monitor"] == "https://t.me/monitor_vagas_bot"
+    assert (
+        config["links"]["monitor_github"]
+        == "https://github.com/xGabrielCv/monitor-vagas-unb"
+    )
 
 
 def test_primeiro_acesso_do_admin_pela_pagina_so_local(

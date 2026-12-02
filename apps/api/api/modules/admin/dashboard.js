@@ -395,7 +395,7 @@ async function system() {
         [...new Set(o.menu.map((item) => item.group))].map((group) =>
           menuOrderPanel(group, o.menu.filter((item) => item.group === group)))),
       el("div", { class:"panel" }, el("h3", {}, "Links das ferramentas"),
-        el("p", { class:"muted" }, "Só links https. Sem link, a ferramenta ligada aparece como “em breve”."),
+        el("p", { class:"muted" }, "Só links https. Sem link, o botão correspondente fica desabilitado."),
         o.texts.map((item) => {
           const input = el("input", { type:"url", value:item.value, placeholder:"https://", maxlength:"300", class:"grow" });
           const status = el("span", { class:"muted" });

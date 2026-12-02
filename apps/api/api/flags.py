@@ -108,6 +108,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "https://github.com/xGabrielCv/Auto-Matricula-SIGAA-UnB",
     ),
     "monitor_url": ("Link do bot de monitor de vagas no Telegram", ""),
+    "monitor_github_url": ("Link do GitHub do Monitor de vagas (Telegram)", ""),
 }
 
 

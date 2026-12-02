@@ -1,5 +1,6 @@
 import { CheckCircle2, ExternalLink, Info, ShieldCheck, XCircle } from 'lucide-react';
 
+import { GitHubIcon } from '#/components/GitHubLink';
 import { Button, buttonVariants } from '#/components/ui/button';
 import {
     Dialog,
@@ -23,9 +24,12 @@ export interface ToolInfo {
     openLabel: string;
     // sem link configurado no admin, o botão de abrir fica desabilitado
     href: string | null;
+    // link opcional para o repositório do projeto no GitHub (configurado no admin)
+    githubLabel?: string;
+    githubHref?: string | null;
 }
 
-export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href'>> = {
+export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href' | 'githubHref'>> = {
     automatricula: {
         title: 'Automatrícula UnB',
         summary:
@@ -61,7 +65,8 @@ export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href'>> 
             title: 'Sem sobrecarga para a UnB',
             body: 'O bot não sobrecarrega os servidores da UnB. Pelo contrário: em vez de dezenas de estudantes atualizando o SIGAA ao mesmo tempo, ele faz uma única consulta compartilhada e avisa todos os interessados de uma vez.'
         },
-        openLabel: 'Abrir no Telegram'
+        openLabel: 'Abrir no Telegram',
+        githubLabel: 'Ver projeto no GitHub'
     }
 };
 
@@ -111,24 +116,56 @@ export function ToolDialogBody({ tool, onClose }: { tool: ToolInfo; onClose: () 
                     </div>
                 )}
             </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={onClose}>
-                    Voltar
-                </Button>
-                {tool.href && /^https?:\/\//i.test(tool.href) ? (
-                    <a
-                        href={tool.href}
-                        target="_blank"
-                        rel="external noopener noreferrer"
-                        className={buttonVariants()}
-                        onClick={onClose}
-                    >
-                        {tool.openLabel}
-                        <ExternalLink aria-hidden />
-                    </a>
-                ) : (
-                    <Button disabled>{tool.openLabel}</Button>
-                )}
+            <DialogFooter
+                className={
+                    tool.githubLabel
+                        ? 'flex-row flex-wrap items-center justify-between gap-2'
+                        : undefined
+                }
+            >
+                {tool.githubLabel &&
+                    (tool.githubHref && /^https?:\/\//i.test(tool.githubHref) ? (
+                        <a
+                            href={tool.githubHref}
+                            target="_blank"
+                            rel="external noopener noreferrer"
+                            aria-label={tool.githubLabel}
+                            title={tool.githubLabel}
+                            className={buttonVariants({ variant: 'outline', size: 'icon' })}
+                            onClick={onClose}
+                        >
+                            <GitHubIcon className="size-4" />
+                        </a>
+                    ) : (
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            disabled
+                            aria-label={tool.githubLabel}
+                            title={tool.githubLabel}
+                        >
+                            <GitHubIcon className="size-4" />
+                        </Button>
+                    ))}
+                <div className={tool.githubLabel ? 'ml-auto flex items-center gap-2' : 'contents'}>
+                    <Button variant="outline" onClick={onClose}>
+                        Voltar
+                    </Button>
+                    {tool.href && /^https?:\/\//i.test(tool.href) ? (
+                        <a
+                            href={tool.href}
+                            target="_blank"
+                            rel="external noopener noreferrer"
+                            className={buttonVariants()}
+                            onClick={onClose}
+                        >
+                            {tool.openLabel}
+                            <ExternalLink aria-hidden />
+                        </a>
+                    ) : (
+                        <Button disabled>{tool.openLabel}</Button>
+                    )}
+                </div>
             </DialogFooter>
         </>
     );
