@@ -1293,6 +1293,8 @@ export interface components {
             automatricula: string | null;
             /** Monitor */
             monitor: string | null;
+            /** Monitor Github */
+            monitor_github?: string | null;
         };
         /** Body_upload_material_materials__code__post */
         Body_upload_material_materials__code__post: {

@@ -174,7 +174,12 @@ function MaisPage() {
                 key,
                 <ToolCard
                     key={key}
-                    tool={{ ...TOOLS[key], href: config?.links[key] ?? null }}
+                    tool={{
+                        ...TOOLS[key],
+                        href: config?.links[key] ?? null,
+                        githubHref:
+                            key === 'monitor' ? (config?.links.monitor_github ?? null) : undefined
+                    }}
                     icon={
                         key === 'automatricula' ? (
                             <Bot className="size-5" aria-hidden="true" />

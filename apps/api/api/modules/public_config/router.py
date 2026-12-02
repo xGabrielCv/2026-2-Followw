@@ -62,6 +62,7 @@ async def receive_metric(
 class AppLinks(BaseModel):
     automatricula: str | None
     monitor: str | None
+    monitor_github: str | None = None
 
 
 class AppConfig(BaseModel):
@@ -95,6 +96,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             links=AppLinks(
                 automatricula=links["automatricula_url"] or None,
                 monitor=links["monitor_url"] or None,
+                monitor_github=links["monitor_github_url"] or None,
             ),
             flags=resolved_flags,
             calendar={
