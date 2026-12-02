@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Navigate, createFileRoute, redirect } from '@tanstack/react-router';
 import { useQueryState } from 'nuqs';
-import { parseAsStringLiteral } from 'nuqs/server';
+import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
 
 import type { UserProfile } from '#/queries/me';
 
@@ -18,7 +18,12 @@ import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
+const simulatorSearchParsers = {
+    view: parseAsStringLiteral(['indexes', 'integralization']).withDefault('indexes')
+};
+
 export const Route = createFileRoute('/_app/perfil_/simulador')({
+    validateSearch: createStandardSchemaV1(simulatorSearchParsers, { partialOutput: true }),
     head: () => ({ meta: [{ title: 'Simulador de IRA e MP | Followw' }] }),
     loader: async ({ context: { queryClient } }) => {
         const user = await loadQuery(queryClient, meQueryOptions);

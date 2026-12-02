@@ -124,6 +124,7 @@ function FlowPage() {
                         entrySemester={entrySemester}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
+                        estimate={loggedIn && !ownCourse}
                     />
                 )}
                 {ownCourse && loggedIn && entrySemester && (

@@ -50,6 +50,7 @@ class DemoStatus(BaseModel):
     materials: int = 0
     posts: int = 0
     tutorials: int = 0
+    reports: int = 0
 
 
 def _statistics(rng: random.Random) -> list[dict[str, object]]:
@@ -83,6 +84,7 @@ class DemoService:
                 materials=counts.get("material", 0),
                 posts=counts.get("post", 0),
                 tutorials=counts.get("tutorial", 0),
+                reports=counts.get("report", 0),
             )
 
         return await self._db.read(load)

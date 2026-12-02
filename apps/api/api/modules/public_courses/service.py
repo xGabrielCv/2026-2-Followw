@@ -101,6 +101,11 @@ class CourseCurriculum(CurriculumOption):
     entry_semester: str
     periods: list[CurriculumPeriod]
     complementary: list[CurriculumSubject]
+    total_workload: int | None = None
+    required_workload: int | None = None
+    optional_min_workload: int | None = None
+    complementary_min_workload: int | None = None
+    elective_max_workload: int | None = None
 
 
 class PublicCourseService:
@@ -275,6 +280,11 @@ async def _load(
             for period, items in sorted(periods.items())
         ],
         complementary=complementary,
+        total_workload=selected.total_workload,
+        required_workload=selected.required_workload,
+        optional_min_workload=selected.optional_min_workload,
+        complementary_min_workload=selected.complementary_min_workload,
+        elective_max_workload=selected.elective_max_workload,
     )
 
 

@@ -47,7 +47,6 @@ class SyncScheduler:
         self._loop_task: asyncio.Task[None] | None = None
         self._running: dict[str, asyncio.Task[None]] = {}
         self.executors: dict[str, Executor] = executors or {
-            "catalog": lambda settings: sources.run_catalog(settings.timeout_seconds),
             "restaurant": lambda settings: sources.run_restaurant(
                 self._sessionmaker, settings.timeout_seconds
             ),
@@ -67,7 +66,8 @@ class SyncScheduler:
         if self._loop_task:
             tasks.append(self._loop_task)
         for task in tasks:
-            task.cancel()
+            if not task.cancelling():
+                task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._running.clear()
         self._loop_task = None
@@ -104,7 +104,7 @@ class SyncScheduler:
 
             requested = await self._database.read(cancelled)
         for source in requested:
-            if task := self._running.get(source):
+            if (task := self._running.get(source)) and not task.cancelling():
                 task.cancel()
         for source in SOURCES:
             if not settings.enabled_for(source) or source in self._running:
@@ -164,8 +164,11 @@ class SyncScheduler:
         event("sync.start", source=source, trigger=trigger)
         try:
             outcome = (
-                await sources.run_catalog(settings.timeout_seconds, resource)
-                if source == "catalog" and resource != "all"
+                await sources.run_catalog(
+                    settings.timeout_seconds, resource, scheduled=trigger == "schedule"
+                )
+                if source == "catalog"
+                and (resource != "all" or source not in self.executors)
                 else await self.executors[source](settings)
             )
         except asyncio.CancelledError:
@@ -229,7 +232,7 @@ class SyncScheduler:
 
         with use_context(scope="sync"):
             changed = await self._database.write(write)
-        if changed and (task := self._running.get(source)):
+        if changed and (task := self._running.get(source)) and not task.cancelling():
             task.cancel()
         return changed
 

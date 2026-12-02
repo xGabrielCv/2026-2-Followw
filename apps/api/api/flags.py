@@ -1,9 +1,11 @@
 """Partes do sistema que o administrador liga e desliga pelo painel, e os links das ferramentas."""
 
+import json
 from typing import Literal
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import Database, DatabaseDep
@@ -37,10 +39,68 @@ MENU: dict[str, tuple[str, bool]] = {
     "guias": ("Guias da UnB", True),
     "estagios": ("Estágios", True),
     "suporte": ("Suporte e ajuda", True),
+    "contribua": ("Contribua com o Followw", True),
     # ferramentas de matrícula extraordinária: só aparecem quando o admin liga
     "automatricula": ("Automatrícula UnB", True),
     "monitor": ("Monitor de vagas (Telegram)", True),
 }
+
+MENU_GROUPS = {
+    "Planejamento": (
+        "simulador",
+        "fluxo",
+        "estatisticas",
+        "simulador_ira",
+        "notas_pas",
+    ),
+    "Comunidade": (
+        "grupos",
+        "avaliacoes",
+        "materiais",
+        "comunidade",
+        "guias",
+        "estagios",
+    ),
+    "Ferramentas": ("automatricula", "monitor"),
+    "Ajuda": ("suporte", "contribua"),
+}
+_MENU_ORDER_KEY = "menu_order"
+
+
+async def menu_order(session: AsyncSession) -> dict[str, list[str]]:
+    row = await session.get(SystemText, _MENU_ORDER_KEY)
+    try:
+        saved = json.loads(row.value) if row else {}
+    except ValueError:
+        saved = {}
+    if not isinstance(saved, dict):
+        saved = {}
+    groups = {}
+    for group, defaults in MENU_GROUPS.items():
+        configured = saved.get(group)
+        order = (
+            dict.fromkeys(key for key in configured if key in defaults)
+            if isinstance(configured, list)
+            else {}
+        )
+        groups[group] = list(dict.fromkeys((*order, *defaults)))
+    return groups
+
+
+async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) -> None:
+    defaults = MENU_GROUPS.get(group)
+    if defaults is None or len(keys) != len(defaults) or set(keys) != set(defaults):
+        raise HTTPException(422, "Envie cada cartão da seção uma vez.")
+    statement = insert(SystemText).values(key=_MENU_ORDER_KEY, value="{}")
+    await session.execute(
+        statement.on_conflict_do_nothing(index_elements=[SystemText.key])
+    )
+    row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
+    assert row is not None
+    groups = await menu_order(session)
+    groups[group] = keys
+    row.value = json.dumps(groups, ensure_ascii=False)
+
 
 TEXTS: dict[str, tuple[str, str]] = {
     "automatricula_url": (

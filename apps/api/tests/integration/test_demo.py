@@ -156,6 +156,7 @@ def test_carrega_dados_das_turmas_do_aluno_e_apaga_so_os_ficticios(
         "materials": 0,
         "posts": 0,
         "tutorials": 0,
+        "reports": 0,
     }
     assert not [f for f in tmp_path.rglob("*") if f.is_file()]
     assert _count(database, ProfessorReview) == 0

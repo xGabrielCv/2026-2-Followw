@@ -175,6 +175,21 @@ async def test_carga_e_prazo_em_branco_viram_none():
     assert (curriculum.period_max_workload, curriculum.max_semesters) == (420, 16)
 
 
+async def test_prazo_com_nbsp_sem_ponto_e_virgula_e_aceito():
+    detail = DETAIL.replace(
+        "<th>Mínimo: </th><td> 8 </td><th>Médio: </th><td> 9 </td><th>Máximo: </th><td> 16 </td>",
+        "<th>Mínimo: </th><td> 8 &nbsp </td><th>Médio: </th><td> 9 &nbsp </td><th>Máximo: </th><td> 16 &nbsp </td>",
+    )
+    fake = FakeSigaa(detail=detail)
+    async with SigaaPublicClient(transport=httpx.MockTransport(fake)) as client:
+        curriculum = await client.curricula.get_curriculum(414112, 456)
+    assert (
+        curriculum.min_semesters,
+        curriculum.avg_semesters,
+        curriculum.max_semesters,
+    ) == (8, 9, 16)
+
+
 @pytest.mark.parametrize("section", ["semestre1", "semestre3"])
 async def test_periodo_zero_falha_no_scraper_mesmo_quando_vazio(section):
     fake = FakeSigaa(detail=DETAIL.replace(section, "semestre0"))

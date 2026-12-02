@@ -1270,6 +1270,10 @@ export interface components {
             menu: {
                 [key: string]: boolean;
             };
+            /** Menu Order */
+            menu_order?: {
+                [key: string]: string[];
+            };
             links: components["schemas"]["AppLinks"];
             /** Flags */
             flags: {
@@ -1547,6 +1551,8 @@ export interface components {
              * @default []
              */
             external_subjects: components["schemas"]["ExternalSubjectRate"][];
+            external_unb?: components["schemas"]["ExternalOutcomeRates"] | null;
+            external_course?: components["schemas"]["ExternalOutcomeRates"] | null;
             course_indicators?: components["schemas"]["CourseYearMetrics"] | null;
             dashboard?: components["schemas"]["UnbDashboardSummary"] | null;
         };
@@ -1580,6 +1586,16 @@ export interface components {
             periods: components["schemas"]["CurriculumPeriod"][];
             /** Complementary */
             complementary: components["schemas"]["CurriculumSubject"][];
+            /** Total Workload */
+            total_workload?: number | null;
+            /** Required Workload */
+            required_workload?: number | null;
+            /** Optional Min Workload */
+            optional_min_workload?: number | null;
+            /** Complementary Min Workload */
+            complementary_min_workload?: number | null;
+            /** Elective Max Workload */
+            elective_max_workload?: number | null;
             /** Degree */
             readonly degree: string | null;
             /** Modality */

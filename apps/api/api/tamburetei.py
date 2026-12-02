@@ -687,7 +687,7 @@ def _subject_external_rates(raw: dict[str, Any]) -> ExternalOutcomeRates | None:
         reverse=True,
     )
     return ExternalOutcomeRates(
-        classrooms=max(len(metricas), 1),
+        classrooms=0,
         approved=round((approved_n / enrolled) * 100.0, 1),
         failed=round((failed_n / enrolled) * 100.0, 1),
         dropped=round((dropped_n / enrolled) * 100.0, 1),

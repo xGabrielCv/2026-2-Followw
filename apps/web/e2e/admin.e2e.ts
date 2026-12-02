@@ -74,7 +74,9 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await page.getByText('Metade do semestre', { exact: true }).click();
     await page.screenshot({ path: `${artifacts}/admin-alert-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
-    const alertPanel = page.locator('.alert-settings');
+    const alertPanel = page.locator('.alert-settings').filter({
+        has: page.getByRole('heading', { name: 'Lembretes de avaliações e compartilhamento' })
+    });
     expect(
         await alertPanel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
     ).toBe(true);
@@ -92,6 +94,29 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await expect(page.locator('#main')).toContainText('Pedidos agora');
     await expect(page.locator('#main')).toContainText('Modo de manutenção');
     await expect(page.locator('#main')).toContainText('Não existe botão de reiniciar');
+    await page.getByRole('button', { name: 'Sistema e armazenamento', exact: true }).click();
+    const materialsToggle = page.getByRole('checkbox', {
+        name: 'Material das matérias',
+        exact: true
+    });
+    await materialsToggle.uncheck();
+    await expect
+        .poll(
+            async () => (await (await page.request.get('/api/public/config')).json()).menu.materiais
+        )
+        .toBe(false);
+    const publicMenu = await page.context().newPage();
+    await publicMenu.goto('/mais');
+    await expect(publicMenu.getByRole('navigation', { name: 'Comunidade' })).toBeVisible();
+    await expect(publicMenu.getByRole('link', { name: /Material das matérias/ })).toHaveCount(0);
+    await materialsToggle.check();
+    await page.getByRole('button', { name: 'Subir Material das matérias', exact: true }).click();
+    await expect(page.locator('#notice')).toContainText('Ordem dos cartões atualizada');
+    await publicMenu.reload();
+    const links = publicMenu.getByRole('navigation', { name: 'Comunidade' }).getByRole('link');
+    await expect(links.nth(1)).toContainText('Material das matérias');
+    await expect(links.nth(2)).toContainText('Avaliações de professores');
+    await publicMenu.close();
     await page.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sincronização e catálogos' })).toBeVisible();
     await page.locator('input[name="restaurant_time"]').fill('05:30');
@@ -101,10 +126,36 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         .getByRole('button', { name: 'Confirmar', exact: true })
         .click();
     await expect(page.locator('#notice')).toContainText('Configuração salva');
-    expect(
-        (await (await page.request.get('/api/admin/api/sync')).json()).settings.restaurant_time
-    ).toBe('05:30');
+    const sync = await (await page.request.get('/api/admin/api/sync')).json();
+    expect(sync.settings).toMatchObject({
+        restaurant_time: '05:30'
+    });
     await page.screenshot({ path: `${artifacts}/admin-sync-desktop.png`, fullPage: true });
+    await page.getByLabel('Selecionar JSON do calendário').setInputFiles({
+        name: 'calendario-exemplo.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+            JSON.stringify({
+                semesters: {
+                    '2032.1': {
+                        semester: '2032.1',
+                        name: 'Calendário sintético',
+                        period: { start: '2032-03-01', end: '2032-07-30' },
+                        classes: { start: '2032-03-15', end: '2032-07-20', instructional_days: 100 }
+                    }
+                }
+            })
+        )
+    });
+    await expect(page.locator('#notice')).toContainText('Arquivo lido');
+    await page.getByRole('button', { name: 'Salvar calendário', exact: true }).click();
+    await page
+        .locator('#confirmation')
+        .getByRole('button', { name: 'Confirmar', exact: true })
+        .click();
+    await expect(page.locator('#notice')).toContainText('Calendário customizado salvo');
+    const savedCalendar = await (await page.request.get('/api/public/config')).json();
+    expect(savedCalendar.calendar['2032.1'].classes.instructional_days).toBe(100);
     await page.getByRole('combobox', { name: 'Recurso do catálogo' }).selectOption('professors');
     await page.getByRole('button', { name: 'Atualizar catálogo agora' }).click();
     await page
@@ -199,6 +250,8 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     const versionBefore = (await (await page.request.get('/api/public/config/version')).json())
         .parts.config;
     await page.getByRole('spinbutton', { name: /^MB por arquivo/ }).fill('19');
+    await page.getByRole('spinbutton', { name: /^Arquivos por matéria/ }).fill('20');
+    await page.getByRole('spinbutton', { name: /^MB por matéria/ }).fill('24');
     await page.getByRole('button', { name: 'Salvar limites', exact: true }).click();
     await page
         .locator('#confirmation')
@@ -209,6 +262,18 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         .config;
     expect(versionAfter).toBeTruthy();
     expect(versionAfter).not.toBe(versionBefore);
+    const publicMaterials = await page.context().newPage();
+    await publicMaterials.goto('/materiais/FGA0146');
+    await expect(publicMaterials.getByText('/ 24 MB', { exact: true })).toBeVisible();
+    await expect(publicMaterials.getByRole('meter', { name: 'Arquivos' })).toHaveAttribute(
+        'max',
+        '20'
+    );
+    await expect(publicMaterials.getByRole('meter', { name: 'Espaço' })).toHaveAttribute(
+        'max',
+        String(24 * 1024 * 1024)
+    );
+    await publicMaterials.close();
     const reported = await page.request.post('/api/reports', {
         data: {
             target_type: 'post',

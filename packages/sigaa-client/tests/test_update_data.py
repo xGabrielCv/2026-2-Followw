@@ -152,3 +152,37 @@ def test_atualizacao_manual_de_matrizes_busca_componentes_depois_da_coleta(
         "collect_curricula.py",
         "collect_subjects.py",
     ]
+
+
+@pytest.mark.parametrize("scheduled", [True, False])
+def test_rodada_agendada_reutiliza_docentes_recentes_e_manual_forca_coleta(
+    tmp_path, monkeypatch, scheduled
+):
+    from datetime import UTC, datetime
+
+    professors = tmp_path / "professors.csv"
+    professors.touch()
+    marker = tmp_path / "professors.updated"
+    marker.write_text(datetime.now(UTC).isoformat(), encoding="ascii")
+    calls = []
+
+    async def calendar():
+        pass
+
+    argv = ["update_data.py", "--no-load", *(["--scheduled"] if scheduled else [])]
+    for name, value in {
+        "refresh_calendar": calendar,
+        "LOCAL": tmp_path,
+        "STATE": tmp_path / "update.json",
+        "PROFESSORS": professors,
+        "PROFESSORS_UPDATED": marker,
+        "refresh_structure": lambda _: None,
+        "collect_offer": lambda _: True,
+        "prune_offer": lambda _: None,
+        "collect_professors": lambda: calls.append("docentes"),
+        "run": lambda *args: None,
+    }.items():
+        monkeypatch.setattr(update_data, name, value)
+    monkeypatch.setattr(update_data.sys, "argv", argv)
+    update_data.main()
+    assert calls == ([] if scheduled else ["docentes"])

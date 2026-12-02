@@ -1,11 +1,19 @@
 import { environmentManager, noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useLocation, useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Coffee, Leaf, Soup, UtensilsCrossed } from 'lucide-react';
+import {
+    CalendarOff,
+    ChevronLeft,
+    ChevronRight,
+    Coffee,
+    Leaf,
+    Soup,
+    UtensilsCrossed
+} from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 
 import type { RestaurantSelection } from '#/lib/restaurant-share';
-import type { MenuSection } from '#/queries/restaurant';
+import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderToggle } from '#/components/HeaderBar';
@@ -28,6 +36,8 @@ import { WeekDayPicker } from '#/components/WeekDayPicker';
 import { useFailureMessage } from '#/lib/online';
 import {
     currentOrNextMeal,
+    emptyMenuReason,
+    fallbackMenuSelection,
     formatMenuDay,
     groupSalads,
     highlightMenu,
@@ -45,7 +55,13 @@ import {
 import { addDays, nowInBrasilia, weekDays } from '#/lib/schedule';
 import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
-import { CAMPUS_LABELS, CAMPUS_OPTIONS, campusOf, menuQueryOptions } from '#/queries/restaurant';
+import {
+    CAMPUS_LABELS,
+    CAMPUS_OPTIONS,
+    campusOf,
+    menuQueryOptions,
+    weeklyMenuQueryOptions
+} from '#/queries/restaurant';
 
 const RestaurantAccount = lazy(() =>
     import('#/components/ru/RestaurantAccount').then((module) => ({
@@ -167,13 +183,120 @@ function useMenuSelection() {
             campus: campus === defaults.campus ? null : campus
         });
     };
-    return { selection, select };
+    return { selection, defaults, select };
+}
+
+function emptyStateContent(
+    reason: ReturnType<typeof emptyMenuReason>,
+    campus: RestaurantSelection['campus'],
+    meal: (typeof MEALS)[number]
+) {
+    const mealName = meal.label.toLowerCase();
+    if (reason === 'campus_closed') {
+        return {
+            icon: CalendarOff,
+            title:
+                campus === 'Ceilandia'
+                    ? 'Sem refeições aos domingos'
+                    : 'Sem refeições aos fins de semana',
+            description:
+                campus === 'Ceilandia'
+                    ? 'Este campus não abre aos domingos.'
+                    : 'Este campus não abre aos fins de semana.',
+            hasAction: true
+        };
+    }
+    if (reason === 'meal_not_offered') {
+        return {
+            icon: meal.icon,
+            title:
+                campus === 'Ceilandia'
+                    ? `Sem ${mealName} aos sábados`
+                    : `Sem ${mealName} neste campus`,
+            description:
+                campus === 'Ceilandia'
+                    ? `Este campus não oferece ${mealName} aos sábados.`
+                    : `Este campus não oferece ${mealName}.`,
+            hasAction: false
+        };
+    }
+    if (reason === 'closed_day') {
+        return {
+            icon: CalendarOff,
+            title: 'Sem refeições neste dia',
+            description: 'Este campus não tem atendimento nesta data.',
+            hasAction: true
+        };
+    }
+    if (reason === 'meal_unavailable') {
+        return {
+            icon: meal.icon,
+            title: `Sem ${mealName} neste dia`,
+            description: `Este campus não oferece ${mealName} nesta data.`,
+            hasAction: false
+        };
+    }
+    return {
+        icon: UtensilsCrossed,
+        title: 'Cardápio não publicado',
+        description: 'Ainda não há pratos divulgados para esta refeição.',
+        hasAction: true
+    };
+}
+
+function MenuEmptyState({
+    menu,
+    weekMenus,
+    selectedDate,
+    campus,
+    defaults,
+    meal,
+    onSelect
+}: {
+    menu: DailyMenu | undefined;
+    weekMenus: readonly DailyMenu[] | undefined;
+    selectedDate: string;
+    campus: RestaurantSelection['campus'];
+    defaults: RestaurantSelection;
+    meal: (typeof MEALS)[number];
+    onSelect: (change: Partial<RestaurantSelection>) => void;
+}) {
+    const reason = emptyMenuReason(menu, campus, selectedDate, meal.key);
+    const { icon: Icon, title, description, hasAction } = emptyStateContent(reason, campus, meal);
+    const fallback = hasAction
+        ? fallbackMenuSelection(weekMenus, selectedDate, defaults, campus)
+        : null;
+
+    return (
+        <div className="flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
+            <div className="flex size-12 items-center justify-center rounded-full bg-muted">
+                <Icon className="size-6" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col gap-1">
+                <p className="font-semibold text-foreground">{title}</p>
+                <p>{description}</p>
+            </div>
+            {fallback && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onSelect(fallback)}
+                >
+                    {fallback.date === defaults.date
+                        ? 'Ver cardápio atual'
+                        : 'Ver cardápio disponível'}
+                </Button>
+            )}
+        </div>
+    );
 }
 
 function RUPage() {
     const { today } = Route.useLoaderData();
     const {
         selection: { date: selectedDate, meal: selectedMeal, campus },
+        defaults,
         select
     } = useMenuSelection();
     const [filtersOpen] = useFiltersOpen();
@@ -188,11 +311,14 @@ function RUPage() {
             state: (previous) => ({ ...previous, studentCard: undefined })
         });
     }, [navigate]);
-    const { data, isPending, isLoadingError, refetch } = useQuery(
-        menuQueryOptions({ date: selectedDate, campus })
-    );
+    const {
+        data: weekMenus,
+        isPending,
+        isLoadingError,
+        refetch
+    } = useQuery(weeklyMenuQueryOptions({ date: selectedDate, campus }));
     const failureMessage = useFailureMessage('O site do RU não respondeu.');
-    const menu = data?.[0];
+    const menu = weekMenus?.find((item) => item.date === selectedDate);
     const meal = MEALS.find((item) => item.key === selectedMeal) ?? MEALS[1];
     const sections = menu?.[selectedMeal] ?? [];
     // Só esta semana e a próxima; trocar de semana mantém o dia da semana.
@@ -304,26 +430,32 @@ function RUPage() {
                         </div>
                         {sections.length > 0 ? (
                             <MealDetails sections={sections} />
-                        ) : (
+                        ) : isPending ? (
                             <p className="px-1 text-sm text-muted-foreground">
-                                {isPending && <LoadingText>Carregando cardápio...</LoadingText>}
-                                {isLoadingError && (
-                                    <>
-                                        {failureMessage}{' '}
-                                        <Button
-                                            variant="link"
-                                            size="xs"
-                                            onClick={() => refetch()}
-                                            className="h-auto p-0"
-                                        >
-                                            Tentar novamente
-                                        </Button>
-                                    </>
-                                )}
-                                {!isPending &&
-                                    !isLoadingError &&
-                                    'Cardápio não publicado para esta refeição neste dia.'}
+                                <LoadingText>Carregando cardápio...</LoadingText>
                             </p>
+                        ) : isLoadingError ? (
+                            <p className="px-1 text-sm text-muted-foreground">
+                                {failureMessage}{' '}
+                                <Button
+                                    variant="link"
+                                    size="xs"
+                                    onClick={() => refetch()}
+                                    className="h-auto p-0"
+                                >
+                                    Tentar novamente
+                                </Button>
+                            </p>
+                        ) : (
+                            <MenuEmptyState
+                                menu={menu}
+                                weekMenus={weekMenus}
+                                selectedDate={selectedDate}
+                                campus={campus}
+                                defaults={defaults}
+                                meal={meal}
+                                onSelect={(change) => select(change)}
+                            />
                         )}
                     </TabsContent>
                 </Tabs>

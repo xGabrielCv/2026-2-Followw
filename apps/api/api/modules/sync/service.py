@@ -199,7 +199,7 @@ async def finish(
     )
     run.metrics = outcome.metrics
     if mine:
-        times = settings.times_for(source)
+        next_at = next_run(now, settings.times_for(source))
         state.lease_until = None
         state.lease_owner = None
         state.cancel_requested = False
@@ -216,16 +216,16 @@ async def finish(
             # Manual não adianta o horário seguinte, mas não deixa um vencimento antigo repetir a rodada.
             overdue = state.next_run_at is None or state.next_run_at <= now
             if trigger != "manual" or overdue:
-                state.next_run_at = next_run(now, times)
+                state.next_run_at = next_at
         elif status == "failed" and trigger != "manual":
             # Falha mantém o último dado válido e tenta de novo com espera crescente.
             state.consecutive_failures += 1
             state.next_run_at = min(
-                next_run(now, times),
+                next_at,
                 now + backoff(state.consecutive_failures, settings),
             )
         elif status in {"skipped", "cancelled"}:
-            state.next_run_at = next_run(now, times)
+            state.next_run_at = next_at
     await session.flush()
     # Só as últimas execuções ficam (sem texto livre ou dados pessoais).
     keep = (

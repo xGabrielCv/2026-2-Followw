@@ -15,7 +15,13 @@ describe('R-ARM-03 retenção local', () => {
 
 describe('R-INT-04 aba Mais', () => {
     const mais = source('src/routes/_app/mais.tsx');
-    const groups = [...mais.matchAll(/<MenuGroup title="([^"]+)"/g)].map((match) => match[1]);
+    const groupsCode = mais.slice(
+        mais.indexOf('const groups:'),
+        mais.indexOf('Object.entries(groups)')
+    );
+    const groups = [
+        ...groupsCode.matchAll(/^        (Planejamento|Comunidade|Ferramentas|Ajuda):/gm)
+    ].map((match) => match[1]);
 
     test('Ajuda é o último grupo', () => {
         expect(groups.at(-1)).toBe('Ajuda');
@@ -23,7 +29,7 @@ describe('R-INT-04 aba Mais', () => {
     });
 
     test('Ajuda usa o ícone de interrogação em vermelho', () => {
-        const ajuda = mais.slice(mais.indexOf('<MenuGroup title="Ajuda">'));
+        const ajuda = groupsCode.slice(groupsCode.indexOf('Ajuda:'));
         expect(ajuda).toContain('<CircleHelp');
         expect(ajuda).toContain('text-destructive');
     });

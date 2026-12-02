@@ -125,7 +125,9 @@ function Compare({ courseId }: { courseId?: number }) {
                     value={pct(reference?.approved)}
                     hint={
                         reference
-                            ? `${reference.classrooms} ${reference.classrooms === 1 ? 'turma' : 'turmas'}`
+                            ? reference.classrooms > 0
+                                ? `${reference.classrooms} ${reference.classrooms === 1 ? 'turma' : 'turmas'} no Followw`
+                                : 'Histórico Tamburetei / DPO'
                             : 'Sem dados ainda'
                     }
                 />
@@ -435,8 +437,9 @@ function SubjectList({
                                 </span>
                             </div>
                             <span className="sr-only">
-                                Reprovação de {pct(item.rates.failed)} em {item.rates.classrooms}{' '}
-                                {item.rates.classrooms === 1 ? 'turma' : 'turmas'}
+                                Reprovação de {pct(item.rates.failed)}
+                                {item.rates.classrooms > 0 &&
+                                    ` · ${item.rates.classrooms} ${item.rates.classrooms === 1 ? 'turma' : 'turmas'} no Followw`}
                             </span>
                             <div
                                 className="h-1.5 overflow-hidden rounded-full bg-muted"

@@ -121,7 +121,7 @@ async def test_unb_browser_expoe_o_calendario() -> None:
 async def test_coleta_periodos_publicados_para_anos_futuros_sem_inventar_matricula():
     import httpx
 
-    html = "<ul><li>2033.1: 14/03 a 15/07/2033 (100 dias letivos)</li><li>2033.2: 08/08 a 15/12/2033</li></ul>"
+    html = "<ul><li>2033.1: 14/03 a 15/07/2033 ( <strong>100 dias letivos</strong> )</li><li>2033.2: 08/08 a 15/12/2033</li><li>2033.4 (verão): 10/01 a 15/02/2034 ( 30 dias letivos )</li></ul>"
     async with UnbBrowser(
         transport=httpx.MockTransport(lambda _: httpx.Response(200, text=html))
     ) as browser:
@@ -131,6 +131,8 @@ async def test_coleta_periodos_publicados_para_anos_futuros_sem_inventar_matricu
     assert entry.classes.end == date(2033, 7, 15)
     assert entry.classes.instructional_days == 100
     assert entry.events == ()
+    assert result.semesters["2033.4"].classes.end == date(2034, 2, 15)
+    assert result.semesters["2033.4"].classes.instructional_days == 30
     assert result.semesters["2033.2"].classes.instructional_days == 0
 
 

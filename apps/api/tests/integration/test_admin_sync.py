@@ -44,7 +44,11 @@ def agendador(client, monkeypatch, tmp_path):
     sessionmaker = app.dependency_overrides[get_sessionmaker]()
     instancia = modulo.SyncScheduler(
         sessionmaker,
-        executors={"catalog": fonte, "restaurant": fonte, "tamburetei": fonte},
+        executors={
+            "catalog": fonte,
+            "restaurant": fonte,
+            "tamburetei": fonte,
+        },
     )
     monkeypatch.setattr(modulo, "_scheduler", instancia)
     return fonte

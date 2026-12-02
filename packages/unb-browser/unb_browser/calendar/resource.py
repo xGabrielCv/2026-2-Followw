@@ -12,9 +12,10 @@ from ..utils.http import fetch_page
 from .models import AcademicCalendar, SemesterCalendar
 
 _PERIOD = re.compile(
-    r"(?P<semester>\d{4}\.[12]):\s*(?P<sd>\d{1,2})/(?P<sm>\d{1,2})"
+    r"(?P<semester>\d{4}\.[124])(?:\s*\(verão\))?:\s*(?P<sd>\d{1,2})/(?P<sm>\d{1,2})"
     r"\s+a\s+(?P<ed>\d{1,2})/(?P<em>\d{1,2})/(?P<year>\d{4})"
-    r"(?:\s*\((?P<days>\d+)\s+dias letivos\))?"
+    r"(?:\s*\(\s*(?P<days>\d+)\s+dias letivos\s*\))?",
+    re.IGNORECASE,
 )
 
 
@@ -48,7 +49,8 @@ class Calendar:
                 continue
             semester = match["semester"]
             year = int(match["year"])
-            if year != int(semester[:4]):
+            summer = semester.endswith(".4")
+            if year != int(semester[:4]) + summer:
                 continue
             try:
                 start = date(year, int(match["sm"]), int(match["sd"]))
@@ -65,7 +67,9 @@ class Calendar:
             entry = SemesterCalendar.model_validate(
                 {
                     "semester": semester,
-                    "name": f"{semester[-1]}º Semestre de {year}",
+                    "name": f"Verão de {year}"
+                    if summer
+                    else f"{semester[-1]}º Semestre de {year}",
                     "period": {"start": start, "end": end},
                     "classes": classes,
                 }

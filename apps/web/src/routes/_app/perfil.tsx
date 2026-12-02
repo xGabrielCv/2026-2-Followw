@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, Navigate, createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
-import { Calculator, GitFork, LogOut, ShieldCheck } from 'lucide-react';
+import { Calculator, GitFork, GraduationCap, LogOut, ShieldCheck } from 'lucide-react';
 
 import { ErrorState } from '#/components/ErrorState';
 import { GitHubLink } from '#/components/GitHubLink';
@@ -88,16 +88,23 @@ function PerfilPage() {
                     user={user}
                     action={
                         user.level === 'Graduação' && menuVisible(config, 'simulador_ira') ? (
-                            <Link
-                                to="/perfil/simulador"
-                                className={cn(
-                                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                                    'mt-2'
-                                )}
-                            >
-                                <Calculator aria-hidden="true" />
-                                Simular IRA e MP
-                            </Link>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                <Link
+                                    to="/perfil/simulador"
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                >
+                                    <Calculator aria-hidden="true" />
+                                    Simular IRA e MP
+                                </Link>
+                                <Link
+                                    to="/perfil/simulador"
+                                    search={{ view: 'integralization' }}
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                >
+                                    <GraduationCap aria-hidden="true" />
+                                    Simular integralização
+                                </Link>
+                            </div>
                         ) : undefined
                     }
                 />

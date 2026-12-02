@@ -693,3 +693,41 @@ def test_ativos_do_painel_importam_base_e_preservam_rotas_no_hash(client):
     )
     for aba in ("sync", "logs", "demo"):
         assert f"{aba}:" in js or f"'{aba}':" in js or f'"{aba}":' in js
+
+
+def test_todos_os_cartoes_podem_ser_ocultados_e_reordenados_por_secao(roles):
+    from api.flags import MENU, MENU_GROUPS
+
+    client, cookies, _ = roles
+    payload = {"group": "Comunidade", "keys": list(reversed(MENU_GROUPS["Comunidade"]))}
+    client.cookies.clear()
+    client.cookies.update(cookies["moderator"])
+    assert (
+        client.put("/admin/api/menu-order", json=payload, headers=HEADERS).status_code
+        == 403
+    )
+
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    assert (
+        client.put("/admin/api/menu-order", json=payload, headers=HEADERS).status_code
+        == 204
+    )
+    assert (
+        client.put(
+            "/admin/api/menu-order",
+            json={**payload, "keys": ["contribua"]},
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
+    for key in MENU:
+        response = client.put(
+            f"/admin/api/menu/{key}", json={"visible": False}, headers=HEADERS
+        )
+        assert response.status_code == 200
+    public = client.get("/public/config").json()
+    assert not any(public["menu"].values())
+    assert public["menu_order"]["Comunidade"] == payload["keys"]
+    assert list(public["menu_order"])[-1] == "Ajuda"
+    assert set().union(*public["menu_order"].values()) == set(MENU)

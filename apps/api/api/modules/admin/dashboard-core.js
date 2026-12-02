@@ -26,7 +26,7 @@ export function el(tag, attrs = {}, ...children) {
 
 export async function call(path, options = {}, _retried = false) {
     const headers = { ...options.headers, 'X-Admin-Request': '1' };
-    if (options.body) headers['Content-Type'] = 'application/json';
+    if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
     const response = await fetch(base + path, { ...options, signal: options.signal ?? ((!options.method || options.method === 'GET') ? readSignal : undefined), headers, credentials: 'same-origin', cache: 'no-store' });
     if (response.status === 401 && response.headers.get('X-Admin-Session') === 'expired') document.dispatchEvent(new Event('admin:expired'));
     if (response.status === 403 && response.headers.get('X-Admin-Step-Up') === 'mfa' && !_retried && path !== '/self/mfa-check') {

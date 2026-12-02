@@ -120,12 +120,12 @@ test('usa base auxiliar Tamburetei quando Followw ainda não tem turmas e respei
     );
 });
 
-test('modo padrão média combinada pondera Followw e Tamburetei quando ambos existem', async () => {
+test('modo padrão combina Followw e Tamburetei com pesos iguais', async () => {
     const data: SubjectOutcomes = {
         subject: { classrooms: 3, approved: 80, failed: 15, dropped: 5 },
         professors: [],
         external: {
-            classrooms: 1,
+            classrooms: 0,
             approved: 60,
             failed: 35,
             dropped: 5,
@@ -138,7 +138,7 @@ test('modo padrão média combinada pondera Followw e Tamburetei quando ambos ex
         client.setQueryData(subjectOutcomesQueryOptions('CIC0004').queryKey, data)
     );
     const section = await page.findByRole('region', { name: 'Índices de reprovação' });
-    expect(section.textContent).toContain('20% reprovação');
+    expect(section.textContent).toContain('25% reprovação');
     expect(section.textContent).toContain('Média Followw + Tamburetei');
 });
 

@@ -30,6 +30,7 @@ DATA = ROOT / "packages" / "sigaa-client" / "data"
 PROFESSORS = ROOT / ".local" / "data" / "professors.csv"
 # Marca deixada pelo script de atualização; evita refazer na subida o que acabou de ser feito.
 MARKER = ROOT / ".local" / "update.json"
+CALENDAR = ROOT / ".local" / "data" / "academic_calendar.json"
 _DEFAULT_TAMBURETEI_META = ROOT / ".local" / "data" / "tamburetei" / "meta.json"
 TAMBURETEI_META = _DEFAULT_TAMBURETEI_META
 _SECRET = re.compile(r"(://[^/\s:@]+:)[^@\s]+@")
@@ -93,23 +94,50 @@ async def _kill_tree(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
     if _WINDOWS:
-        await asyncio.to_thread(
-            subprocess.run,
-            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            creationflags=_WINDOWS_FLAGS,
-        )
+        try:
+            await asyncio.to_thread(
+                subprocess.run,
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=10,
+                creationflags=_WINDOWS_FLAGS,
+            )
+        except subprocess.TimeoutExpired:
+            process.kill()
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-    await asyncio.to_thread(process.wait)
+    await asyncio.to_thread(process.wait, timeout=10)
 
 
-async def run_catalog(timeout: int, resource: str = "all") -> Outcome:
+CATALOG_STAGES = {
+    "calendar": "Calend?rio acad?mico",
+    "collect_units": "Unidades",
+    "collect_curricula": "Estruturas curriculares",
+    "collect_classrooms": "Ofertas de turmas",
+    "collect_subjects": "Disciplinas",
+    "collect_professors": "Docentes",
+    "load_database": "Gravação no PostgreSQL",
+}
+_catalog_progress: Path | None = None
+
+
+def catalog_stage() -> str | None:
+    if _catalog_progress is None:
+        return None
+    try:
+        return CATALOG_STAGES.get(_catalog_progress.read_text(encoding="ascii"))
+    except OSError, UnicodeError:
+        return None
+
+
+async def run_catalog(
+    timeout: int, resource: str = "all", *, scheduled: bool = False
+) -> Outcome:
     """Roda o coletor público fora do processo da API: não bloqueia pedidos nem trava o loop."""
     if not SCRIPT.exists():
         return Outcome("skipped", error="Script de atualização indisponível aqui.")
@@ -121,11 +149,18 @@ async def run_catalog(timeout: int, resource: str = "all") -> Outcome:
         "subjects": ["--subjects-only"],
         "curricula": ["--curricula-only"],
         "units": ["--units-only"],
+        "calendar": ["--calendar-only"],
     }
     if resource not in arguments:
         raise ValueError("Recurso de catálogo desconhecido.")
+    old_calendar = (
+        CALENDAR.read_bytes() if resource == "calendar" and CALENDAR.exists() else None
+    )
     # Popen também funciona no SelectorEventLoop que o uvicorn usa com reload no Windows.
-    with tempfile.TemporaryFile() as output:
+    global _catalog_progress
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryFile() as output:
+        progress = Path(folder) / "stage"
+        _catalog_progress = progress
         creation = asyncio.create_task(
             asyncio.to_thread(
                 subprocess.Popen,
@@ -133,9 +168,14 @@ async def run_catalog(timeout: int, resource: str = "all") -> Outcome:
                     sys.executable,
                     str(SCRIPT),
                     *arguments[resource],
+                    *(["--scheduled"] if scheduled else []),
                 ],
                 cwd=ROOT,
-                env={**os.environ, "PYTHONUTF8": "1"},
+                env={
+                    **os.environ,
+                    "PYTHONUTF8": "1",
+                    "FOLLOWW_CATALOG_PROGRESS": str(progress),
+                },
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 # grupo próprio: o tempo limite encerra o coletor e os filhos, não a API
@@ -155,7 +195,8 @@ async def run_catalog(timeout: int, resource: str = "all") -> Outcome:
                 if time.monotonic() >= deadline:
                     await _kill_tree(process)
                     return Outcome(
-                        "failed", error=f"Excedeu o limite de {timeout} segundos."
+                        "failed",
+                        error=f"Excedeu o limite de {timeout} segundos ({catalog_stage() or 'inicialização'}).",
                     )
                 if os.fstat(output.fileno()).st_size > 2 * 1024 * 1024:
                     await _kill_tree(process)
@@ -168,9 +209,18 @@ async def run_catalog(timeout: int, resource: str = "all") -> Outcome:
             raise
         if process.returncode != 0:
             return Outcome(
-                "failed", error=f"Código {process.returncode}: falha na coleta pública."
+                "failed",
+                error=f"Código {process.returncode}: falha em «{catalog_stage() or 'Inicialização'}».",
             )
     content_hash, records = await asyncio.to_thread(catalog_content_hash)
+    if resource == "calendar":
+        changed = CALENDAR.read_bytes() != old_calendar
+        return Outcome(
+            "success",
+            records=records,
+            content_hash=content_hash,
+            metrics={"inserted": 0, "changed": int(changed), "removed": 0},
+        )
     metrics = {}
     allowed = {
         "before",

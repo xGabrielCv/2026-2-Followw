@@ -23,8 +23,7 @@ export const STATISTICS_SOURCE_LABELS: Record<StatisticsSource, string> = {
 };
 
 export const STATISTICS_SOURCE_DESCRIPTIONS: Record<StatisticsSource, string> = {
-    average:
-        'Combina Followw e Tamburetei/DPO por média ponderada quando ambos têm dados e usa a fonte disponível quando só um tem.',
+    average: 'Dá o mesmo peso às taxas de cada fonte e usa a disponível quando só uma tem dados.',
     hybrid: 'Prioriza as turmas compartilhadas no Followw e completa lacunas com o histórico público do Tamburetei/DPO.',
     followw: 'Exibe apenas as médias das turmas liberadas por estudantes do Followw.',
     tamburetei: 'Exibe apenas os índices históricos públicos do Tamburetei UnB / DPO.'
@@ -78,15 +77,12 @@ function toOutcomeRates(external: ExternalOutcomeRates): OutcomeRates {
     };
 }
 
-function weightedAverage(followw: OutcomeRates, external: ExternalOutcomeRates): OutcomeRates {
-    const w1 = Math.max(followw.classrooms, 1);
-    const w2 = Math.max(external.classrooms, 1);
-    const total = w1 + w2;
+function averageSources(followw: OutcomeRates, external: ExternalOutcomeRates): OutcomeRates {
     return {
-        classrooms: followw.classrooms + external.classrooms,
-        approved: round1((followw.approved * w1 + external.approved * w2) / total),
-        failed: round1((followw.failed * w1 + external.failed * w2) / total),
-        dropped: round1((followw.dropped * w1 + external.dropped * w2) / total)
+        classrooms: followw.classrooms,
+        approved: round1((followw.approved + external.approved) / 2),
+        failed: round1((followw.failed + external.failed) / 2),
+        dropped: round1((followw.dropped + external.dropped) / 2)
     };
 }
 
@@ -122,7 +118,7 @@ export function resolveOutcomeRates(
     if (mode === 'average') {
         if (fw && ext) {
             return {
-                rates: weightedAverage(fw, ext),
+                rates: averageSources(fw, ext),
                 origin: 'combined',
                 label: ORIGIN_LABELS.combined
             };
@@ -137,7 +133,6 @@ export function resolveOutcomeRates(
         }
         return { rates: null, origin: null, label: null };
     }
-    // hybrid (padrão): prioriza Followw e completa com Tamburetei quando não houver turmas no Followw
     if (fw) return { rates: fw, origin: 'followw', label: ORIGIN_LABELS.followw };
     if (ext) {
         return {
@@ -147,27 +142,6 @@ export function resolveOutcomeRates(
         };
     }
     return { rates: null, origin: null, label: null };
-}
-
-function summarizeSubjects(items: SubjectRate[]): OutcomeRates | null {
-    if (items.length === 0) return null;
-    const totalClassrooms = items.reduce(
-        (sum, item) => sum + Math.max(item.rates.classrooms, 1),
-        0
-    );
-    const avg = (pick: (rate: OutcomeRates) => number) =>
-        round1(
-            items.reduce(
-                (sum, item) => sum + pick(item.rates) * Math.max(item.rates.classrooms, 1),
-                0
-            ) / totalClassrooms
-        );
-    return {
-        classrooms: totalClassrooms,
-        approved: avg((r) => r.approved),
-        failed: avg((r) => r.failed),
-        dropped: avg((r) => r.dropped)
-    };
 }
 
 export interface ResolvedComparison {
@@ -200,26 +174,8 @@ export function resolveComparisonData(
     }
     merged.sort((a, b) => b.rates.failed - a.rates.failed || a.code.localeCompare(b.code));
 
-    if (mode === 'followw') {
-        return {
-            comparison: { ...data, subjects: merged },
-            originByCode
-        };
-    }
-
-    const derived = summarizeSubjects(merged);
-    const nextUnb =
-        mode === 'tamburetei'
-            ? derived
-            : mode === 'average'
-              ? (derived ?? data.unb)
-              : (data.unb ?? derived);
-    const nextCourse =
-        mode === 'tamburetei'
-            ? derived
-            : mode === 'average'
-              ? (derived ?? data.course)
-              : (data.course ?? derived);
+    const nextUnb = resolveOutcomeRates(data.unb, data.external_unb, mode).rates;
+    const nextCourse = resolveOutcomeRates(data.course, data.external_course, mode).rates;
 
     return {
         comparison: {

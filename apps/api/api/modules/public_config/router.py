@@ -22,7 +22,7 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
-from api.flags import flags, menu_and_flags, texts
+from api.flags import flags, menu_and_flags, menu_order, texts
 from api.metrics import observe_client_event
 from api.rate_limit import publish_quota
 from api.resilience import SingleFlight
@@ -68,6 +68,7 @@ class AppConfig(BaseModel):
     """O que o app mostra: cartões do Mais, bandeiras públicas, calendário estendido e alerta."""
 
     menu: dict[str, bool]
+    menu_order: dict[str, list[str]] = Field(default_factory=dict)
     links: AppLinks
     flags: dict[str, bool]
     calendar: dict[str, SemesterCalendar]
@@ -90,6 +91,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
         # ferramenta ligada sem link aparece como "em breve"
         return AppConfig(
             menu=resolved_menu,
+            menu_order=await menu_order(session),
             links=AppLinks(
                 automatricula=links["automatricula_url"] or None,
                 monitor=links["monitor_url"] or None,

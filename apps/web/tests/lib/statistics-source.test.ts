@@ -49,14 +49,14 @@ describe('preferência e resolução da fonte de estatísticas públicas', () =>
         expect(gap.rates?.approved).toBe(60);
     });
 
-    test('modo média combinada pondera Followw e Tamburetei', () => {
+    test('modo média combinada dá pesos iguais às fontes e mantém somente turmas do Followw', () => {
         const avg = resolveOutcomeRates(FW, EXT, 'average');
         expect(avg.origin).toBe('combined');
         expect(avg.rates).toEqual({
-            classrooms: 4,
-            approved: 75,
-            failed: 18.8,
-            dropped: 6.3
+            classrooms: 3,
+            approved: 70,
+            failed: 22.5,
+            dropped: 7.5
         });
     });
 
@@ -75,6 +75,8 @@ describe('preferência e resolução da fonte de estatísticas públicas', () =>
                 { code: 'CIC0004', name: 'APC', rates: EXT },
                 { code: 'MAT0025', name: 'CÁLCULO 1', rates: EXT }
             ],
+            external_unb: EXT,
+            external_course: { ...EXT, approved: 50, failed: 40 },
             course_indicators: null,
             dashboard: null
         };
@@ -89,6 +91,11 @@ describe('preferência e resolução da fonte de estatísticas públicas', () =>
 
         const average = resolveComparisonData(base, 'average');
         expect(average.originByCode.get('CIC0004')).toBe('combined');
+        expect(average.comparison.unb?.approved).toBe(70);
+        expect(average.comparison.course?.approved).toBe(65);
+        const external = resolveComparisonData(base, 'tamburetei').comparison;
+        expect(external.unb?.approved).toBe(60);
+        expect(external.course?.approved).toBe(50);
         expect(average.originByCode.get('MAT0025')).toBe('tamburetei');
     });
 });

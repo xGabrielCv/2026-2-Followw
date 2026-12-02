@@ -1,6 +1,6 @@
 import { call, confirmation, el, notice, openDrawer } from './dashboard-core.js';
 
-const LABELS = [['groups', 'Grupos'], ['reviews', 'Avaliações'], ['classrooms', 'Turmas passadas'], ['materials', 'Materiais'], ['posts', 'Conversas'], ['tutorials', 'Guias']];
+const LABELS = [['groups', 'Grupos'], ['reviews', 'Avaliações'], ['classrooms', 'Turmas passadas'], ['materials', 'Materiais'], ['posts', 'Conversas'], ['tutorials', 'Guias'], ['reports', 'Denúncias']];
 
 // Só o Owner. Tudo que a demonstração cria é marcado e só o marcado pode ser apagado.
 export async function demoView(render) {
@@ -15,7 +15,7 @@ export async function demoView(render) {
         el('p', { class: 'muted' }, 'Cria grupos, avaliações, conversas, guias, materiais e estatísticas fictícios em turmas do catálogo, para testar o app. Cada item criado é marcado como demonstração; limpar apaga somente esses itens, nunca conteúdo real. Fica desligado em produção.'),
         data.available ? null : el('div', { class: 'panel' }, el('strong', {}, 'Indisponível'), el('p', { class: 'muted' }, data.reason)),
         data.available ? el('div', { class: 'panel' },
-            el('button', { onclick: async () => { try { const preview = await call('/demo/preview'); openDrawer(el('h2', {}, 'Prévia da demonstração'), el('p', {}, `Até ${preview.eligible_classrooms} turmas públicas de ${preview.semester || 'semestre indisponível'}. Grupos, avaliações, materiais, conversas, guias e turmas passadas sintéticas, sem substituir conteúdo real.`), el('p', { class: 'muted' }, preview.can_clear ? 'A limpeza verificará novamente as referências reais antes de confirmar.' : 'Há respostas reais em publicações sintéticas. A limpeza e a recarga serão recusadas para preservar essas respostas.')); } catch (error) { notice(error.message, true); } } }, 'Ver prévia'),
+            el('button', { onclick: async () => { try { const preview = await call('/demo/preview'); openDrawer(el('h2', {}, 'Prévia da demonstração'), el('p', {}, `Até ${preview.eligible_classrooms} turmas públicas de ${preview.semester || 'semestre indisponível'}. Grupos, avaliações, materiais, conversas, guias e turmas passadas sintéticas, sem substituir conteúdo real.`), el('p', { class: 'muted' }, preview.can_clear ? 'A limpeza verificará novamente as referências reais antes de confirmar.' : preview.protection_reason)); } catch (error) { notice(error.message, true); } } }, 'Ver prévia'),
             el('p', {}, data.enabled ? 'Demonstração ativada nesta instância local.' : 'Demonstração desativada. Os itens já criados são preservados.'),
             el('button', { onclick: async () => {
                 if (!await confirmation(data.enabled ? 'Desativar demonstração?' : 'Ativar demonstração local?', 'Só nesta instância local. Exige MFA recente. Não apaga conteúdo.')) return;

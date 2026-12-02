@@ -260,7 +260,7 @@ export function AcademicSimulator({
             </section>
             {onIntegralization && (
                 <Button variant="outline" className="w-full" onClick={onIntegralization}>
-                    Calcular integralização futura
+                    Simular integralização futura
                 </Button>
             )}
         </div>

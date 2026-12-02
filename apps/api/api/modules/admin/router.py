@@ -305,6 +305,18 @@ class MenuInput(BaseModel):
     visible: bool
 
 
+class MenuOrderInput(BaseModel):
+    group: str = Field(max_length=32)
+    keys: list[str] = Field(max_length=20)
+
+
+@api.put(
+    "/menu-order", dependencies=[auth.require_permission("configure")], status_code=204
+)
+async def reorder_menu(service: AdminServiceDep, body: MenuOrderInput) -> None:
+    await service.reorder_menu(body.group, body.keys)
+
+
 class TextInput(BaseModel):
     # só link https (ou vazio, que esconde o botão de abrir)
     value: Annotated[
