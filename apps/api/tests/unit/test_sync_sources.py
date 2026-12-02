@@ -86,3 +86,14 @@ async def test_sem_script_a_fonte_e_ignorada_sem_falhar(tmp_path, monkeypatch):
     monkeypatch.setattr(sources, "SCRIPT", tmp_path / "ausente.py")
     resultado = await sources.run_catalog(30)
     assert resultado.status == "skipped"
+
+
+async def test_falha_mostra_etapa_conhecida_sem_expor_a_saida_do_coletor(script):
+    script(
+        "import os, pathlib, sys\n"
+        "pathlib.Path(os.environ['FOLLOWW_CATALOG_PROGRESS']).write_text('collect_professors')\n"
+        "print('conteudo sensivel')\n"
+        "sys.exit(1)\n"
+    )
+    resultado = await sources.run_catalog(30)
+    assert resultado.error == "Código 1: falha em «Docentes»."

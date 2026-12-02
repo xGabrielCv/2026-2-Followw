@@ -72,7 +72,7 @@ def main():
     from api.modules.sync import sources
     from api.modules.sync.service import Outcome
 
-    async def simulated_catalog(timeout, resource="all"):
+    async def simulated_catalog(timeout, resource="all", *, scheduled=False):
         return Outcome(
             "success",
             4,

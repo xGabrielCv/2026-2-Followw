@@ -1,13 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { MenuSection } from '#/queries/restaurant';
+import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import {
     cardIsExpired,
     currentOrNextMeal,
+    emptyMenuReason,
+    fallbackMenuSelection,
     formatMenuDay,
     highlightMenu,
-    insufficientMealBalance
+    insufficientMealBalance,
+    offeredMeals
 } from '#/lib/restaurant';
 import { nowInBrasilia } from '#/lib/schedule';
 
@@ -128,5 +131,55 @@ describe('formatMenuDay', () => {
         ['2026-10-31', 'sáb., 31/10']
     ])('%s vira %s', (date, label) => {
         expect(formatMenuDay(date, '2026-11-02')).toBe(label);
+    });
+});
+
+describe('estados vazios e fallback do RU por campus', () => {
+    const lunchOnly: DailyMenu = {
+        date: '2026-10-05',
+        breakfast: null,
+        lunch: [section('main_dish', 'Frango')],
+        dinner: null
+    };
+    const closed: DailyMenu = {
+        date: '2026-10-06',
+        breakfast: null,
+        lunch: null,
+        dinner: null
+    };
+
+    test('identifica as refeições oferecidas por campus e dia da semana', () => {
+        // 2026-10-03 = sábado, 2026-10-04 = domingo, 2026-10-05 = segunda
+        expect(offeredMeals('Gama', '2026-10-03')).toEqual([]);
+        expect(offeredMeals('Gama', '2026-10-05')).toEqual(['breakfast', 'lunch', 'dinner']);
+        expect(offeredMeals('Ceilandia', '2026-10-03')).toEqual(['breakfast', 'lunch']);
+        expect(offeredMeals('Ceilandia', '2026-10-04')).toEqual([]);
+        expect(offeredMeals('Fazenda', '2026-10-05')).toEqual(['breakfast', 'lunch']);
+        expect(offeredMeals('Darcy', '2026-10-04')).toEqual(['breakfast', 'lunch', 'dinner']);
+    });
+
+    test('classifica corretamente o motivo de cardápio vazio', () => {
+        expect(emptyMenuReason(undefined, 'Gama', '2026-10-03', 'lunch')).toBe('campus_closed');
+        expect(emptyMenuReason(undefined, 'Ceilandia', '2026-10-03', 'dinner')).toBe(
+            'meal_not_offered'
+        );
+        expect(emptyMenuReason(undefined, 'Fazenda', '2026-10-05', 'dinner')).toBe(
+            'meal_not_offered'
+        );
+        expect(emptyMenuReason(closed, 'Darcy', '2026-10-06', 'lunch')).toBe('closed_day');
+        expect(emptyMenuReason(lunchOnly, 'Darcy', '2026-10-05', 'dinner')).toBe(
+            'meal_unavailable'
+        );
+        expect(emptyMenuReason(undefined, 'Darcy', '2026-10-05', 'lunch')).toBe('unpublished');
+    });
+
+    test('sugere voltar ao dia disponível mais próximo', () => {
+        const selection = fallbackMenuSelection(
+            [lunchOnly, closed],
+            '2026-10-06',
+            { date: '2026-10-06', meal: 'dinner' },
+            'Darcy'
+        );
+        expect(selection).toEqual({ date: '2026-10-05', meal: 'lunch' });
     });
 });

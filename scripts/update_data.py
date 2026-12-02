@@ -40,6 +40,7 @@ PROFESSORS = LOCAL / "data" / "professors.csv"
 STATE = LOCAL / "update.json"
 CALENDAR = LOCAL / "data" / "academic_calendar.json"
 STRUCTURE_UPDATED = LOCAL / "catalog-structure.updated"
+PROFESSORS_UPDATED = LOCAL / "catalog-professors.updated"
 API = ROOT / "apps" / "api"
 _institutional_calls = 0
 _calls_measured = False
@@ -56,7 +57,7 @@ def read_calendar() -> AcademicCalendar:
     return AcademicCalendar(semesters={**base.semesters, **collected.semesters})
 
 
-async def refresh_calendar() -> None:
+async def refresh_calendar(*, strict: bool = False) -> None:
     global _institutional_calls, _calls_measured
     _institutional_calls += 1
     _calls_measured = True
@@ -64,6 +65,8 @@ async def refresh_calendar() -> None:
         async with UnbBrowser() as browser:
             published = await browser.calendar.fetch_periods()
     except httpx.HTTPError, UnbParseError:
+        if strict:
+            raise
         print(
             "Calendário indisponível: mantida a última publicação válida.", flush=True
         )
@@ -96,13 +99,19 @@ async def refresh_calendar() -> None:
     temporary.replace(CALENDAR)
 
 
-def refresh_structure(now: datetime) -> None:
+def recently_updated(marker: Path, now: datetime) -> bool:
     try:
-        previous = datetime.fromisoformat(STRUCTURE_UPDATED.read_text(encoding="ascii"))
-        if previous.tzinfo and now - previous < timedelta(days=7):
-            return
+        previous = datetime.fromisoformat(marker.read_text(encoding="ascii"))
+        return previous.tzinfo is not None and timedelta(
+            0
+        ) <= now - previous < timedelta(days=7)
     except OSError, ValueError:
-        pass
+        return False
+
+
+def refresh_structure(now: datetime) -> None:
+    if recently_updated(STRUCTURE_UPDATED, now):
+        return
     run(sys.executable, SCRIPTS / "collect_curricula.py")
     LOCAL.mkdir(exist_ok=True)
     STRUCTURE_UPDATED.write_text(now.isoformat(), encoding="ascii")
@@ -123,8 +132,15 @@ def regular_semesters(today: date) -> tuple[str, str]:
     return current, f"{year}.2" if term == 1 else f"{year + 1}.1"
 
 
+def report_stage(stage: str) -> None:
+    if filename := os.environ.get("FOLLOWW_CATALOG_PROGRESS"):
+        path = Path(filename)
+        path.write_text(stage, encoding="ascii")
+
+
 def run(*args: str | Path, cwd: Path = ROOT) -> None:
     global _institutional_calls, _calls_measured
+    report_stage(Path(args[1]).stem)
     print("$", *args, flush=True)
     with tempfile.TemporaryDirectory() as directory:
         counter = Path(directory) / "calls"
@@ -215,6 +231,7 @@ def collect_professors() -> None:
 def load_database(professors: bool) -> dict:
     """O seed só cria o que falta e atualiza o que mudou (upsert)."""
     # O processo normal não precisa de DDL nem da conta de manutenção para atualizar o catálogo.
+    report_stage("load_database")
     code = (
         "import asyncio,json; from api.db.seed.run import sync_catalog; print(json.dumps(asyncio.run(sync_catalog("
         + repr(str(PROFESSORS) if professors and PROFESSORS.exists() else None)
@@ -237,14 +254,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offer", action="append", help="AAAA.P; repetível.")
     parser.add_argument("--professors", action="store_true")
+    parser.add_argument(
+        "--scheduled",
+        action="store_true",
+        help="Reutiliza docentes se j? atualizados na semana.",
+    )
     parser.add_argument("--offers-only", action="store_true")
     parser.add_argument("--subjects-only", action="store_true")
     parser.add_argument("--curricula-only", action="store_true")
     parser.add_argument("--units-only", action="store_true")
+    parser.add_argument("--calendar-only", action="store_true")
     parser.add_argument(
         "--no-load", action="store_true", help="só atualiza os CSVs, sem o banco."
     )
     args = parser.parse_args()
+
+    if args.calendar_only:
+        report_stage("calendar")
+        asyncio.run(refresh_calendar(strict=True))
+        return
 
     everything = not any(
         (
@@ -256,7 +284,17 @@ def main() -> None:
             args.units_only,
         )
     )
+    now = datetime.now(UTC)
+    refresh_professors = args.professors or (
+        everything
+        and (
+            not args.scheduled
+            or not PROFESSORS.exists()
+            or not recently_updated(PROFESSORS_UPDATED, now)
+        )
+    )
     if everything or args.offers_only:
+        report_stage("calendar")
         asyncio.run(refresh_calendar())
     current, upcoming = regular_semesters(
         datetime.now(ZoneInfo("America/Sao_Paulo")).date()
@@ -280,11 +318,11 @@ def main() -> None:
             SCRIPTS / "collect_subjects.py",
             *(["--refresh"] if args.subjects_only else []),
         )
-    if everything or args.professors:
+    if refresh_professors:
         collect_professors()
-    metrics = (
-        {} if args.no_load else load_database(professors=everything or args.professors)
-    )
+    metrics = {} if args.no_load else load_database(professors=refresh_professors)
+    if refresh_professors and not args.no_load:
+        PROFESSORS_UPDATED.write_text(datetime.now(UTC).isoformat(), encoding="ascii")
     if _calls_measured:
         metrics["institutional_calls"] = _institutional_calls
 
@@ -294,7 +332,7 @@ def main() -> None:
             {
                 "updated_at": datetime.now(UTC).isoformat(timespec="seconds"),
                 "offers": collected,
-                "professors": everything or args.professors,
+                "professors": refresh_professors,
                 "metrics": metrics,
             }
         ),

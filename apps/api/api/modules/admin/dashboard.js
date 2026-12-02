@@ -295,6 +295,52 @@ async function database() {
       info.enabled ? el('a', {class:'btn-link primary', href:info.url, target:'_blank', rel:'noopener noreferrer'}, 'Abrir CloudBeaver com autenticação adicional') : el('p', {class:'muted'}, 'Gerenciador não habilitado nesta instância. Execute a instalação local antes de ativá-lo.')))];
 }
 
+function menuOrderPanel(group, items) {
+    const form = el('div', { class: 'field-stack' });
+    const move = async (index, offset) => {
+        const next = [...items];
+        [next[index], next[index + offset]] = [next[index + offset], next[index]];
+        for (const control of form.querySelectorAll('button, input')) control.disabled = true;
+        try {
+            await call('/menu-order', {
+                method: 'PUT', body: JSON.stringify({ group, keys: next.map((item) => item.key) })
+            });
+            items = next;
+            notice('Ordem dos cartões atualizada.');
+        } catch (error) {
+            notice(error.message, true);
+        } finally {
+            draw();
+        }
+    };
+    const draw = () => form.replaceChildren(
+        el('h4', {}, group),
+        ...items.map((item, index) => el('div', { class: 'switch' },
+            el('label', { class: 'inline-check grow' },
+                el('input', { type: 'checkbox', checked: item.visible, 'aria-label': item.label, onchange: async (event) => {
+                    const input = event.target;
+                    input.disabled = true;
+                    try {
+                        await call(`/menu/${item.key}`, { method: 'PUT', body: JSON.stringify({ visible: input.checked }) });
+                        item.visible = input.checked;
+                    } catch (error) {
+                        notice(error.message, true);
+                        input.checked = item.visible;
+                    } finally {
+                        input.disabled = false;
+                    }
+                } }), ' ', item.label),
+            el('div', { class: 'toolbar' }, [-1, 1].map((offset) => el('button', {
+                disabled: index + offset < 0 || index + offset >= items.length,
+                'aria-label': `${offset === -1 ? 'Subir' : 'Descer'} ${item.label}`,
+                onclick: () => move(index, offset)
+            }, offset === -1 ? '↑' : '↓')))
+        ))
+    );
+    draw();
+    return form;
+}
+
 async function system() {
   const [o, health, alertInfo, sharingPolicyInfo, maintPreview] = await Promise.all([
     call("/overview"),
@@ -346,9 +392,8 @@ async function system() {
         el("div", { class:"grid g2" },
       el("div", { class:"panel" }, el("h3", {}, "Cartões do menu Mais"),
         el("p", { class:"muted" }, "Esconda ou mostre cada cartão para todos os alunos (vale em até 1 minuto). As ferramentas de matrícula extraordinária ficam ligadas só no período que você escolher."),
-        o.menu.map((item) => el("label", { class:"switch" }, el("span", {}, item.label), el("input", { type:"checkbox", checked:item.visible, "aria-label":item.label, onchange:async (e) => {
-          try { await call(`/menu/${item.key}`, { method:"PUT", body:JSON.stringify({ visible:e.target.checked }) }); } catch (error) { notice(error.message, true); e.target.checked = !e.target.checked; }
-        } })))),
+        [...new Set(o.menu.map((item) => item.group))].map((group) =>
+          menuOrderPanel(group, o.menu.filter((item) => item.group === group)))),
       el("div", { class:"panel" }, el("h3", {}, "Links das ferramentas"),
         el("p", { class:"muted" }, "Só links https. Sem link, a ferramenta ligada aparece como “em breve”."),
         o.texts.map((item) => {

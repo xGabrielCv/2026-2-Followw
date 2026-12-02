@@ -236,8 +236,31 @@ class Comparison(BaseModel):
     # Matérias com dados: as do curso pedido, ou as da UnB inteira sem curso.
     subjects: list[SubjectRate]
     external_subjects: list[ExternalSubjectRate] = []
+    external_unb: ExternalOutcomeRates | None = None
+    external_course: ExternalOutcomeRates | None = None
     course_indicators: CourseYearMetrics | None = None
     dashboard: UnbDashboardSummary | None = None
+
+
+def summarize_external(items: list[ExternalSubjectRate]) -> ExternalOutcomeRates | None:
+    total = sum(item.rates.enrolled for item in items)
+    if total <= 0:
+        return None
+
+    def avg(key: str) -> float:
+        return round(
+            sum(getattr(item.rates, key) * item.rates.enrolled for item in items)
+            / total,
+            1,
+        )
+
+    return ExternalOutcomeRates(
+        classrooms=0,
+        enrolled=total,
+        approved=avg("approved"),
+        failed=avg("failed"),
+        dropped=avg("dropped"),
+    )
 
 
 async def comparison(session: AsyncSession, course_id: int | None) -> Comparison:
@@ -285,11 +308,21 @@ async def comparison(session: AsyncSession, course_id: int | None) -> Comparison
                 unit_name=course.unit.name if course.unit else None,
             ).latest_metrics
     subjects.sort(key=lambda item: (-item.rates.failed, item.code))
+    external_all = all_external_subject_rates()
+    external_scoped = (
+        external_all
+        if course_codes is None
+        else [item for item in external_all if item.code in course_codes]
+    )
     return Comparison(
         unb=outcome_rates(samples),
         course=outcome_rates(in_scope) if course_codes is not None else None,
         subjects=subjects[:300],
-        external_subjects=all_external_subject_rates(course_codes)[:300],
+        external_subjects=external_scoped[:300],
+        external_unb=summarize_external(external_all),
+        external_course=summarize_external(external_scoped)
+        if course_codes is not None
+        else None,
         course_indicators=course_metrics,
         dashboard=dashboard_summary(),
     )

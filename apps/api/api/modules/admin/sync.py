@@ -22,14 +22,16 @@ from api.db.models import (
 )
 from api.modules.admin import auth
 from api.modules.admin.service import log
-from api.modules.sync import service
+from api.modules.sync import service, sources
 from api.modules.sync.models import SyncRun, SyncState
 from api.modules.sync.schedule import BRASILIA, SOURCES, SyncSettings
 from api.modules.sync.scheduler import get_scheduler
 
 router = APIRouter()
 Source = Literal["catalog", "restaurant", "tamburetei"]
-Resource = Literal["all", "professors", "offers", "subjects", "curricula", "units"]
+Resource = Literal[
+    "all", "professors", "offers", "subjects", "curricula", "units", "calendar"
+]
 
 
 class SourceState(BaseModel):
@@ -38,6 +40,8 @@ class SourceState(BaseModel):
     enabled: bool
     scheduled_times: list[str]
     running: bool
+    stage: str | None = None
+    deadline_at: datetime | None = None
     last_attempt_at: datetime | None
     last_success_at: datetime | None
     last_change_at: datetime | None
@@ -86,6 +90,8 @@ def _state(source: str, row: SyncState | None, settings, running: bool) -> Sourc
         scheduled_times=settings.times_for(source),
         running=running
         or bool(row and row.lease_until and row.lease_until > datetime.now(UTC)),
+        stage=sources.catalog_stage() if source == "catalog" and running else None,
+        deadline_at=row.lease_until if row else None,
         last_attempt_at=row.last_attempt_at if row else None,
         last_success_at=row.last_success_at if row else None,
         last_change_at=row.last_change_at if row else None,

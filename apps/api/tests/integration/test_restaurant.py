@@ -68,6 +68,7 @@ def today(monkeypatch):
     monkeypatch.setattr(
         "api.modules.public_restaurant.service.today", lambda: current.value
     )
+    monkeypatch.setattr("unb_browser.restaurant.resource._today", lambda: current.value)
     return current
 
 

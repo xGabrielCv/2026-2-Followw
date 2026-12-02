@@ -215,8 +215,8 @@ async def user(client, stop, level, ticket_ratio, port, reads) -> None:
                 if mine is None:
                     r = await client.post(
                         base + "/support/tickets",
-                        headers={"X-Followw-Author": author},
                         json={
+                            "credential": author,
                             "category": "help",
                             "title": "Chamado de carga",
                             "body": "Mensagem sintética de carga.",

@@ -1,7 +1,7 @@
 import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
 
 const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem mudanças', failed: 'Falhou', skipped: 'Ignorado', cancelled: 'Cancelado' };
-const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['subjects', 'Disciplinas (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
+const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
 const TRIGGER = { schedule: 'Agendada', manual: 'Manual' };
 const NUMBERS = [
     ['timeout_seconds', 'Tempo limite do catálogo (segundos)', 60, 7200],
@@ -23,7 +23,7 @@ function sourceRow(source, render) {
     };
     return el('tr', {},
         el('td', {}, el('strong', {}, source.label), el('div', { class: 'muted' }, source.enabled ? `Horários (Brasília): ${source.scheduled_times.join(', ')}` : 'Desligada')),
-        el('td', {}, source.running ? 'Sincronizando…' : STATUS[source.last_status] || '—', source.consecutive_failures ? el('div', { class: 'muted' }, `${source.consecutive_failures} falha(s) seguidas`) : null),
+        el('td', {}, source.running ? 'Sincronizando…' : STATUS[source.last_status] || '—', source.running ? el('div', { class: 'muted' }, source.stage || 'Em segundo plano', ' · Prazo: ', date(source.deadline_at)) : null, source.consecutive_failures ? el('div', { class: 'muted' }, `${source.consecutive_failures} falha(s) seguidas`) : null),
         el('td', {}, date(source.last_attempt_at)),
         el('td', {}, date(source.last_success_at)),
         el('td', {}, date(source.last_change_at)),
@@ -103,14 +103,40 @@ const SAMPLE_SEMESTER = JSON.stringify({
     },
 }, null, 2);
 
-function calendarPanel(calendar, render) {
+function calendarPanel(calendar, active, render) {
     if (!calendar) return null;
     const editor = el('textarea', { rows: 8, spellcheck: 'false' }, JSON.stringify(calendar.custom || {}, null, 2));
+    const file = el('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Selecionar JSON do calendário', onchange: async (event) => {
+        const input = event.target;
+        const source = input.files?.[0];
+        if (!source) return;
+        try {
+            if (source.size > 512 * 1024) throw new Error();
+            const data = JSON.parse(await source.text());
+            const semesters = data?.semesters ?? data;
+            if (!semesters || typeof semesters !== 'object' || Array.isArray(semesters)) throw new Error();
+            editor.value = JSON.stringify({ ...JSON.parse(editor.value || '{}'), ...semesters }, null, 2);
+            notice('Arquivo lido. Confira os períodos e salve o calendário.');
+        } catch {
+            notice('Selecione um JSON de calendário válido, de até 512 KB.', true);
+        } finally {
+            input.value = '';
+        }
+    } });
     return el('div', { class: 'panel' },
         el('h3', {}, 'Calendário acadêmico e ajustes excepcionais'),
         el('p', { class: 'muted' }, `Semestre regular atual: ${calendar.current_semester} · Próximo: ${calendar.next_semester} · Matrícula ativa agora: ${calendar.enrollment_active ? 'sim' : 'não'}. A rotina do catálogo atualiza os períodos de aulas publicados pela SAA. Sem publicação, só o identificador do semestre é estimado; datas e prazos não são deduzidos da oferta.`),
         el('p', { class: 'muted' }, `Calendários coletados: ${calendar.collected?.join(', ') || 'nenhum ainda'}. Use o editor abaixo apenas para correções oficiais excepcionais: ajustes manuais têm prioridade sobre a coleta. Não é necessário cadastrar cada semestre para atualizar ofertas.`),
-        el('label', {}, 'Semestres customizados no banco (JSON)', editor),
+        el('div', { class: 'toolbar' },
+            el('button', { type: 'button', disabled: active, onclick: async () => {
+                try {
+                    await call('/sync/catalog/run?resource=calendar', { method: 'POST' });
+                    notice('Consulta ao calendário oficial iniciada.');
+                    void render();
+                } catch (error) { notice(error.message, true); }
+            } }, 'Consultar calendário da SAA'),
+            el('label', {}, 'Importar arquivo JSON', file)),
+        el('label', {}, 'Ajustes manuais (JSON)', editor),
         el('div', { class: 'toolbar' },
             el('button', { type: 'button', onclick: () => {
                 try {
@@ -143,14 +169,24 @@ export async function syncView(render) {
         call('/sync/resources'),
         hasPermission('configure') ? call('/calendar').catch(() => null) : Promise.resolve(null),
     ]);
-    if (overview.sources.some((source) => source.running)) refreshTimer = setTimeout(() => { if (location.hash === '#sync') render(); }, 5000);
+    if (overview.sources.some((source) => source.running)) {
+        const refresh = () => {
+            if (location.hash !== '#sync') return;
+            if (document.activeElement?.closest('#main form, dialog')) {
+                refreshTimer = setTimeout(refresh, 5000);
+                return;
+            }
+            void render();
+        };
+        refreshTimer = setTimeout(refresh, 5000);
+    }
     return [
         el('div', { class: 'toolbar' }, el('h2', { class: 'grow' }, 'Sincronização e catálogos'), el('button', { onclick: render }, 'Atualizar')),
         !overview.scheduler_enabled ? el('p', { class: 'muted' }, 'O agendador está desligado na configuração desta execução (por exemplo, -Offline ou -SkipDataUpdate). Os horários abaixo continuam configurados, mas não serão disparados automaticamente. A execução manual continua sujeita ao acesso de rede permitido.') : null,
         el('p', { class: 'muted' }, 'O catálogo e o cardápio são públicos: nada aqui envolve dados de alunos. Se uma fonte falhar, o último dado válido continua sendo servido e uma nova tentativa acontece com espera crescente.'),
         el('div', { class: 'panel table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fonte', 'Situação', 'Última consulta', 'Último sucesso', 'Última mudança real', 'Próxima execução', 'Registros', ''].map((label) => el('th', {}, label)))),
             el('tbody', {}, overview.sources.map((source) => sourceRow(source, render))))),
-        calendarPanel(calendar, render),
+        calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render),
         el('div', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
             el('p', { class: 'muted' }, 'Só agregados: a última atividade aparece em hora cheia e não há como ligar um item a quem o publicou.'),
             el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Recurso', 'Última atividade (hora)', 'Nas últimas 24 h', 'Total'].map((label) => el('th', {}, label)))),

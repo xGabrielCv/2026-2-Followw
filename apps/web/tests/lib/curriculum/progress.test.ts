@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { CourseCurriculum } from '#/queries/curriculum';
+
+import { estimatedProgress } from '#/lib/curriculum/progress';
+
+const MATRIX: CourseCurriculum = {
+    course_id: 1,
+    sigaa_id: 10,
+    code: 'M1',
+    matrix: 'MATRIZ',
+    valid_from: '2024.1',
+    shift: 'D',
+    degree: 'Bacharelado',
+    modality: 'Presencial',
+    entry_semester: '2026.1',
+    total_workload: 300,
+    required_workload: 180,
+    optional_min_workload: 60,
+    complementary_min_workload: 30,
+    elective_max_workload: 60,
+    periods: [
+        {
+            period: 0,
+            subjects: [{ code: 'OPT0001', name: 'Optativa', hours: 60 }]
+        },
+        {
+            period: 1,
+            subjects: [
+                {
+                    code: 'OBR0001',
+                    name: 'Obrigatória 1',
+                    hours: 60,
+                    equivalences: [[{ code: 'EQV0001', subject: null }]]
+                },
+                { code: 'OBR0002', name: 'Obrigatória 2', hours: 60 }
+            ]
+        }
+    ],
+    complementary: [{ code: 'CMP0001', name: 'Complementar', hours: 30 }]
+};
+
+describe('integralização estimada em outros cursos', () => {
+    test('calcula horas obrigatórias, equivalentes, optativas, complementares e módulo livre', () => {
+        const result = estimatedProgress(MATRIX, {
+            EQV0001: { hours: 60 },
+            OBR0002: { hours: 60 },
+            OPT0001: { hours: 60 },
+            CMP0001: { hours: 30 },
+            LIV0001: { hours: 90 }
+        });
+        // obrigatórias: 120, optativas+livre (cap max(60, 300-180-30)=90): 60+min(60,90)=120 -> 90, comp: 30 => 240/300 = 80%
+        expect(result).toEqual({ completed: 240, total: 300, percentage: 80 });
+    });
+
+    test('retorna null quando a matriz não informa carga horária completa', () => {
+        expect(estimatedProgress({ ...MATRIX, total_workload: null }, {})).toBeNull();
+    });
+});

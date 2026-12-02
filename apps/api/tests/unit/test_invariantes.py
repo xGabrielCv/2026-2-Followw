@@ -87,12 +87,14 @@ def test_r_git_04_nada_privado_esta_versionado():
         f
         for f in arquivos.splitlines()
         if re.match(
-            r"(docs-interno/|\.local/|docs/HANDOFF|\.claude/|.*\.env$|.*\.(bak|dump|sql|gpg|pem|key)$)",
+            r"(docs-interno/|legacy/|\.local/|docs/HANDOFF|\.claude/|.*\.env$|.*\.(bak|dump|sql|gpg|pem|key)$)",
             f,
         )
         and not f.endswith(".example")
     ]
     assert privados == []
+    gitignore = (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "legacy/" in [linha.strip() for linha in gitignore]
 
 
 def test_r_inf_03_env_exemplo_nao_tem_segredo_real():

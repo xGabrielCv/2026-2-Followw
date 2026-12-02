@@ -188,6 +188,14 @@ function Meter({
                 {format(value)}
                 <span className="font-normal text-muted-foreground"> / {format(max)}</span>
             </span>
+            <meter
+                className="sr-only"
+                min={0}
+                max={max}
+                value={Math.min(value, max)}
+                aria-label={label}
+                aria-valuetext={`${format(value)} de ${format(max)}`}
+            />
             <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                 <span
                     className={cn(

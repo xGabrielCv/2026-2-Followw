@@ -60,7 +60,7 @@ export function IntegralizationSimulator({
             <Button variant="ghost" className="self-start" onClick={onBack}>
                 Voltar ao simulador de IRA e MP
             </Button>
-            <h2 className="text-lg font-semibold">Calcular integralização futura</h2>
+            <h2 className="text-lg font-semibold">Simular integralização futura</h2>
             <p className="text-sm text-muted-foreground">
                 Simule os resultados de {semester} para o início de {nextRegularSemester(semester)}.
                 A projeção usa sua carga total e as pendências por categoria do SIGAA, para qualquer

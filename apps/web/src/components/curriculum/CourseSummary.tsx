@@ -3,18 +3,23 @@ import { Building2, Clock3, GraduationCap, Layers } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { PublicCourse } from '#/queries/courses';
+import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { CourseIndicatorsDrawer } from '#/components/curriculum/CourseIndicatorsDrawer';
 import { normalizeCurriculum } from '#/lib/curriculum/model';
+import { buildCompletedMap, estimatedProgress } from '#/lib/curriculum/progress';
 import { titleCase, unitLabel } from '#/lib/profile';
+import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions, shiftLabels } from '#/queries/curriculum';
+import { useCompletedSubjects } from '#/queries/settings';
 
 export interface CourseSummaryProps {
     course: Pick<PublicCourse, 'id' | 'name' | 'shift'>;
     entrySemester?: string | null;
     unit?: { code?: string | null; name: string } | null;
     fetchCourse?: boolean;
+    estimate?: boolean;
 }
 
 /** Erros e carregamento ficam com a página; aqui só o que já estiver em cache. */
@@ -22,7 +27,8 @@ export function CourseSummary({
     course,
     entrySemester,
     unit: providedUnit,
-    fetchCourse = true
+    fetchCourse = true,
+    estimate = false
 }: CourseSummaryProps) {
     const listed = useQuery({
         ...courseQueryOptions(course.id),
@@ -81,7 +87,45 @@ export function CourseSummary({
                 degree={curriculum?.degree}
                 modality={curriculum?.modality}
             />
+            {estimate && curriculum && <EstimatedCourseProgress curriculum={curriculum} />}
         </section>
+    );
+}
+
+function EstimatedCourseProgress({ curriculum }: { curriculum: CourseCurriculum }) {
+    const history = useQuery(allClassroomsQueryOptions);
+    const { codes: completedCodes } = useCompletedSubjects();
+    const progress = useMemo(() => {
+        if (!history.data && completedCodes.size === 0) return null;
+        return estimatedProgress(curriculum, buildCompletedMap(history.data, completedCodes));
+    }, [curriculum, history.data, completedCodes]);
+
+    if (!progress) return null;
+
+    return (
+        <div
+            aria-label="Integralização estimada neste curso"
+            className="mt-3 flex flex-col gap-1.5 rounded-xl border bg-card p-3"
+        >
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-foreground">
+                    Integralização estimada neste curso
+                </span>
+                <span className="font-semibold text-primary tabular-nums">
+                    {progress.percentage.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%
+                </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${Math.min(100, Math.round(progress.percentage))}%` }}
+                />
+            </div>
+            <p className="text-[11px] text-muted-foreground tabular-nums">
+                {progress.completed}h de {progress.total}h aproveitáveis com base nas suas matérias
+                concluídas (cálculo local no aparelho).
+            </p>
+        </div>
     );
 }
 

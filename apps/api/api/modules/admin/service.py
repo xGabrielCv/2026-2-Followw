@@ -39,7 +39,16 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
-from api.flags import FLAGS, MENU, TEXTS, flags, menu, texts
+from api.flags import (
+    FLAGS,
+    MENU,
+    TEXTS,
+    flags,
+    menu,
+    menu_order,
+    save_menu_order,
+    texts,
+)
 from api.modules.admin.models import AdminAccount, AdminSession
 from api.modules.admin.permissions import Principal
 from api.modules.auth.account import periods
@@ -357,7 +366,7 @@ class AdminService:
                 pending,
                 users,
                 await flags(session),
-                (await menu(session), await texts(session)),
+                (await menu(session), await menu_order(session), await texts(session)),
             )
 
         (
@@ -368,7 +377,7 @@ class AdminService:
             pending,
             users,
             current,
-            (visible, links),
+            (visible, order, links),
         ) = await self._db.read(read)
         storage = material_storage()
         from api.modules.materials import scanner as material_scanner
@@ -411,8 +420,14 @@ class AdminService:
             users=users,
             flags=current,
             menu=[
-                {"key": key, "label": label, "visible": visible[key]}
-                for key, (label, _) in MENU.items()
+                {
+                    "key": key,
+                    "label": MENU[key][0],
+                    "visible": visible[key],
+                    "group": group,
+                }
+                for group, keys in order.items()
+                for key in keys
             ],
             texts=[
                 {"key": key, "label": label, "value": links[key]}
@@ -671,6 +686,13 @@ class AdminService:
             return await flags(session)
 
         return await self._db.write(write)
+
+    async def reorder_menu(self, group: str, keys: list[str]) -> None:
+        async def write(session: AsyncSession) -> None:
+            await save_menu_order(session, group, keys)
+            await log(session, "menu.reorder", "menu", group)
+
+        await self._db.write(write)
 
     async def set_menu(self, key: str, visible: bool) -> dict[str, bool]:
         if key not in MENU:
