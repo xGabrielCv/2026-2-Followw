@@ -86,7 +86,9 @@ class UserRepository:
         )
         pair = (profile.course, profile.unit)
         shift = profile.shift.value if profile.shift else None
-        course_id = (await course_ids(self._session, [pair], shift)).get(pair)
+        course_id = (
+            await course_ids(self._session, [pair], shift, profile.degree)
+        ).get(pair)
         if course_id != user.course_id:
             user.curriculum_id = None
         user.course_id = course_id

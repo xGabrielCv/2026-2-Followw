@@ -34,8 +34,8 @@ export function useAppConfig() {
     };
 }
 
-// antes da configuração chegar: tudo à mostra, menos as ferramentas que dependem do admin
-export const DEFAULT_HIDDEN = new Set(['automatricula', 'monitor']);
+// antes da configuração chegar: tudo à mostra, menos a automatrícula que fica oculta por padrão
+export const DEFAULT_HIDDEN = new Set(['automatricula']);
 
 export function menuVisible(config: Pick<AppConfig, 'menu'> | undefined, key: string): boolean {
     if (!config) return !DEFAULT_HIDDEN.has(key);

@@ -12,7 +12,8 @@ LOGIN = {"registration": "251000000", "password": "senha123"}
 def _csv(tmp_path, *lines):
     path = tmp_path / "courses.csv"
     path.write_text(
-        "id,unit_id,shift,name\n" + "\n".join(lines) + "\n", encoding="utf-8"
+        "id,unit_id,shift,degree,modality,name\n" + "\n".join(lines) + "\n",
+        encoding="utf-8",
     )
     return path
 
@@ -35,27 +36,47 @@ def test_csv_do_repositorio_aponta_para_unidades_que_existem():
     )
 
 
-def test_turno_vazio_fica_nulo_e_id_repetido_e_barulhento(tmp_path):
-    (curso,) = read_courses(_csv(tmp_path, "1,673,,SOFTWARE"))
-    assert (curso.sigaa_id, curso.shift) == (1, None)
+def test_turno_vazio_e_id_repetido_sao_barulhentos(tmp_path):
+    with pytest.raises(ValueError, match="shift"):
+        read_courses(_csv(tmp_path, "1,673,,Bacharelado,Presencial,SOFTWARE"))
 
     with pytest.raises(ValueError, match="repetido"):
-        read_courses(_csv(tmp_path, "1,673,DIURNO,A", "1,673,NOTURNO,B"))
+        read_courses(
+            _csv(
+                tmp_path,
+                "1,673,DIURNO,Bacharelado,Presencial,A",
+                "1,673,NOTURNO,Bacharelado,Presencial,B",
+            )
+        )
 
 
 async def test_seed_atualiza_pelo_id_do_sigaa_e_nao_duplica(async_database, tmp_path):
     async with async_database.begin() as session:
-        await seed_courses(session, _csv(tmp_path, "10,673,DIURNO,SOFTWARE"))
+        await seed_courses(
+            session, _csv(tmp_path, "10,673,DIURNO,Bacharelado,Presencial,SOFTWARE")
+        )
     async with async_database.begin() as session:
         await seed_courses(
-            session, _csv(tmp_path, "10,673,NOTURNO,ENGENHARIA DE SOFTWARE")
+            session,
+            _csv(
+                tmp_path,
+                "10,673,NOTURNO,Licenciatura,A Distância,ENGENHARIA DE SOFTWARE",
+            ),
         )
 
     async with async_database() as session:
         (course,) = (await session.scalars(select(Course))).all()
-    assert (course.sigaa_id, course.shift, course.name) == (
+    assert (
+        course.sigaa_id,
+        course.shift,
+        course.degree,
+        course.modality,
+        course.name,
+    ) == (
         10,
         "NOTURNO",
+        "Licenciatura",
+        "A Distância",
         "ENGENHARIA DE SOFTWARE",
     )
 
@@ -164,7 +185,7 @@ def test_perfil_cria_o_curso_e_o_reaproveita_no_proximo_login(client, sigaa, dat
         assert perfil["course"] == {
             "id": course.id,
             "name": "ENGENHARIA DE SOFTWARE",
-            "shift": None,
+            "shift": "DIURNO",
         }
         assert session.scalar(select(func.count(Course.id))) == 1
 

@@ -22,6 +22,7 @@ const course: PublicCourse = {
     name: 'ENGENHARIA DE SOFTWARE',
     shift: 'DIURNO',
     unit: { id: 1, code: 'FCTE', name: 'FACULDADE DE CIÊNCIAS E TECNOLOGIAS EM ENGENHARIA' },
+    degree: 'Bacharelado',
     level: 'Graduação'
 };
 const matrix: CourseCurriculum = {
@@ -165,17 +166,6 @@ test('matriz vazia usa o singular e o plural corretos', () => {
     });
     const page = renderSummary();
     expect(page.getByText('1 semestre · 1 matéria obrigatória')).toBeDefined();
-});
-
-test('grau e modalidade ausentes na matriz são omitidos', () => {
-    client.setQueryData(curriculumQueryOptions(course.id, '2026.2').queryKey, {
-        ...matrix,
-        degree: null,
-        modality: null
-    });
-    const page = renderSummary();
-    expect(page.getByText('Diurno')).toBeDefined();
-    expect(page.queryByText('Bacharelado')).toBeNull();
 });
 
 test('usa a unidade recebida do perfil sem consultar o catálogo público', async () => {

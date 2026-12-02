@@ -13,6 +13,7 @@ from .private.profile import Profile
 from .private.restaurant import Restaurant
 from .private.session import OnSessionRenewed, Session
 from .public.classrooms import PublicClassrooms
+from .public.courses import PublicCourses
 from .public.curricula import PublicCurricula
 from .public.professors import PublicProfessors
 from .public.session import PublicSession
@@ -96,6 +97,7 @@ class SigaaPublicClient(_BaseClient):
         super().__init__(timeout=timeout, transport=transport)
         self._session = PublicSession(self._http)
         self.classrooms = PublicClassrooms(self._session)
+        self.courses = PublicCourses(self._session)
         self.subjects = PublicSubjects(self._session)
         self.curricula = PublicCurricula(self._session)
         self.professors = PublicProfessors(self._session)

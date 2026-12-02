@@ -40,8 +40,8 @@ MENU: dict[str, tuple[str, bool]] = {
     "estagios": ("Estágios", True),
     "suporte": ("Suporte e ajuda", True),
     "contribua": ("Contribua com o Followw", True),
-    # ferramentas de matrícula extraordinária: só aparecem quando o admin liga
-    "automatricula": ("Automatrícula UnB", True),
+    # Automatrícula fica oculta por padrão; o Monitor de vagas aparece por padrão (link liberado no admin).
+    "automatricula": ("Automatrícula UnB", False),
     "monitor": ("Monitor de vagas (Telegram)", True),
 }
 

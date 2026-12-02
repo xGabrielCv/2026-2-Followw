@@ -190,7 +190,7 @@ function MaisPage() {
                     description={
                         key === 'automatricula'
                             ? 'Robô de matrícula extraordinária, no seu computador.'
-                            : 'Aviso de vagas na matrícula extraordinária, sem dados pessoais e login.'
+                            : 'Receba avisos no Telegram quando abrir vaga nas turmas desejadas, sem login.'
                     }
                 />
             ])

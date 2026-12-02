@@ -48,6 +48,18 @@ def apply_updates(connection: Connection) -> None:
             "ALTER TABLE classrooms ADD COLUMN IF NOT EXISTS offer_active BOOLEAN NOT NULL DEFAULT true"
         )
     )
+    connection.execute(
+        text(
+            "ALTER TABLE courses ADD COLUMN IF NOT EXISTS degree TEXT NOT NULL DEFAULT 'Bacharelado'"
+        )
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE courses ADD COLUMN IF NOT EXISTS modality TEXT NOT NULL DEFAULT 'Presencial'"
+        )
+    )
+    connection.execute(text("UPDATE courses SET shift = 'DIURNO' WHERE shift IS NULL"))
+    connection.execute(text("ALTER TABLE courses ALTER COLUMN shift SET NOT NULL"))
     # O resumo do conteúdo (sincronização) teve outro nome: renomeia só se o banco ainda tiver o antigo.
     connection.execute(
         text(

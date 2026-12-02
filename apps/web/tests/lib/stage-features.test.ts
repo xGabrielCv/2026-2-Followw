@@ -114,8 +114,9 @@ describe('estágios', () => {
 });
 
 describe('menu Mais controlado pelo admin', () => {
-    test('sem configuração, as ferramentas ficam escondidas e o resto aparece', () => {
+    test('sem configuração, a automatrícula fica escondida e o monitor e o resto aparecem', () => {
         expect(menuVisible(undefined, 'automatricula')).toBe(false);
+        expect(menuVisible(undefined, 'monitor')).toBe(true);
         expect(menuVisible(undefined, 'grupos')).toBe(true);
         const config = {
             menu: { automatricula: true, grupos: false },

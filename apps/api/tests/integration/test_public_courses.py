@@ -56,6 +56,7 @@ def test_lista_cursos_com_ids_turnos_e_unidades(client, database):
             "name": "ADMINISTRAÇÃO",
             "shift": "DIURNO",
             "unit": {"id": 673, "code": "FCTE", "name": "CAMPUS UNB GAMA"},
+            "degree": "Bacharelado",
             "level": "Graduação",
         },
         {
@@ -64,14 +65,16 @@ def test_lista_cursos_com_ids_turnos_e_unidades(client, database):
             "name": "ADMINISTRAÇÃO",
             "shift": "NOTURNO",
             "unit": {"id": 673, "code": "FCTE", "name": "CAMPUS UNB GAMA"},
+            "degree": "Bacharelado",
             "level": "Graduação",
         },
         {
             "id": 12,
             "sigaa_id": None,
             "name": "CRIADO NO SYNC",
-            "shift": None,
+            "shift": "DIURNO",
             "unit": {"id": 999, "code": None, "name": "UNIDADE SEM SIGLA"},
+            "degree": "Bacharelado",
             "level": None,
         },
         {
@@ -80,6 +83,7 @@ def test_lista_cursos_com_ids_turnos_e_unidades(client, database):
             "name": "TURISMO",
             "shift": "INTEGRAL",
             "unit": {"id": 673, "code": "FCTE", "name": "CAMPUS UNB GAMA"},
+            "degree": "Bacharelado",
             "level": "Graduação",
         },
     ]
@@ -159,8 +163,9 @@ def test_consulta_curso_pelo_id(client, courses):
         "id": 3,
         "sigaa_id": 30,
         "name": "FARMÁCIA",
-        "shift": None,
+        "shift": "DIURNO",
         "unit": {"id": 518, "code": "FCE", "name": "CAMPUS UNB CEILÂNDIA"},
+        "degree": "Bacharelado",
         "level": "Graduação",
     }
     assert client.get("/public/courses/99").status_code == 404
@@ -332,8 +337,8 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
         "matrix": "SOFTWARE - ATUAL",
         "valid_from": "2024.2",
         "shift": "D",
-        "degree": None,
-        "modality": None,
+        "degree": "Bacharelado",
+        "modality": "Presencial",
         "total_workload": None,
         "required_workload": None,
         "optional_min_workload": None,
@@ -493,27 +498,18 @@ def test_requisitos_exibidos_preferem_a_matriz_e_depois_os_com_turmas(
 
 
 @pytest.mark.parametrize(
-    ("matrix", "degree", "modality"),
+    ("degree", "modality"),
     [
-        ("TURISMO/CET - Bacharelado - Presencial - D", "Bacharelado", "Presencial"),
-        (
-            "CONTROLE E AUTOMAÇÃO/FTD - Engenheiro de Controle e Automação - Presencial - D",
-            "Engenheiro de Controle e Automação",
-            "Presencial",
-        ),
-        (
-            "LETRAS - FRANCÊS - Licenciatura - A Distância - N",
-            "Licenciatura",
-            "A Distância",
-        ),
-        ("SOFTWARE - ATUAL", None, None),
+        ("Bacharelado", "Presencial"),
+        ("Engenheiro de Controle e Automação", "Presencial"),
+        ("Licenciatura", "A Distância"),
     ],
 )
-def test_grau_e_modalidade_vem_das_partes_da_matriz(
-    catalog, database, matrix, degree, modality
-):
+def test_grau_e_modalidade_vem_do_curso(catalog, database, degree, modality):
     with database.begin() as session:
-        session.get(Curriculum, _selected_id(session)).matrix = matrix
+        course = session.get(Course, 77)
+        course.degree = degree
+        course.modality = modality
     result = _get(catalog).json()
     assert (result["degree"], result["modality"]) == (degree, modality)
 
@@ -558,7 +554,7 @@ def _add_tie(database, *, code, oldest=False):
             valid_from="2022.2" if oldest else "2024.2",
             created_year=2022 if oldest else 2024,
             active=True,
-            shift="N",
+            shift="D",
             matrix="OUTRA HABILITAÇÃO",
         )
         session.add(matrix)
