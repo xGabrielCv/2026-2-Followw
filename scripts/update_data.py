@@ -223,8 +223,8 @@ def collect_professors() -> None:
     run(
         sys.executable,
         SCRIPTS / "collect_professors.py",
-        "--output-dir",
-        PROFESSORS.parent,
+        "--output",
+        PROFESSORS,
     )
 
 
