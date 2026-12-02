@@ -38,6 +38,7 @@ skills-lock.json
 .vscode/
 # Dados coletados e conteúdo das instâncias ficam apenas no computador de quem executa.
 packages/sigaa-client/data/
+.*.coleta/
 *.log
 *.dump
 *.backup

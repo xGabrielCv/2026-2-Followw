@@ -36,6 +36,7 @@ _FIELDS = {
     "job_count",
     "failed_count",
     "skipped_count",
+    "skipped_subjects",
     "course_count",
     "reused_session",
     "error_file",
