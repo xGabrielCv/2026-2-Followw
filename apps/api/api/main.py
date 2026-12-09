@@ -1,17 +1,21 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import HTMLResponse, JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from api import http_pool, session_lock
+from api.cache import NoStore
 from api.core.config import settings
-from api.db.main import engine, maintenance_engine
+from api.db.main import SessionmakerDep, engine, maintenance_engine
 from api.errors import EXCEPTION_HANDLERS
 from api.logger import RequestLoggingMiddleware
 from api.maintenance import MaintenanceMiddleware
@@ -234,6 +238,18 @@ def custom_openapi() -> dict[str, Any]:
 
 
 app.openapi = custom_openapi
+
+
+@app.get("/health", include_in_schema=False, dependencies=[NoStore])
+async def health(sessionmaker: SessionmakerDep) -> dict[str, str]:
+    try:
+        async with asyncio.timeout(3), sessionmaker() as session:
+            await session.execute(text("SELECT 1"))
+    except SQLAlchemyError, OSError, TimeoutError:
+        raise HTTPException(
+            503, "Banco de dados indisponível.", headers={"Cache-Control": "no-store"}
+        ) from None
+    return {"status": "ok"}
 
 
 @app.get("/docs", include_in_schema=False)

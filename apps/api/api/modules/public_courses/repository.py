@@ -39,7 +39,7 @@ class PublicCourseRepository:
         return list(
             await self._session.scalars(
                 select(Curriculum)
-                .where(Curriculum.course_id == course_id, Curriculum.active.is_(True))
+                .where(Curriculum.course_id == course_id)
                 .order_by(Curriculum.valid_from, Curriculum.sigaa_id)
             )
         )

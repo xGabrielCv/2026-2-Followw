@@ -14,7 +14,8 @@ def seed(connection) -> None:
     )
     connection.execute(
         text(
-            "INSERT INTO courses (id, sigaa_id, name, unit_id) VALUES (1, 100001, 'ENGENHARIA DE SOFTWARE', 673)"
+            "INSERT INTO courses (id, sigaa_id, name, shift, degree, modality, unit_id) "
+            "VALUES (1, 100001, 'ENGENHARIA DE SOFTWARE', 'DIURNO', 'Bacharelado', 'Presencial', 673)"
         )
     )
     for code, name in [

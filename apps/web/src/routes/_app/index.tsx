@@ -130,7 +130,7 @@ function HomePage() {
                 isLoading={menu.isLoading}
                 day={label}
             />
-            <HomeInsights date={date} user={user} classrooms={classroomsQuery.data} />
+            <HomeInsights date={now.date} user={user} classrooms={classroomsQuery.data} />
         </>
     );
 

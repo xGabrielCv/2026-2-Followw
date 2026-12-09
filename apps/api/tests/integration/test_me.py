@@ -78,7 +78,7 @@ def test_login_seguido_de_me_responde_do_cookie_do_navegador(client, sigaa):
         "email": None,
         "bio": "Bio de teste.",
         "unit": {"id": 673, "code": "FCTE", "name": "CAMPUS UNB GAMA"},
-        "course": {"id": ANY, "name": "ENGENHARIA DE SOFTWARE", "shift": None},
+        "course": {"id": ANY, "name": "ENGENHARIA DE SOFTWARE", "shift": "DIURNO"},
         "entry_semester": "2025.1",
         "curriculum_subject_codes": None,
         "integralization": 35,
@@ -772,8 +772,9 @@ def test_me_informa_codigos_nulos_ou_vazios_sem_consultar_sigaa(
     assert sigaa.profile_requests == requests_before
 
 
+@pytest.mark.parametrize("active", [True, False])
 def test_me_traz_codigos_normalizados_unicos_e_ordenados_so_da_matriz_publica(
-    client, sigaa, database
+    client, sigaa, database, active
 ):
     from api.db.models import CurriculumComponent
 
@@ -793,7 +794,7 @@ def test_me_traz_codigos_normalizados_unicos_e_ordenados_so_da_matriz_publica(
             code="6360/1",
             valid_from="2025.1",
             created_year=2025,
-            active=True,
+            active=active,
             matrix="ENGENHARIA DE SOFTWARE",
         )
         future = Curriculum(

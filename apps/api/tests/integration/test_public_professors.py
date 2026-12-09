@@ -76,6 +76,13 @@ def test_lista_paginada_filtra_nome_unidade_e_semestre(client, catalog):
     assert beyond["items"] == []
 
 
+@pytest.mark.parametrize("query,siape", [("alva computacao", 123), ("fcte", 456)])
+def test_busca_docente_por_nome_e_departamento(client, catalog, query, siape):
+    response = client.get("/public/professors", params={"q": query})
+    assert response.status_code == 200
+    assert [item["siape"] for item in response.json()["items"]] == [siape]
+
+
 def test_detalhe_traz_perfil_e_disciplinas_com_nome_do_catalogo(client, catalog):
     response = client.get("/public/professors/123")
     assert response.status_code == 200

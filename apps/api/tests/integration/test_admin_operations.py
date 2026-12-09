@@ -135,6 +135,7 @@ def test_modo_de_manutencao_so_o_owner_liga_e_o_painel_continua_aberto(roles):
     assert bloqueado.status_code == 503 and bloqueado.headers["Retry-After"] == "120"
     assert client.get("/public/subjects/FGA0030/outcomes").status_code == 503
     assert client.get("/public/config").status_code == 200
+    assert client.get("/health").status_code == 200
     como(client, cookies["owner"])
     assert (
         client.get("/admin/api/operations/live", headers=HEADERS).json()["maintenance"]

@@ -545,6 +545,14 @@ def test_todo_semestre_tem_curriculo(catalog, database):
             assert _get(catalog, f"{year}.{period}").status_code == 200
 
 
+def test_fluxo_usa_matriz_historica_quando_as_ativas_sao_posteriores(catalog, database):
+    with database.begin() as session:
+        session.query(Curriculum).filter_by(sigaa_id=101).one().active = False
+
+    assert _get(catalog, "2023.1").json()["sigaa_id"] == 101
+    assert _get(catalog, "2026.1").json()["sigaa_id"] == 201
+
+
 def _add_tie(database, *, code, oldest=False):
     with database.begin() as session:
         matrix = Curriculum(

@@ -84,16 +84,20 @@ function DayButtons({ days, selectedDate, onSelect }: Omit<WeekDayPickerProps, '
                     <Button
                         key={day.date}
                         type="button"
-                        variant={isActive ? 'default' : 'outline'}
+                        variant={isActive ? 'ghost' : 'outline'}
                         onClick={() => onSelect(day)}
                         aria-label={day.date}
                         aria-pressed={isActive}
-                        className="h-16 min-w-0 flex-1 flex-col gap-1 px-0"
+                        className={cn(
+                            'h-16 min-w-0 flex-1 flex-col gap-1 px-0',
+                            isActive &&
+                                'bg-primary/12 text-primary ring-1 ring-primary/30 ring-inset hover:text-primary'
+                        )}
                     >
                         <span
                             className={cn(
                                 'text-xs font-bold tracking-wider uppercase',
-                                isActive ? 'text-primary-foreground/90' : 'text-muted-foreground'
+                                isActive ? 'text-primary' : 'text-muted-foreground'
                             )}
                         >
                             {WEEKDAYS[day.weekday]}

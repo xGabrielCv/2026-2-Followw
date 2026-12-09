@@ -2,6 +2,7 @@ import importlib
 import logging
 
 from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import api.main as main_module
 from api.core.config import settings
@@ -11,6 +12,29 @@ from api.main import app  # noqa: F401  garante que o módulo foi importado
 def test_httpx_logs_silenciados():
     assert logging.getLogger("httpx").level == logging.WARNING
     assert logging.getLogger("httpcore").level == logging.WARNING
+
+
+def test_health_verifica_postgres_sem_cookies(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert response.headers["cache-control"] == "no-store"
+    assert "/health" not in client.get("/openapi.json").json()["paths"]
+
+
+def test_health_retorna_503_sem_detalhes_da_conexao(client, monkeypatch):
+    execute = AsyncSession.execute
+
+    async def unavailable(self, statement, *args, **kwargs):
+        if str(statement) == "SELECT 1":
+            raise OSError("conexão interna")
+        return await execute(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "execute", unavailable)
+    response = client.get("/api/health")
+    assert response.status_code == 503
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"detail": "Banco de dados indisponível."}
 
 
 def test_redireciona_https_em_producao(monkeypatch):

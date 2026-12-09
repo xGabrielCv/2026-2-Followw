@@ -10,8 +10,9 @@ from api.db.models import (
     Professor,
     ProfessorReview,
     Subject,
+    Unit,
 )
-from api.db.search import contains_all_terms, lookup_sql
+from api.db.search import all_terms, contains_all_terms, contains_term, lookup_sql
 
 ProfessorOrder = Literal["name", "best", "worst", "reviews"]
 
@@ -55,7 +56,16 @@ class ProfessorRepository:
         # Os vistos só nas turmas, sem siape, não têm perfil público.
         conditions = [Professor.siape.is_not(None)]
         if q is not None:
-            conditions.append(contains_all_terms(Professor.name, q))
+            conditions.append(
+                all_terms(
+                    q,
+                    lambda term: or_(
+                        contains_term(Professor.name, term),
+                        contains_term(Unit.name, term),
+                        contains_term(Unit.code, term),
+                    ),
+                )
+            )
         if unit_id is not None:
             conditions.append(Professor.unit_id == unit_id)
         if semester is not None:
@@ -107,6 +117,8 @@ class ProfessorRepository:
             .where(*conditions)
             .order_by(*sort, Professor.name, Professor.siape)
         )
+        if q is not None:
+            query = query.outerjoin(Unit, Unit.id == Professor.unit_id)
         total = await self._session.scalar(
             select(func.count()).select_from(query.order_by(None).subquery())
         )
