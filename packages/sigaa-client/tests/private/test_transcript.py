@@ -47,9 +47,9 @@ async def test_le_componentes_cump_em_multiplas_paginas(monkeypatch):
     pdf = _pdf(
         [
             "Matrícula: 251000000",
-            "Componentes Curriculares Cursados/Cursando",
+            "Componentes  Curriculares   Cursados/Cursando",
             "2024.1 * MAT0001 Álgebra 60 01 80,0 MM APR",
-            "-- # MAT0002 Geometria 60 -- -- -- CUMP",
+            "– # * MAT0002 Geometria 60 -- -- -- CUMP",
             "2024.2 MAT0003 Cálculo 60 01 80,0 -- MATR",
         ],
         [

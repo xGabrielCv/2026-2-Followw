@@ -11,14 +11,15 @@ _END_OF_COURSEWORK_RE = re.compile(
     re.IGNORECASE,
 )
 _CUMP_ROW_RE = re.compile(
-    r"^(?:\d{4}\.\d\s+|-+\s+)?(?:[*#@&%+]+\s*)?(?P<code>[A-Z]{2,}[0-9]+)\s+.*\s+CUMP$"
+    r"^(?:(?:\d{4}\.\d|[-–—]+)\s+)?(?:[*#@&%+]+\s*)*"
+    r"(?P<code>[A-Z]{2,}[0-9]+)\s+.*\s+CUMP$"
 )
 
 
 def parse_completed_subjects(pdf: bytes, registration: str) -> set[str]:
     text = extract_text(pdf, layout=True)
     found = _REGISTRATION_RE.search(text)
-    if found is None or _COURSEWORK not in text:
+    if found is None:
         raise SigaaParseError(
             "Matrícula ou componentes cursados ausentes no histórico acadêmico."
         )
@@ -27,12 +28,16 @@ def parse_completed_subjects(pdf: bytes, registration: str) -> set[str]:
 
     completed: set[str] = set()
     in_coursework = False
+    found_coursework = False
     for line in text.splitlines():
-        line = line.strip()
+        line = " ".join(line.split())
         if line.startswith(_COURSEWORK):
             in_coursework = True
+            found_coursework = True
         elif _END_OF_COURSEWORK_RE.match(line):
             in_coursework = False
         elif in_coursework and (row := _CUMP_ROW_RE.match(line)):
             completed.add(row["code"])
+    if not found_coursework:
+        raise SigaaParseError("Componentes cursados ausentes no histórico acadêmico.")
     return completed

@@ -63,7 +63,11 @@ public static class FollowwDiskSize {
     public static long Bytes(string path) {
         uint high;
         uint low = GetCompressedFileSizeW(path, out high);
-        if (low == uint.MaxValue && Marshal.GetLastWin32Error() != 0) throw new Win32Exception();
+        if (low == uint.MaxValue) {
+            int error = Marshal.GetLastWin32Error();
+            if (error == 2 || error == 3) return -1;
+            if (error != 0) throw new Win32Exception(error);
+        }
         return (long)(((ulong)high << 32) | low);
     }
 }
@@ -74,12 +78,20 @@ $diskBytes = 0L
 $pending = New-Object 'Collections.Generic.Stack[string]'
 $pending.Push($Root)
 while ($pending.Count) {
-    foreach ($entry in Get-ChildItem -LiteralPath $pending.Pop() -Force) {
+    $directory = $pending.Pop()
+    try {
+        $entries = Get-ChildItem -LiteralPath $directory -Force
+    } catch [System.Management.Automation.ItemNotFoundException], [System.IO.DirectoryNotFoundException] {
+        continue
+    }
+    foreach ($entry in $entries) {
         if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
         if ($entry.PSIsContainer) { $pending.Push($entry.FullName); continue }
+        $bytes = [FollowwDiskSize]::Bytes($entry.FullName)
+        if ($bytes -lt 0) { continue }
         $group = $entry.FullName.Substring($Root.Length + 1).Split([IO.Path]::DirectorySeparatorChar)[0]
         $totals[$group] += $entry.Length
-        $diskBytes += [FollowwDiskSize]::Bytes($entry.FullName)
+        $diskBytes += $bytes
     }
 }
 $total = [long](($totals.Values | Measure-Object -Sum).Sum)

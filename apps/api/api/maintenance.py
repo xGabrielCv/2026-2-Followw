@@ -62,7 +62,8 @@ class MaintenanceMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and not get_route_path(scope).startswith(_OPEN):
+        path = get_route_path(scope) if scope["type"] == "http" else ""
+        if path and path != "/health" and not path.startswith(_OPEN):
             on, detail = await status()
             if on:
                 response = JSONResponse(

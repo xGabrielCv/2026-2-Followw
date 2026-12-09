@@ -118,7 +118,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     className="absolute inset-0 h-full w-full rounded-2xl hover:bg-primary/5"
                 />
             )}
-            <div className="pointer-events-none relative flex items-center gap-2 text-xs">
+            <div className="pointer-events-none relative flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span className="min-w-0 font-semibold text-primary tabular-nums">{time}</span>
                 {statusInfo && (
                     <Badge
@@ -132,7 +132,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                     </Badge>
                 )}
                 {code && (
-                    <span className="ml-auto shrink-0 font-medium tracking-wide text-muted-foreground">
+                    <span className="ml-auto min-w-0 font-medium tracking-wide text-muted-foreground">
                         {[code, classNumber && `T${classNumber}`].filter(Boolean).join(' · ')}
                     </span>
                 )}

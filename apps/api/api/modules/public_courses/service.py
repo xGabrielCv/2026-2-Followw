@@ -239,10 +239,11 @@ async def _load(
     course = await repository.get_course(course_id)
     if course is None:
         raise HTTPException(404, "Curso não encontrado.")
-    curricula = by_shift(await repository.list_curricula(course_id), course.shift)
-    options = in_force(curricula, entry_semester)
+    options = curriculum_options(
+        await repository.list_curricula(course_id), entry_semester, course.shift
+    )
     if not options:
-        raise HTTPException(404, "Curso sem currículos ativos cadastrados.")
+        raise HTTPException(404, "Curso sem currículos cadastrados para este turno.")
     selected = _select(options, curriculum_sigaa_id)
     components = await repository.list_components(selected.id)
     catalog = SubjectCatalogRepository(session)
@@ -291,7 +292,7 @@ def _select(options: list[Curriculum], wanted: int | None) -> Curriculum:
         raise HTTPException(
             404, "Matriz não disponível para o curso e semestre de ingresso informados."
         )
-    return max(options, key=revision)
+    return max(options, key=preferred_revision)
 
 
 class Versioned(Protocol):
@@ -299,6 +300,7 @@ class Versioned(Protocol):
     code: str
     valid_from: str
     shift: str | None
+    active: bool
 
 
 def by_shift[T: Versioned](curricula: Iterable[T], shift: str | None) -> list[T]:
@@ -321,6 +323,20 @@ def in_force[T: Versioned](curricula: Iterable[T], entry_semester: str) -> list[
     previous = [term for term, _ in dated if entry is not None and term <= entry]
     valid_from = max(previous) if previous else min(term for term, _ in dated)
     return [c for term, c in dated if term == valid_from]
+
+
+def curriculum_options[T: Versioned](
+    curricula: list[T], entry_semester: str, shift: str | None
+) -> list[T]:
+    same_shift = by_shift(curricula, shift)
+    active = in_force([c for c in same_shift if c.active], entry_semester)
+    if active and active[0].valid_from <= entry_semester:
+        return active
+    return in_force(same_shift, entry_semester)
+
+
+def preferred_revision(item: Versioned) -> tuple[bool, int, int]:
+    return (item.active, *revision(item))
 
 
 def revision(item: Versioned) -> tuple[int, int]:

@@ -2,12 +2,12 @@ import { Link } from '@tanstack/react-router';
 import { Coffee, Soup, UtensilsCrossed } from 'lucide-react';
 
 import type { Day } from '#/lib/schedule';
-import type { Campus, DailyMenu, MenuSection } from '#/queries/restaurant';
+import type { Campus, DailyMenu } from '#/queries/restaurant';
 
 import { LoadingText } from '#/components/LoadingText';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Card } from '#/components/ui/card';
-import { highlightMenu, previewMenuMeals, formatMenuDay } from '#/lib/restaurant';
+import { formatMenuDay, mainMenuDish, previewMenuMeals } from '#/lib/restaurant';
 import { CAMPUS_LABELS } from '#/queries/restaurant';
 
 interface PublicInfoSectionProps {
@@ -21,11 +21,7 @@ interface PublicInfoSectionProps {
     now?: Day & { time: string };
 }
 
-function mainDish(sections: MenuSection[] | null | undefined) {
-    if (!sections?.length) return undefined;
-    const section = highlightMenu(sections).main ?? sections[0];
-    return section.items.join(', ');
-}
+const MEAL_ICONS = { breakfast: Coffee, lunch: UtensilsCrossed, dinner: Soup };
 
 export const PublicInfoSection: React.FC<PublicInfoSectionProps> = ({
     campus,
@@ -41,43 +37,48 @@ export const PublicInfoSection: React.FC<PublicInfoSectionProps> = ({
         preview
             ? preview.map((meal) => ({
                   label: meal.key === 'breakfast' ? 'Café' : meal.label,
-                  icon:
-                      meal.key === 'breakfast'
-                          ? Coffee
-                          : meal.key === 'lunch'
-                            ? UtensilsCrossed
-                            : Soup,
+                  icon: MEAL_ICONS[meal.key],
                   dish: meal.dish
               }))
             : [
-                  { label: 'Café', icon: Coffee, dish: mainDish(menu?.breakfast) },
-                  { label: 'Almoço', icon: UtensilsCrossed, dish: mainDish(menu?.lunch) },
-                  { label: 'Jantar', icon: Soup, dish: mainDish(menu?.dinner) }
+                  { label: 'Café', icon: Coffee, dish: mainMenuDish(menu?.breakfast) },
+                  { label: 'Almoço', icon: UtensilsCrossed, dish: mainMenuDish(menu?.lunch) },
+                  { label: 'Jantar', icon: Soup, dish: mainMenuDish(menu?.dinner) }
               ]
     ).filter((meal) => meal.dish);
-    const shownDay =
-        preview?.[0] && date && preview[0].date !== date
-            ? formatMenuDay(preview[0].date, date)
-            : day;
+    const currentMeal = preview?.[0];
+    const isToday = date !== undefined && date === now?.date;
+    const mealLabel = currentMeal
+        ? currentMeal.date === date
+            ? currentMeal.label
+            : `${currentMeal.label} · ${formatMenuDay(currentMeal.date, now?.date ?? currentMeal.date)}`
+        : null;
+    const target =
+        isToday && currentMeal ? { date: currentMeal.date, meal: currentMeal.key } : { date };
 
     return (
         <section aria-label="RU">
             <SectionHeader title="RU" actionLabel="Ver Cardápio" actionTo="/ru" />
-            <Card size="sm" className="relative gap-2 px-3">
+            <Card size="sm" className="relative min-w-0 gap-3 p-4">
                 <Link
                     to="/ru"
+                    search={target}
                     aria-label="Ver cardápio do RU"
                     className="absolute inset-0 rounded-2xl transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-ring"
                 />
-                <div className="pointer-events-none relative flex items-baseline gap-2 text-xs">
+                <div className="pointer-events-none relative flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
                     <span className="font-semibold text-primary">
-                        Pratos principais · {shownDay}
+                        {isToday && mealLabel ? mealLabel : `Pratos principais · ${day}`}
                     </span>
-                    <span className="ml-auto truncate font-medium text-muted-foreground">
+                    <span className="ml-auto min-w-0 font-medium text-muted-foreground">
                         Campus {CAMPUS_LABELS[campus]}
                     </span>
                 </div>
-                {meals.length > 0 ? (
+                {isToday && currentMeal?.dish ? (
+                    <p className="pointer-events-none relative min-w-0 text-lg leading-tight font-semibold">
+                        {currentMeal.dish}
+                    </p>
+                ) : meals.length > 0 ? (
                     <dl className="pointer-events-none relative flex flex-col gap-1.5">
                         {meals.map((meal) => (
                             <div key={meal.label} className="flex items-center gap-2">
@@ -88,9 +89,7 @@ export const PublicInfoSection: React.FC<PublicInfoSectionProps> = ({
                                 <dt className="w-12 shrink-0 text-xs text-muted-foreground">
                                     {meal.label}
                                 </dt>
-                                <dd className="min-w-0 truncate text-sm font-semibold">
-                                    {meal.dish}
-                                </dd>
+                                <dd className="min-w-0 text-sm font-semibold">{meal.dish}</dd>
                             </div>
                         ))}
                     </dl>

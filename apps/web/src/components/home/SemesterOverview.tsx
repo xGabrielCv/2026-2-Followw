@@ -1,9 +1,11 @@
-import { CalendarClock } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { CalendarClock, CalendarDays } from 'lucide-react';
 
 import type { Classroom } from '#/queries/classrooms';
 
 import { eventDate, semesterProgress, upcomingEvents } from '#/calendar';
 import { ListCard, Meter } from '#/components/ListCard';
+import { buttonVariants } from '#/components/ui/button';
 import { formatDuration, weeklyMinutes } from '#/lib/schedule';
 
 const dayMonth = new Intl.DateTimeFormat('pt-BR', {
@@ -24,10 +26,8 @@ export function SemesterOverview({ date, classrooms }: SemesterOverviewProps) {
     const progress = semesterProgress(date);
     const events = upcomingEvents(date);
     const load = classrooms && weeklyMinutes(classrooms);
-    if (!progress && !events.length) return null;
-
     return (
-        <ListCard>
+        <ListCard className="min-w-0 px-4">
             {progress && (
                 <Meter
                     label={`Semestre ${progress.semester}`}
@@ -80,6 +80,16 @@ export function SemesterOverview({ date, classrooms }: SemesterOverviewProps) {
                     </ul>
                 </div>
             )}
+            <div className="py-3">
+                <Link
+                    to="/calendario"
+                    search={{ date }}
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                    <CalendarDays aria-hidden="true" />
+                    Abrir calendário
+                </Link>
+            </div>
         </ListCard>
     );
 }

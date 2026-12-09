@@ -60,4 +60,19 @@ describe('PublicInfoSection', () => {
         expect(markup).toContain('Pratos principais · Quarta-feira');
         expect(markup).toContain('Cardápio de quarta-feira não publicado.');
     });
+
+    test('destaca a próxima refeição e abre o dia e a refeição certos no RU', async () => {
+        const markup = await renderSection({
+            campus: 'Darcy',
+            menus: [menu],
+            date: menu.date,
+            now: { date: menu.date, weekday: 1, time: '11:10' },
+            day: 'Hoje'
+        });
+
+        expect(markup).toContain('Frango assado');
+        expect(markup).not.toContain('Lagarto ao molho');
+        expect(markup).toContain('meal=lunch');
+        expect(markup).toContain(menu.date);
+    });
 });

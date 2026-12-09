@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from api.modules.public_courses.service import by_shift, in_force, revision
+from api.modules.public_courses.service import curriculum_options, preferred_revision
 from api.schemas import groups_within, normalize
 
 _KIND_ORDER = {"required": 0, "optional": 1, "complementary": 2}
@@ -31,6 +31,7 @@ class CurriculumInfo(Model):
     code: str
     valid_from: str
     shift: str | None
+    active: bool = True
 
 
 class Component(Model):
@@ -92,7 +93,9 @@ def select_curriculum(
     options: list[CurriculumInfo], entry: str, shift: str | None
 ) -> CurriculumInfo | None:
     """A matriz vigente no semestre de entrada, do turno do curso."""
-    return max(in_force(by_shift(options, shift), entry), key=revision, default=None)
+    return max(
+        curriculum_options(options, entry, shift), key=preferred_revision, default=None
+    )
 
 
 def components_by_code(components: list[Component]) -> dict[str, Component]:
