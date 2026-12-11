@@ -216,7 +216,7 @@ function StudentCardDrawer({
                         QR code para acesso ao Restaurante Universitário.
                     </DrawerDescription>
                 </DrawerHeader>
-                <div className="overflow-y-auto p-4">
+                <div className="p-4">
                     {credentials.data && <StudentCard credentials={credentials.data} />}
                     <AccountStatus
                         query={credentials}

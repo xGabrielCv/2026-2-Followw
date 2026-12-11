@@ -46,7 +46,7 @@ export function WeeklySchedule({
     return (
         <section aria-label={label} className="min-w-0">
             {segments.length > 0 && (
-                <div className="weekly-scroll max-h-144 overflow-auto overscroll-contain rounded-xl border">
+                <div className="weekly-scroll max-h-144 overflow-auto overscroll-x-contain rounded-xl border">
                     <div className="min-w-md">
                         <div className="weekly-columns sticky top-0 z-20 grid border-b border-foreground/10 bg-muted text-center text-xs">
                             <span className="py-3 pr-3 text-right text-muted-foreground">Hora</span>

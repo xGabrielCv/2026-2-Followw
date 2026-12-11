@@ -395,6 +395,10 @@ describe('SemesterAlertPrompt', () => {
         );
 
         await dom.testing.waitFor(() => expect(page.getByText(/0\/2 avaliadas/)).toBeDefined());
+        const original = page.getByRole('dialog');
+        const cached = client.getQueryData<Record<string, unknown>>(appConfigQueryOptions.queryKey);
+        client.setQueryData(appConfigQueryOptions.queryKey, { ...cached, menu: { achados: true } });
+        await dom.testing.waitFor(() => expect(page.getByRole('dialog') === original).toBe(true));
         const profButton = page.getByRole('button', { name: /MAURICIO SERRANO/ });
         expect(profButton.textContent).toContain('FGA0030');
         expect(profButton.textContent).toContain('FGA0124');
@@ -406,4 +410,14 @@ describe('SemesterAlertPrompt', () => {
         expect(page.getAllByText('FGA0030').length).toBeGreaterThan(0);
         expect(page.getAllByText('FGA0124').length).toBeGreaterThan(0);
     });
+});
+
+test('duas abas não disputam a cadência do lembrete nem mudam a vez uma da outra', async () => {
+    const { registerVisit, visitCount } = await import('#/components/profile/SemesterAlertPrompt');
+    const first = registerVisit({}, '2031.1', 'aba1');
+    const second = registerVisit(first, '2031.1', 'aba2');
+    expect(registerVisit(second, '2031.1', 'aba1')).toBe(second);
+    expect(visitCount(second, '2031.1', 'aba1')).toBe(1);
+    expect(visitCount(second, '2031.1', 'aba2')).toBe(2);
+    expect(registerVisit(second, '2031.2', 'aba1').midOpenCount).toBe(1);
 });

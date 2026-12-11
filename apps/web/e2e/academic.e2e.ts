@@ -12,6 +12,10 @@ for (const [width, theme] of [
     test(`simulação e leitura ficam no aparelho e separadas por conta em ${width}px ${theme}`, async ({
         page
     }) => {
+        const hydrationErrors: string[] = [];
+        page.on('pageerror', (error) => {
+            if (/hydration/i.test(error.message)) hydrationErrors.push(error.message);
+        });
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: theme });
         await login(page);
@@ -90,5 +94,6 @@ for (const [width, theme] of [
             page.getByRole('button', { name: /Notícia sintética de boas-vindas/ })
         ).toBeVisible();
         await expect(page.getByText('Lida', { exact: true })).toHaveCount(0);
+        expect(hydrationErrors).toEqual([]);
     });
 }

@@ -50,7 +50,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         );
 
     return (
-        <div className="flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
+        <div className="app-page flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground">
             <div
                 className={cn(
                     'mx-auto w-full max-w-2xl px-4 forced-mobile:max-w-md',
@@ -62,7 +62,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                     <OfflineBanner />
                     <SystemNoticeBanner />
                     <LocalStorageWarning />
-                    <main className="flex-1 pb-24">{children}</main>
+                    <main className="flex-1 pb-(--app-bottom-space)">{children}</main>
                 </PageStateProvider>
                 <BottomNavigation />
                 <Toaster />
