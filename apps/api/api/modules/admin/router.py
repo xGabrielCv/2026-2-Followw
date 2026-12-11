@@ -12,6 +12,7 @@ from sqlalchemy import text
 from api import metrics
 from api.cache import NoStore
 from api.db.context import set_context
+from api.flags import MENU_GROUPS
 from api.modules.admin import auth
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
@@ -317,7 +318,7 @@ class MenuInput(BaseModel):
 
 class MenuOrderInput(BaseModel):
     group: str = Field(max_length=32)
-    keys: list[str] = Field(max_length=20)
+    keys: list[str] = Field(max_length=max(map(len, MENU_GROUPS.values())))
 
 
 @api.put(

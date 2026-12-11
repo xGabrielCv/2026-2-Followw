@@ -169,14 +169,17 @@ function CampusPicker({
         >
             <SelectTrigger
                 aria-label="Campus do cardápio"
-                size="sm"
-                className="max-w-32 bg-background"
+                title={CAMPUS_LABELS[campus]}
+                className="h-9 max-w-36 bg-background"
             >
-                <SelectValue />
+                <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
+                    Campus:
+                </span>
+                <SelectValue className="min-w-0" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent align="end" alignItemWithTrigger={false} className="min-w-52 bg-popover">
                 {CAMPUS_OPTIONS.map((option) => (
-                    <SelectItem key={option} value={option}>
+                    <SelectItem key={option} value={option} className="min-h-9">
                         {CAMPUS_LABELS[option]}
                     </SelectItem>
                 ))}

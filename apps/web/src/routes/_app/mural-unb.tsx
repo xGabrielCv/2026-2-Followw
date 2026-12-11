@@ -1,20 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import {
-    Accessibility,
-    BookOpen,
-    Bus,
-    ExternalLink,
-    FileText,
-    Globe,
-    GraduationCap,
-    HandHeart,
-    Landmark,
-    MapPin,
-    Presentation,
-    Tickets,
-    University
-} from 'lucide-react';
+import { ExternalLink, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { BackHeader } from '#/components/HeaderBar';
@@ -28,6 +14,9 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
+import { Input } from '#/components/ui/input';
+import { MURAL_CARDS } from '#/lib/mural-unb';
+import { cn } from '#/lib/shadcn';
 import { appConfigQueryOptions, menuVisible } from '#/queries/app-config';
 import { loadQuery } from '#/queries/load';
 
@@ -39,79 +28,15 @@ export const Route = createFileRoute('/_app/mural-unb')({
     component: MuralPage
 });
 
-const CARDS = {
-    unb_transporte: [
-        'Transporte intercampi',
-        'Orientações e canais oficiais para se deslocar entre campi.',
-        Bus
-    ],
-    unb_circular: [
-        'Circular Darcy Ribeiro',
-        'Confira os horários publicados pela Prefeitura da UnB.',
-        Bus
-    ],
-    unb_mapas: [
-        'Mapas dos campi',
-        'Endereços e mapas de Darcy Ribeiro, Gama, Ceilândia e Planaltina.',
-        MapPin
-    ],
-    unb_extensao: [
-        'Extensão e bolsas',
-        'Editais, atividades e oportunidades no Decanato de Extensão.',
-        University
-    ],
-    unb_monitoria: [
-        'Monitoria',
-        'Regras e orientações sobre seleções no portal permanente do DEG.',
-        Presentation
-    ],
-    unb_biblioteca: [
-        'Biblioteca e espaços de estudo',
-        'Salões e espaços da Biblioteca Central.',
-        BookOpen
-    ],
-    unb_assistencia: [
-        'Assistência estudantil',
-        'Programas, orientações e canais de atendimento.',
-        HandHeart
-    ],
-    unb_eventos: [
-        'Apoio para eventos',
-        'Informações do DEG sobre auxílio para participação em eventos.',
-        Tickets
-    ],
-    unb_regras: [
-        'Manual e serviços da UnB',
-        'Orientações para estudantes e serviços dos campi.',
-        FileText
-    ],
-    unb_intercambio: [
-        'Intercâmbio',
-        'Editais e orientações de mobilidade acadêmica da INT.',
-        Globe
-    ],
-    unb_acessibilidade: [
-        'Acessibilidade',
-        'Serviços e recursos oferecidos pela DACES.',
-        Accessibility
-    ],
-    unb_vestibular: [
-        'Vestibular UnB',
-        'Publicações oficiais e boletins por edição no Cebraspe.',
-        GraduationCap
-    ],
-    unb_transparencia: [
-        'Portal da Transparência',
-        'Acesso à página oficial da Fundação Universidade de Brasília.',
-        Landmark
-    ]
-} as const;
-
-type CardKey = keyof typeof CARDS;
-const defaultOrder = Object.keys(CARDS).filter(isCard);
+type CardKey = keyof typeof MURAL_CARDS;
+const defaultOrder = Object.keys(MURAL_CARDS).filter(isCard);
 
 function isCard(key: string): key is CardKey {
-    return Object.hasOwn(CARDS, key);
+    return Object.hasOwn(MURAL_CARDS, key);
+}
+
+function searchable(text: string) {
+    return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
 function externalUrl(value: string | undefined) {
@@ -126,9 +51,17 @@ function externalUrl(value: string | undefined) {
 function MuralPage() {
     const { data: config, isPending, isLoadingError } = useQuery(appConfigQueryOptions);
     const [selected, setSelected] = useState<CardKey>();
+    const [search, setSearch] = useState('');
     const order = [...new Set([...(config?.menu_order?.['Mural UnB'] ?? []), ...defaultOrder])];
     const keys = order.filter(isCard).filter((key) => menuVisible(config, key));
-    const card = selected && keys.includes(selected) ? CARDS[selected] : undefined;
+    const card = selected && keys.includes(selected) ? MURAL_CARDS[selected] : undefined;
+    const Icon = card?.icon;
+    const terms = searchable(search).split(/\s+/).filter(Boolean);
+    const results = keys.filter((key) => {
+        const { title, description, details } = MURAL_CARDS[key];
+        const text = searchable(`${title} ${description} ${details}`);
+        return terms.every((term) => text.includes(term));
+    });
     const link = selected ? externalUrl(config?.unb_links?.[selected]) : null;
     const transport = config?.campus_transport;
 
@@ -148,27 +81,51 @@ function MuralPage() {
             {isPending && <output>Carregando o mural…</output>}
             {isLoadingError && <output>Não foi possível carregar o mural agora.</output>}
             {config && keys.length === 0 && <p>Nenhum cartão disponível no momento.</p>}
-            {config && (
-                <div className="grid grid-cols-2 gap-3 desk:grid-cols-3">
-                    {keys.map((key) => {
-                        const [title, description, Icon] = CARDS[key];
-                        return (
-                            <button
-                                key={key}
-                                type="button"
-                                className={CARD_CLASS}
-                                onClick={() => setSelected(key)}
-                            >
-                                <CardBody
-                                    icon={<Icon className="size-5" aria-hidden="true" />}
-                                    tone="bg-primary/10 text-primary"
-                                    title={title}
-                                    description={description}
-                                />
-                            </button>
-                        );
-                    })}
-                </div>
+            {config && keys.length > 0 && (
+                <>
+                    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+                        <label className="sr-only" htmlFor="mural-search">
+                            Buscar no Mural UnB
+                        </label>
+                        <Search
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="mural-search"
+                            type="search"
+                            className="h-10 border-0 bg-transparent px-0 focus-visible:ring-0 dark:bg-transparent"
+                            placeholder="Buscar serviços e orientações"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                        />
+                    </div>
+                    {results.length === 0 && (
+                        <output className="text-sm text-muted-foreground">
+                            Nenhum cartão corresponde à busca.
+                        </output>
+                    )}
+                    <div className="grid grid-cols-2 gap-3 desk:grid-cols-3">
+                        {results.map((key) => {
+                            const { title, description, icon: CardIcon, tone } = MURAL_CARDS[key];
+                            return (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    className={CARD_CLASS}
+                                    onClick={() => setSelected(key)}
+                                >
+                                    <CardBody
+                                        icon={<CardIcon className="size-5" aria-hidden="true" />}
+                                        tone={tone}
+                                        title={title}
+                                        description={description}
+                                    />
+                                </button>
+                            );
+                        })}
+                    </div>
+                </>
             )}
             <Dialog
                 open={Boolean(card)}
@@ -176,13 +133,22 @@ function MuralPage() {
                     if (!open) setSelected(undefined);
                 }}
             >
-                {card && (
+                {card && Icon && (
                     <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>{card[0]}</DialogTitle>
-                            <DialogDescription>{card[1]}</DialogDescription>
+                        <DialogHeader className="pr-8">
+                            <span
+                                className={cn(
+                                    'flex size-11 items-center justify-center rounded-xl',
+                                    card.tone
+                                )}
+                            >
+                                <Icon className="size-5" aria-hidden="true" />
+                            </span>
+                            <DialogTitle>{card.title}</DialogTitle>
+                            <DialogDescription>{card.description}</DialogDescription>
                         </DialogHeader>
                         <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+                            <p>{card.details}</p>
                             {selected === 'unb_circular' &&
                                 (transport ? (
                                     <div className="flex flex-col gap-1 rounded-xl bg-primary/5 p-3">
@@ -207,28 +173,19 @@ function MuralPage() {
                                 ) : (
                                     <p>O Followw ainda não tem uma cópia dos horários.</p>
                                 ))}
-                            {selected === 'unb_transporte' && (
-                                <p>
-                                    Não foi possível confirmar os horários vigentes do intercampi.
-                                    Consulte o canal oficial antes de planejar a viagem.
-                                </p>
-                            )}
-                            {selected === 'unb_transparencia' && (
-                                <p>
-                                    O portal da Controladoria-Geral da União oferece consultas
-                                    públicas sobre gastos, orçamento e remuneração de docentes da
-                                    UnB. O Followw funciona como um atalho, como um resultado de
-                                    busca, e não coleta, importa ou exibe esses dados. O acesso, a
-                                    consulta e o uso dos dados são de sua responsabilidade, conforme
-                                    as regras do portal.
-                                </p>
-                            )}
                             {link ? (
-                                <p>
-                                    Você vai sair do Followw e abrir{' '}
-                                    <strong className="wrap-anywhere">{link.hostname}</strong> em
-                                    uma nova aba.
-                                </p>
+                                <div className="flex min-w-0 items-start gap-2 rounded-xl bg-muted/60 p-3">
+                                    <ExternalLink
+                                        className="mt-0.5 size-4 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <div className="min-w-0">
+                                        <p className="text-xs">Site externo · Abre em nova aba</p>
+                                        <p className="font-medium wrap-anywhere text-foreground">
+                                            {link.hostname}
+                                        </p>
+                                    </div>
+                                </div>
                             ) : (
                                 <p>Este cartão está sem endereço configurado.</p>
                             )}

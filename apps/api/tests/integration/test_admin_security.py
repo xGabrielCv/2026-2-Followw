@@ -740,6 +740,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
+    assert len(keys) == 51
     assert (
         client.put(
             "/admin/api/menu-order",
@@ -748,17 +749,17 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
         ).status_code
         == 204
     )
-    for key in ("mural_unb", "unb_intercambio"):
+    for key in ("mural_unb", "unb_intercambio", "unb_tcc", "unb_ouvidoria"):
         assert (
             client.put(
                 f"/admin/api/menu/{key}", json={"visible": False}, headers=HEADERS
             ).status_code
             == 200
         )
-    destination = "https://dds.dac.unb.br/"
+    destination = "https://bdm.unb.br/"
     assert (
         client.put(
-            "/admin/api/texts/unb_assistencia",
+            "/admin/api/texts/unb_tcc",
             json={"value": destination},
             headers=HEADERS,
         ).status_code
@@ -777,4 +778,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     assert public["menu_order"]["Mural UnB"] == keys
     assert public["menu"]["mural_unb"] is False
     assert public["menu"]["unb_intercambio"] is False
-    assert public["unb_links"]["unb_assistencia"] == destination
+    assert public["menu"]["unb_tcc"] is False
+    assert public["menu"]["unb_ouvidoria"] is False
+    assert public["unb_links"]["unb_tcc"] == destination
+    assert set(public["unb_links"]) == set(keys)

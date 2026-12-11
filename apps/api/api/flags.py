@@ -26,6 +26,49 @@ FLAGS: dict[str, str] = {
 }
 
 UNB_LINKS = {
+    "unb_calouros": (
+        "Boas-vindas aos calouros",
+        "https://vempraunb.unb.br/boasvindas/",
+    ),
+    "unb_calendario": (
+        "Calendário da graduação",
+        "https://saa.unb.br/calendario-academico-graduacao/",
+    ),
+    "unb_matricula": (
+        "Matrícula em disciplinas",
+        "https://saa.unb.br/matricula-em-disciplinas/",
+    ),
+    "unb_assistencia": (
+        "Assistência estudantil",
+        "https://portal.unb.br/servicos/assistencia-estudantil",
+    ),
+    "unb_moradia": (
+        "Moradia estudantil",
+        "https://dds.dac.unb.br/casa-do-estudante-universitario/",
+    ),
+    "unb_auxilios": ("Auxílios estudantis", "https://dds.dac.unb.br/programas-3/"),
+    "unb_mapas": ("Mapas dos campi", "https://vempraunb.unb.br/localizacao/"),
+    "unb_curriculos": (
+        "Currículo e integralização",
+        "https://sigaa.unb.br/sigaa/public/curso/lista.jsf?aba=p-ensino&nivel=G",
+    ),
+    "unb_normas": ("Normas da graduação", "https://deg.unb.br/legislacoes-estudante/"),
+    "unb_formularios": ("Formulários acadêmicos", "https://saa.unb.br/formularios/"),
+    "unb_sei": (
+        "Peticionamento no SEI",
+        "https://saa.unb.br/peticionamento-eletronico-sei-unb/",
+    ),
+    "unb_regras": ("Manual e serviços da UnB", "https://boasvindas.unb.br/servicos/"),
+    "unb_identidade": (
+        "Identidade estudantil",
+        "https://boasvindas.unb.br/identidade-estudantil/",
+    ),
+    "unb_aprender": ("Aprender 3", "https://aprender3.unb.br/"),
+    "unb_conta_digital": (
+        "Conta e e-mail institucional",
+        "https://sti.unb.br/estudante/",
+    ),
+    "unb_passe": ("Passe Livre Estudantil", "https://saa.unb.br/passe-estudantil/"),
     "unb_transporte": (
         "Transporte intercampi",
         "https://portal.unb.br/institucional-rodape/transportes",
@@ -34,27 +77,94 @@ UNB_LINKS = {
         "Circular Darcy Ribeiro",
         "https://prefeitura.unb.br/intracampus/",
     ),
-    "unb_mapas": ("Mapas dos campi", "https://vempraunb.unb.br/localizacao/"),
-    "unb_extensao": ("Extensão e bolsas", "https://dex.unb.br/fazerextensao/"),
-    "unb_monitoria": ("Monitoria", "https://deg.unb.br/monitoria/"),
+    "unb_ru_unidades": ("Restaurantes universitários", "https://ru.unb.br/unidades/"),
     "unb_biblioteca": (
         "Biblioteca e espaços de estudo",
         "https://bce.unb.br/saloes-de-estudo/",
     ),
-    "unb_assistencia": (
-        "Assistência estudantil",
-        "https://portal.unb.br/servicos/assistencia-estudantil",
+    "unb_acervo": (
+        "Empréstimos da biblioteca",
+        "https://bce.unb.br/emprestimos/emprestimo-de-materiais/",
+    ),
+    "unb_revistas": (
+        "Periódicos científicos da UnB",
+        "https://bce.unb.br/bibliotecas-digitais/portal-de-periodicos-da-unb/",
+    ),
+    "unb_repositorio": (
+        "Repositório da pós-graduação",
+        "https://dpg.unb.br/repositorio-institucional-da-unb/",
+    ),
+    "unb_rede": ("Wi-Fi e serviços digitais", "https://sti.unb.br/servicos/"),
+    "unb_acessibilidade": (
+        "Acessibilidade",
+        "https://acessibilidade.unb.br/servicos-de-acessibilidade/",
+    ),
+    "unb_transporte_acessivel": (
+        "Transporte acessível",
+        "https://acessibilidade.unb.br/transporte-no-campus/",
+    ),
+    "unb_saude": (
+        "Acolhimento psicossocial",
+        "https://dasu.unb.br/coordenacao-de-atencao-psicossocial/",
+    ),
+    "unb_direitos": ("Direitos humanos e acolhimento", "https://sdh.unb.br/"),
+    "unb_seguranca": ("Segurança nos campi", "https://prefeitura.unb.br/seguranca/"),
+    "unb_perdidos_oficial": (
+        "Achados e perdidos oficial",
+        "https://prefeitura.unb.br/2026/04/22/servico-de-achados-e-perdidos-da-universidade-de-brasilia/",
+    ),
+    "unb_estagio": (
+        "Regras de estágio",
+        "https://deg.unb.br/legislacoes-estagio-graduacao/",
+    ),
+    "unb_estagio_documentos": (
+        "Documentos de estágio",
+        "https://deg.unb.br/pfestagiograduacao/",
+    ),
+    "unb_aproveitamento": (
+        "Aproveitamento de estudos",
+        "https://deg.unb.br/aproveitamento-de-estudos/",
+    ),
+    "unb_trancamento": ("Trancamento de matrícula", "https://deg.unb.br/trancamento/"),
+    "unb_mudanca_curso": (
+        "Mudança de curso e dupla diplomação",
+        "https://saa.unb.br/dupla-diplomacao-e-mudanca-de-curso/",
+    ),
+    "unb_tcc": (
+        "TCC e depósito na biblioteca",
+        "https://bce.unb.br/bibliotecas-digitais/bdm/",
+    ),
+    "unb_diplomas": (
+        "Colação de grau e diplomas",
+        "https://saa.unb.br/diplomas-e-certificados/",
+    ),
+    "unb_monitoria": ("Monitoria", "https://deg.unb.br/monitoria/"),
+    "unb_proic": ("Iniciação científica", "https://proic.unb.br/"),
+    "unb_pet": ("Programa de Educação Tutorial", "https://deg.unb.br/pet/"),
+    "unb_extensao": ("Extensão e bolsas", "https://dex.unb.br/fazerextensao/"),
+    "unb_semana_universitaria": (
+        "Semana Universitária",
+        "https://dex.unb.br/semanauniversitariaunb/",
+    ),
+    "unb_idiomas": ("UnB Idiomas", "https://unbidiomas.unb.br/"),
+    "unb_intercambio": (
+        "Intercâmbio",
+        "https://int.unb.br/programa-de-mobilidade-academica-internacional/",
+    ),
+    "unb_mobilidade_nacional": (
+        "Mobilidade acadêmica nacional",
+        "https://deg.unb.br/mobilidade/",
     ),
     "unb_eventos": (
         "Apoio para eventos",
         "https://deg.unb.br/apoio_participacao_eventos/",
     ),
-    "unb_regras": ("Manual e serviços da UnB", "https://boasvindas.unb.br/servicos/"),
-    "unb_intercambio": ("Intercâmbio", "https://int.unb.br/"),
-    "unb_acessibilidade": (
-        "Acessibilidade",
-        "https://acessibilidade.unb.br/servicos-de-acessibilidade/",
+    "unb_esporte": ("Esporte e lazer", "https://esporte.unb.br/programas-e-acoes/"),
+    "unb_representacao": (
+        "Representação estudantil",
+        "https://deac.unb.br/coordenacao-de-organizacoes-comunitarias-coc/",
     ),
+    "unb_ouvidoria": ("Ouvidoria da UnB", "https://ouvidoria.unb.br/"),
     "unb_vestibular": (
         "Vestibular UnB",
         "https://www.cebraspe.org.br/vestibular-unb-publicacoes/",

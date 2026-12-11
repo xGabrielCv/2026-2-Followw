@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/no-await-in-loop -- Cada interação usa a mesma página e precisa terminar antes da próxima. */
 import { expect, test } from '@playwright/test';
 
 import { overflowingText } from './helpers/overflow';
@@ -25,8 +26,22 @@ for (const [width, height, theme] of [
             'href',
             /portaldatransparencia.gov.br/
         );
-        await expect(dialog.getByText(/não coleta, importa ou exibe/)).toBeVisible();
+        await expect(dialog.getByText(/apenas abre o portal/)).toBeVisible();
         await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
+        const search = page.getByRole('searchbox', { name: 'Buscar no Mural UnB' });
+        const icon = search.locator('..').locator('svg');
+        const [iconBox, searchBox] = await Promise.all([icon.boundingBox(), search.boundingBox()]);
+        expect(iconBox!.x + iconBox!.width).toBeLessThan(searchBox!.x);
+        await search.fill('integralizacao');
+        await expect(
+            page.getByRole('button', { name: /Currículo e integralização/ })
+        ).toBeVisible();
+        await expect(page.getByRole('button', { name: /Mapas dos campi/ })).toHaveCount(0);
+        await search.fill('institucional conta');
+        await expect(
+            page.getByRole('button', { name: /Conta e e-mail institucional/ })
+        ).toBeVisible();
+        await search.fill('');
         expect(await overflowingText(page)).toEqual([]);
         await page.goto('/privacidade');
         await ready(page);
@@ -39,9 +54,67 @@ for (const [width, height, theme] of [
         await page.goto('/ru');
         await ready(page);
         await expect(page.getByText(/Esta semana|Próxima semana/).first()).toBeVisible();
-        await page.getByRole('combobox', { name: 'Campus do cardápio' }).click();
-        await page.getByRole('option', { name: 'Gama', exact: true }).click();
-        await expect(page).toHaveURL(/campus=Gama/);
+        const days = page.locator('[aria-label="Escolher dia"]').getByRole('button');
+        await expect(days).toHaveCount(7);
+        const day = days.first();
+        await day.click();
+        await expect(day).toHaveAttribute('aria-pressed', 'true');
+        const picker = page.getByRole('combobox', { name: 'Campus do cardápio' });
+        await expect(picker).toContainText('Campus:');
+        for (const [label, campus] of [
+            ['Gama', 'Gama'],
+            ['Fazenda Água Limpa', 'Fazenda'],
+            ['Darcy Ribeiro', null],
+            ['Ceilândia', 'Ceilandia'],
+            ['Planaltina', 'Planaltina']
+        ] as const) {
+            await picker.click();
+            const list = page.getByRole('listbox');
+            await expect(list.getByRole('option')).toHaveCount(5);
+            await expect(async () => {
+                const trigger = (await picker.boundingBox())!;
+                const popup = (await list.boundingBox())!;
+                expect(popup.y).toBeGreaterThanOrEqual(trigger.y + trigger.height - 1);
+                expect(popup.x).toBeGreaterThanOrEqual(0);
+                expect(popup.x + popup.width).toBeLessThanOrEqual(width);
+            }).toPass();
+            await page.getByRole('option', { name: label, exact: true }).click();
+            await expect.poll(() => new URL(page.url()).searchParams.get('campus')).toBe(campus);
+            await expect(picker).toContainText(label);
+            await expect(day).toHaveAttribute('aria-pressed', 'true');
+        }
+        await picker.press('Enter');
+        await expect(page.getByRole('listbox')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(picker).toBeFocused();
         expect(await overflowingText(page)).toEqual([]);
     });
 }
+
+test('os 51 cartões abrem detalhes e mostram seu destino sem sair do Mural', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 460 });
+    await page.goto('/mural-unb');
+    await ready(page);
+    const cards = page
+        .getByRole('main')
+        .getByRole('button')
+        .filter({ has: page.locator('svg') });
+    await expect(cards).toHaveCount(51);
+    await expect(cards.first()).toContainText('Boas-vindas aos calouros');
+    const colors = await cards
+        .locator('span > span:has(> svg)')
+        .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
+    expect(new Set(colors).size).toBeGreaterThanOrEqual(8);
+    const destinations = new Set<string>();
+    for (const card of await cards.all()) {
+        await card.click();
+        const dialog = page.getByRole('dialog');
+        const link = dialog.getByRole('link', { name: 'Abrir página externa' });
+        await expect(link).toHaveAttribute('href', /^https:\/\//);
+        await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        destinations.add((await link.getAttribute('href'))!);
+        expect(await overflowingText(page, '[role="dialog"]')).toEqual([]);
+        await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
+    }
+    expect(destinations.size).toBe(51);
+});
