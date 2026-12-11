@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useHydrated, useNavigate } from '@tanstack/react-router';
 import { useQueryStates } from 'nuqs';
 import { createParser, createStandardSchemaV1 } from 'nuqs/server';
 
@@ -14,11 +14,13 @@ import { WeeklySchedule } from '#/components/schedule/WeeklySchedule';
 import { TabFilter } from '#/components/TabFilter';
 import { Card, CardContent } from '#/components/ui/card';
 import { groupBySemester } from '#/lib/classroom-details';
-import { currentRegularSemester, nextRegularSemester } from '#/lib/offer';
+import { offerChoices } from '#/lib/offer';
 import { describeSchedule, nowInBrasilia } from '#/lib/schedule';
+import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, finalGrade } from '#/queries/classrooms';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
+import { offerSemestersQueryOptions } from '#/queries/subjects';
 
 const turmasParsers = {
     // semestre escolhido; o futuro mostra a grade planejada na busca
@@ -54,6 +56,7 @@ function TurmasPage() {
 }
 
 function Classrooms() {
+    const hydrated = useHydrated();
     const navigate = useNavigate();
     const {
         data: classrooms,
@@ -67,18 +70,20 @@ function Classrooms() {
     });
 
     const groups = groupBySemester(classrooms ?? []);
-    const current = currentRegularSemester(nowInBrasilia().date);
-    // o próximo semestre, à esquerda, até as turmas dele chegarem do SIGAA
-    const future =
-        current && !groups.some(([name]) => name === nextRegularSemester(current))
-            ? nextRegularSemester(current)
-            : undefined;
-    const options = [...(future ? [future] : []), ...groups.map(([name]) => name)];
-    const planning = future !== undefined && selected === future;
+    const { calendar } = useAppConfig();
+    const { data: available = [] } = useQuery(offerSemestersQueryOptions);
+    const { choices, vacationLabels } = offerChoices(available, nowInBrasilia().date, calendar);
+    const enrolled = groups.map(([name]) => name);
+    const future = choices
+        .filter(({ kind, semester }) => kind !== 'current' && !enrolled.includes(semester))
+        .map(({ semester }) => semester);
+    const options = [...future, ...enrolled];
+    const planning = selected && future.includes(selected) ? selected : undefined;
     const [semester, items] = planning
-        ? [future, undefined]
+        ? [planning, undefined]
         : (groups.find(([name]) => name === selected) ?? groups[0] ?? []);
 
+    if (!hydrated) return <LoadingText>Carregando turmas...</LoadingText>;
     if (isLoadingError) return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => refetch()} />;
 
     return (
@@ -88,14 +93,17 @@ function Classrooms() {
                     label="Escolher semestre"
                     value={semester}
                     options={options}
+                    labels={vacationLabels}
                     onChange={(value) =>
                         void setSearch({ semester: value === groups[0]?.[0] ? null : value })
                     }
-                    optionClassName={(option) => (option === future ? 'text-primary' : undefined)}
+                    optionClassName={(option) =>
+                        future.includes(option) ? 'text-primary' : undefined
+                    }
                     className="mb-2"
                 />
             )}
-            {planning && <PlannedSemester semester={future} />}
+            {planning && <PlannedSemester semester={planning} />}
             {items && items.length > 0 && (
                 <div className="mb-4 hidden desk:block">
                     <WeeklySchedule

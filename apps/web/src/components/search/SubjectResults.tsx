@@ -7,7 +7,15 @@ import { Button } from '#/components/ui/button';
 import { refreshQuery } from '#/queries/refresh';
 import { offerPageQueryOptions, subjectsQueryOptions, withClassrooms } from '#/queries/subjects';
 
-export function OfferResults({ semester }: { semester: string }) {
+export function OfferResults({
+    semester,
+    currentPeriod,
+    taken
+}: {
+    semester: string;
+    currentPeriod?: number | null;
+    taken?: Set<string> | null;
+}) {
     const [page, setPage] = useState(1);
     const top = useRef<HTMLHeadingElement>(null);
     const options = offerPageQueryOptions(semester, page);
@@ -35,6 +43,8 @@ export function OfferResults({ semester }: { semester: string }) {
                             <TurmaSection
                                 key={page}
                                 subjects={items}
+                                currentPeriod={currentPeriod}
+                                taken={taken}
                                 onOpenDetails={() => void refreshQuery(client, options).catch(noop)}
                             />
                         ) : (

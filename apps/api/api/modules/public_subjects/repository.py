@@ -7,6 +7,7 @@ from sqlalchemy.orm import aliased, selectinload, undefer
 
 from api.db.models import Classroom, ClassroomProfessor, Professor, Subject
 from api.db.search import all_terms, contains_term, lookup_sql
+from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_subjects.sharing import shared_statistics
 
 
@@ -117,7 +118,7 @@ class SubjectCatalogRepository:
         return result
 
     async def latest_semester(self) -> str | None:
-        return (await self.offer_semesters(1) or [None])[0]
+        return await ClassroomRepository(self._session).offer_semester()
 
     async def unlocked_subjects(
         self, codes: set[str], semester: str | None
@@ -201,7 +202,7 @@ class SubjectCatalogRepository:
         unit_id: int | None = None,
         semester: str | None = None,
     ) -> list[Subject]:
-        """Cada componente com as turmas de `semester` (o mais recente gravado, se omitido)."""
+        """Cada componente com as turmas de `semester` (o regular ativo mais recente, se omitido)."""
         semester = semester or await self.latest_semester()
         query = select(Subject).order_by(Subject.code)
         if code is not None:

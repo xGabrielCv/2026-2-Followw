@@ -1,5 +1,5 @@
 import { environmentManager, noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useHydrated, createFileRoute, Link, useMatch } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -9,6 +9,7 @@ import type { UserProfile } from '#/queries/me';
 
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { LoadingText } from '#/components/LoadingText';
 import { QueryState } from '#/components/QueryState';
 import { SchedulePreview } from '#/components/schedule/SchedulePreview';
 import {
@@ -23,6 +24,7 @@ import { SearchResults } from '#/components/search/SearchResults';
 import { OfferResults, SubjectResults } from '#/components/search/SubjectResults';
 import { TabFilter } from '#/components/TabFilter';
 import { Input } from '#/components/ui/input';
+import { useBrasiliaClock } from '#/lib/clock';
 import { canAddToSchedule, currentRegularSemester, offerChoices, semesterParam } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import {
@@ -75,7 +77,7 @@ function searchView(
     if (subjects && showRecommendations(user, { q })) return { kind: 'recommendations' };
     if (text) return { kind: 'search', text };
     if (category === 'courses' || category === 'professors') return { kind: 'catalog', category };
-    if (subjects && !user && !q.trim()) return { kind: 'offer' };
+    if (subjects && !user?.unit?.code && !q.trim()) return { kind: 'offer' };
     const unit = user?.unit?.code;
     return subjects && unit ? { kind: 'unit', unit } : null;
 }
@@ -84,11 +86,12 @@ function searchView(
 function offerSemester(
     available: string[],
     picked: string | null,
-    custom?: Record<string, SemesterCalendar>
+    custom?: Record<string, SemesterCalendar>,
+    today = nowInBrasilia().date
 ) {
-    const { choices, resolve } = offerChoices(available, nowInBrasilia().date, custom);
+    const { choices, resolve, defaultSemester } = offerChoices(available, today, custom);
     const selected = resolve(picked);
-    return { choices, selected, param: semesterParam(selected, available) };
+    return { choices, selected, defaultSemester, param: semesterParam(selected, available) };
 }
 
 export const Route = createFileRoute('/_app/buscar')({
@@ -104,7 +107,8 @@ export const Route = createFileRoute('/_app/buscar')({
         const offer: string[] | undefined = queryClient.getQueryData(
             offerSemestersQueryOptions.queryKey
         );
-        const apiSemester = offerSemester(offer ?? [], semester).param;
+        const now = nowInBrasilia();
+        const apiSemester = offerSemester(offer ?? [], semester, undefined, now.date).param;
         const savedSettings = user ? settingsStore(user.registration).getSnapshot() : undefined;
         const pending = Promise.all([
             showsSubjects(category) && user && loadPersonal(queryClient, allClassroomsQueryOptions),
@@ -148,6 +152,7 @@ export const Route = createFileRoute('/_app/buscar')({
         ]);
         if (environmentManager.isServer()) await pending;
         else pending.catch(noop);
+        return { now };
     },
     staticData: {
         header: () => (
@@ -160,15 +165,28 @@ export const Route = createFileRoute('/_app/buscar')({
     component: BuscarPage
 });
 
+function useSearchDate() {
+    const now = useMatch({
+        from: '/_app/buscar',
+        shouldThrow: false,
+        select: (match) => match.loaderData?.now
+    });
+    return useBrasiliaClock(now).date;
+}
+
 function BuscarSemesterSelect() {
     const [{ semester }, setSearch] = useSearchState();
     const { calendar } = useAppConfig();
     const { data: offer } = useQuery(offerSemestersQueryOptions);
-    const { choices, selected } = offerSemester(offer ?? [], semester, calendar);
-    const defaultSemester = choices.find((choice) => choice.available)?.semester ?? offer?.[0];
-    const availableOptions = choices;
+    const { choices, selected, defaultSemester } = offerSemester(
+        offer ?? [],
+        semester,
+        calendar,
+        useSearchDate()
+    );
+    const labels = { next: 'Próximo', current: 'Atual', vacation: 'Férias' };
 
-    if (!availableOptions.some((choice) => choice.available) || !selected) return null;
+    if (!choices.some((choice) => choice.available) || !selected) return null;
 
     return (
         <select
@@ -182,9 +200,9 @@ function BuscarSemesterSelect() {
             }}
             className="h-9 shrink-0 rounded-xl border border-border bg-card px-2.5 text-xs font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-            {availableOptions.map((choice) => (
+            {choices.map((choice) => (
                 <option key={choice.semester} value={choice.semester} disabled={!choice.available}>
-                    {`${choice.semester} · ${choice.kind === 'next' ? 'Próximo' : 'Atual'}${choice.available ? '' : ' · oferta não coletada'}`}
+                    {`${choice.semester} · ${labels[choice.kind]}${choice.available ? '' : ' · oferta não coletada'}`}
                 </option>
             ))}
         </select>
@@ -192,14 +210,15 @@ function BuscarSemesterSelect() {
 }
 
 function BuscarPage() {
+    const hydrated = useHydrated();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const [{ q, category, semester }, setSearch] = useSearchState();
     const subjects = showsSubjects(category);
     const { calendar, allowCurrentSchedule } = useAppConfig();
-    const today = nowInBrasilia().date;
+    const today = useSearchDate();
     const semesters = useQuery(offerSemestersQueryOptions);
     const offer = semesters.data;
-    const { choices, selected } = offerSemester(offer ?? [], semester, calendar);
+    const { choices, selected } = offerSemester(offer ?? [], semester, calendar, today);
     const canPlanSelected = selected
         ? canAddToSchedule(selected, {
               today,
@@ -228,6 +247,7 @@ function BuscarPage() {
         () => (history ? new Set([...takenCodes(history), ...manual]) : null),
         [history, manual]
     );
+    if (user && !hydrated) return <LoadingText>Carregando oferta...</LoadingText>;
     return (
         <div className="flex flex-col gap-5">
             <div className="relative">
@@ -314,7 +334,9 @@ function BuscarPage() {
                 {view?.kind === 'catalog' && (
                     <CatalogResults category={view.category} semester={selected} />
                 )}
-                {view?.kind === 'offer' && (
+                {(view?.kind === 'offer' ||
+                    view?.kind === 'recommendations' ||
+                    (view?.kind === 'unit' && selected.endsWith('.4'))) && (
                     <QueryState
                         query={semesters}
                         loading="Carregando oferta..."
@@ -323,12 +345,17 @@ function BuscarPage() {
                     >
                         {(available) =>
                             available.includes(selected) ? (
-                                <OfferResults key={selected} semester={selected} />
+                                <OfferResults
+                                    key={selected}
+                                    semester={selected}
+                                    currentPeriod={currentPeriod}
+                                    taken={taken}
+                                />
                             ) : null
                         }
                     </QueryState>
                 )}
-                {view?.kind === 'unit' && (
+                {view?.kind === 'unit' && !selected.endsWith('.4') && (
                     <SubjectResults
                         unit={view.unit}
                         currentPeriod={currentPeriod}

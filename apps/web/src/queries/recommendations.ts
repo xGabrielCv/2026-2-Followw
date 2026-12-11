@@ -76,7 +76,7 @@ const reasonLabels: Record<Reason['code'], (value: number) => string> = {
 
 export const reasonLabel = (reason: Reason) => reasonLabels[reason.code](reason.value ?? 0);
 
-/** Sem texto, as abas mostram só o que o aluno pode cursar; com busca, toda a oferta. */
+/** Sem texto, mostramos recomendações acima da oferta completa. */
 export function showRecommendations(
     user: { level: string } | null | undefined,
     search: { q: string }

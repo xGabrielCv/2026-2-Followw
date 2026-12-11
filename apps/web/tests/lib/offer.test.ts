@@ -26,6 +26,26 @@ test('enrollmentStart lê a matrícula do calendário', () => {
 });
 
 describe('offerChoices', () => {
+    test('férias publicadas ficam separadas e só entram por escolha explícita', () => {
+        const terms = ['2032.4', '2031.4', '2033.4', '2032.2'];
+        const { choices, resolve } = offerChoices(terms, '2033-01-10');
+        expect(choices.filter(({ kind }) => kind === 'vacation')).toEqual([
+            { semester: '2032.4', kind: 'vacation', available: true }
+        ]);
+        expect(resolve(null)).toBe('2032.2');
+        expect(resolve('2032.4')).toBe('2032.4');
+        expect(
+            canAddToSchedule('2032.4', {
+                today: '2033-01-10',
+                allowCurrentOutsideEnrollment: false
+            })
+        ).toBe(true);
+        expect(resolve('2031.4')).toBe('2032.2');
+        expect(offerChoices([...terms, '2033.1'], '2032-12-11').resolve(null)).toBe('2033.1');
+        expect(offerChoices(['2032.4'], '2032-12-11').resolve(null)).toBe('2032.2');
+        expect(offerChoices(terms, '2033-03-10').resolve('2032.4')).toBe('2033.1');
+    });
+
     test('próximo semestre sem oferta fica indisponível e o atual é o padrão', () => {
         const { choices, resolve } = offerChoices(['2026.2'], '2026-11-07');
         expect(choices).toEqual([
