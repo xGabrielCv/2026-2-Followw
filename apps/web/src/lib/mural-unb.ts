@@ -555,7 +555,7 @@ export const MURAL_CARDS = {
         title: 'Portal da Transparência',
         description: 'Consultas públicas sobre a Fundação Universidade de Brasília.',
         details:
-            'O portal da CGU permite consultar orçamento, gastos e remuneração de docentes da UnB. O Followw apenas abre o portal. A consulta e o uso das informações são de sua responsabilidade e seguem as regras do serviço oficial.',
+            'O portal da CGU permite consultar orçamento, gastos e outras informações públicas da UnB. O Followw apenas abre o portal. A consulta e o uso das informações são de sua responsabilidade e seguem as regras do serviço oficial.',
         icon: Landmark,
         tone: TONES.indigo
     }

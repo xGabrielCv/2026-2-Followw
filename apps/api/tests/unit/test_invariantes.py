@@ -93,8 +93,8 @@ def test_r_git_04_nada_privado_esta_versionado():
         and not f.endswith(".example")
     ]
     assert privados == []
-    gitignore = (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert "legacy/" in [linha.strip() for linha in gitignore]
+    if (RAIZ / "legacy").is_dir():
+        assert _git("check-ignore", "legacy/x") is not None
 
 
 def test_r_inf_03_env_exemplo_nao_tem_segredo_real():
