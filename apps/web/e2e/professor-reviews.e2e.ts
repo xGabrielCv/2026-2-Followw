@@ -33,6 +33,10 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
     baseURL,
     request
 }) => {
+    const hydrationErrors: string[] = [];
+    page.on('pageerror', (error) => {
+        if (/hydration/i.test(error.message)) hydrationErrors.push(error.message);
+    });
     const marker = randomUUID();
     const original = `Avaliação sintética de didática ${marker}.`;
     const edited = `Avaliação sintética revisada de organização ${marker}.`;
@@ -204,4 +208,5 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
             await other.close();
         }
     });
+    expect(hydrationErrors).toEqual([]);
 });
