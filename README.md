@@ -166,8 +166,6 @@ packages/
 
 <table><tr><td align="center"><a href="https://github.com/xGabrielCv"><img src="https://github.com/xGabrielCv.png?size=96" width="80" height="80" alt="Avatar de Gabriel"><br><strong>@xGabrielCv</strong></a><br>Jesus Gabriel Carvalho Ventura</td></tr></table>
 
-Veja também o [**Automatrícula UnB (SIGAA Sniper)**](https://github.com/xGabrielCv/Auto-Matricula-SIGAA-UnB).
-
 ---
 
 ## 📄 Licença
