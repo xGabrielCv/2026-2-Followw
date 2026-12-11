@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { ready } from './helpers/student';
+
 const password = 'senha-sintetica-apenas-para-e2e';
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
@@ -141,6 +143,29 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await publicMenu.goto('/mural-unb');
     await expect(publicMenu.getByRole('button', { name: /Mapas dos campi/ })).toHaveCount(0);
     await expect(publicMenu.getByRole('button', { name: /Assistência estudantil/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Subir Calendário da graduação', exact: true }).click();
+    await expect
+        .poll(async () => {
+            const config = await (await page.request.get('/api/public/config')).json();
+            return config.menu_order['Mural UnB'][0];
+        })
+        .toBe('unb_calendario');
+    const tccUrl = page.getByRole('textbox', { name: 'Mural UnB · TCC e depósito na biblioteca' });
+    await tccUrl.fill('https://bdm.unb.br/');
+    await tccUrl.locator('..').getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect
+        .poll(async () => {
+            const config = await (await page.request.get('/api/public/config')).json();
+            return config.unb_links.unb_tcc;
+        })
+        .toBe('https://bdm.unb.br/');
+    await publicMenu.reload();
+    await ready(publicMenu);
+    await publicMenu.getByRole('button', { name: /TCC e depósito na biblioteca/ }).click();
+    await expect(publicMenu.getByRole('link', { name: 'Abrir página externa' })).toHaveAttribute(
+        'href',
+        'https://bdm.unb.br/'
+    );
     await publicMenu.close();
     await page.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sincronização e catálogos' })).toBeVisible();
