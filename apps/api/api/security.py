@@ -93,7 +93,10 @@ class SecurityMiddleware:
             route_path = get_route_path(scope).rstrip("/")
             is_material_upload = (
                 method == "POST"
-                and route_path.startswith("/materials/")
+                and (
+                    route_path.startswith("/materials/")
+                    or route_path == "/lost-items/photos"
+                )
                 and content_type.startswith(b"multipart/")
             )
             limit = _MAX_UPLOAD if is_material_upload else _MAX_BODY

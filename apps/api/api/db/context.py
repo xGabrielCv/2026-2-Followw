@@ -22,6 +22,7 @@ KEYS = (
     "community_operation",
     "material_subject",
     "oldest_semester",
+    "lost_item",
     "forum_post",
     "reply_limit",
     "group_subject",

@@ -190,7 +190,7 @@ def secure(
         AS $$
             INSERT INTO public.system_texts(key, value, created_at, updated_at)
             SELECT 'activity.' || resource, to_char(date_trunc('hour', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"'), now(), now()
-            WHERE resource IN ('forum', 'materials', 'reviews', 'groups', 'tutorials', 'reports')
+            WHERE resource IN ('forum', 'materials', 'reviews', 'groups', 'tutorials', 'reports', 'lost_items')
             ON CONFLICT (key) DO UPDATE SET value=excluded.value, updated_at=now()
             WHERE public.system_texts.value < excluded.value
         $$

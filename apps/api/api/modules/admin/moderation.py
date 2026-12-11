@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, text
 
 from api.crypto import matches
 from api.db.main import DatabaseDep
-from api.db.models import AdminLog, MaterialRejection, Report, Tutorial
+from api.db.models import AdminLog, LostPhoto, MaterialRejection, Report, Tutorial
 from api.db.pagination import paginate
 from api.modules.admin import auth
 from api.modules.admin.service import ReportView, TutorialView, _preview, log
@@ -70,6 +70,7 @@ class DecisionRecord(BaseModel):
 
 
 class ModeratedReport(ReportView):
+    photos: int = 0
     history: list[DecisionRecord]
 
 
@@ -174,6 +175,20 @@ async def reports(
             ("message", "target_id", "reason"),
         )
         previous = await history(session, "report", [row.id for row in rows])
+        notices = [r.target_id for r in rows if r.target_type == "notice"]
+        counts = (
+            dict(
+                (
+                    await session.execute(
+                        select(LostPhoto.item_id, func.count())
+                        .where(LostPhoto.item_id.in_(notices))
+                        .group_by(LostPhoto.item_id)
+                    )
+                ).all()
+            )
+            if notices
+            else {}
+        )
         items = [
             ModeratedReport(
                 id=row.id,
@@ -183,6 +198,7 @@ async def reports(
                 message=row.message,
                 status=row.status,
                 created_at=row.created_at,
+                photos=counts.get(row.target_id, 0),
                 preview=await _preview(session, row.target_type, row.target_id),
                 history=previous.get(str(row.id), []),
             )

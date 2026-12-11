@@ -242,6 +242,16 @@ async def content(
 
 
 @api.get(
+    "/content/notice/{content_id}/photos/{position}",
+    dependencies=[auth.require_permission("moderate")],
+)
+async def notice_photo(
+    service: AdminServiceDep, content_id: UUID, position: int
+) -> dict[str, str]:
+    return {"png": await service.notice_photo(content_id, position)}
+
+
+@api.get(
     "/content/{kind}/{content_id}", dependencies=[auth.require_permission("moderate")]
 )
 async def detail(

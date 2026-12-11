@@ -27,6 +27,8 @@ from api.modules.community.router import router as community_router
 from api.modules.forum.router import router as forum_router
 from api.modules.internships.router import router as internships_router
 from api.modules.logs.sink import get_sink
+from api.modules.lost_items.retention import cleanup_loop
+from api.modules.lost_items.router import router as lost_items_router
 from api.modules.materials.router import router as materials_router
 from api.modules.me.router import router as me_router
 from api.modules.posts.router import router as posts_router
@@ -160,9 +162,17 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await sink.start()
     if enabled:
         await scheduler.start(settings.sync_tick_seconds)
+    cleanup = (
+        asyncio.create_task(cleanup_loop())
+        if settings.environment != "testing"
+        else None
+    )
     try:
         yield
     finally:
+        if cleanup:
+            cleanup.cancel()
+            await asyncio.gather(cleanup, return_exceptions=True)
         await scheduler.stop()
         await sink.stop()
         await http_pool.close()
@@ -226,6 +236,7 @@ def custom_openapi() -> dict[str, Any]:
                     "Reviews",
                     "Materials",
                     "Forum",
+                    "LostItems",
                     "Tutorials",
                     "Reports",
                     "Support",
@@ -331,6 +342,7 @@ app.include_router(posts_router, prefix="/posts", tags=["Posts"])
 app.include_router(class_groups_router, prefix="/groups", tags=["Groups"])
 app.include_router(reviews_router, prefix="/reviews", tags=["Reviews"])
 app.include_router(materials_router, prefix="/materials", tags=["Materials"])
+app.include_router(lost_items_router, prefix="/lost-items", tags=["LostItems"])
 app.include_router(forum_router, prefix="/forum", tags=["Forum"])
 app.include_router(tutorials_router, prefix="/tutorials", tags=["Tutorials"])
 app.include_router(reports_router, prefix="/reports", tags=["Reports"])

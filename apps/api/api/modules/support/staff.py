@@ -15,6 +15,7 @@ from api.modules.admin import auth
 from api.modules.admin.models import AdminAccount
 from api.modules.admin.permissions import Principal, allowed
 from api.modules.admin.service import log
+from api.modules.support.context import public_label
 from api.modules.support.models import Ticket, TicketMessage
 from api.modules.support.service import (
     Body,
@@ -59,6 +60,7 @@ class StaffTicket(BaseModel):
 
 
 class StaffDetail(StaffTicket):
+    related_label: str | None
     messages: list[StaffMessage]
 
 
@@ -218,6 +220,9 @@ class StaffService:
             names = await _names(session, ids)
             return StaffDetail(
                 **_ticket(ticket, names).model_dump(),
+                related_label=await public_label(
+                    session, ticket.related_type, ticket.related_id
+                ),
                 messages=[
                     StaffMessage(
                         id=m.id,

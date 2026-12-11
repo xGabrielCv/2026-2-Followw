@@ -47,6 +47,9 @@ _RULES = [
     ("POST", re.compile(r"/reviews")),
     ("PUT", re.compile(rf"/reviews/{_ID}")),
     ("DELETE", re.compile(rf"/reviews/{_ID}")),
+    ("POST", re.compile(r"/lost-items(?:/photos)?")),
+    ("PATCH", re.compile(rf"/lost-items/{_ID}")),
+    ("DELETE", re.compile(rf"/lost-items/{_ID}")),
     ("POST", re.compile(r"/tutorials")),
 ]
 
@@ -165,6 +168,8 @@ async def require_community_write(request: Request, db: DatabaseDep) -> None:
     }
     if author:
         context["author_key"] = resource_key(author)
+    if root == "lost-items" and request.method != "POST":
+        context["lost_item"] = str(UUID(parts[1]))
     if root == "forum" and len(parts) > 1:
         context["forum_post"] = str(UUID(parts[1]))
         if author:

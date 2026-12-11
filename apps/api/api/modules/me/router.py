@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel
 from sigaa_client import RestaurantCredentials, RestaurantStatement
 
+from api import academic_calendar
 from api.account import AccountDep
 from api.cache import CacheControl, NoStore
 from api.db.main import DatabaseDep
@@ -34,6 +36,25 @@ _PDF_RESPONSES = {
 )
 async def get_me(service: ProfileServiceDep) -> UserProfile:
     return await service.get_profile()
+
+
+class InstitutionalEvaluationStatus(BaseModel):
+    available: bool
+
+
+@router.get(
+    "/institutional-evaluation",
+    summary="Verificar se há avaliação institucional aberta e pendente",
+    responses=SIGAA_ERRORS,
+    dependencies=[NoStore],
+)
+async def get_institutional_evaluation(
+    client: SigaaClientDep,
+) -> InstitutionalEvaluationStatus:
+    available = await client.institutional_evaluations.has_pending(
+        academic_calendar.today()
+    )
+    return InstitutionalEvaluationStatus(available=available)
 
 
 @router.get(
