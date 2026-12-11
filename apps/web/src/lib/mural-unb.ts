@@ -3,6 +3,7 @@ import {
     Archive,
     ArrowLeftRight,
     Award,
+    BadgeCheck,
     BookCheck,
     BookOpen,
     BriefcaseBusiness,
@@ -10,12 +11,14 @@ import {
     BusFront,
     CalendarDays,
     CalendarX,
+    Clapperboard,
     ClipboardList,
+    DoorOpen,
     Dumbbell,
     FileCheck2,
     FileInput,
-    FileText,
     Files,
+    FileText,
     FlaskConical,
     Globe,
     GraduationCap,
@@ -27,6 +30,7 @@ import {
     IdCard,
     Landmark,
     Languages,
+    Laptop,
     Layers,
     LibraryBig,
     ListChecks,
@@ -35,6 +39,7 @@ import {
     Megaphone,
     MessageSquareText,
     MessagesSquare,
+    Microscope,
     MonitorPlay,
     Newspaper,
     NotebookPen,
@@ -46,13 +51,16 @@ import {
     Scale,
     ScanBarcode,
     ScrollText,
+    Search,
     Shield,
     ShieldAlert,
+    ShieldCheck,
     Sparkles,
     Ticket,
     Tickets,
     University,
     UserCheck,
+    UserPlus,
     UsersRound,
     Utensils,
     Wifi
@@ -119,6 +127,14 @@ export const MURAL_CARDS = {
         icon: ListChecks,
         tone: TONES.emerald
     },
+    unb_turmas_publicas: {
+        title: 'Turmas e componentes (SIGAA público)',
+        description: 'Consulte oferta, componentes e docentes sem login.',
+        details:
+            'O SIGAA público permite pesquisar turmas abertas, componentes curriculares e docentes sem entrar na sua conta. Use-o para conferir a oferta oficial e confirme horários e vagas antes da matrícula.',
+        icon: Search,
+        tone: TONES.cyan
+    },
     unb_sigaa: {
         title: 'Portal SIGAA UnB',
         description: 'Acesso direto ao sistema acadêmico oficial.',
@@ -167,6 +183,14 @@ export const MURAL_CARDS = {
         icon: MapPin,
         tone: TONES.lime
     },
+    unb_ensalamento: {
+        title: 'Ensalamento e salas de uso comum',
+        description: 'Salas de aula, equipamentos e orientações da Prefeitura.',
+        details:
+            'A Coordenadoria de Gestão de Espaços de Uso Comum da Prefeitura cuida do ensalamento das salas de aula de uso comum e publica a lista de salas e equipamentos. Em caso de dúvida sobre o local da aula, confirme com a sua unidade.',
+        icon: DoorOpen,
+        tone: TONES.amber
+    },
     unb_curriculos: {
         title: 'Currículo e integralização',
         description: 'Matrizes e projetos pedagógicos dos cursos.',
@@ -199,6 +223,14 @@ export const MURAL_CARDS = {
         icon: FileCheck2,
         tone: TONES.pink
     },
+    unb_conferir_documento: {
+        title: 'Autenticidade de documentos',
+        description: 'Confira documentos assinados no SEI-UnB.',
+        details:
+            'Use a conferência pública do SEI para verificar a autenticidade de um documento emitido pela UnB com o código de verificação impresso nele. O diploma digital tem validação própria, no cartão de colação de grau e diplomas.',
+        icon: BadgeCheck,
+        tone: TONES.blue
+    },
     unb_sei: {
         title: 'Peticionamento no SEI',
         description: 'Como protocolar solicitações acadêmicas.',
@@ -230,6 +262,14 @@ export const MURAL_CARDS = {
             'Acesse o ambiente Moodle da UnB para encontrar os espaços das disciplinas que usam a plataforma. O acesso é feito diretamente no site da Universidade.',
         icon: MonitorPlay,
         tone: TONES.blue
+    },
+    unb_ead: {
+        title: 'Educação a distância (CEAD)',
+        description: 'Cursos, polos e orientações para estudar a distância.',
+        details:
+            'O CEAD reúne cursos a distância de graduação e pós-graduação, polos e orientações para quem estuda nessa modalidade. Veja também como usar os ambientes virtuais de aprendizagem da Universidade.',
+        icon: Laptop,
+        tone: TONES.violet
     },
     unb_conta_digital: {
         title: 'Conta e e-mail institucional',
@@ -311,6 +351,14 @@ export const MURAL_CARDS = {
         icon: BookCheck,
         tone: TONES.fuchsia
     },
+    unb_pos_graduacao: {
+        title: 'Programas de pós-graduação',
+        description: 'Programas, editais de seleção e contatos do DPG.',
+        details:
+            'O DPG reúne os programas de pós-graduação da UnB, com coordenação e contatos, e publica editais de seleção. Consulte o edital de cada programa para saber vagas, documentos e prazos.',
+        icon: Microscope,
+        tone: TONES.teal
+    },
     unb_repositorio: {
         title: 'Repositório da pós-graduação',
         description: 'Produção acadêmica por programa.',
@@ -326,6 +374,14 @@ export const MURAL_CARDS = {
             'A Secretaria de Tecnologia da Informação fornece instruções de conexão por dispositivo e orientações sobre o acesso aos serviços digitais da Universidade.',
         icon: Wifi,
         tone: TONES.cyan
+    },
+    unb_etir: {
+        title: 'Segurança da informação (ETIR)',
+        description: 'Prevenção e resposta a incidentes cibernéticos.',
+        details:
+            'A equipe de prevenção, tratamento e resposta a incidentes cibernéticos da STI publica orientações de segurança da informação. Proteja seus acessos e use os canais oficiais da STI para tratar problemas na sua conta.',
+        icon: ShieldCheck,
+        tone: TONES.red
     },
     unb_acessibilidade: {
         title: 'Acessibilidade',
@@ -415,6 +471,14 @@ export const MURAL_CARDS = {
         icon: ArrowLeftRight,
         tone: TONES.teal
     },
+    unb_aluno_especial: {
+        title: 'Aluno especial',
+        description: 'Cursar disciplinas sem ser aluno regular.',
+        details:
+            'A SAA explica o que é a matrícula como aluno especial, para quem se destina e como solicitar, na graduação ou na pós-graduação. A matrícula depende da existência de vaga e do calendário vigente.',
+        icon: UserPlus,
+        tone: TONES.sky
+    },
     unb_tcc: {
         title: 'TCC e depósito na biblioteca',
         description: 'Entrega do trabalho e termos da Biblioteca Central.',
@@ -478,6 +542,14 @@ export const MURAL_CARDS = {
             'Programação artística e cultural promovida pela Diretoria de Difusão Cultural (DEX), incluindo a Casa da Cultura da América Latina.',
         icon: Palette,
         tone: TONES.pink
+    },
+    unb_midia: {
+        title: 'UnBTV e Editora UnB',
+        description: 'Programação audiovisual e livros da Universidade.',
+        details:
+            'A UnBTV, o canal universitário, divulga programação educativa e cultural, e a Editora UnB publica livros da Universidade. Os dois são serviços externos mantidos pela UnB.',
+        icon: Clapperboard,
+        tone: TONES.indigo
     },
     unb_idiomas: {
         title: 'UnB Idiomas',

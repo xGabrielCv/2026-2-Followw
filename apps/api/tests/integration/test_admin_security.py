@@ -740,7 +740,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
-    assert len(keys) == 60
+    assert len(keys) == 68
     assert (
         client.put(
             "/admin/api/menu-order",
@@ -782,7 +782,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     assert public["menu"]["unb_ouvidoria"] is False
     assert public["unb_links"]["unb_tcc"] == destination
     assert set(public["unb_links"]) == set(keys) - {"unb_canais"}
-    assert len(public["unb_link_options"]["unb_matricula"]) == 2
+    assert len(public["unb_link_options"]["unb_matricula"]) == 3
     client.cookies.update(cookies["administrator"])
     alt_url = "https://sigaa.unb.br/sigaa/verTelaLogin.do"
     assert (
@@ -797,6 +797,28 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
         "unb_matricula"
     ]
     assert updated_options[1]["url"] == alt_url
+
+
+def test_destinos_padrao_do_mural_sao_https_unicos_e_sem_credenciais():
+    from urllib.parse import urlsplit
+
+    from api.flags import MENU, TEXTS, UNB_EXTRA_LINKS, UNB_LINKS
+
+    assert set(UNB_EXTRA_LINKS) <= set(UNB_LINKS)
+    for chave, (_, extras) in UNB_EXTRA_LINKS.items():
+        opcoes = [UNB_LINKS[chave][1], *(url for _, _, url in extras)]
+        assert len(opcoes) == len(set(opcoes)), chave
+    destinos = [url for _, url in UNB_LINKS.values()] + [
+        url for _, extras in UNB_EXTRA_LINKS.values() for _, _, url in extras
+    ]
+    for url in destinos:
+        partes = urlsplit(url)
+        assert partes.scheme == "https" and partes.hostname, url
+        assert partes.username is None and partes.password is None, url
+    chaves = [chave for _, extras in UNB_EXTRA_LINKS.values() for chave, _, _ in extras]
+    assert len(chaves) == len(set(chaves))
+    assert not set(chaves) & (set(MENU) | set(UNB_LINKS))
+    assert set(chaves) <= set(TEXTS)
 
 
 def test_apenas_configurador_publica_canais_com_fonte_da_unb(roles):
