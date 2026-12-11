@@ -16,14 +16,12 @@ import type { RestaurantSelection } from '#/lib/restaurant-share';
 import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import { ErrorState } from '#/components/ErrorState';
-import { HeaderBar, HeaderToggle } from '#/components/HeaderBar';
+import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
-import { usePageState } from '#/components/PageState';
 import { ALTERNATIVES } from '#/components/ru/menu-icons';
 import { ShareButton } from '#/components/ShareButton';
 import { Button } from '#/components/ui/button';
 import { Card, CardContent } from '#/components/ui/card';
-import { Label } from '#/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -127,26 +125,63 @@ export const Route = createFileRoute('/_app/ru')({
     component: RUPage
 });
 
-const useFiltersOpen = () => usePageState('filters', false);
-
 function RUHeader() {
-    const [filtersOpen, setFiltersOpen] = useFiltersOpen();
-    const { selection } = useMenuSelection();
+    const { selection, select } = useMenuSelection();
 
     return (
         <HeaderBar
             actions={
-                <ShareButton title="Cardápio do RU" url={() => restaurantSharePath(selection)} />
+                <div className="flex min-w-0 items-center gap-2">
+                    <CampusPicker
+                        campus={selection.campus}
+                        onSelect={(campus) => select({ campus })}
+                    />
+                    <ShareButton
+                        title="Cardápio do RU"
+                        url={() => restaurantSharePath(selection)}
+                    />
+                </div>
             }
         >
-            <HeaderToggle
-                open={filtersOpen}
-                onToggle={() => setFiltersOpen(!filtersOpen)}
-                title={filtersOpen ? 'Ocultar dia e campus' : 'Escolher dia e campus'}
-            >
-                Cardápio
-            </HeaderToggle>
+            <HeaderTitle>Cardápio</HeaderTitle>
         </HeaderBar>
+    );
+}
+
+function CampusPicker({
+    campus,
+    onSelect
+}: {
+    campus: RestaurantSelection['campus'];
+    onSelect: (campus: RestaurantSelection['campus']) => void;
+}) {
+    return (
+        <Select
+            items={CAMPUS_OPTIONS.map((option) => ({
+                value: option,
+                label: CAMPUS_LABELS[option]
+            }))}
+            value={campus}
+            onValueChange={(value) => {
+                const selected = CAMPUS_OPTIONS.find((option) => option === value);
+                if (selected) onSelect(selected);
+            }}
+        >
+            <SelectTrigger
+                aria-label="Campus do cardápio"
+                size="sm"
+                className="max-w-32 bg-background"
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {CAMPUS_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                        {CAMPUS_LABELS[option]}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
     );
 }
 
@@ -299,7 +334,6 @@ function RUPage() {
         defaults,
         select
     } = useMenuSelection();
-    const [filtersOpen] = useFiltersOpen();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const cardRequested = useLocation({ select: (location) => location.state.studentCard });
     const navigate = useNavigate();
@@ -330,52 +364,18 @@ function RUPage() {
 
     return (
         <>
-            {filtersOpen && (
-                <div>
-                    <WeekDayPicker
-                        days={days}
-                        selectedDate={selectedDate}
-                        onSelect={(day) => select({ date: day.date })}
-                        week={{
-                            label: isNextWeek ? 'Próxima semana' : 'Esta semana',
-                            onPrevious: isNextWeek ? shiftWeek(-1) : undefined,
-                            onNext: isNextWeek ? undefined : shiftWeek(1)
-                        }}
-                    />
-
-                    <div className="mb-5">
-                        <Label
-                            htmlFor="menu-campus"
-                            className="mb-2 px-1 text-xs text-muted-foreground"
-                        >
-                            Campus
-                        </Label>
-                        <Select
-                            items={CAMPUS_OPTIONS.map((option) => ({
-                                value: option,
-                                label: CAMPUS_LABELS[option]
-                            }))}
-                            value={campus}
-                            onValueChange={(value) => {
-                                const selected = CAMPUS_OPTIONS.find((option) => option === value);
-                                if (selected) select({ campus: selected });
-                            }}
-                        >
-                            <SelectTrigger id="menu-campus" className="w-full bg-background">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {CAMPUS_OPTIONS.map((option) => (
-                                    <SelectItem key={option} value={option}>
-                                        {CAMPUS_LABELS[option]}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </div>
-            )}
-
+            <div className="mb-4">
+                <WeekDayPicker
+                    days={days}
+                    selectedDate={selectedDate}
+                    onSelect={(day) => select({ date: day.date })}
+                    week={{
+                        label: isNextWeek ? 'Próxima semana' : 'Esta semana',
+                        onPrevious: isNextWeek ? shiftWeek(-1) : undefined,
+                        onNext: isNextWeek ? undefined : shiftWeek(1)
+                    }}
+                />
+            </div>
             <div className="desk:grid desk:grid-cols-[minmax(0,1fr)_24rem] desk:items-start desk:gap-8">
                 <Tabs
                     value={selectedMeal}

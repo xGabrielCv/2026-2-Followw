@@ -96,18 +96,18 @@ export function SharePrompt() {
         markSession(SHARED_KEY);
         const targetKey = decision.syncKey;
         const targetTriggerId = decision.triggerId ?? config.data?.sharing_policy?.trigger_id;
-        void syncStatisticsSharing(true, decision.includeClosing)
-            .then(() => {
-                const store = settingsStore(registration);
-                store.set({
-                    ...store.getSnapshot(),
-                    lastStatisticsShareKey: targetKey,
-                    lastStatisticsShareAt: new Date().toISOString(),
-                    ...(targetTriggerId ? { lastStatisticsShareTriggerId: targetTriggerId } : {})
-                });
-                return flushLocalStorage();
-            })
-            .catch(() => {});
+        void (async () => {
+            const { pending } = await syncStatisticsSharing(true, decision.includeClosing);
+            if (pending) return;
+            const store = settingsStore(registration);
+            store.set({
+                ...store.getSnapshot(),
+                lastStatisticsShareKey: targetKey,
+                lastStatisticsShareAt: new Date().toISOString(),
+                ...(targetTriggerId ? { lastStatisticsShareTriggerId: targetTriggerId } : {})
+            });
+            await flushLocalStorage();
+        })().catch(() => {});
     }, [
         sharing,
         registration,

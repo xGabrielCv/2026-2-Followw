@@ -36,10 +36,12 @@ export function WeekDayPicker({ days, selectedDate, onSelect, week }: WeekDayPic
 }
 
 function WeekHeader({ days, week }: { days: Day[]; week: WeekNavigation }) {
-    const range = dayMonth.formatRange(
-        new Date(`${days[0].date}T00:00:00Z`),
-        new Date(`${days[days.length - 1].date}T00:00:00Z`)
-    );
+    const range = dayMonth
+        .formatRange(
+            new Date(`${days[0].date}T00:00:00Z`),
+            new Date(`${days[days.length - 1].date}T00:00:00Z`)
+        )
+        .replace(/\s+/g, ' ');
 
     return (
         <div className="flex items-center justify-between gap-2 px-1">

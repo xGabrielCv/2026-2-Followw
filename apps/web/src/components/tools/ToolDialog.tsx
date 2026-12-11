@@ -17,6 +17,7 @@ export interface ToolInfo {
     does: string[];
     doesNot: string[];
     stores: string;
+    retention?: string;
     note?: {
         title: string;
         body: string;
@@ -56,11 +57,13 @@ export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href' | 
             'Envia uma notificação no seu Telegram assim que uma vaga fica disponível.'
         ],
         doesNot: [
-            'Não pede matrícula, senha do SIGAA nem qualquer dado pessoal.',
+            'Não pede matrícula nem senha do SIGAA.',
             'Não realiza a matrícula por você: quando o aviso chegar, você mesmo se matricula no SIGAA.',
             'Não é um serviço oficial da UnB; é uma ferramenta independente da comunidade.'
         ],
-        stores: 'Apenas as turmas que você escolheu acompanhar e o identificador do seu chat no Telegram para enviar o aviso.',
+        stores: 'Para enviar avisos, o bot usa as turmas que você escolher acompanhar e o identificador do seu chat no Telegram.',
+        retention:
+            'Ao final da matrícula extraordinária, use /apagar_dados no bot para excluir o identificador do seu chat. A exclusão é feita pelo bot.',
         note: {
             title: 'Sem sobrecarga para a UnB',
             body: 'O bot não sobrecarrega os servidores da UnB. Pelo contrário: em vez de dezenas de estudantes atualizando o SIGAA ao mesmo tempo, ele faz uma única consulta compartilhada e avisa todos os interessados de uma vez.'
@@ -104,6 +107,7 @@ export function ToolDialogBody({ tool, onClose }: { tool: ToolInfo; onClose: () 
                     <p>
                         <span className="font-semibold">O que guarda: </span>
                         <span className="text-muted-foreground">{tool.stores}</span>
+                        {tool.retention && <strong className="mt-2 block">{tool.retention}</strong>}
                     </p>
                 </div>
                 {tool.note && (

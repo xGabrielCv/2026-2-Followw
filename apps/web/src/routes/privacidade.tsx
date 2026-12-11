@@ -1,7 +1,20 @@
+import type { ReactNode } from 'react';
+
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
+import {
+    ArrowLeft,
+    Cookie,
+    Database,
+    ExternalLink,
+    FileText,
+    HardDrive,
+    KeyRound,
+    ShieldCheck,
+    Users
+} from 'lucide-react';
 
 import { FollowwLogo } from '#/components/FollowwLogo';
+import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
 
 export const Route = createFileRoute('/privacidade')({
     head: () => ({ meta: [{ title: 'Privacidade e termos | Followw' }] }),
@@ -25,7 +38,7 @@ function PrivacyPage() {
                         <h1 className="text-2xl font-bold tracking-tight">Privacidade e termos</h1>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Atualizado em <time dateTime="2026-11-09">9 de novembro de 2026</time>
+                        Atualizado em <time dateTime="2026-12-11">11 de dezembro de 2026</time>
                     </p>
                     <nav
                         aria-label="Nesta página"
@@ -46,164 +59,144 @@ function PrivacyPage() {
                     </nav>
                 </header>
 
-                <article>
-                    <section
-                        aria-labelledby="politica-de-privacidade"
-                        className="article flex flex-col gap-4"
-                    >
-                        <h2
-                            id="politica-de-privacidade"
-                            className="scroll-mt-6 text-xl font-bold text-foreground"
-                        >
-                            Política de privacidade
-                        </h2>
-                        <div>
-                            <h3 className="font-semibold text-foreground">Seus dados do SIGAA</h3>
-                            <p>
-                                Não gravamos seus dados pessoais do SIGAA no servidor. Perfil, IRA,
-                                turmas, menções, frequência, colegas de turma e postagens são
-                                buscados no SIGAA a cada consulta e devolvidos ao seu aparelho, sem
-                                gravação no nosso banco. O seu perfil fica num cookie cifrado no seu
-                                navegador.
-                            </p>
-                            <p className="mt-2">
-                                No servidor ficam só dados públicos das turmas (horário, sala,
-                                docentes e aulas previstas) e, se você liberar, os índices de
-                                aprovação das suas turmas encerradas, que não dizem a sua menção.
-                            </p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-foreground">Comunidade</h3>
-                            <p>
-                                A leitura é pública. Publicar e responder exige uma sessão válida do
-                                SIGAA. A sessão é conferida numa requisição separada; a publicação
-                                usa uma autorização curta e de uso único, sem o cookie acadêmico.
-                                Não associamos nome nem matrícula às publicações. Cada contribuição
-                                própria usa uma credencial aleatória independente, criada sem dados
-                                pessoais e guardada cifrada neste navegador; o servidor guarda só
-                                seu verificador para permitir edição e exclusão. Os grupos têm
-                                edição colaborativa entre alunos autenticados. Denúncias e chamados
-                                também podem ser enviados sem login. Os limites contra abuso usam a
-                                origem de rede só durante a janela de cada cota, sem gravá-la junto
-                                ao conteúdo. Isso reduz muito, mas não elimina, a possibilidade de
-                                alguém ligar publicações: o servidor ainda recebe, no momento de
-                                cada pedido, dados de conexão (como o endereço de rede), horários e
-                                o texto que você envia. Esses elementos podem ser correlacionados
-                                por quem opera o serviço; não prometemos anonimato absoluto.
-                                Verificadores antigos são trocados por credenciais independentes
-                                quando o app consegue apresentar a chave anterior, sem apagar o
-                                conteúdo. O conteúdo fica cifrado no banco (AES-256-GCM) e os
-                                arquivos ficam cifrados e têm metadados comuns removidos na
-                                preparação. Isso não garante que dados embutidos ou escritos nas
-                                páginas tenham sido removidos. A API e a moderação conseguem
-                                decifrar esse conteúdo; não se trata de criptografia de ponta a
-                                ponta. Textos, imagens e arquivos podem identificar pessoas pelo
-                                próprio conteúdo: não publique dados pessoais ou convites privados.
-                            </p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-foreground">Credenciais e sessão</h3>
-                            <p>
-                                Não guardamos sua senha no banco nem em logs. Ela fica apenas num
-                                cookie cifrado no seu navegador, usado para autenticar no CAS/SIGAA
-                                a cada pedido. Nenhuma credencial é enviada a filas persistentes ou
-                                serviços externos de processamento.
-                            </p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-foreground">No seu dispositivo</h3>
-                            <p>
-                                Configurações, calendário, marcações de presença, grades e o cache
-                                dos dados do SIGAA ficam cifrados no navegador por 30 dias por
-                                padrão, com opções de 7, 30, 90 ou 400 dias em Uso de dados. O login
-                                tem limite separado de até 8 horas. A chave local fica no próprio
-                                navegador; a cifra não impede acesso por código malicioso da mesma
-                                origem ou por alguém com o aparelho desbloqueado. Backups exportados
-                                contêm informações pessoais em texto aberto e não incluem senhas ou
-                                segredos de acesso. As chaves das suas publicações e chamados
-                                permanecem cifradas até a limpeza manual para você manter acesso ao
-                                que publicou.
-                            </p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-foreground">Análise de uso</h3>
-                            <p>
-                                As métricas opcionais ficam desligadas por padrão. Não usamos
-                                rastreador externo nem gravação de sessão. Com seu consentimento e a
-                                função habilitada na instância, a própria API pode contar uma falha
-                                técnica de manutenção do login, sem cookies, identificação, URL da
-                                tela, textos ou dados acadêmicos nesse envio. Desligar a opção
-                                cancela envios pendentes e impede novos envios; não desfaz contagens
-                                agregadas anteriores. A API registra dados técnicos das requisições,
-                                como rota, status e duração, sem matrícula, para diagnóstico. A
-                                contagem de uso do painel só existe se você ligar as métricas e usa
-                                chaves aleatórias independentes por dia, semana e mês, sem relação
-                                com suas publicações. Esses números aproximam o uso por navegador e
-                                podem variar quando você troca de aparelho ou limpa os dados.
-                            </p>
-                        </div>
-                        <div>
-                            <h3 className="font-semibold text-foreground">Excluir seus dados</h3>
-                            <p>
-                                Não envie sua senha a ninguém. Como o servidor não guarda seus dados
-                                do SIGAA, não há o que apagar deles por lá; o que você publicou na
-                                comunidade pode ser apagado no próprio item, com login e a chave de
-                                publicação guardada neste navegador. Qualquer pessoa pode solicitar
-                                revisão ou remoção pelo botão de denúncia, inclusive sem login. Para
-                                acompanhar um pedido ou recorrer de uma decisão, abra um chamado
-                                anônimo no suporte e guarde sua chave de acesso. Para limpar o
-                                dispositivo, use Perfil, Uso de dados, ou remova os dados do site no
-                                navegador.
-                            </p>
-                        </div>
-                    </section>
-                    <section
-                        aria-labelledby="termos-de-servico"
-                        className="article flex flex-col gap-4 border-border pt-8"
-                    >
-                        <h2
-                            id="termos-de-servico"
-                            className="scroll-mt-6 text-xl font-bold text-foreground"
-                        >
-                            Termos de serviço
-                        </h2>
+                <section aria-labelledby="politica-de-privacidade" className="flex flex-col gap-3">
+                    <h2 id="politica-de-privacidade" className="scroll-mt-6 text-xl font-bold">
+                        Política de privacidade
+                    </h2>
+                    <PolicyCard icon={KeyRound} title="Login e dados acadêmicos">
                         <p>
-                            Use o Followw com responsabilidade e respeite a privacidade das outras
-                            pessoas. Integrações, scripts e automações são permitidos desde que
-                            respeitem os controles de acesso e não prejudiquem o Followw ou os
-                            sistemas da UnB.
+                            A conta é a do SIGAA. O Followw usa o CAS da UnB para o acesso e guarda
+                            a sessão e as credenciais em cookies cifrados e protegidos no navegador
+                            por até 8 horas. Senha, matrícula, notas, frequência e histórico
+                            acadêmico não ficam no banco nem nos logs do Followw.
                         </p>
                         <p>
-                            Grupos, avaliações, materiais, avisos de achados e perdidos, conversas e
-                            guias aprovados podem ser consultados sem login. Contribuir e alterar
-                            conteúdo exige autenticação no SIGAA e, para editar ou apagar, a chave
-                            da publicação guardada no seu navegador. Publique apenas conteúdo que
-                            você tenha direito de compartilhar. Denúncias permanecem disponíveis a
-                            todos para proteger a comunidade.
+                            A API consulta o SIGAA para responder ao seu pedido. Se você autorizar o
+                            compartilhamento de índices, o Followw salva estatísticas agregadas de
+                            turmas encerradas, sem a sua menção individual.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={HardDrive} title="O que fica neste aparelho">
+                        <p>
+                            Preferências, calendário, grades e cópia dos dados acadêmicos ficam
+                            cifrados no navegador por 30 dias por padrão. Em Uso de dados você pode
+                            escolher 7, 30, 90 ou 400 dias, ou limpar os dados. Esse prazo não
+                            prolonga o login.
                         </p>
                         <p>
-                            Em Achados e perdidos, textos e fotos são públicos, inclusive no
-                            arquivo. Não inclua nomes, rostos, documentos ou contatos. Avisos seguem
-                            os prazos de arquivamento e exclusão informados no mural. Renovar um
-                            aviso não adia a exclusão. As fotos mais antigas podem ser excluídas
-                            antes se faltar espaço, sem apagar o aviso.
+                            A cifra local não protege contra código malicioso no site nem contra
+                            acesso ao aparelho desbloqueado. O arquivo de backup exportado pode
+                            conter dados acadêmicos legíveis. Proteja o arquivo e evite
+                            compartilhá-lo.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={Users} title="Comunidade, denúncias e suporte">
+                        <p>
+                            Publicações, avaliações e arquivos são públicos. Para publicar usamos
+                            uma autorização temporária de uso único, separada da sessão acadêmica.
+                            Denúncias e chamados podem ser enviados sem login. O chamado fica
+                            disponível à moderação e a quem possui sua chave.
                         </p>
                         <p>
-                            É proibido sobrecarregar o serviço, burlar restrições, acessar contas ou
-                            dados sem autorização, adulterar informações de forma mal-intencionada
-                            ou usar dados para perseguição (stalking), assédio, vigilância de
-                            pessoas ou outras práticas abusivas. O Followw reserva o direito de
-                            suspender o acesso em caso de suspeita de violação destes termos a
-                            qualquer momento.
+                            Chaves de publicações e chamados são aleatórias e independentes. O
+                            servidor guarda um verificador da chave, sem vínculo cadastral com nome
+                            ou matrícula. Uma denúncia ou chamado pode referenciar o conteúdo
+                            específico que motivou o pedido.
                         </p>
                         <p>
-                            O Followw depende dos sistemas da UnB e pode apresentar
-                            indisponibilidade ou dados desatualizados. Confira informações e
-                            procedimentos acadêmicos importantes nos canais oficiais.
+                            Textos e arquivos ficam cifrados no armazenamento com AES-256-GCM, mas a
+                            API e a moderação podem lê-los. A limpeza de metadados não remove dados
+                            visíveis no próprio conteúdo. Não envie nomes, contatos, documentos,
+                            rostos ou credenciais. A operação recebe dados transitórios de conexão
+                            para responder e limitar abuso. Isso não garante anonimato absoluto.
                         </p>
-                    </section>
-                </article>
+                    </PolicyCard>
+                    <PolicyCard icon={Database} title="Registros técnicos e métricas">
+                        <p>
+                            Usamos dados técnicos filtrados, como rota padronizada, status e
+                            duração, para diagnosticar falhas. Métricas opcionais são desligadas por
+                            padrão. Quando autorizadas, usam contagens agregadas e chaves aleatórias
+                            limitadas no tempo, sem identificação acadêmica nem gravação de sessão.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={Cookie} title="Como controlar e remover dados">
+                        <p>
+                            Use Perfil → Uso de dados para limpar o navegador. Para editar ou apagar
+                            suas publicações, guarde a chave criada neste aparelho. Se perder a
+                            chave, use a denúncia ou abra um chamado em Suporte e ajuda para pedir
+                            revisão ou remoção. Descreva a situação sem enviar dados pessoais.
+                        </p>
+                    </PolicyCard>
+                </section>
+                <section aria-labelledby="termos-de-servico" className="flex flex-col gap-3">
+                    <h2 id="termos-de-servico" className="scroll-mt-6 text-xl font-bold">
+                        Termos de serviço
+                    </h2>
+                    <PolicyCard icon={FileText} title="Finalidade e limites">
+                        <p>
+                            O Followw é um projeto independente que facilita o acesso aos serviços
+                            da UnB. A disponibilidade e a atualização dependem das fontes. Confirme
+                            horários, ofertas, prazos e procedimentos acadêmicos nos canais
+                            oficiais.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={Users} title="Como participar da comunidade">
+                        <p>
+                            Você pode consultar áreas públicas sem login. Para contribuir, entre com
+                            o SIGAA. A edição de contribuições próprias usa a chave da publicação.
+                            Grupos de turma admitem edição colaborativa. Compartilhe apenas conteúdo
+                            que você tenha autorização para publicar.
+                        </p>
+                        <p>
+                            Em Achados e perdidos, siga a orientação da UnB para entregar e
+                            recuperar objetos. Os avisos arquivados continuam públicos até a
+                            exclusão. Os prazos aparecem no mural. Renovar não adia a exclusão e
+                            fotos antigas podem sair antes por limite de espaço.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={ShieldCheck} title="Uso responsável e moderação">
+                        <p>
+                            Não sobrecarregue o serviço, burle restrições, acesse contas sem
+                            autorização ou use informações para expor, perseguir ou assediar
+                            pessoas. A moderação pode restringir o acesso e remover conteúdo
+                            abusivo. Use Suporte e ajuda para solicitar revisão.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={ExternalLink} title="Páginas e ferramentas externas">
+                        <p>
+                            Atalhos, como os do Mural UnB e do monitor de vagas no Telegram, abrem
+                            outros serviços. As regras de uso e privacidade do destino se aplicam. O
+                            Followw não importa os dados do Portal da Transparência.
+                        </p>
+                    </PolicyCard>
+                </section>
             </div>
         </main>
+    );
+}
+
+function PolicyCard({
+    icon: Icon,
+    title,
+    children
+}: {
+    icon: typeof ShieldCheck;
+    title: string;
+    children: ReactNode;
+}) {
+    return (
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold">
+                        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                        {title}
+                    </h3>
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground">
+                {children}
+            </CardContent>
+        </Card>
     );
 }

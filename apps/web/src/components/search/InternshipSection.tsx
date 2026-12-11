@@ -34,7 +34,7 @@ export function InternshipSection({ text }: { text: string }) {
                     {(data) => {
                         const items = filterInternships(data, {
                             q: text,
-                            scope: 'all',
+                            scope: 'mine',
                             order: 'closing',
                             bolsa: false
                         });
@@ -45,26 +45,25 @@ export function InternshipSection({ text }: { text: string }) {
                                         <Link
                                             key={item.reference}
                                             to="/estagios"
-                                            search={{ q: text, scope: 'all' }}
+                                            search={{ q: text, scope: 'mine' }}
                                             className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3"
                                         >
                                             <span className="text-sm font-semibold">
                                                 {item.title}
                                             </span>
                                             <span className="text-xs text-muted-foreground">
-                                                {formatStipend(item.stipend)} ·{' '}
-                                                {item.mine ? 'Do seu curso' : 'Outros cursos'}
+                                                {formatStipend(item.stipend)} · Do seu curso
                                             </span>
                                         </Link>
                                     ))
                                 ) : (
                                     <p className="text-sm text-muted-foreground">
-                                        Nenhum estágio em aberto para esta busca.
+                                        Nenhum estágio do seu curso para esta busca.
                                     </p>
                                 )}
                                 <Link
                                     to="/estagios"
-                                    search={{ q: text, scope: 'all' }}
+                                    search={{ q: text, scope: 'mine' }}
                                     className="text-sm font-semibold text-primary"
                                 >
                                     Abrir mural e filtros de estágios
