@@ -53,7 +53,7 @@ test('abre o semestre atual e recolhe as disciplinas anteriores preenchidas pelo
     );
     expect(currentGrade(container)).toBe('');
     expect(container.querySelector('details')?.open).toBe(false);
-    dom.testing.fireEvent.click(getByText('Semestres anteriores'));
+    dom.testing.fireEvent.click(getByText('2026.1', { selector: 'summary' }));
     expect(
         container.querySelector<HTMLSelectElement>('[aria-label="Menção de Música, 2026.1"]')?.value
     ).toBe('MS');
@@ -95,7 +95,7 @@ test('recalcula na alteração, preserva ao voltar e restaura as menções ao li
     expect(reopened.queryByText('* Projeção para 2026.2.')).toBeNull();
 
     // alterar apenas semestre anterior também exibe o impacto como IRA futuro
-    fireEvent.click(reopened.getByText('Semestres anteriores'));
+    fireEvent.click(reopened.getByText('2026.1', { selector: 'summary' }));
     fireEvent.change(reopened.getByRole('combobox', { name: 'Menção de Música, 2026.1' }), {
         target: { value: 'SS' }
     });

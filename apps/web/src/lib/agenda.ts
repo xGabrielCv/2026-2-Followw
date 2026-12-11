@@ -2,7 +2,7 @@ import type { CalendarEvent } from '#/calendar';
 import type { ScheduledClass } from '#/lib/schedule';
 import type { CalendarEntry, CalendarEntryKind } from '#/queries/events';
 
-import { getNoClassReason, listSemesters } from '#/calendar';
+import { academicCalendar, getNoClassReason, listSemesters } from '#/calendar';
 import { addDays, classesOn } from '#/lib/schedule';
 
 /** Uma cor do tema por matéria, a mesma no início e no calendário. */
@@ -150,8 +150,7 @@ const LONG_EVENT_DAYS = 7;
 /** Eventos do calendário da UnB que aparecem em `date`, os sem aula primeiro. */
 export function academicEventsOn(date: string): CalendarEvent[] {
     const seen = new Set<string>();
-    return listSemesters()
-        .flatMap(({ events }) => events)
+    return [...academicCalendar.holidays, ...listSemesters().flatMap(({ events }) => events)]
         .filter((event) => {
             if (event.start_date > date || date > event.end_date) return false;
             const long = daysUntil(event.start_date, event.end_date) >= LONG_EVENT_DAYS;
@@ -161,7 +160,11 @@ export function academicEventsOn(date: string): CalendarEvent[] {
             seen.add(key);
             return true;
         })
-        .toSorted((a, b) => Number(!isNoClass(a)) - Number(!isNoClass(b)));
+        .toSorted(
+            (a, b) =>
+                Number(!isNoClass(a)) - Number(!isNoClass(b)) ||
+                (a.start_time ?? '').localeCompare(b.start_time ?? '')
+        );
 }
 
 export const isNoClass = (event: CalendarEvent) =>

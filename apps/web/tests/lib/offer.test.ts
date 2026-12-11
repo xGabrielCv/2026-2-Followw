@@ -21,7 +21,7 @@ test('currentRegularSemester mantém o semestre regular durante as férias', () 
 });
 
 test('enrollmentStart lê a matrícula do calendário', () => {
-    expect(enrollmentStart('2027.1')).toBe('2027-02-22');
+    expect(enrollmentStart('2027.1')).toBe('2027-02-24');
     expect(enrollmentStart('2099.1')).toBeUndefined();
 });
 
@@ -86,9 +86,9 @@ test('canAddToSchedule libera futuro, bloqueia passado e exige matrícula ou fla
     expect(
         canAddToSchedule('2026.2', { today: '2026-11-07', allowCurrentOutsideEnrollment: true })
     ).toBe(true);
-    // durante a matrícula oficial de 2027.1 (22/02 a 24/02/2027), o semestre atual pode ser montado
+    // Durante a matrícula de 2027.1, o semestre atual pode ser montado.
     expect(
-        canAddToSchedule('2027.1', { today: '2027-02-23', allowCurrentOutsideEnrollment: false })
+        canAddToSchedule('2027.1', { today: '2027-02-24', allowCurrentOutsideEnrollment: false })
     ).toBe(true);
     // além de 2027 continua estimando sem travar
     expect(currentRegularSemester('2032-09-10')).toBe('2032.2');

@@ -32,7 +32,7 @@ describe('getNoClassEvents', () => {
 describe('getNoClassReason', () => {
     test('usa o nome do evento como motivo', () => {
         expect(getNoClassReason('2026-09-22')).toBe('Semana Universitária 2026');
-        expect(getNoClassReason('2026-11-20')).toBe('Dia de Zumbi e da Consciência Negra');
+        expect(getNoClassReason('2026-11-20')).toBe('Dia Nacional de Zumbi e da Consciência Negra');
     });
 
     test('sinaliza datas fora do período de aulas do semestre', () => {

@@ -29,6 +29,14 @@ const entry = (fields: Partial<CalendarEntry>): CalendarEntry => ({
     ...fields
 });
 
+test('mostra feriado oficial fora do período letivo e conserva horários dos prazos', () => {
+    expect(academicEventsOn('2026-01-01').some((event) => event.id === 'new_year')).toBe(true);
+    expect(
+        academicEventsOn('2026-01-02').find((event) => event.id === 'extraordinary_enrollment')
+            ?.start_time
+    ).toBe('10:00');
+});
+
 test('subjectPalette dá cores diferentes às matérias do aluno e a mesma para o mesmo código', () => {
     const colorOf = subjectPalette(['FGA0030', 'FGA0124', 'FGA0161', 'FGA0030']);
     const colors = ['FGA0030', 'FGA0124', 'FGA0161'].map((code) => colorOf(code).text);

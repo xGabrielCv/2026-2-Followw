@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -40,6 +40,8 @@ class CalendarEvent(BaseModel):
     name: str
     start_date: date
     end_date: date
+    start_time: time | None = None
+    end_time: time | None = None
     category: CalendarEventCategory
 
 
@@ -68,6 +70,7 @@ class AcademicCalendar(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     semesters: dict[str, SemesterCalendar]
+    holidays: tuple[CalendarEvent, ...] = ()
 
     def get_semester(self, semester: str) -> SemesterCalendar | None:
         return self.semesters.get(semester)
