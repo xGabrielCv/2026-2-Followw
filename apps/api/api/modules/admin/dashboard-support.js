@@ -2,7 +2,7 @@ import { call, closeDrawer, currentUser, el, hasPermission, notice, openDrawer, 
 
 const STATUS = { open: 'Aberto', in_review: 'Em análise', waiting_student: 'Aguardando aluno', answered: 'Respondido', resolved: 'Resolvido', closed: 'Encerrado' };
 const STATUS_FILTER = { all: 'Todos (incluir encerrados)', ...STATUS };
-const CATEGORY = { bug: 'Problema no app', help: 'Ajuda', suggestion: 'Sugestão', praise: 'Elogio', complaint: 'Reclamação', review_question: 'Questionar avaliação', material_problem: 'Problema em material', group_problem: 'Problema em grupo', moderation_review: 'Revisão de moderação', other: 'Outro' };
+const CATEGORY = { bug: 'Problema no app', help: 'Ajuda', suggestion: 'Sugestão', praise: 'Elogio', complaint: 'Reclamação', review_question: 'Questionar avaliação', material_problem: 'Problema em material', group_problem: 'Problema em grupo', lost_item_problem:'Achados e perdidos', moderation_review: 'Revisão de moderação', other: 'Outro' };
 const PRIORITY = { low: 'Baixa', normal: 'Normal', high: 'Alta', urgent: 'Urgente' };
 const SENDER = { student: 'Aluno', staff: 'Atendimento', note: 'Nota interna' };
 const filters = { status: '', category: '', priority: '', assignee: '', q: '', page: 1 };
@@ -38,6 +38,7 @@ async function open(id, render) {
         el('h2', {}, `#${ticket.number} · ${ticket.title}`),
         el('p', { class: 'muted' }, `${CATEGORY[ticket.category] || ticket.category} · aberto em ${when(ticket.created_at)}`
             + (ticket.related_type ? ` · refere-se a ${ticket.related_type} ${ticket.related_id}` : '')),
+        ticket.related_label ? el('p', { class: 'item' }, ticket.related_label) : null,
         ticket.category === 'moderation_review' ? el('p', { class: 'muted' }, `${ticket.appeal_author_proven ? 'Posse de credencial de autoria comprovada.' : 'Autoria não comprovada; pedido de revisão permitido.'} ${ticket.appeal_decision_id ? `Decisão vinculada: ${ticket.appeal_decision_id}. Outro integrante deve concluir o recurso da própria decisão.` : 'Sem decisão vinculada automaticamente; conferir a referência.'}`) : null,
         el('div', { class: 'toolbar' },
             el('label', {}, 'Prioridade', el('select', { onchange: (event) => change({ priority: event.target.value }) },

@@ -689,6 +689,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/institutional-evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verificar se há avaliação institucional aberta e pendente */
+        get: operations["get_institutional_evaluation_me_institutional_evaluation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/ru-statement": {
         parameters: {
             query?: never;
@@ -1004,6 +1021,93 @@ export interface paths {
         patch: operations["update_material_materials__code___material_id__patch"];
         trace?: never;
     };
+    "/lost-items/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo Limits */
+        get: operations["photo_limits_lost_items_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_lost_items_get"];
+        put?: never;
+        /** Publish Item */
+        post: operations["publish_item_lost_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-items/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Photos */
+        post: operations["publish_photos_lost_items_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-items/{item_id}/photos/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photo */
+        get: operations["photo_lost_items__item_id__photos__position__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lost-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Item */
+        delete: operations["remove_item_lost_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Status */
+        patch: operations["change_status_lost_items__item_id__patch"];
+        trace?: never;
+    };
     "/forum/{post_id}/resolved": {
         parameters: {
             query?: never;
@@ -1169,6 +1273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/support/context/{kind}/{identifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Support Context */
+        get: operations["support_context_support_context__kind___identifier__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/support/tickets": {
         parameters: {
             query?: never;
@@ -1313,6 +1434,13 @@ export interface components {
             /** Monitor Github */
             monitor_github?: string | null;
         };
+        /** Body_publish_photos_lost_items_photos_post */
+        Body_publish_photos_lost_items_photos_post: {
+            /** Metadata */
+            metadata: string;
+            /** Photos */
+            photos: string[];
+        };
         /** Body_upload_material_materials__code__post */
         Body_upload_material_materials__code__post: {
             /** File */
@@ -1406,6 +1534,23 @@ export interface components {
             /** Curriculum Period */
             curriculum_period?: number | null;
             recommendation?: components["schemas"]["SubjectRecommendation"] | null;
+        };
+        /** Change */
+        Change: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "renew" | "resolve" | "close";
+            /** Handoff */
+            handoff?: ("portaria" | "central" | "other") | null;
+            /** Other Handoff */
+            other_handoff?: string | null;
+            /**
+             * Privacy Confirmed
+             * @default false
+             */
+            privacy_confirmed: boolean;
         };
         /** ClassesPeriod */
         ClassesPeriod: {
@@ -1924,6 +2069,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InstitutionalEvaluationStatus */
+        InstitutionalEvaluationStatus: {
+            /** Available */
+            available: boolean;
+        };
         /** Internship */
         Internship: {
             /** Sigaa Id */
@@ -2222,6 +2372,17 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Notices */
+        Notices: {
+            /** Archive Days */
+            archive_days: number;
+            /** Expiry Days */
+            expiry_days: number;
+            /** Items */
+            items: components["schemas"]["Published"][];
+            /** Has More */
+            has_more: boolean;
+        };
         /** OfferPage */
         OfferPage: {
             /** Items */
@@ -2384,6 +2545,13 @@ export interface components {
              * @default 120
              */
             expires_in: number;
+        };
+        /** PhotoLimits */
+        PhotoLimits: {
+            /** Count */
+            count: number;
+            /** Total Mb */
+            total_mb: number;
         };
         /** PostDetails */
         PostDetails: {
@@ -2666,6 +2834,86 @@ export interface components {
             /** Level */
             level: "Graduação" | null;
         };
+        /** Published */
+        Published: {
+            /** Other Item */
+            other_item?: string | null;
+            /** Other Color */
+            other_color?: string | null;
+            /** Other Place */
+            other_place?: string | null;
+            /** Other Handoff */
+            other_handoff?: string | null;
+            /** Other Campus */
+            other_campus?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Item
+             * @enum {string}
+             */
+            item: "Bolsa" | "Caderno" | "Calculadora" | "Carteira" | "Cartão" | "Celular" | "Chaves" | "Carregador" | "Documento" | "Estojo" | "Fones de ouvido" | "Garrafa" | "Guarda-chuva" | "Livro" | "Mochila" | "Notebook" | "Óculos" | "Relógio" | "Roupa" | "Outro objeto";
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "Não informada" | "Amarela" | "Azul" | "Branca" | "Cinza" | "Laranja" | "Marrom" | "Preta" | "Rosa" | "Roxa" | "Verde" | "Vermelha" | "Outra";
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "Bloco de aulas" | "Biblioteca" | "Estacionamento" | "Laboratório" | "Parada de ônibus" | "Restaurante universitário" | "Área externa" | "Outro local";
+            /** Handoff */
+            handoff?: ("portaria" | "central" | "other") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lost" | "found";
+            /** Campus */
+            campus: ("darcy" | "gama" | "ceilandia" | "planaltina") | "other";
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "resolved" | "closed";
+            /**
+             * Archive On
+             * Format: date
+             */
+            archive_on: string;
+            /**
+             * Expires On
+             * Format: date
+             */
+            expires_on: string;
+            /** Archived */
+            archived: boolean;
+            /** Photo Count */
+            photo_count: number;
+            /** Photos Removed */
+            photos_removed: boolean;
+            /**
+             * Published On
+             * Format: date
+             */
+            published_on: string;
+            /**
+             * Updated On
+             * Format: date
+             */
+            updated_on: string;
+        };
         /** Rating */
         Rating: {
             /** Count */
@@ -2742,7 +2990,7 @@ export interface components {
              * Target Type
              * @enum {string}
              */
-            target_type: "review" | "group" | "material" | "post" | "reply" | "tutorial";
+            target_type: "review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice";
             /**
              * Target Id
              * Format: uuid
@@ -3162,6 +3410,57 @@ export interface components {
             /** Files */
             files: number;
         };
+        /** Submission */
+        Submission: {
+            /** Other Item */
+            other_item?: string | null;
+            /** Other Color */
+            other_color?: string | null;
+            /** Other Place */
+            other_place?: string | null;
+            /** Other Handoff */
+            other_handoff?: string | null;
+            /** Other Campus */
+            other_campus?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Item
+             * @enum {string}
+             */
+            item: "Bolsa" | "Caderno" | "Calculadora" | "Carteira" | "Cartão" | "Celular" | "Chaves" | "Carregador" | "Documento" | "Estojo" | "Fones de ouvido" | "Garrafa" | "Guarda-chuva" | "Livro" | "Mochila" | "Notebook" | "Óculos" | "Relógio" | "Roupa" | "Outro objeto";
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "Não informada" | "Amarela" | "Azul" | "Branca" | "Cinza" | "Laranja" | "Marrom" | "Preta" | "Rosa" | "Roxa" | "Verde" | "Vermelha" | "Outra";
+            /**
+             * Place
+             * @enum {string}
+             */
+            place: "Bloco de aulas" | "Biblioteca" | "Estacionamento" | "Laboratório" | "Parada de ônibus" | "Restaurante universitário" | "Área externa" | "Outro local";
+            /** Handoff */
+            handoff?: ("portaria" | "central" | "other") | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lost" | "found";
+            /** Campus */
+            campus: ("darcy" | "gama" | "ceilandia" | "planaltina") | "other";
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /**
+             * Privacy Confirmed
+             * @default false
+             */
+            privacy_confirmed: boolean;
+        };
         /** TaughtDiscipline */
         TaughtDiscipline: {
             /** Semester */
@@ -3238,13 +3537,13 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "moderation_review" | "other";
+            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "other";
             /** Title */
             title: string;
             /** Body */
             body: string;
             /** Related Type */
-            related_type?: ("review" | "group" | "material" | "post" | "reply" | "tutorial") | null;
+            related_type?: ("review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice") | null;
             /** Related Id */
             related_id?: string | null;
             /** Author Proof */
@@ -3263,7 +3562,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "moderation_review" | "other";
+            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "other";
             /** Title */
             title: string;
             /**
@@ -4687,7 +4986,7 @@ export interface operations {
                 type?: components["schemas"]["SearchType"][] | null;
                 /** @description ID ou código exato da unidade, aplicado a todos os tipos. */
                 unit?: number | string | null;
-                /** @description Semestre das turmas das matérias, no formato AAAA.P. Sem ele, usa o mais recente gravado. */
+                /** @description Semestre das turmas das matérias, no formato AAAA.P. Sem ele, usa o regular ativo mais recente. */
                 semester?: string | null;
             };
             header?: {
@@ -4954,7 +5253,7 @@ export interface operations {
                 code?: string | null;
                 /** @description ID ou código exato da unidade responsável, como 673 ou FCTE. */
                 unit?: number | string | null;
-                /** @description Semestre das turmas, no formato AAAA.P. Sem ele, usa o mais recente gravado. */
+                /** @description Semestre das turmas, no formato AAAA.P. Sem ele, usa o regular ativo mais recente. */
                 semester?: string | null;
                 /** @description Nas recomendações: matérias que o aluno marcou como concluídas no fluxo (guardadas só no navegador). */
                 completed?: string[];
@@ -5038,6 +5337,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_institutional_evaluation_me_institutional_evaluation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionalEvaluationStatus"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description SIGAA indisponível. */
             502: {
@@ -6112,6 +6445,220 @@ export interface operations {
             };
         };
     };
+    photo_limits_lost_items_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoLimits"];
+                };
+            };
+        };
+    };
+    list_items_lost_items_get: {
+        parameters: {
+            query?: {
+                kind?: ("lost" | "found") | null;
+                campus?: ("darcy" | "gama" | "ceilandia" | "planaltina") | "other" | null;
+                archived?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notices"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_item_lost_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Submission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Published"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_photos_lost_items_photos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_publish_photos_lost_items_photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Published"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    photo_lost_items__item_id__photos__position__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_item_lost_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_status_lost_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Published"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_resolved_forum__post_id__resolved_patch: {
         parameters: {
             query?: never;
@@ -6642,6 +7189,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MigrationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    support_context_support_context__kind___identifier__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice";
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string | null;
                 };
             };
             /** @description Validation Error */

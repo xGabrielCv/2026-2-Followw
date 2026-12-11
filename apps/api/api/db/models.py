@@ -398,6 +398,30 @@ class Report(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LostItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "lost_items"
+    __table_args__ = (Index("ix_lost_items_day", "day", "id"),)
+
+    day: Mapped[dt.date] = mapped_column()
+    campus: Mapped[str] = mapped_column()
+    kind: Mapped[str] = mapped_column()
+    details: Mapped[str] = mapped_column(Encrypted("lost_items.details"))
+    status: Mapped[str] = mapped_column(server_default="open")
+    photo_count: Mapped[int] = mapped_column(server_default="0")
+    archive_on: Mapped[dt.date] = mapped_column(index=True)
+    expires_on: Mapped[dt.date] = mapped_column(index=True)
+    author_key: Mapped[str] = mapped_column()
+
+
+class LostPhoto(Base):
+    __tablename__ = "lost_photos"
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lost_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    content: Mapped[str] = mapped_column(Encrypted("lost_photos.content"))
+
+
 class Tutorial(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Guia escrito pela comunidade; só aparece depois de aprovado pela moderação."""
 

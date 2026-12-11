@@ -11,6 +11,11 @@ KEY = "community_limits"
 
 class CommunityLimits(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    lost_storage_gb: int = Field(default=5, ge=1, le=500)
+    lost_archive_days: int = Field(default=0, ge=0, le=365)
+    lost_expiry_days: int = Field(default=0, ge=0, le=365)
+    lost_photos: int = Field(default=4, ge=0, le=4)
+    lost_total_mb: int = Field(default=20, ge=1, le=20)
     materials_file_mb: int = Field(default=20, ge=1, le=20)
     materials_per_subject: int = Field(default=30, ge=1, le=30)
     materials_subject_mb: int = Field(default=30, ge=1, le=30)

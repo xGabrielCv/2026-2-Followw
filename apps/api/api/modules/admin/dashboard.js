@@ -12,7 +12,7 @@ import { syncView } from './dashboard-sync.js';
 import { logsView } from './dashboard-logs.js';
 import { demoView } from './dashboard-demo.js';
 
-const LABELS = { review:"Avaliações", group:"Grupos", material:"Materiais", post:"Publicações", reply:"Respostas", tutorial:"Guias", report:"Denúncias" };
+const LABELS = { notice:"Achados e perdidos", review:"Avaliações", group:"Grupos", material:"Materiais", post:"Publicações", reply:"Respostas", tutorial:"Guias", report:"Denúncias" };
 const REASONS = { ofensivo:"Ofensivo", dados_pessoais:"Expõe alguém", spam:"Spam", falso:"Falso", direitos_autorais:"Direitos autorais", outro:"Outro" };
 const STATUS = { pending:"Pendentes", accepted:"Aceitas", rejected:"Recusadas", approved:"Aprovados" };
 const state = { view:"overview", days:30, metric:"alunos ativos", data:{ kind:"review", page:1, q:"", status:"", subject:"", days:"" }, reports:"pending", tutorials:"pending" };
@@ -260,6 +260,14 @@ async function showDetail(kind, id) {
   openDrawer(
     el("div", { class:"toolbar" }, el("h2", { class:"grow" }, LABELS[kind]), el("button", { onclick:closeDrawer }, "Fechar")),
     el("p", { class:"muted" }, "Campos decifrados. Chaves anônimas de autoria ficam ocultas."),
+    kind === "notice" ? Array.from({length:item.photo_count}, (_,index)=>el('button',{onclick:async event=>{
+      const button=event.currentTarget;
+      button.disabled=true;
+      try {
+        const photo=await call('/content/notice/'+id+'/photos/'+(index+1));
+        button.replaceWith(el('img',{src:'data:image/png;base64,'+photo.png,alt:'Foto '+(index+1),width:'100%'}));
+      }catch(error){button.disabled=false;notice(error.message,true);}
+    }},'Ver foto '+(index+1))) : null,
     el("dl", {}, Object.entries(item).flatMap(([key, value]) => [el("dt", {}, key), el("dd", {}, value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value))])),
     el("div", { class:"toolbar" },
       kind === "material" ? el("a", { class:"btn-link", href:`${base}/materials/${id}/file`, download:"" }, "Baixar arquivo") : null,

@@ -15,6 +15,7 @@ from api.db.models import (
     ClassroomGroup,
     ForumPost,
     ForumReply,
+    LostItem,
     Material,
     ProfessorReview,
     Report,
@@ -22,7 +23,9 @@ from api.db.models import (
 )
 from api.modules.materials.service import delete_material
 
-TargetType = Literal["review", "group", "material", "post", "reply", "tutorial"]
+TargetType = Literal[
+    "review", "group", "material", "post", "reply", "tutorial", "notice"
+]
 Reason = Literal[
     "ofensivo", "dados_pessoais", "spam", "falso", "direitos_autorais", "outro"
 ]
@@ -34,6 +37,7 @@ TARGETS: dict[str, type] = {
     "post": ForumPost,
     "reply": ForumReply,
     "tutorial": Tutorial,
+    "notice": LostItem,
 }
 # Pedidos abertos para o mesmo conteúdo: além disso, o pedido repetido só conta como um.
 _MAX_OPEN_PER_TARGET = 20
@@ -71,6 +75,7 @@ async def delete_target(
                 "post": "forum",
                 "reply": "forum",
                 "tutorial": "tutorials",
+                "notice": "lost_items",
             }[target_type],
         )
     return bool(result.rowcount)
@@ -81,6 +86,8 @@ class ReportService:
         self._db = db
 
     async def create(self, body: ReportInput) -> ReportCreated:
+        if body.target_type == "notice" and body.message:
+            raise HTTPException(422, "Selecione apenas o motivo, sem dados pessoais.")
         set_context(scope="report_submit", report_target=str(body.target_id))
 
         async def write(session: AsyncSession) -> ReportCreated:

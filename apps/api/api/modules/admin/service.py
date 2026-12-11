@@ -28,6 +28,7 @@ from api.db.models import (
     AdminLog,
     Classroom,
     ForumPost,
+    LostPhoto,
     Material,
     MaterialRejection,
     Professor,
@@ -63,7 +64,7 @@ _PROCESS = psutil.Process(os.getpid())
 _PROCESS.cpu_percent(interval=None)
 psutil.cpu_percent(interval=None)
 ContentType = Literal[
-    "review", "group", "material", "post", "reply", "tutorial", "report"
+    "review", "group", "material", "post", "reply", "tutorial", "notice", "report"
 ]
 _MODELS: dict[str, Any] = {**TARGETS, "report": Report}
 _LABELS = {
@@ -73,6 +74,7 @@ _LABELS = {
     "post": "publicações",
     "reply": "respostas",
     "tutorial": "guias",
+    "notice": "achados e perdidos",
     "report": "denúncias",
 }
 # Uso anônimo e denúncias resolvidas não precisam ficar para sempre.
@@ -226,6 +228,18 @@ def _row(kind: str, item: Any) -> Row:
                 title=f"Resposta em {item.post_id}",
                 detail=item.body,
                 tags=[],
+                created_at=item.created_at,
+            )
+        case "notice":
+            import json
+
+            data = json.loads(item.details)
+            return Row(
+                id=item.id,
+                type=kind,
+                title=data.get("other_item") or data["item"],
+                detail=" · ".join(str(value) for value in data.values() if value),
+                tags=[item.campus, item.kind, item.status],
                 created_at=item.created_at,
             )
         case "tutorial":
@@ -603,6 +617,19 @@ class AdminService:
 
         return await self._db.read(read)
 
+    async def notice_photo(self, content_id: uuid.UUID, position: int) -> str:
+        async def read(session: AsyncSession):
+            value = await session.scalar(
+                select(LostPhoto.content).where(
+                    LostPhoto.item_id == content_id, LostPhoto.position == position
+                )
+            )
+            if value is None:
+                raise HTTPException(404, "Foto indisponível.")
+            return value
+
+        return await self._db.read(read)
+
     async def detail(self, kind: ContentType, content_id: uuid.UUID) -> dict[str, Any]:
         """Todos os campos do item, decifrados, menos as chaves anônimas de autoria."""
         model = _MODELS[kind]
@@ -612,11 +639,18 @@ class AdminService:
             item = await session.get(model, content_id)
             if item is None:
                 raise HTTPException(404, "Conteúdo não encontrado.")
-            return {
+            data = {
                 column.key: getattr(item, column.key)
                 for column in model.__mapper__.column_attrs
                 if column.key not in hidden
             }
+            if kind == "notice":
+                data["photo_count"] = await session.scalar(
+                    select(func.count())
+                    .select_from(LostPhoto)
+                    .where(LostPhoto.item_id == content_id)
+                )
+            return data
 
         return await self._db.read(read)
 

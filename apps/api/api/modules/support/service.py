@@ -28,6 +28,7 @@ Category = Literal[
     "review_question",
     "material_problem",
     "group_problem",
+    "lost_item_problem",
     "moderation_review",
     "other",
 ]
@@ -35,7 +36,9 @@ Status = Literal[
     "open", "in_review", "waiting_student", "answered", "resolved", "closed"
 ]
 Priority = Literal["low", "normal", "high", "urgent"]
-RelatedType = Literal["review", "group", "material", "post", "reply", "tutorial"]
+RelatedType = Literal[
+    "review", "group", "material", "post", "reply", "tutorial", "notice"
+]
 Title = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=5, max_length=120)
 ]
@@ -192,6 +195,8 @@ class SupportService:
 
     async def create(self, body: TicketInput) -> TicketCreated:
         reject_personal_data(body.title, body.body)
+        if bool(body.related_type) != bool(body.related_id):
+            raise HTTPException(422, "Referência incompleta.")
         decision, proven, digest = None, False, None
         if body.category == "moderation_review":
             if not body.related_type or not body.related_id:

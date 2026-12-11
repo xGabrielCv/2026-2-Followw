@@ -3,10 +3,13 @@ import uuid
 from fastapi import APIRouter
 
 from api.cache import NoStore
+from api.db.main import DatabaseDep
+from api.modules.support.context import public_label
 from api.modules.support.service import (
     KeyGranted,
     MessageInput,
     RecoverInput,
+    RelatedType,
     SupportServiceDep,
     TicketCreated,
     TicketInput,
@@ -18,6 +21,13 @@ from api.rate_limit import publish_quota
 # Sem login: o acesso é a posse da chave do chamado, que só o aparelho do aluno guarda.
 router = APIRouter(dependencies=[NoStore])
 _NOT_FOUND = {404: {"description": "Chamado não encontrado."}}
+
+
+@router.get("/context/{kind}/{identifier}")
+async def support_context(
+    kind: RelatedType, identifier: uuid.UUID, db: DatabaseDep
+) -> str | None:
+    return await db.read(lambda session: public_label(session, kind, identifier))
 
 
 @router.post(

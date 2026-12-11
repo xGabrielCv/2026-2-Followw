@@ -6,6 +6,33 @@ from api.crypto import decrypt, encrypt
 
 
 def apply_updates(connection: Connection) -> None:
+    # O mural inicial registrava só a data do ocorrido, sem a data de publicação.
+    connection.execute(
+        text("""
+        ALTER TABLE lost_items
+        ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+        ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open',
+        ADD COLUMN IF NOT EXISTS photo_count integer NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS archive_on date,
+        ADD COLUMN IF NOT EXISTS expires_on date
+    """)
+    )
+    connection.execute(
+        text("""
+        UPDATE lost_items SET
+        archive_on = least(archive_on,
+            ((updated_at AT TIME ZONE 'America/Sao_Paulo') + interval '3 months')::date,
+            ((created_at AT TIME ZONE 'America/Sao_Paulo') + interval '6 months')::date),
+        expires_on = ((created_at AT TIME ZONE 'America/Sao_Paulo') + interval '6 months')::date
+        WHERE archive_on IS NULL OR expires_on IS NULL
+        """)
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE lost_items ALTER COLUMN archive_on SET NOT NULL, ALTER COLUMN expires_on SET NOT NULL"
+        )
+    )
     connection.execute(
         text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS appeal_digest TEXT")
     )

@@ -82,6 +82,35 @@ def policies() -> list[tuple[str, str, str | None, str | None]]:
         ("classroom_groups", "UPDATE", group_write, group_write),
         ("classroom_groups", "DELETE", group_write, None),
     ]
+    same_author = "author_key = current_setting('app.author_key', true)"
+    same_item = "id::text = current_setting('app.lost_item', true)"
+    expired = "expires_on <= (now() AT TIME ZONE 'America/Sao_Paulo')::date"
+    changed = f"{operation('lost-items_patch')} AND {same_author} AND {same_item}"
+    photo_insert = f"{operation('lost-items_post')} AND EXISTS (SELECT 1 FROM lost_items i WHERE i.id=item_id AND i.author_key=current_setting('app.author_key',true) AND position BETWEEN 1 AND i.photo_count)"
+    result += [
+        ("lost_photos", "SELECT", "true", None),
+        (
+            "lost_photos",
+            "DELETE",
+            f"{ADMIN} OR current_setting('app.scope',true)='lost_photo_rotation'",
+            None,
+        ),
+        ("lost_photos", "INSERT", None, photo_insert),
+        ("lost_items", "UPDATE", f"{ADMIN} OR ({changed})", f"{ADMIN} OR ({changed})"),
+        ("lost_items", "SELECT", "true", None),
+        (
+            "lost_items",
+            "INSERT",
+            None,
+            f"{operation('lost-items_post')} AND {same_author}",
+        ),
+        (
+            "lost_items",
+            "DELETE",
+            f"{ADMIN} OR ({operation('lost-items_delete')} AND {same_author} AND {same_item}) OR (current_setting('app.scope',true)='lost_cleanup' AND {expired})",
+            None,
+        ),
+    ]
     report = "current_setting('app.scope', true) = 'report_submit' AND target_id::text = current_setting('app.report_target', true)"
     result += [
         ("reports", "SELECT", f"{ADMIN} OR ({report})", None),

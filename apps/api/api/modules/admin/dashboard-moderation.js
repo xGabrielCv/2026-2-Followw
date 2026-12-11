@@ -2,7 +2,7 @@ import { call, confirmation, el, notice, when } from './dashboard-core.js';
 
 const filters = { reports: 'pending', tutorials: 'pending', reportPage: 1, tutorialPage: 1, rejectionPage: 1, reason: '', target: '', reportSearch: '', tutorialSearch: '', reportOrder: 'newest', tutorialOrder: 'newest' };
 const reasons = { ofensivo: 'Ofensivo', dados_pessoais: 'Expõe alguém', spam: 'Spam', falso: 'Falso', direitos_autorais: 'Direitos autorais', outro: 'Outro' };
-const types = { review: 'Avaliação', group: 'Grupo', material: 'Material', post: 'Publicação', reply: 'Resposta', tutorial: 'Guia' };
+const types = { notice: 'Achados e perdidos', review: 'Avaliação', group: 'Grupo', material: 'Material', post: 'Publicação', reply: 'Resposta', tutorial: 'Guia' };
 
 export async function moderationView(render, editTutorial) {
     const params = new URLSearchParams({ status: filters.reports, page: filters.reportPage });
@@ -43,7 +43,7 @@ export async function moderationView(render, editTutorial) {
             search('report', 'Buscar mensagem, motivo ou ID do conteúdo'),
             reports.search_limited ? el('p', { role: 'status', class: 'muted' }, 'Busca limitada às 2.000 denúncias mais recentes dos filtros selecionados.') : null,
             reports.items.length ? el('div', { class: 'list' }, reports.items.map((item) => el('div', {},
-                el('div', { class: 'item' }, checkbox('report', item, `denúncia ${item.id}`), el('strong', {}, types[item.target_type] || item.target_type), el('span', { class: 'badge' }, reasons[item.reason]), el('p', { class: 'pre' }, item.preview || '(conteúdo já apagado)'), item.message ? el('p', { class: 'muted pre' }, item.message) : null, history(item)),
+                el('div', { class: 'item' }, checkbox('report', item, `denúncia ${item.id}`), el('strong', {}, types[item.target_type] || item.target_type), el('span', { class: 'badge' }, reasons[item.reason]), el('p', { class: 'pre' }, item.preview || '(conteúdo já apagado)'), Array.from({length:item.photos || 0}, (_,i)=>el('a', {href:`/api/lost-items/${item.target_id}/photos/${i+1}`, target:'_blank', rel:'noopener noreferrer'}, `Foto ${i+1}`)), item.message ? el('p', { class: 'muted pre' }, item.message) : null, history(item)),
                 item.status === 'pending' ? el('div', { class: 'actions' }, el('button', { class: 'danger', onclick: () => act('report', [item.id], 'accept') }, 'Apagar conteúdo'), el('button', { onclick: () => act('report', [item.id], 'reject') }, 'Manter')) : null))) : el('p', { role: 'status', class: 'muted' }, 'Nenhuma denúncia corresponde aos filtros.'),
             filters.reports === 'pending' ? batch('report') : null, pager(reports, 'reportPage')),
         el('div', { class: 'panel' }, el('h2', {}, 'Guias da UnB'), tabs('tutorials', [['pending', 'Pendentes'], ['approved', 'Aprovados'], ['rejected', 'Recusados']]),
