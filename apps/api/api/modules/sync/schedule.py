@@ -20,6 +20,7 @@ KEY = "sync_settings"
 SOURCES = {
     "catalog": "Catálogo do SIGAA público (turmas, matérias e docentes)",
     "restaurant": "Cardápio do RU",
+    "transport": "Circular Darcy Ribeiro (Prefeitura da UnB)",
     "tamburetei": "Dados públicos Tamburetei UnB (PAS e indicadores DPO)",
 }
 HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -42,6 +43,7 @@ class SyncSettings(BaseModel):
     )
     restaurant_enabled: bool = True
     restaurant_time: HHMM = "06:00"
+    transport_enabled: bool = True
     tamburetei_enabled: bool = True
     tamburetei_time: HHMM = "00:00"
     timeout_seconds: int = Field(default=5400, ge=60, le=7200)
@@ -66,6 +68,8 @@ class SyncSettings(BaseModel):
         return ordered
 
     def times_for(self, source: str) -> list[str]:
+        if source == "transport":
+            return ["06:00"]
         if source == "catalog":
             return self.catalog_times
         if source == "tamburetei":
@@ -73,6 +77,8 @@ class SyncSettings(BaseModel):
         return [self.restaurant_time]
 
     def enabled_for(self, source: str) -> bool:
+        if source == "transport":
+            return self.transport_enabled
         if source == "catalog":
             return self.catalog_enabled
         if source == "tamburetei":

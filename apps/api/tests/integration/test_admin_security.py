@@ -731,3 +731,50 @@ def test_todos_os_cartoes_podem_ser_ocultados_e_reordenados_por_secao(roles):
     assert public["menu_order"]["Comunidade"] == payload["keys"]
     assert list(public["menu_order"])[-1] == "Ajuda"
     assert set().union(*public["menu_order"].values()) == set(MENU)
+
+
+def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
+    from api.flags import MENU_GROUPS
+
+    client, cookies, _ = roles
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    keys = list(reversed(MENU_GROUPS["Mural UnB"]))
+    assert (
+        client.put(
+            "/admin/api/menu-order",
+            json={"group": "Mural UnB", "keys": keys},
+            headers=HEADERS,
+        ).status_code
+        == 204
+    )
+    for key in ("mural_unb", "unb_intercambio"):
+        assert (
+            client.put(
+                f"/admin/api/menu/{key}", json={"visible": False}, headers=HEADERS
+            ).status_code
+            == 200
+        )
+    destination = "https://dds.dac.unb.br/"
+    assert (
+        client.put(
+            "/admin/api/texts/unb_assistencia",
+            json={"value": destination},
+            headers=HEADERS,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            "/admin/api/texts/unb_assistencia",
+            json={"value": "http://dds.dac.unb.br/"},
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
+    client.cookies.clear()
+    public = client.get("/public/config").json()
+    assert public["menu_order"]["Mural UnB"] == keys
+    assert public["menu"]["mural_unb"] is False
+    assert public["menu"]["unb_intercambio"] is False
+    assert public["unb_links"]["unb_assistencia"] == destination

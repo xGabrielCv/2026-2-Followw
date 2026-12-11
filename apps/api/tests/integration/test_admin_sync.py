@@ -48,6 +48,7 @@ def agendador(client, monkeypatch, tmp_path):
             "catalog": fonte,
             "restaurant": fonte,
             "tamburetei": fonte,
+            "transport": fonte,
         },
     )
     monkeypatch.setattr(modulo, "_scheduler", instancia)
@@ -99,9 +100,21 @@ def test_visao_mostra_padroes_e_so_as_fontes_conhecidas(roles, agendador):
     assert [s["key"] for s in dados["sources"]] == [
         "catalog",
         "restaurant",
+        "transport",
         "tamburetei",
     ]
     assert dados["history"] == []
+
+
+def test_admin_sincroniza_circular_com_horario_diario(roles, agendador):
+    client, cookies, _ = roles
+    como(client, cookies["administrator"])
+    status = client.post("/admin/api/sync/transport/run", headers=HEADERS)
+    assert status.status_code == 202
+    dados = esperar(client, agendador, 1)
+    circular = next(item for item in dados["sources"] if item["key"] == "transport")
+    assert circular["scheduled_times"] == ["06:00"]
+    assert circular["last_status"] == "success"
 
 
 def test_execucao_manual_responde_na_hora_e_aparece_no_historico(roles, agendador):

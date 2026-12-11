@@ -84,7 +84,9 @@ def test_campos_desconhecidos_sao_recusados():
 
 
 def test_somente_fontes_conhecidas():
-    assert set(SOURCES) == {"catalog", "restaurant", "tamburetei"}
+    assert set(SOURCES) == {"catalog", "restaurant", "tamburetei", "transport"}
+    assert SyncSettings().times_for("transport") == ["06:00"]
+    assert not SyncSettings(transport_enabled=False).enabled_for("transport")
 
 
 def test_espera_dobra_a_cada_falha_ate_o_teto():

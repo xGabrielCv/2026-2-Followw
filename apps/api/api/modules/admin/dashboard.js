@@ -402,10 +402,10 @@ async function system() {
         el("p", { class:"muted" }, "Esconda ou mostre cada cartão para todos os alunos (vale em até 1 minuto). As ferramentas de matrícula extraordinária ficam ligadas só no período que você escolher."),
         [...new Set(o.menu.map((item) => item.group))].map((group) =>
           menuOrderPanel(group, o.menu.filter((item) => item.group === group)))),
-      el("div", { class:"panel" }, el("h3", {}, "Links das ferramentas"),
+      el("div", { class:"panel" }, el("h3", {}, "Links das ferramentas e do Mural UnB"),
         el("p", { class:"muted" }, "Só links https. Sem link, o botão correspondente fica desabilitado."),
         o.texts.map((item) => {
-          const input = el("input", { type:"url", value:item.value, placeholder:"https://", maxlength:"300", class:"grow" });
+          const input = el("input", { type:"url", "aria-label":item.label, value:item.value, placeholder:"https://", maxlength:"300", class:"grow" });
           const status = el("span", { class:"muted" });
           return el("div", { class:"switch" }, el("div", { class:"field-stack grow" }, el("span", {}, item.label),
             el("div", { class:"toolbar" }, input, el("button", { onclick:async () => {
