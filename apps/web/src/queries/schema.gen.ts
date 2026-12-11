@@ -1428,6 +1428,10 @@ export interface components {
             unb_links?: {
                 [key: string]: string;
             };
+            /** Unb Link Options */
+            unb_link_options?: {
+                [key: string]: components["schemas"]["UnbLinkOption"][];
+            };
             /** Unb Channels */
             unb_channels?: components["schemas"]["OfficialChannel"][];
             campus_transport?: components["schemas"]["CampusTransport"] | null;
@@ -3731,6 +3735,13 @@ export interface components {
             fluxo_estudantes: components["schemas"]["UnbYearFlow"][];
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** UnbLinkOption */
+        UnbLinkOption: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** UnbYearFlow */
         UnbYearFlow: {
