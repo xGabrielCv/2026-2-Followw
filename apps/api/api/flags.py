@@ -191,6 +191,7 @@ MENU: dict[str, tuple[str, bool]] = {
     "guias": ("Guias da UnB", True),
     "estagios": ("Estágios", True),
     "mural_unb": ("Mural UnB", True),
+    "unb_canais": ("Canais oficiais da UnB", True),
     **{key: (label, True) for key, (label, _) in UNB_LINKS.items()},
     "suporte": ("Suporte e ajuda", True),
     "contribua": ("Contribua com o Followw", True),
@@ -217,7 +218,12 @@ MENU_GROUPS = {
         "estagios",
         "mural_unb",
     ),
-    "Mural UnB": tuple(UNB_LINKS),
+    "Mural UnB": (
+        "unb_calouros",
+        "unb_calendario",
+        "unb_canais",
+        *(key for key in UNB_LINKS if key not in {"unb_calouros", "unb_calendario"}),
+    ),
     "Ferramentas": ("automatricula", "monitor"),
     "Ajuda": ("suporte", "contribua"),
 }

@@ -349,13 +349,62 @@ function menuOrderPanel(group, items) {
     return form;
 }
 
+function officialChannelsPanel(channels) {
+  const list = el("div", { class:"field-stack" });
+  const form = el("form", { class:"field-stack", onsubmit:async (event) => {
+    event.preventDefault();
+    const controls = [...form.querySelectorAll("input, button")].filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      await call("/unb-channels", { method:"PUT", body:JSON.stringify(channels) });
+      notice("Canais oficiais salvos.");
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      controls.forEach(control => { control.disabled = false; });
+    }
+  } }, list, el("div", { class:"toolbar" },
+    el("button", { type:"button", onclick:() => {
+      if (channels.length >= 40) return notice("O limite é de 40 canais.", true);
+      channels.push({ name:"", description:"", url:"", source:"" });
+      draw();
+      list.lastElementChild.querySelector("input").focus();
+    } }, "Adicionar canal"), el("button", { type:"submit", class:"primary" }, "Salvar canais")));
+  const fields = [
+    ["name", "Nome", "text", 90], ["description", "Descrição", "text", 180],
+    ["url", "Link", "url", 300], ["source", "Página da UnB que divulga o canal", "url", 300],
+  ];
+  function draw() {
+    list.replaceChildren(...channels.map((channel, index) => el("fieldset", { class:"field-stack" },
+      el("legend", {}, `Canal ${index + 1}`),
+      ...fields.map(([key, label, type, max]) => el("label", { class:"field-stack" }, label,
+        el("input", { type, maxlength:String(max), value:channel[key], required:key !== "description",
+          oninput:(event) => { channel[key] = event.target.value; } }))),
+      el("div", { class:"toolbar" },
+        ...[-1, 1].map(offset => el("button", {
+          type:"button", disabled:index + offset < 0 || index + offset >= channels.length,
+          onclick:() => {
+            [channels[index], channels[index + offset]] = [channels[index + offset], channels[index]];
+            draw();
+          },
+        }, offset === -1 ? "Subir canal" : "Descer canal")),
+        el("button", { type:"button", onclick:() => { channels.splice(index, 1); draw(); } }, "Remover canal"))
+    )));
+  }
+  draw();
+  return el("section", { class:"panel" }, el("h3", {}, "Canais oficiais da UnB"),
+    el("p", { class:"muted" }, "Cadastre somente canais ou contatos divulgados em páginas públicas da UnB. A lista fica visível no Mural."),
+    form);
+}
+
 async function system() {
-  const [o, health, alertInfo, sharingPolicyInfo, maintPreview] = await Promise.all([
+  const [o, health, alertInfo, sharingPolicyInfo, maintPreview, channels] = await Promise.all([
     call("/overview"),
     call("/health"),
     hasPermission("configure") ? call("/alert").catch(() => null) : Promise.resolve(null),
     hasPermission("configure") ? call("/sharing-policy").catch(() => null) : Promise.resolve(null),
     call("/maintenance/preview").catch(() => null),
+    hasPermission("configure") ? call("/unb-channels").catch(() => null) : Promise.resolve(null),
   ]);
   const toggle = (key, enabled) => el("input", { type:"checkbox", checked:enabled, "aria-label":key, onchange:async (e) => {
     try { await call(`/flags/${key}`, { method:"PUT", body:JSON.stringify({ enabled:e.target.checked }) }); } catch (error) { notice(error.message, true); e.target.checked = !e.target.checked; }
@@ -413,6 +462,7 @@ async function system() {
               catch (error) { status.textContent = error.message; }
             } }, "Salvar"), status)));
         }))),
+    channels && officialChannelsPanel(channels),
     alertPanel(alertInfo, render),
     sharingPolicyPanel(sharingPolicyInfo, render),
     el("div", { class:"grid g2" },

@@ -68,6 +68,14 @@ export const MURAL_CARDS = {
         icon: CalendarDays,
         tone: 'bg-info/15 text-info'
     },
+    unb_canais: {
+        title: 'Canais oficiais da UnB',
+        description: 'Grupos, avisos e contatos institucionais.',
+        details:
+            'Acompanhe canais e contatos divulgados pela própria UnB. A lista é gerenciada pelo painel do Followw.',
+        icon: MessagesSquare,
+        tone: 'bg-flow-5/15 text-flow-5'
+    },
     unb_matricula: {
         title: 'Matrícula em disciplinas',
         description: 'Etapas e critérios de matrícula.',

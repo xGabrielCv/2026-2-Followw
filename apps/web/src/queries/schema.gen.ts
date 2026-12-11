@@ -1428,6 +1428,8 @@ export interface components {
             unb_links?: {
                 [key: string]: string;
             };
+            /** Unb Channels */
+            unb_channels?: components["schemas"]["OfficialChannel"][];
             campus_transport?: components["schemas"]["CampusTransport"] | null;
         };
         /** AppLinks */
@@ -1478,6 +1480,10 @@ export interface components {
              * Format: date
              */
             end_date: string;
+            /** Start Time */
+            start_time?: string | null;
+            /** End Time */
+            end_time?: string | null;
             category: components["schemas"]["CalendarEventCategory"];
         };
         /**
@@ -2406,6 +2412,20 @@ export interface components {
             items: components["schemas"]["CatalogSubject"][];
             /** Has More */
             has_more: boolean;
+        };
+        /** OfficialChannel */
+        OfficialChannel: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Url */
+            url: string;
+            /** Source */
+            source: string;
         };
         /**
          * OutcomeRates

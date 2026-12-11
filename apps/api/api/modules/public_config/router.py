@@ -30,6 +30,7 @@ from api.resilience import SingleFlight
 from api.semester_alert import SemesterAlertConfig, read_alert
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
 from api.system_banner import PublicBanner, public_banner
+from api.unb_channels import OfficialChannel, read_channels
 
 router = APIRouter()
 _VERSION_FLIGHT = SingleFlight()
@@ -80,6 +81,7 @@ class AppConfig(BaseModel):
     )
     banner: PublicBanner | None = None
     unb_links: dict[str, str] = Field(default_factory=dict)
+    unb_channels: list[OfficialChannel] = Field(default_factory=list)
     campus_transport: CampusTransport | None = None
 
 
@@ -110,6 +112,9 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             sharing_policy=await read_sharing_policy(session),
             banner=await public_banner(session),
             unb_links={key: links[key] for key in UNB_LINKS},
+            unb_channels=await read_channels(session)
+            if resolved_menu["unb_canais"]
+            else [],
             campus_transport=read_transport(),
         )
 
