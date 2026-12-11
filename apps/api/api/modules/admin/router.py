@@ -29,6 +29,7 @@ from api.modules.admin.service import (
     TutorialEdit,
 )
 from api.schemas import SearchText
+from api.unb_channels import Channels, OfficialChannel
 
 # Fora do OpenAPI: o app nunca conhece estas rotas.
 
@@ -319,6 +320,20 @@ class MenuInput(BaseModel):
 class MenuOrderInput(BaseModel):
     group: str = Field(max_length=32)
     keys: list[str] = Field(max_length=max(map(len, MENU_GROUPS.values())))
+
+
+@api.get("/unb-channels", dependencies=[auth.require_permission("configure")])
+async def official_channels(service: AdminServiceDep) -> list[OfficialChannel]:
+    return await service.official_channels()
+
+
+@api.put(
+    "/unb-channels",
+    dependencies=[auth.require_permission("configure")],
+    status_code=204,
+)
+async def save_official_channels(service: AdminServiceDep, body: Channels) -> None:
+    await service.set_official_channels(body)
 
 
 @api.put(

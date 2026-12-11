@@ -166,6 +166,22 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         'href',
         'https://bdm.unb.br/'
     );
+    const channels = page
+        .getByRole('heading', { name: 'Canais oficiais da UnB', exact: true })
+        .locator('..');
+    await channels.getByRole('button', { name: 'Adicionar canal' }).click();
+    const channel = channels.getByRole('group', { name: 'Canal 6' });
+    await channel.getByLabel('Nome', { exact: true }).fill('Canal institucional de teste');
+    await channel.getByLabel('Link', { exact: true }).fill('https://t.me/canal_exemplo');
+    await channel.getByLabel('Página da UnB que divulga o canal').fill('https://bce.unb.br/');
+    await channels.getByRole('button', { name: 'Salvar canais' }).click();
+    await expect(page.locator('#notice')).toContainText('Canais oficiais salvos.');
+    await publicMenu.reload();
+    await ready(publicMenu);
+    await publicMenu.getByRole('button', { name: /Canais oficiais da UnB/ }).click();
+    await expect(
+        publicMenu.getByRole('dialog').getByText('Canal institucional de teste')
+    ).toBeVisible();
     await publicMenu.close();
     await page.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sincronização e catálogos' })).toBeVisible();

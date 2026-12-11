@@ -58,6 +58,7 @@ from api.modules.materials import av as material_av
 from api.modules.materials.service import oldest_semester, purge_expired
 from api.modules.reports.service import TARGETS, delete_target
 from api.storage import material_storage
+from api.unb_channels import OfficialChannel, read_channels, save_channels
 
 _STARTED = time.time()
 _PROCESS = psutil.Process(os.getpid())
@@ -763,6 +764,18 @@ class AdminService:
             return await texts(session)
 
         return await self._db.write(write)
+
+    async def official_channels(self) -> list[OfficialChannel]:
+        return await self._db.read(read_channels)
+
+    async def set_official_channels(self, channels: list[OfficialChannel]) -> None:
+        async def write(session: AsyncSession) -> None:
+            await save_channels(session, channels)
+            await self._log(
+                session, "unb_channels.set", "config", detail=str(len(channels))
+            )
+
+        await self._db.write(write)
 
     async def maintenance_preview(self) -> dict[str, int]:
         """Quantos itens vencidos ou encerrados seriam removidos pela limpeza."""

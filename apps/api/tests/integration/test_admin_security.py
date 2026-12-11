@@ -740,7 +740,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
-    assert len(keys) == 51
+    assert len(keys) == 52
     assert (
         client.put(
             "/admin/api/menu-order",
@@ -781,4 +781,44 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     assert public["menu"]["unb_tcc"] is False
     assert public["menu"]["unb_ouvidoria"] is False
     assert public["unb_links"]["unb_tcc"] == destination
-    assert set(public["unb_links"]) == set(keys)
+    assert set(public["unb_links"]) == set(keys) - {"unb_canais"}
+
+
+def test_apenas_configurador_publica_canais_com_fonte_da_unb(roles):
+    client, cookies, _ = roles
+    sample = {
+        "name": "Canal de biblioteca",
+        "description": "Comunicados",
+        "url": "https://t.me/canal_exemplo",
+        "source": "https://bce.unb.br/",
+    }
+    endpoint = "/admin/api/unb-channels"
+    client.cookies.clear()
+    assert client.put(endpoint, json=[sample], headers=HEADERS).status_code == 401
+    client.cookies.update(cookies["moderator"])
+    assert client.put(endpoint, json=[sample], headers=HEADERS).status_code == 403
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    assert client.get(endpoint).status_code == 200
+    assert (
+        client.put(
+            endpoint,
+            json=[{**sample, "source": "https://unb.br.example.com/"}],
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            endpoint,
+            json=[{**sample, "url": "https://user@t.me/canal_exemplo"}],
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
+    assert client.put(endpoint, json=[sample], headers=HEADERS).status_code == 204
+    assert client.get("/public/config").json()["unb_channels"] == [sample]
+    before = client.get("/public/config/version").json()
+    assert client.put(endpoint, json=[], headers=HEADERS).status_code == 204
+    assert client.get("/public/config").json()["unb_channels"] == []
+    assert client.get("/public/config/version").json() != before

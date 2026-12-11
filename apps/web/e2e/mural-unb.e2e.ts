@@ -91,7 +91,7 @@ for (const [width, height, theme] of [
     });
 }
 
-test('os 51 cartões abrem detalhes e mostram seu destino sem sair do Mural', async ({ page }) => {
+test('os 52 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 460 });
     await page.goto('/mural-unb');
     await ready(page);
@@ -99,7 +99,7 @@ test('os 51 cartões abrem detalhes e mostram seu destino sem sair do Mural', as
         .getByRole('main')
         .getByRole('button')
         .filter({ has: page.locator('svg') });
-    await expect(cards).toHaveCount(51);
+    await expect(cards).toHaveCount(52);
     await expect(cards.first()).toContainText('Boas-vindas aos calouros');
     const colors = await cards
         .locator('span > span:has(> svg)')
@@ -107,12 +107,23 @@ test('os 51 cartões abrem detalhes e mostram seu destino sem sair do Mural', as
     expect(new Set(colors).size).toBeGreaterThanOrEqual(8);
     const destinations = new Set<string>();
     for (const card of await cards.all()) {
+        const isChannels = (await card.textContent())?.includes('Canais oficiais da UnB');
         await card.click();
         const dialog = page.getByRole('dialog');
-        const link = dialog.getByRole('link', { name: 'Abrir página externa' });
-        await expect(link).toHaveAttribute('href', /^https:\/\//);
-        await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-        destinations.add((await link.getAttribute('href'))!);
+        if (isChannels) {
+            await expect(dialog.getByRole('link', { name: 'Abrir canal' })).toHaveCount(5);
+            await expect(
+                dialog.getByRole('link', { name: 'Fonte oficial' }).first()
+            ).toHaveAttribute('href', /noticias\.unb\.br/);
+            const last = dialog.getByRole('link', { name: 'Fonte oficial' }).last();
+            await last.scrollIntoViewIfNeeded();
+            await expect(last).toBeInViewport();
+        } else {
+            const link = dialog.getByRole('link', { name: 'Abrir página externa' });
+            await expect(link).toHaveAttribute('href', /^https:\/\//);
+            await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+            destinations.add((await link.getAttribute('href'))!);
+        }
         expect(await overflowingText(page, '[role="dialog"]')).toEqual([]);
         await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
     }

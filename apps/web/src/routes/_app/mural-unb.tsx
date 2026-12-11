@@ -134,7 +134,9 @@ function MuralPage() {
                 }}
             >
                 {card && Icon && (
-                    <DialogContent>
+                    <DialogContent
+                        className={selected === 'unb_canais' ? 'sm:max-w-lg' : undefined}
+                    >
                         <DialogHeader className="pr-8">
                             <span
                                 className={cn(
@@ -173,7 +175,60 @@ function MuralPage() {
                                 ) : (
                                     <p>O Followw ainda não tem uma cópia dos horários.</p>
                                 ))}
-                            {link ? (
+                            {selected === 'unb_canais' ? (
+                                <ul className="flex flex-col gap-2">
+                                    {(config?.unb_channels ?? []).map((channel) => {
+                                        const destination = externalUrl(channel.url);
+                                        const source = externalUrl(channel.source);
+                                        return (
+                                            <li
+                                                key={channel.url}
+                                                className="flex min-w-0 flex-col gap-2 rounded-xl border p-3"
+                                            >
+                                                <strong className="wrap-anywhere text-foreground">
+                                                    {channel.name}
+                                                </strong>
+                                                {channel.description && (
+                                                    <p className="wrap-anywhere">
+                                                        {channel.description}
+                                                    </p>
+                                                )}
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    {destination && (
+                                                        <a
+                                                            href={destination.href}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className={buttonVariants({
+                                                                size: 'sm'
+                                                            })}
+                                                        >
+                                                            Abrir canal{' '}
+                                                            <ExternalLink aria-hidden="true" />
+                                                        </a>
+                                                    )}
+                                                    {source && (
+                                                        <a
+                                                            href={source.href}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className={buttonVariants({
+                                                                variant: 'outline',
+                                                                size: 'sm'
+                                                            })}
+                                                        >
+                                                            Fonte oficial
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                    {!config?.unb_channels?.length && (
+                                        <li>Nenhum canal oficial está cadastrado.</li>
+                                    )}
+                                </ul>
+                            ) : link ? (
                                 <div className="flex min-w-0 items-start gap-2 rounded-xl bg-muted/60 p-3">
                                     <ExternalLink
                                         className="mt-0.5 size-4 shrink-0"
