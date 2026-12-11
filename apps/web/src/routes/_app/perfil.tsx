@@ -5,6 +5,7 @@ import { Calculator, GitFork, GraduationCap, LogOut, ShieldCheck } from 'lucide-
 import { ErrorState } from '#/components/ErrorState';
 import { GitHubLink } from '#/components/GitHubLink';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { InstitutionalEvaluation } from '#/components/InstitutionalEvaluation';
 import { ListCard } from '#/components/ListCard';
 import { BackupSetting } from '#/components/profile/BackupSetting';
 import { DocumentDownloads } from '#/components/profile/DocumentDownloads';
@@ -108,6 +109,7 @@ function PerfilPage() {
                         ) : undefined
                     }
                 />
+                <InstitutionalEvaluation />
                 <ProgressSection user={user} classrooms={classrooms.data} />
                 <AccountSection
                     user={localProfile(user, settings.profile)}

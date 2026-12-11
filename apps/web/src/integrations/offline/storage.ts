@@ -204,6 +204,7 @@ const isSupportKey = (key: readonly unknown[]) =>
 export function shouldPersistQuery(query: Query, now = Date.now()) {
     return (
         !isRecommendationsKey(query.queryKey) &&
+        query.queryKey[1] !== '/me/institutional-evaluation' &&
         // chamados: a chave secreta vai nos parâmetros da consulta e o texto não precisa de cópia no cache
         !isSupportKey(query.queryKey) &&
         query.state.data !== undefined &&

@@ -19,10 +19,11 @@ interface SemesterOverviewProps {
     date: string;
     // turmas do semestre atual; ausentes sem login
     classrooms?: Classroom[];
+    action?: React.ReactNode;
 }
 
 /** Andamento do semestre, carga semanal e o que vem pela frente no calendário. */
-export function SemesterOverview({ date, classrooms }: SemesterOverviewProps) {
+export function SemesterOverview({ date, classrooms, action }: SemesterOverviewProps) {
     const progress = semesterProgress(date);
     const events = upcomingEvents(date);
     const load = classrooms && weeklyMinutes(classrooms);
@@ -80,7 +81,7 @@ export function SemesterOverview({ date, classrooms }: SemesterOverviewProps) {
                     </ul>
                 </div>
             )}
-            <div className="py-3">
+            <div className="flex flex-wrap items-center gap-2 py-3">
                 <Link
                     to="/calendario"
                     search={{ date }}
@@ -89,6 +90,7 @@ export function SemesterOverview({ date, classrooms }: SemesterOverviewProps) {
                     <CalendarDays aria-hidden="true" />
                     Abrir calendário
                 </Link>
+                {action}
             </div>
         </ListCard>
     );
