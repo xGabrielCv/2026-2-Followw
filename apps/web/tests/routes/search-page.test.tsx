@@ -290,6 +290,13 @@ describe('página de busca com estado na URL', () => {
                         links: { automatricula: null, monitor: null },
                         flags: { current_plan: true }
                     });
+                if (url.pathname.endsWith('/public/subjects/catalog')) {
+                    requests.push(url);
+                    return Response.json({
+                        items: subjects,
+                        has_more: url.searchParams.get('page') === '1'
+                    });
+                }
                 requests.push(url);
                 const q = url.searchParams.get('q');
                 const page = Number(url.searchParams.get('page') ?? 1);
@@ -477,6 +484,26 @@ describe('página de busca com estado na URL', () => {
         expect(updates.at(-1)?.searchParams.get('category')).toBe('courses');
         expect(updates.at(-1)?.searchParams.get('q')).toBe('carlos');
     });
+
+    test.each(['', '?category=classrooms'])(
+        'visitante vê turmas sem digitar e volta à primeira página ao trocar semestre %s',
+        async (search) => {
+            offerSemesters = ['2027.1', '2026.2'];
+            const page = renderPage(search);
+            expect(await page.findByText('Cálculo 1')).toBeDefined();
+            testing.fireEvent.click(page.getByRole('button', { name: 'Próxima' }));
+            await page.findByText('Página 2');
+            testing.fireEvent.change(page.getByRole('combobox', { name: 'Semestre da oferta' }), {
+                target: { value: '2026.2' }
+            });
+            await page.findByText('Página 1');
+            expect(requests.map((url) => url.pathname + url.search)).toEqual([
+                '/api/public/subjects/catalog?semester=2027.1&page=1',
+                '/api/public/subjects/catalog?semester=2027.1&page=2',
+                '/api/public/subjects/catalog?semester=2026.2&page=1'
+            ]);
+        }
+    );
 
     test('aba Cursos sem texto lista o catálogo e carrega a próxima página', async () => {
         courses = Array.from({ length: 30 }, (_, index) => makeCourse(index + 1));

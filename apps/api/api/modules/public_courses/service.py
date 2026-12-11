@@ -3,7 +3,7 @@ from collections.abc import Container, Iterable
 from typing import Annotated, Literal, Protocol
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.academic_calendar import parse_semester
@@ -87,6 +87,7 @@ class CurriculumPeriod(BaseModel):
 
 
 class CourseCurriculum(CurriculumOption):
+    alternatives: list[CurriculumOption] = Field(default_factory=list)
     course_id: int
     degree: str
     modality: str
@@ -267,6 +268,11 @@ async def _load(
             periods.setdefault(component.period, []).append(item)
     return CourseCurriculum(
         **CurriculumOption.model_validate(selected).model_dump(),
+        alternatives=[
+            CurriculumOption.model_validate(item)
+            for item in sorted(options, key=preferred_revision, reverse=True)
+            if item.sigaa_id != selected.sigaa_id
+        ],
         course_id=course_id,
         degree=course.degree,
         modality=course.modality,

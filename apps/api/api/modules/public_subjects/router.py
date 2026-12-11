@@ -16,7 +16,11 @@ from api.modules.public_subjects.outcomes import (
     SubjectOutcomes,
     comparison,
 )
-from api.modules.public_subjects.service import CatalogSubject, PublicSubjectServiceDep
+from api.modules.public_subjects.service import (
+    CatalogSubject,
+    OfferPage,
+    PublicSubjectServiceDep,
+)
 from api.modules.public_subjects.statistics import (
     SubjectStatistics,
     SubjectStatisticsServiceDep,
@@ -30,6 +34,8 @@ router = APIRouter()
 # Busca sem login é igual para todos e o catálogo muda em dias: guarda o JSON pronto por 60 s (a
 # serialização de dezenas de KB era o maior custo) e, se o banco falhar, serve a cópia por até 10 min.
 _CATALOG_JSON = TypeAdapter(list[CatalogSubject])
+_OFFER_JSON = TypeAdapter(OfferPage)
+_OFFER_FLIGHT = SingleFlight()
 _COMPARISON_JSON = TypeAdapter(Comparison)
 _COMPARISON_FLIGHT = SingleFlight()
 SEARCH_RESPONSES = TTLCache(ttl=60, stale_ttl=600, max_entries=512)
@@ -88,6 +94,25 @@ async def offer_semesters(
     semesters = await service.offer_semesters()
     no_store(response)
     return semesters
+
+
+@router.get(
+    "/catalog", response_model=OfferPage, summary="Oferta ativa em ordem alfabética"
+)
+async def offer_catalog(
+    service: PublicSubjectServiceDep,
+    semester: Annotated[str, Query(pattern=r"^[0-9]{4}\.[0-9]$")],
+    page: Annotated[int, Query(ge=1, le=10000)] = 1,
+) -> Response:
+    key = f"offer:{semester}:{page}"
+
+    async def render() -> bytes:
+        return _OFFER_JSON.dump_json(await service.offer_page(semester, page))
+
+    body = await SEARCH_RESPONSES.get(key, lambda: _OFFER_FLIGHT.run(key, render))
+    return Response(
+        body, media_type="application/json", headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get(

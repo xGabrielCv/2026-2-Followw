@@ -76,12 +76,30 @@ class CatalogSubject(UserSubject, DisplayedRequirements):
 
 
 # O atual, o próximo e o anterior bastam para montar a grade.
+class OfferPage(BaseModel):
+    items: list[CatalogSubject]
+    has_more: bool
+
+
+PAGE_SIZE = 25
 OFFER_SEMESTERS = 3
 
 
 class PublicSubjectService:
     def __init__(self, db: DatabaseDep) -> None:
         self._db = db
+
+    async def offer_page(self, semester: str, page: int) -> OfferPage:
+        async def read(session: AsyncSession) -> OfferPage:
+            rows = await SubjectCatalogRepository(session).offer_page(
+                semester, page, PAGE_SIZE
+            )
+            return OfferPage(
+                items=await _catalog(session, None, rows[:PAGE_SIZE], semester),
+                has_more=len(rows) > PAGE_SIZE,
+            )
+
+        return await self._db.read(read)
 
     async def offer_semesters(self) -> list[str]:
         return await self._db.read(

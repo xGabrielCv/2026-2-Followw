@@ -91,6 +91,25 @@ function renderSummary(props: CourseSummaryProps = { course, entrySemester: '202
     );
 }
 
+test('permite consultar outra habilitação da mesma vigência', () => {
+    const option = { ...matrix, sigaa_id: 3, code: '0124', matrix: 'Outra habilitação' };
+    client.setQueryData(curriculumQueryOptions(course.id, '2026.2').queryKey, {
+        ...matrix,
+        alternatives: [option]
+    });
+    let chosen: number | undefined;
+    const page = renderSummary({
+        course,
+        entrySemester: '2026.2',
+        onMatrixChange: (id) => {
+            chosen = id;
+        }
+    });
+    const select = page.getByRole('combobox', { name: 'Matriz para consulta' });
+    dom.testing.fireEvent.change(select, { target: { value: '3' } });
+    expect(chosen).toBe(3);
+});
+
 test('resume unidade, turno, grau e matriz do curso com os dados já salvos', () => {
     const page = renderSummary();
     expect(page.getByRole('heading', { name: 'ENGENHARIA DE SOFTWARE' })).toBeDefined();

@@ -51,6 +51,9 @@ export function searchText(q: string, previous: string | null = null): string | 
 export const subjectsQueryOptions = (query: SubjectsQuery) =>
     api.queryOptions('get', '/public/subjects', { params: { query } });
 
+export const offerPageQueryOptions = (semester: string, page: number) =>
+    api.queryOptions('get', '/public/subjects/catalog', { params: { query: { semester, page } } });
+
 export const offerSemestersQueryOptions = api.queryOptions('get', '/public/subjects/semesters');
 
 export function approvedCodes(history: Classroom[]): Set<string> {

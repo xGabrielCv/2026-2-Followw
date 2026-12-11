@@ -9,6 +9,7 @@ import type { UserProfile } from '#/queries/me';
 
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { QueryState } from '#/components/QueryState';
 import { SchedulePreview } from '#/components/schedule/SchedulePreview';
 import {
     CatalogResults,
@@ -19,7 +20,7 @@ import { InternshipSection } from '#/components/search/InternshipSection';
 import { PlanningGuide } from '#/components/search/PlanningGuide';
 import { RecommendationsSection } from '#/components/search/RecommendationsSection';
 import { SearchResults } from '#/components/search/SearchResults';
-import { SubjectResults } from '#/components/search/SubjectResults';
+import { OfferResults, SubjectResults } from '#/components/search/SubjectResults';
 import { TabFilter } from '#/components/TabFilter';
 import { Input } from '#/components/ui/input';
 import { canAddToSchedule, currentRegularSemester, offerChoices, semesterParam } from '#/lib/offer';
@@ -56,6 +57,7 @@ import {
 
 type SearchView =
     | { kind: 'internships'; text: string }
+    | { kind: 'offer' }
     | { kind: 'recommendations' }
     | { kind: 'catalog'; category: CatalogCategory }
     | { kind: 'search'; text: string }
@@ -73,6 +75,7 @@ function searchView(
     if (subjects && showRecommendations(user, { q })) return { kind: 'recommendations' };
     if (text) return { kind: 'search', text };
     if (category === 'courses' || category === 'professors') return { kind: 'catalog', category };
+    if (subjects && !user && !q.trim()) return { kind: 'offer' };
     const unit = user?.unit?.code;
     return subjects && unit ? { kind: 'unit', unit } : null;
 }
@@ -194,7 +197,8 @@ function BuscarPage() {
     const subjects = showsSubjects(category);
     const { calendar, allowCurrentSchedule } = useAppConfig();
     const today = nowInBrasilia().date;
-    const { data: offer } = useQuery(offerSemestersQueryOptions);
+    const semesters = useQuery(offerSemestersQueryOptions);
+    const offer = semesters.data;
     const { choices, selected } = offerSemester(offer ?? [], semester, calendar);
     const canPlanSelected = selected
         ? canAddToSchedule(selected, {
@@ -309,6 +313,20 @@ function BuscarPage() {
                 )}
                 {view?.kind === 'catalog' && (
                     <CatalogResults category={view.category} semester={selected} />
+                )}
+                {view?.kind === 'offer' && (
+                    <QueryState
+                        query={semesters}
+                        loading="Carregando oferta..."
+                        error="Não foi possível consultar os semestres."
+                        stale="Exibindo os semestres salvos."
+                    >
+                        {(available) =>
+                            available.includes(selected) ? (
+                                <OfferResults key={selected} semester={selected} />
+                            ) : null
+                        }
+                    </QueryState>
                 )}
                 {view?.kind === 'unit' && (
                     <SubjectResults

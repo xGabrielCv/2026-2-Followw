@@ -21,6 +21,7 @@ export interface CalendarEntryInput {
 }
 
 export interface CalendarEntry extends CalendarEntryInput {
+    classroomId?: string;
     id: string;
 }
 

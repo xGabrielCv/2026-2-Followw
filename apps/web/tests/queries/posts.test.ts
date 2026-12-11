@@ -14,6 +14,37 @@ afterEach(() => {
     client.clear();
 });
 
+test('calendário recebe avaliações e entregas sem repetir tarefas nem incluir tópicos', async () => {
+    const task = { id: 'material:1', type: 'material', title: 'Entrega', ends_on: '2030-04-10' };
+    middleware = {
+        onRequest: ({ request }) =>
+            new URL(request.url).pathname.endsWith('/posts')
+                ? Response.json([
+                      task,
+                      task,
+                      { ...task, type: 'topic' },
+                      {
+                          id: 'assessment:1',
+                          type: 'assessment',
+                          title: 'Prova',
+                          starts_on: '2030-04-15',
+                          starts_at: '2030-04-15T14:00:00'
+                      }
+                  ])
+                : Response.json([{ id: 'one', subject: { code: 'ABC123' } }])
+    };
+    apiClient.use(middleware);
+    const feed = await client.query(latestNewsQueryOptions);
+    expect(feed.deadlines).toHaveLength(2);
+    expect(feed.deadlines[0]).toMatchObject({
+        kind: 'trabalho',
+        date: '2030-04-10',
+        classroomId: 'one'
+    });
+    expect(feed.deadlines[1]).toMatchObject({ kind: 'prova', time: '14:00' });
+    expect(feed.items).toHaveLength(0);
+});
+
 test('falha da origem preserva notícia salva com aviso de atualização parcial', async () => {
     let fail = false;
     middleware = {

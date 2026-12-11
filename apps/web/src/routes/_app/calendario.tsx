@@ -32,6 +32,7 @@ import { classroomsQueryOptions } from '#/queries/classrooms';
 import { useCalendarEntries } from '#/queries/events';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
+import { latestNewsQueryOptions } from '#/queries/posts';
 
 const calendarParsers = {
     date: createParser({
@@ -72,7 +73,18 @@ function CalendarPage() {
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const classroomsQuery = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);
-    const entries = useCalendarEntries().data ?? [];
+    const personal = useCalendarEntries().data;
+    const feed = useQuery({
+        ...latestNewsQueryOptions,
+        enabled: Boolean(user && classrooms.length)
+    });
+    const entries = useMemo(
+        () =>
+            [...personal, ...(user ? (feed.data?.deadlines ?? []) : [])].toSorted(
+                (a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
+            ),
+        [personal, user, feed.data]
+    );
     const agendaOf = useAgenda(classrooms);
 
     const [dialog, setDialog] = useState<{ open: boolean; entry?: CalendarEntry }>({ open: false });
@@ -103,6 +115,11 @@ function CalendarPage() {
                 onMonth={changeMonth}
             />
             <div className="flex flex-col gap-6">
+                {user && (feed.isError || feed.data?.partial) && (
+                    <p className="text-sm text-muted-foreground">
+                        Alguns prazos do SIGAA podem estar desatualizados.
+                    </p>
+                )}
                 <DayDetails
                     date={selected}
                     loggedIn={Boolean(user)}
