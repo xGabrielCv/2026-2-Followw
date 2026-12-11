@@ -22,7 +22,7 @@ def test_importa_catalogo_verificado_sem_sobrescrever_dados_locais(
         bootstrap_data, "CHECKSUMS", {"units.csv": hashlib.sha256(content).hexdigest()}
     )
     with respx.mock() as router:
-        request = router.get(f"{bootstrap_data.BASE}/units.csv").mock(
+        request = router.get(f"{bootstrap_data.CATALOG_BASE}/units.csv").mock(
             return_value=httpx.Response(200, content=content)
         )
         bootstrap_data.bootstrap(tmp_path)
@@ -40,10 +40,10 @@ def test_integridade_invalida_nao_grava_catalogo_parcial(tmp_path, monkeypatch):
         {"units.csv": hashlib.sha256(b"ok").hexdigest(), "courses.csv": "0" * 64},
     )
     with respx.mock() as router:
-        router.get(f"{bootstrap_data.BASE}/units.csv").mock(
+        router.get(f"{bootstrap_data.CATALOG_BASE}/units.csv").mock(
             return_value=httpx.Response(200, content=b"ok")
         )
-        router.get(f"{bootstrap_data.COURSES_BASE}/courses.csv").mock(
+        router.get(f"{bootstrap_data.CATALOG_BASE}/courses.csv").mock(
             return_value=httpx.Response(200, content=b"alterado")
         )
         with pytest.raises(ValueError, match="integridade"):

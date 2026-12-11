@@ -75,6 +75,28 @@ export function DayDetails({
                     <ListCard>
                         {entries.map((entry) => {
                             const kind = ENTRY_KINDS[entry.kind ?? 'evento'];
+                            if (entry.classroomId)
+                                return (
+                                    <Link
+                                        key={entry.id}
+                                        to="/turmas/$id"
+                                        params={{ id: entry.classroomId }}
+                                        search={{ tab: 'posts' }}
+                                        className="flex min-w-0 flex-col py-2.5 hover:opacity-80"
+                                    >
+                                        <span className="text-sm font-semibold">{entry.title}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            {[
+                                                'SIGAA',
+                                                entry.kind === 'prova' ? 'Avaliação' : 'Entrega',
+                                                entry.subject_code,
+                                                entry.time && formatClock(entry.time)
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
+                                    </Link>
+                                );
                             return (
                                 <button
                                     key={entry.id}

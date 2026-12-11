@@ -335,6 +335,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
         "sigaa_id": 201,
         "code": "ATUAL",
         "matrix": "SOFTWARE - ATUAL",
+        "alternatives": [],
         "valid_from": "2024.2",
         "shift": "D",
         "degree": "Bacharelado",
@@ -595,6 +596,7 @@ def test_empate_usa_maior_revisao_e_permite_escolher_matriz(
     assert response.status_code == 200
     assert response.json()["sigaa_id"] == expected
     other = 202 if expected != 202 else (101 if oldest else 201)
+    assert [m["sigaa_id"] for m in response.json()["alternatives"]] == [other]
     selected = _get(catalog, entry, curriculum_sigaa_id=other)
     assert selected.status_code == 200
     assert selected.json()["sigaa_id"] == other

@@ -30,6 +30,21 @@ const routes = [
 ];
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/routes/', import.meta.url));
 
+test('visitante abre matérias sem digitar, troca o semestre e expande a turma', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(new Date('2026-10-08T15:00:00Z'));
+    await page.goto('/buscar?category=classrooms');
+    await ready(page);
+    await expect(page.getByText('MAT0025', { exact: true })).toBeVisible();
+    await expect(page.getByText('FGA0146', { exact: true })).toHaveCount(0);
+    await page.getByLabel('Semestre da oferta').selectOption('2026.2');
+    await page.getByRole('button', { name: /FGA0146/ }).click();
+    await expect(page.getByText('MAT0025', { exact: true })).toHaveCount(0);
+    expect(await overflowingText(page)).toEqual([]);
+});
+
 for (const width of [320, 360, 390, 768, 1440]) {
     for (const theme of ['light', 'dark']) {
         test(`visitante navega nas rotas públicas sem overflow: ${width}px, ${theme}`, async ({

@@ -17,6 +17,7 @@ import { useCompletedSubjects } from '#/queries/settings';
 
 export function CurriculumView({
     courseId,
+    matrixId,
     entrySemester,
     currentPeriod,
     selected,
@@ -25,6 +26,7 @@ export function CurriculumView({
     desktop
 }: {
     courseId: number;
+    matrixId?: number;
     entrySemester: string;
     currentPeriod: number | null;
     selected?: string;
@@ -33,7 +35,7 @@ export function CurriculumView({
     // nulo até medir a tela, para o SSR não escolher um diagrama
     desktop: boolean | null;
 }) {
-    const matrix = useQuery(curriculumQueryOptions(courseId, entrySemester));
+    const matrix = useQuery(curriculumQueryOptions(courseId, entrySemester, matrixId));
     const history = useQuery({ ...allClassroomsQueryOptions, enabled: loggedIn });
     const completion = useCompletedSubjects();
     const imported = useImportTranscriptSubjects();

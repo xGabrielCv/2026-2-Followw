@@ -7,25 +7,7 @@ from sigaa_client.private.classrooms import (
     _parse_history,
 )
 
-from ...fakes import SharedSession
-
-HISTORY = """
-<html><body><table class="listagem">
-  <tr><td class="periodo" colspan="6">2026.2</td></tr>
-  <tr>
-    <td>FGA0146 - ESTRUTURAS DE DADOS 1</td><td align="center">01</td>
-    <td align="right">60h</td><td>35M5  35T1 (10/08/2026 - 14/12/2026)</td>
-    <td><a href="#" title="Acessar Turma Virtual"
-      onclick="jsfcljs(x,{'form:link':'form:link','frontEndIdTurma':'AAA','inciadoPelaBusca':'true'},'');"
-    ><img/></a></td>
-  </tr>
-</table></body></html>
-"""
-
-HISTORY_FORM = HISTORY.replace(
-    "<body>",
-    '<body><form name="form"><input name="javax.faces.ViewState" value="j1"/>',
-).replace("</body>", "</form></body>")
+from ...fakes import HISTORY, HISTORY_FORM, SharedSession
 
 PARTICIPANTS = """
 <html><body>

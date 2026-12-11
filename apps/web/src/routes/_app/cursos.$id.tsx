@@ -1,7 +1,7 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, notFound, rootRouteId } from '@tanstack/react-router';
 import { ChartColumn, ChevronRight } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { CourseSummary } from '#/components/curriculum/CourseSummary';
 import { CurriculumView } from '#/components/curriculum/CurriculumView';
@@ -107,10 +107,12 @@ function FlowPage() {
           : layoutMode === 'desktop'
             ? true
             : width >= DESKTOP_MIN_WIDTH;
-    const [{ subject }] = useFlowSearch();
+    const [{ subject }, setFlow] = useFlowSearch();
+    const [choice, setChoice] = useState<{ courseId: number; matrixId?: number }>();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const { id: courseId } = Route.useParams();
     const { ownCourse, loggedIn, entrySemester, currentPeriod } = flowTarget(user, courseId);
+    const matrixId = choice?.courseId === courseId ? choice.matrixId : undefined;
     const listed = useQuery({ ...courseQueryOptions(courseId), enabled: !ownCourse });
     const unlisted = listed.error instanceof ApiError && listed.error.isNotFound;
     const course = ownCourse ? user?.course : listed.data;
@@ -121,15 +123,28 @@ function FlowPage() {
                 {course && (
                     <CourseSummary
                         course={course}
+                        matrixId={matrixId}
+                        onMatrixChange={(id) => {
+                            setChoice({ courseId, matrixId: id });
+                            if (subject) void setFlow({ subject: null });
+                        }}
                         entrySemester={entrySemester}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
                         estimate={loggedIn && !ownCourse}
                     />
                 )}
-                {ownCourse && loggedIn && entrySemester && (
-                    <StatisticsShortcut courseId={courseId} />
-                )}
+                {ownCourse &&
+                    loggedIn &&
+                    entrySemester &&
+                    (matrixId ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                            Consulta de outra matriz. Volte à automática para ver as estatísticas do
+                            seu fluxo.
+                        </p>
+                    ) : (
+                        <StatisticsShortcut courseId={courseId} />
+                    ))}
             </div>
             {!ownCourse && listed.isPending ? (
                 <LoadingText className="p-4">Carregando curso...</LoadingText>
@@ -149,7 +164,8 @@ function FlowPage() {
                 </p>
             ) : (
                 <CurriculumView
-                    key={course.id}
+                    key={`${course.id}-${matrixId ?? 'auto'}`}
+                    matrixId={matrixId}
                     courseId={course.id}
                     entrySemester={entrySemester}
                     currentPeriod={currentPeriod}

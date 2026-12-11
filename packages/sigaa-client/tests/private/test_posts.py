@@ -8,13 +8,17 @@ from bs4 import BeautifulSoup
 from sigaa_client import (
     ClassroomPost,
     DashboardPost,
+    MaterialKind,
     News,
     PostType,
     SigaaParseError,
 )
-from sigaa_client.private.classroom_navigation import open_topics
+from sigaa_client.config import CLASSROOMS_PATH
+from sigaa_client.private.classroom_navigation import open_menu, open_topics
 from sigaa_client.private.classrooms import Classrooms
 from sigaa_client.private.posts import _parse_assessments, _parse_topics
+
+from ..fakes import HISTORY_FORM
 
 TOPICS = """
 <form id="formAva">
@@ -79,6 +83,39 @@ def test_ids_nao_dependem_dos_indices_gerados_pelo_jsf():
         BeautifulSoup(TOPICS.replace("lista:0", "outro:99"), "lxml")
     )
     assert [post.id for post in original] == [post.id for post in reordered]
+
+
+def test_tarefa_no_topico_extrai_periodo_sem_afetar_outros_materiais():
+    html = """
+    <form id="formAva">
+      <div class="topico-aula">
+        <div class="titulo">Laboratório (30/11/2026 - 02/12/2026)</div>
+        <div class="conteudotopico">
+          <div class="item">
+            <img src="/sigaa/img/porta_arquivos/icones/tarefa.png"/>
+            <a href="#" id="formAva:10:idEnviarMaterialTarefa"
+               onclick="jsfcljs(f,{'id':'24484551'},'')">Relatório do laboratório</a>
+            <div class="descricao-item">
+              <span>Inicia em 30/11/2026 às 0h 0 e finaliza em 02/12/2026 às 23h 59</span>
+            </div>
+          </div>
+          <div class="item">
+            <a href="#" onclick="jsfcljs(f,{'id':'999'},'_blank')">Roteiro.pdf</a>
+            <div class="descricao-item">Inicia em 30/11/2026 e finaliza em 02/12/2026</div>
+          </div>
+        </div>
+      </div>
+    </form>
+    """
+    _, task, file = _parse_topics(BeautifulSoup(html, "lxml"))
+    assert task.type == PostType.MATERIAL
+    assert task.material_kind == MaterialKind.ACTION
+    assert task.title == "Relatório do laboratório"
+    assert task.sigaa_id == "24484551"
+    assert task.starts_on == date(2026, 11, 30)
+    assert task.ends_on == date(2026, 12, 2)
+    assert file.starts_on is None
+    assert file.ends_on is None
 
 
 def test_agenda_preserva_horario_sem_inventar_hora_nem_data_publicacao():
@@ -161,22 +198,87 @@ async def test_principal_paginada_e_aberta_em_lista_por_postback_com_viewstate_n
     assert "formAcoesTurma:visualizarAulasEmLista" not in payload
 
 
-async def test_listagem_unificada_usa_leitura_com_contexto_para_cada_tela():
-    resource = Classrooms(AsyncMock())
-    resource._read_screen = AsyncMock(side_effect=[TOPICS, ASSESSMENTS])
-    resource.list_classroom_news = AsyncMock(
-        return_value=[News(id=1, title="Aviso", published_on=date(2026, 10, 15))]
-    )
-    posts = await resource.list_classroom_posts("AAA")
+MENU = """<form id="formMenu" action="/sigaa/ava/index.jsf">
+<a onclick="jsfcljs(f,{'principal':'principal'},'')">Principal</a>
+<a onclick="jsfcljs(f,{'avaliacoes':'avaliacoes'},'')">Avaliações</a>
+<a onclick="jsfcljs(f,{'noticias':'noticias'},'')">Notícias</a>
+<input name="javax.faces.ViewState" value="estado"></form>"""
+NEWS = """<fieldset><legend>Notícias</legend><table class="listing"><tbody>
+<tr><td>Bem-vindos</td><td>10/08/2026</td>
+<td><a onclick="jsfcljs(f,{'id':'23433316'},'')">Ver</a></td></tr>
+</tbody></table></fieldset>"""
+CONTEXT = """<script>var nomeTurma = "<div>Turma: FGA0146 - ESTRUTURAS DE DADOS 1 (2026.2 - T01)</div>";</script>"""
+
+
+SCREENS = {"principal": TOPICS, "avaliacoes": ASSESSMENTS, "noticias": NEWS}
+
+
+class ClassroomSession:
+    async def get(self, url, **_):
+        return httpx.Response(
+            200, text=HISTORY_FORM if url == CLASSROOMS_PATH else MENU
+        )
+
+    async def post(self, url, data, **_):
+        screen = next((html for key, html in SCREENS.items() if key in data), None)
+        return httpx.Response(200, text="" if screen is None else screen + CONTEXT)
+
+
+async def test_posts_da_turma_reunem_topicos_avaliacoes_e_noticias():
+    posts = await Classrooms(ClassroomSession()).list_classroom_posts("AAA")
+
     assert {post.type for post in posts} == set(PostType)
-    assert [call.args[0] for call in resource._read_screen.call_args_list] == [
-        "AAA",
-        "AAA",
-    ]
-    resource.list_classroom_news.assert_awaited_once_with("AAA")
     assert posts[-1] == ClassroomPost.from_news(
-        resource.list_classroom_news.return_value[0]
+        News(id=23433316, title="Bem-vindos", published_on=date(2026, 8, 10))
     )
+
+
+def test_topico_de_dia_unico_usa_a_mesma_data_como_inicio_e_fim():
+    html = """
+    <form id="formAva">
+      <div class="topico-aula">
+        <div class="titulo"><span>Não Haverá Aula</span><span> (21/09/2026) </span></div>
+        <div class="conteudotopico">Feriado</div>
+      </div>
+    </form>
+    """
+    [topic] = _parse_topics(BeautifulSoup(html, "lxml"))
+    assert topic.title == "Não Haverá Aula"
+    assert topic.starts_on == date(2026, 9, 21)
+    assert topic.ends_on == date(2026, 9, 21)
+
+
+async def test_posts_da_turma_entram_uma_vez_e_reaproveitam_o_menu_da_tela():
+    calls: list[tuple[str, str]] = []
+
+    class FastClassroomSession:
+        async def get(self, url, **_):
+            calls.append(("GET", url))
+            return httpx.Response(200, text=HISTORY_FORM)
+
+        async def post(self, url, data, **_):
+            calls.append(("POST", url))
+            if "avaliacoes" in data:
+                return httpx.Response(200, text=ASSESSMENTS + MENU + CONTEXT)
+            if "noticias" in data:
+                return httpx.Response(200, text=NEWS + CONTEXT)
+            return httpx.Response(200, text=TOPICS + MENU + CONTEXT)
+
+    posts = await Classrooms(FastClassroomSession()).list_classroom_posts("AAA")
+
+    assert {post.type for post in posts} == set(PostType)
+    assert [method for method, _ in calls] == ["GET", "POST", "POST", "POST"]
+    assert calls[0] == ("GET", CLASSROOMS_PATH)
+
+
+async def test_menu_parcial_sem_link_ou_viewstate_busca_o_menu_principal():
+    partial_menu = '<form id="formMenu" action="/sigaa/ava/index.jsf"><a onclick="jsfcljs(f,{},"")">Avaliações</a></form>'
+    session = AsyncMock()
+    session.get.return_value = httpx.Response(200, text=MENU)
+    session.post.return_value = httpx.Response(200, text=NEWS)
+
+    assert await open_menu(session, "Notícias", True, page=partial_menu) == NEWS
+    session.get.assert_awaited_once()
 
 
 HOME = """
@@ -240,8 +342,9 @@ async def _dashboard_posts(page: str) -> list[DashboardPost]:
     return await Classrooms(session).list_dashboard_posts()
 
 
-async def test_home_reune_noticias_e_avaliacoes_das_turmas():
-    assert await _dashboard_posts(HOME) == [
+@pytest.mark.parametrize("label", ["Tarefa:", "Tarafa:"])
+async def test_home_reune_noticias_avaliacoes_e_tarefas_das_turmas(label):
+    assert await _dashboard_posts(HOME.replace("Tarefa:", label)) == [
         DashboardPost(
             type=PostType.NEWS,
             classroom_sigaa_id=1615025,
@@ -260,7 +363,29 @@ async def test_home_reune_noticias_e_avaliacoes_das_turmas():
             title="Prova 2",
             starts_on=date(2026, 10, 30),
         ),
+        DashboardPost(
+            type=PostType.MATERIAL,
+            classroom_sigaa_id=1615025,
+            title="Lista 3",
+            ends_on=date(2026, 10, 31),
+        ),
     ]
+
+
+async def test_tarefa_da_home_usa_id_turma_do_link_quando_presente():
+    html = HOME.replace(
+        "<strong>Tarefa:</strong> Lista 3",
+        "<strong>Tarefa:</strong> "
+        "<a href=\"#\" onclick=\"jsfcljs(x,{'id':'24484551','idTurma':'1614586'},'')\">Relatório do laboratório</a>",
+    )
+    posts = await _dashboard_posts(html)
+    assert posts[-1] == DashboardPost(
+        type=PostType.MATERIAL,
+        classroom_sigaa_id=1614586,
+        sigaa_id="24484551",
+        title="Relatório do laboratório",
+        ends_on=date(2026, 10, 31),
+    )
 
 
 async def test_home_sem_paineis_nao_tem_posts():

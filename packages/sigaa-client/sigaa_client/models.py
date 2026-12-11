@@ -636,12 +636,14 @@ class ClassroomPost(BaseModel):
 
 
 class DashboardPost(BaseModel):
-    """Post recente da home: sem ID, o detalhe fica nos posts da turma."""
+    """Post recente da home, com ID da tarefa quando informado pelo link."""
 
     model_config = ConfigDict(frozen=True)
 
     type: PostType
     classroom_sigaa_id: int | None = None
+    sigaa_id: str | None = None
     title: str
     published_on: date | None = None
     starts_on: date | None = None
+    ends_on: date | None = None

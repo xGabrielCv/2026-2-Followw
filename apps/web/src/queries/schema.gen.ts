@@ -592,6 +592,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/subjects/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oferta ativa em ordem alfabética */
+        get: operations["offer_catalog_public_subjects_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/subjects/{code}/outcomes": {
         parameters: {
             query?: never;
@@ -1580,6 +1597,8 @@ export interface components {
             matrix: string;
             /** Shift */
             shift: ("D" | "N") | null;
+            /** Alternatives */
+            alternatives?: components["schemas"]["CurriculumOption"][];
             /** Course Id */
             course_id: number;
             /** Degree */
@@ -1716,6 +1735,19 @@ export interface components {
              */
             token: string;
         };
+        /** CurriculumOption */
+        CurriculumOption: {
+            /** Sigaa Id */
+            sigaa_id: number;
+            /** Code */
+            code: string;
+            /** Valid From */
+            valid_from: string;
+            /** Matrix */
+            matrix: string;
+            /** Shift */
+            shift: ("D" | "N") | null;
+        };
         /** CurriculumPeriod */
         CurriculumPeriod: {
             /** Period */
@@ -1758,18 +1790,22 @@ export interface components {
         };
         /**
          * DashboardPost
-         * @description Post recente da home: sem ID, o detalhe fica nos posts da turma.
+         * @description Post recente da home, com ID da tarefa quando informado pelo link.
          */
         DashboardPost: {
             type: components["schemas"]["PostType"];
             /** Classroom Sigaa Id */
             classroom_sigaa_id?: number | null;
+            /** Sigaa Id */
+            sigaa_id?: string | null;
             /** Title */
             title: string;
             /** Published On */
             published_on?: string | null;
             /** Starts On */
             starts_on?: string | null;
+            /** Ends On */
+            ends_on?: string | null;
         };
         /**
          * ExternalOutcomeRates
@@ -2185,6 +2221,13 @@ export interface components {
             name: string;
             /** Url */
             url: string;
+        };
+        /** OfferPage */
+        OfferPage: {
+            /** Items */
+            items: components["schemas"]["CatalogSubject"][];
+            /** Has More */
+            has_more: boolean;
         };
         /**
          * OutcomeRates
@@ -4794,6 +4837,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    offer_catalog_public_subjects_catalog_get: {
+        parameters: {
+            query: {
+                semester: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

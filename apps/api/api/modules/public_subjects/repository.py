@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload, undefer
 
 from api.db.models import Classroom, ClassroomProfessor, Professor, Subject
-from api.db.search import all_terms, contains_term
+from api.db.search import all_terms, contains_term, lookup_sql
 from api.modules.public_subjects.sharing import shared_statistics
 
 
@@ -179,6 +179,18 @@ class SubjectCatalogRepository:
                 .distinct()
             )
         )
+
+    async def offer_page(self, semester: str, page: int, size: int) -> list[Subject]:
+        active = (Classroom.semester == semester, Classroom.offer_active.is_(True))
+        query = (
+            select(Subject)
+            .where(Subject.code.in_(select(Classroom.subject_code).where(*active)))
+            .order_by(lookup_sql(Subject.name), Subject.code)
+            .offset((page - 1) * size)
+            .limit(size + 1)
+            .options(selectinload(Subject.classrooms.and_(*active)))
+        )
+        return list(await self._session.scalars(query))
 
     async def list_subjects(
         self,

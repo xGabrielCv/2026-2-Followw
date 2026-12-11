@@ -20,6 +20,8 @@ export interface CourseSummaryProps {
     unit?: { code?: string | null; name: string } | null;
     fetchCourse?: boolean;
     estimate?: boolean;
+    matrixId?: number;
+    onMatrixChange?: (id?: number) => void;
 }
 
 /** Erros e carregamento ficam com a página; aqui só o que já estiver em cache. */
@@ -28,6 +30,8 @@ export function CourseSummary({
     entrySemester,
     unit: providedUnit,
     fetchCourse = true,
+    matrixId,
+    onMatrixChange,
     estimate = false
 }: CourseSummaryProps) {
     const listed = useQuery({
@@ -39,7 +43,11 @@ export function CourseSummary({
         enabled: Boolean(entrySemester)
     });
     const unit = providedUnit !== undefined ? providedUnit : listed.data?.unit;
-    const curriculum = matrix.data;
+    const alternate = useQuery({
+        ...curriculumQueryOptions(course.id, entrySemester ?? '', matrixId),
+        enabled: Boolean(entrySemester && matrixId)
+    });
+    const curriculum = matrixId ? alternate.data : matrix.data;
     const shift = course.shift ?? (curriculum?.shift && shiftLabels[curriculum.shift]);
     const flow = useMemo(() => (curriculum ? normalizeCurriculum(curriculum) : null), [curriculum]);
     const meta = curriculum && `Matriz ${curriculum.code} - ${curriculum.valid_from}`;
@@ -51,6 +59,25 @@ export function CourseSummary({
                 {unit?.code && meta && ' · '}
                 {meta}
             </p>
+            {onMatrixChange && matrix.data?.alternatives?.length ? (
+                <label className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
+                    Matriz para consulta
+                    <select
+                        className="w-full min-w-0 rounded-lg border bg-background p-2 text-sm text-foreground"
+                        value={matrixId ?? ''}
+                        onChange={(event) =>
+                            onMatrixChange(Number(event.target.value) || undefined)
+                        }
+                    >
+                        <option value="">Automática · {matrix.data.code}</option>
+                        {matrix.data.alternatives.map((option) => (
+                            <option key={option.sigaa_id} value={option.sigaa_id}>
+                                {option.code} · {option.matrix}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            ) : null}
             <h2 className="mt-1 text-xl leading-tight font-semibold tracking-tight text-balance">
                 {course.name}
             </h2>

@@ -29,8 +29,18 @@ def parse_completed_subjects(pdf: bytes, registration: str) -> set[str]:
     completed: set[str] = set()
     in_coursework = False
     found_coursework = False
+    previous = ""
     for line in text.splitlines():
         line = " ".join(line.split())
+        if not line:
+            continue
+        if (
+            in_coursework
+            and re.fullmatch(r"(?:\d+h?\s+)?(?:--\s+)*CUMP", line)
+            and re.search(r"(?:\d|--)$", previous)
+        ):
+            line = f"{previous} {line}"
+        previous = line
         if line.startswith(_COURSEWORK):
             in_coursework = True
             found_coursework = True

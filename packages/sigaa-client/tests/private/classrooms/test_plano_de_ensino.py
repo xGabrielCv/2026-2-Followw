@@ -122,12 +122,15 @@ async def test_plano_abre_pelo_menu_com_viewstate_e_confere_contexto(page):
     session = NewsSession(page + CONTEXT, home=HOME)
     resource = Classrooms(session)
     resource._enter_classroom = AsyncMock(
-        return_value=Classroom(
-            id="AAA",
-            number="02",
-            semester="2026.2",
-            current=True,
-            subject=Subject(code="FGA0108", name="MATEMÁTICA DISCRETA 2"),
+        return_value=(
+            Classroom(
+                id="AAA",
+                number="02",
+                semester="2026.2",
+                current=True,
+                subject=Subject(code="FGA0108", name="MATEMÁTICA DISCRETA 2"),
+            ),
+            "",
         )
     )
     result = await resource.get_classroom_teaching_plan("AAA")
@@ -148,12 +151,15 @@ async def test_contexto_trocado_e_reaberto_antes_de_retornar_ausencia():
     )
     resource = Classrooms(session)
     resource._enter_classroom = AsyncMock(
-        return_value=Classroom(
-            id="AAA",
-            number="02",
-            semester="2026.2",
-            current=True,
-            subject=Subject(code="FGA0108", name="MATEMÁTICA DISCRETA 2"),
+        return_value=(
+            Classroom(
+                id="AAA",
+                number="02",
+                semester="2026.2",
+                current=True,
+                subject=Subject(code="FGA0108", name="MATEMÁTICA DISCRETA 2"),
+            ),
+            "",
         )
     )
     assert await resource.get_classroom_teaching_plan("AAA") == parse()
@@ -170,7 +176,9 @@ async def test_sessao_renovada_reabre_turma_e_menu():
         current=True,
         subject=Subject(code="FGA0108", name="MATEMÁTICA DISCRETA 2"),
     )
-    resource._enter_classroom = AsyncMock(side_effect=[SessionRenewed(), classroom])
+    resource._enter_classroom = AsyncMock(
+        side_effect=[SessionRenewed(), (classroom, "")]
+    )
     assert await resource.get_classroom_teaching_plan("AAA") == parse()
     assert resource._enter_classroom.call_args_list[-1].kwargs == {
         "allow_renewal": False

@@ -62,6 +62,51 @@ def catalog(client, database):
     return client
 
 
+def test_catalogo_visitante_pagina_por_nome_e_filtra_oferta_ativa(catalog, database):
+    semester = "2030.1"
+    with database.begin() as session:
+        for index in range(27):
+            code = f"TST{index:04}"
+            name = "Álgebra" if index == 25 else f"Física {index:02}"
+            session.add(Subject(code=code, name=name))
+            session.add(
+                Classroom(
+                    subject_code=code,
+                    semester=semester,
+                    number="01",
+                    offer_active=index != 26,
+                )
+            )
+        session.add(
+            Classroom(
+                subject_code="TST0025",
+                semester=semester,
+                number="02",
+                offer_active=False,
+            )
+        )
+        session.add(Classroom(subject_code="TST0025", semester="2030.2", number="03"))
+
+    path = "/public/subjects/catalog"
+    first = catalog.get(path, params={"semester": semester}).json()
+    assert first["has_more"]
+    assert [item["code"] for item in first["items"]] == [
+        "TST0025",
+        *[f"TST{i:04}" for i in range(24)],
+    ]
+    assert [row["number"] for row in first["items"][0]["classrooms"]] == ["01"]
+    last = catalog.get(path, params={"semester": semester, "page": 2}).json()
+    assert not last["has_more"]
+    assert [item["code"] for item in last["items"]] == ["TST0024"]
+    assert catalog.get(path, params={"semester": "2031.2"}).json() == {
+        "items": [],
+        "has_more": False,
+    }
+    assert (
+        catalog.get(path, params={"semester": semester, "page": 0}).status_code == 422
+    )
+
+
 def _search(client, **params):
     response = client.get("/public/subjects", params=params)
     assert response.status_code == 200, response.text
