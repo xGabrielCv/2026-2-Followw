@@ -2,6 +2,7 @@ import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
 import { SemesterOverview } from '#/components/home/SemesterOverview';
+import { InstitutionalEvaluation } from '#/components/InstitutionalEvaluation';
 import { ListCard, Meter } from '#/components/ListCard';
 import { AcademicIndexesCard } from '#/components/profile/ProfileOverview';
 import { SectionHeader } from '#/components/SectionHeader';
@@ -20,7 +21,13 @@ export function HomeInsights({ date, user, classrooms }: HomeInsightsProps) {
         <>
             <section aria-label="Semestre">
                 <SectionHeader title="Semestre" />
-                <SemesterOverview date={date} classrooms={user ? classrooms : undefined} />
+                <div className="flex flex-col gap-2">
+                    <SemesterOverview
+                        date={date}
+                        classrooms={user ? classrooms : undefined}
+                        action={user && <InstitutionalEvaluation compact />}
+                    />
+                </div>
             </section>
             {performance && (
                 <section aria-label="Desempenho">
