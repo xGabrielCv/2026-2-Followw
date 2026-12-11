@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Navigate, createFileRoute, redirect } from '@tanstack/react-router';
+import { useHydrated, Navigate, createFileRoute, redirect } from '@tanstack/react-router';
 import { useQueryState } from 'nuqs';
 import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
 
@@ -55,6 +55,7 @@ function SimulatorData({ user }: { user: UserProfile }) {
         parseAsStringLiteral(['indexes', 'integralization']).withDefault('indexes')
     );
     const classrooms = useQuery(allClassroomsQueryOptions);
+    const hydrated = useHydrated();
     if (classrooms.isLoadingError) {
         return (
             <ErrorCard
@@ -63,7 +64,8 @@ function SimulatorData({ user }: { user: UserProfile }) {
             />
         );
     }
-    if (classrooms.isPending) return <LoadingText>Carregando disciplinas...</LoadingText>;
+    if (!hydrated || classrooms.isPending)
+        return <LoadingText>Carregando disciplinas...</LoadingText>;
 
     const current =
         classrooms.data.find((classroom) => classroom.current)?.semester ??

@@ -37,7 +37,32 @@ export interface AlertDismissedRecord {
     midOpenCount?: number;
     midOpenSemester?: string;
     midSessionId?: string;
+    visits?: Record<string, number>;
+    closedTokens?: string[];
     closedSession?: string;
+}
+
+export function visitCount(record: AlertDismissedRecord, semester: string, session: string) {
+    if (record.midOpenSemester !== semester) return undefined;
+    return (
+        record.visits?.[session] ??
+        (record.midSessionId === session ? record.midOpenCount : undefined)
+    );
+}
+
+export function registerVisit(record: AlertDismissedRecord, semester: string, session: string) {
+    if (visitCount(record, semester, session) !== undefined) return record;
+    const same = record.midOpenSemester === semester;
+    const count = (same ? (record.midOpenCount ?? 0) : 0) + 1;
+    const visits = same ? { ...record.visits } : {};
+    visits[session] = count;
+    return {
+        ...record,
+        midOpenSemester: semester,
+        midOpenCount: count,
+        midSessionId: session,
+        visits
+    };
 }
 
 const NO_DISMISSED: AlertDismissedRecord = {};
@@ -316,7 +341,7 @@ export function SemesterAlertPrompt() {
 function AccountSemesterAlert() {
     const hydrated = useSyncExternalStore(subscribeNothing, isClient, isServer);
     const { data: user } = useQuery(meQueryOptions);
-    const { alert, calendar } = useAppConfig();
+    const { alert, calendar, refreshing } = useAppConfig();
     const [today, setToday] = useState(brasiliaToday);
     useEffect(() => {
         const update = () => setToday(brasiliaToday());
@@ -383,17 +408,10 @@ function AccountSemesterAlert() {
             progress.percent < 50
         )
             return;
-        if (dismissed.midOpenSemester === progress.semester && dismissed.midSessionId === sessionId)
-            return;
-        const currentCount =
-            dismissed.midOpenSemester === progress.semester ? (dismissed.midOpenCount ?? 0) : 0;
-        const nextCount = currentCount + 1;
-        dismissedStore.set({
-            ...dismissed,
-            midOpenSemester: progress.semester,
-            midOpenCount: nextCount,
-            midSessionId: sessionId
-        });
+        if (visitCount(dismissed, progress.semester, sessionId) !== undefined) return;
+        const current = dismissedStore.getSnapshot();
+        const next = registerVisit(current, progress.semester, sessionId);
+        if (current !== next) dismissedStore.set(next);
     }, [alert?.enabled, alert?.mid_semester_enabled, dismissed, progress, ready, sessionId]);
 
     const manualTriggered = Boolean(
@@ -409,13 +427,16 @@ function AccountSemesterAlert() {
               ? alert.trigger_id
               : 'mid';
     const sessionToken = `${sessionId}:${currentSemesterName}:${modeToken}`;
-    const closedInSession = dismissed.closedSession === sessionToken;
+    const closedInSession =
+        dismissed.closedSession === sessionToken ||
+        Boolean(dismissed.closedTokens?.includes(sessionToken));
+    const visit = progress ? visitCount(dismissed, progress.semester, sessionId) : undefined;
     const cadenceReady =
         !alert?.enabled ||
         !alert.mid_semester_enabled ||
         !progress ||
         progress.percent < 50 ||
-        (dismissed.midOpenSemester === progress.semester && dismissed.midSessionId === sessionId);
+        visit !== undefined;
 
     const evaluation =
         ready && cadenceReady && alert
@@ -429,17 +450,33 @@ function AccountSemesterAlert() {
                   reviews,
                   dismissed,
                   closedInSession,
-                  midOpenCount:
-                      dismissed.midOpenSemester === progress?.semester ? dismissed.midOpenCount : 1
+                  midOpenCount: visit ?? 1
               })
             : null;
 
-    if (!evaluation || !alert) {
+    // Aguarda a primeira atualização do cache antes de escolher entre os dois diálogos.
+    const settling =
+        refreshing || classroomsQuery.isFetching || (isFirstDay && allClassroomsQuery.isFetching);
+    const [stable, setStable] = useState(false);
+    useEffect(() => {
+        if (stable || !ready || !cadenceReady || settling) return undefined;
+        const timer = setTimeout(() => setStable(true), 250);
+        return () => clearTimeout(timer);
+    }, [ready, cadenceReady, settling, stable]);
+
+    if (!evaluation || !alert || !stable) {
         return null;
     }
 
     const closeSession = (next = dismissed) => {
-        dismissedStore.set({ ...next, closedSession: sessionToken });
+        dismissedStore.set({
+            ...next,
+            closedSession: sessionToken,
+            closedTokens: [
+                ...(next.closedTokens ?? []).filter((t) => t !== sessionToken).slice(-63),
+                sessionToken
+            ]
+        });
         setSuppressShareFallback(true);
     };
 

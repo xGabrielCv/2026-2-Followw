@@ -38,8 +38,19 @@ test('ativação, desativação e campanhas sucessivas chegam à aba aberta e n�
     await page.clock.fastForward(61_000);
     const dialog = page.getByRole('dialog', { name: 'Lembrete sintético de ativação' });
     await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => el.setAttribute('data-initial-dialog', 'yes'));
+    const refresh = async () => {
+        const response = page.waitForResponse((r) => r.url().endsWith('/api/public/config'));
+        await page.clock.fastForward(61_000);
+        await response;
+        await page.clock.runFor(400);
+    };
+    await refresh();
+    await expect(dialog).toHaveAttribute('data-initial-dialog', 'yes');
     await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(dialog).not.toBeVisible();
+    await refresh();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     campaign = 'teste-b';
     await page.clock.fastForward(61_000);
     await expect(dialog).toBeVisible();

@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useHydrated } from '@tanstack/react-router';
 import { MessageSquareText, Star } from 'lucide-react';
 import { useState } from 'react';
 
@@ -36,6 +36,7 @@ import { professorReviewsQueryOptions } from '#/queries/reviews';
 /** A nota média do docente e a chamada; as avaliações completas abrem num pop-up. */
 export function ProfessorReviewsSection({ siape, name }: { siape: number; name: string }) {
     const { data: user } = useSuspenseQuery(meQueryOptions);
+    const hydrated = useHydrated();
     const reviews = useQuery(professorReviewsQueryOptions(siape));
     const [reviewing, setReviewing] = useState(false);
     const [reading, setReading] = useState(false);
@@ -58,7 +59,7 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
             </div>
             <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
                 {reviews.isRefetchError && <StaleDataNotice subject="as avaliações" />}
-                {reviews.isPending ? (
+                {!hydrated || reviews.isPending ? (
                     <LoadingText>Carregando avaliações...</LoadingText>
                 ) : reviews.isLoadingError ? (
                     <div className="flex items-center justify-between gap-2">

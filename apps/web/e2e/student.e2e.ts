@@ -84,9 +84,16 @@ test('aluno publica sem cookie acadêmico, edita perfil offline e troca de conta
     ).toBeVisible();
     await expect(other.getByText('Nome local da conta A', { exact: true })).toHaveCount(0);
     await page.bringToFront();
-    await expect(
-        page.getByRole('heading', { name: 'Aluno Simulado B', exact: true })
-    ).toBeVisible();
+    await expect(async () => {
+        const reminder = page.getByRole('dialog', { name: /avalie seus professores/i });
+        if (await reminder.isVisible())
+            await reminder
+                .getByRole('button', { name: 'Fechar', exact: true })
+                .click({ timeout: 1000 });
+        await expect(
+            page.getByRole('heading', { name: 'Aluno Simulado B', exact: true })
+        ).toBeVisible({ timeout: 700 });
+    }).toPass({ timeout: 10000 });
     await expect(page.getByText('Bio privada local de teste', { exact: true })).toHaveCount(0);
     const values = await page.evaluate(() => Object.values(localStorage));
     expect(values.every((value) => !value.includes('Bio privada local de teste'))).toBe(true);

@@ -36,6 +36,7 @@ const MORE_PAGES = [
     '/simulador',
     '/materiais',
     '/comunidade',
+    '/achados-e-perdidos',
     '/guias',
     '/estagios',
     '/estatisticas'

@@ -65,6 +65,9 @@ export default defineConfig({
                 UPSTASH_REDIS_REST_TOKEN: '',
                 DEMO_DATA: 'false',
                 RATE_LIMIT_REQUESTS: '100000',
+                // Os cenários independentes usam a mesma matrícula fictícia neste servidor descartável.
+                RATE_LIMIT_REGISTRATION_REQUESTS: '100',
+                RATE_LIMIT_LOGIN_REQUESTS: '100',
                 CORS_ORIGINS: '["http://127.0.0.1:3011","http://127.0.0.1:8011"]'
             }
         },

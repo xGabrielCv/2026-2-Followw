@@ -1,5 +1,5 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Link, createFileRoute, notFound, rootRouteId } from '@tanstack/react-router';
+import { Link, useHydrated, createFileRoute, notFound, rootRouteId } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
 import { CourseSummary } from '#/components/curriculum/CourseSummary';
@@ -7,6 +7,7 @@ import { FlowStatisticsView } from '#/components/curriculum/FlowStatistics';
 import { GraduationPlanner } from '#/components/curriculum/GraduationPlanner';
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
+import { LoadingText } from '#/components/LoadingText';
 import { QueryState } from '#/components/QueryState';
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
 import { flowStatistics, historyStatistics } from '#/lib/curriculum/statistics';
@@ -48,6 +49,7 @@ export const Route = createFileRoute('/_app/cursos/$id_/estatisticas')({
 });
 
 function FlowStatisticsPage() {
+    const hydrated = useHydrated();
     const { id } = Route.useParams();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const { ownCourse, entrySemester, currentPeriod } = flowTarget(user, id);
@@ -76,6 +78,7 @@ function FlowStatisticsPage() {
         [history.data]
     );
 
+    if (!hydrated) return <LoadingText>Carregando estatísticas...</LoadingText>;
     if (!user || !enabled || !user.course)
         return (
             <p className="text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useHydrated } from '@tanstack/react-router';
 import { Award, BarChart3, ChevronRight, Download, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 
@@ -57,8 +58,9 @@ export function CourseIndicatorsDrawer({
     degree,
     modality
 }: CourseIndicatorsDrawerProps) {
+    const hydrated = useHydrated();
     const { data } = useQuery(courseIndicatorsQueryOptions(courseId, degree, modality));
-    if (!data) return null;
+    if (!hydrated || !data) return null;
 
     const history = data.pas_history ?? [];
     const metricsHistory = data.historical_metrics ?? [];
