@@ -27,6 +27,7 @@ export function useAppConfig() {
     }, [calendar]);
     return {
         config: query.data,
+        refreshing: query.isFetching,
         calendar,
         allowCurrentSchedule: Boolean(query.data?.flags?.current_plan),
         alert: query.data?.alert,

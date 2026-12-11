@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAchadosEPerdidosRouteImport } from './routes/_app/achados-e-perdidos'
 import { Route as AppAvaliacoesRouteImport } from './routes/_app/avaliacoes'
 import { Route as AppBuscarRouteImport } from './routes/_app/buscar'
 import { Route as AppCalendarioRouteImport } from './routes/_app/calendario'
@@ -65,6 +66,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAchadosEPerdidosRoute = AppAchadosEPerdidosRouteImport.update({
+  id: '/achados-e-perdidos',
+  path: '/achados-e-perdidos',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAvaliacoesRoute = AppAvaliacoesRouteImport.update({
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
@@ -282,6 +290,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/_app/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/_app/avaliacoes': typeof AppAvaliacoesRoute
   '/_app/buscar': typeof AppBuscarRoute
   '/_app/calendario': typeof AppCalendarioRoute
@@ -319,6 +328,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/privacidade'
+    | '/achados-e-perdidos'
     | '/avaliacoes'
     | '/buscar'
     | '/calendario'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/login'
     | '/privacidade'
+    | '/achados-e-perdidos'
     | '/avaliacoes'
     | '/buscar'
     | '/calendario'
@@ -387,6 +398,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/privacidade'
+    | '/_app/achados-e-perdidos'
     | '/_app/avaliacoes'
     | '/_app/buscar'
     | '/_app/calendario'
@@ -462,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/achados-e-perdidos': {
+      id: '/_app/achados-e-perdidos'
+      path: '/achados-e-perdidos'
+      fullPath: '/achados-e-perdidos'
+      preLoaderRoute: typeof AppAchadosEPerdidosRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/avaliacoes': {
@@ -664,6 +683,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAchadosEPerdidosRoute: typeof AppAchadosEPerdidosRoute
   AppAvaliacoesRoute: typeof AppAvaliacoesRoute
   AppBuscarRoute: typeof AppBuscarRoute
   AppCalendarioRoute: typeof AppCalendarioRoute
@@ -694,6 +714,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAchadosEPerdidosRoute: AppAchadosEPerdidosRoute,
   AppAvaliacoesRoute: AppAvaliacoesRoute,
   AppBuscarRoute: AppBuscarRoute,
   AppCalendarioRoute: AppCalendarioRoute,

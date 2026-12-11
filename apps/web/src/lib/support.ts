@@ -7,6 +7,7 @@ export const TICKET_CATEGORIES = [
     'review_question',
     'material_problem',
     'group_problem',
+    'lost_item_problem',
     'moderation_review',
     'other'
 ] as const;
@@ -20,6 +21,7 @@ export const TICKET_CATEGORY_LABELS: Record<TicketCategory, string> = {
     complaint: 'Reclamação',
     review_question: 'Questionar uma avaliação',
     material_problem: 'Problema em material',
+    lost_item_problem: 'Problema com Achados e perdidos',
     group_problem: 'Problema em grupo ou dúvida',
     moderation_review: 'Revisão de moderação',
     other: 'Outro assunto'

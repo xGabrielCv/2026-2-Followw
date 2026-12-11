@@ -54,6 +54,11 @@ test('material é enviado sem cookie acadêmico e PDF vira pixels com recursos l
     expect(await preview.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true
     );
+    await preview.getByText('Relatar problema neste arquivo').click();
+    await expect(page.getByLabel('Título', { exact: true })).toHaveValue(
+        /FGA0146.*PDF sintético para prévia/
+    );
+    await expect(page.getByText(/material:/)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(preview).not.toBeVisible();
 });

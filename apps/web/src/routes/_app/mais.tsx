@@ -13,6 +13,7 @@ import {
     ChevronRight,
     FolderOpen,
     GitFork,
+    Search,
     MessagesSquare,
     Star
 } from 'lucide-react';
@@ -148,6 +149,15 @@ function MaisPage() {
                     tone="bg-flow-5/15 text-flow-5"
                     title="Dúvidas e posts"
                     description="Pergunte e converse com outros alunos, anonimamente."
+                />
+            ),
+            achados: show('achados') && (
+                <MenuCard
+                    link={{ to: '/achados-e-perdidos' }}
+                    icon={<Search className="size-5" aria-hidden="true" />}
+                    tone="bg-flow-3/15 text-flow-3"
+                    title="Achados e perdidos"
+                    description="Consulte ou publique avisos de objetos no campus."
                 />
             ),
             guias: show('guias') && (

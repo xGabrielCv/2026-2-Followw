@@ -2,6 +2,7 @@ import { materialUploadKey } from '#/lib/material-quota';
 import { toApiError } from '#/queries/errors';
 
 const COOKIE_FREE = new Set([
+    'lost-items',
     'forum',
     'materials',
     'groups',
@@ -11,7 +12,7 @@ const COOKIE_FREE = new Set([
     'support',
     'community'
 ]);
-const VERIFIED = new Set(['forum', 'materials', 'groups', 'reviews', 'tutorials']);
+const VERIFIED = new Set(['lost-items', 'forum', 'materials', 'groups', 'reviews', 'tutorials']);
 
 export function isCommunityRequest(request: Request) {
     const path = new URL(request.url).pathname.replace(/^\/api(?=\/)/, '').replace(/\/$/, '');

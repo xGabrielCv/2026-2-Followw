@@ -9,6 +9,24 @@ import { initializeLocalVault } from '#/lib/local-vault';
 import { api } from '#/queries/api';
 import { apiClient } from '#/queries/client';
 
+export function supportContextOptions(type: TicketInput['related_type'], id: string | undefined) {
+    return api.queryOptions(
+        'get',
+        '/support/context/{kind}/{identifier}',
+        {
+            params: {
+                path: { kind: type ?? 'notice', identifier: id ?? '' }
+            }
+        },
+        {
+            enabled: Boolean(id && type),
+            retry: false,
+            gcTime: 0,
+            refetchOnWindowFocus: false
+        }
+    );
+}
+
 export type Ticket = components['schemas']['TicketView'];
 export type TicketInput = components['schemas']['TicketInput'];
 

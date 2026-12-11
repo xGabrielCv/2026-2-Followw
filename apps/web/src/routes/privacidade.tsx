@@ -174,12 +174,19 @@ function PrivacyPage() {
                             sistemas da UnB.
                         </p>
                         <p>
-                            Grupos, avaliações, materiais, conversas e guias aprovados podem ser
-                            consultados sem login. Contribuir e alterar conteúdo exige autenticação
-                            no SIGAA e, para editar ou apagar, a chave da publicação guardada no seu
-                            navegador. Publique apenas conteúdo que você tenha direito de
-                            compartilhar. Denúncias permanecem disponíveis a todos para proteger a
-                            comunidade.
+                            Grupos, avaliações, materiais, avisos de achados e perdidos, conversas e
+                            guias aprovados podem ser consultados sem login. Contribuir e alterar
+                            conteúdo exige autenticação no SIGAA e, para editar ou apagar, a chave
+                            da publicação guardada no seu navegador. Publique apenas conteúdo que
+                            você tenha direito de compartilhar. Denúncias permanecem disponíveis a
+                            todos para proteger a comunidade.
+                        </p>
+                        <p>
+                            Em Achados e perdidos, textos e fotos são públicos, inclusive no
+                            arquivo. Não inclua nomes, rostos, documentos ou contatos. Avisos seguem
+                            os prazos de arquivamento e exclusão informados no mural. Renovar um
+                            aviso não adia a exclusão. As fotos mais antigas podem ser excluídas
+                            antes se faltar espaço, sem apagar o aviso.
                         </p>
                         <p>
                             É proibido sobrecarregar o serviço, burlar restrições, acessar contas ou
