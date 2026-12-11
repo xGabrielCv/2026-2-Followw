@@ -33,6 +33,7 @@ import {
 import { parseSupportReference, supportAuthorProof, supportParsers } from '#/lib/support-reference';
 import { apiMessage } from '#/queries/community';
 import {
+    supportContextOptions,
     rememberTicket,
     recoverTicketKey,
     ticketQueryOptions,
@@ -164,8 +165,29 @@ function NewTicketDialog({
     reference: string | null;
 }) {
     const [category, setCategory] = useState<TicketCategory>(initialCategory);
-    const [title, setTitle] = useState('');
-    const [body, setBody] = useState('');
+    const linked = reference ? parseSupportReference(reference) : null;
+    const context = useQuery(supportContextOptions(linked?.type, linked?.id));
+    const [editedTitle, setTitle] = useState<string | null>(null);
+    const [editedBody, setBody] = useState<string | null>(null);
+    const label = linked
+        ? {
+              notice: 'Aviso',
+              material: 'Material',
+              group: 'Grupo',
+              review: 'Avaliação',
+              post: 'Publicação',
+              reply: 'Resposta',
+              tutorial: 'Guia'
+          }[linked.type]
+        : '';
+    const title =
+        editedTitle ??
+        (linked ? (label + ' · ' + (context.data ?? 'Solicitação de suporte')).slice(0, 120) : '');
+    const body =
+        editedBody ??
+        (linked?.type === 'notice'
+            ? 'Perdi a chave deste aviso e preciso de ajuda para corrigir ou excluir a publicação.'
+            : '');
     const [appealReference, setAppealReference] = useState(reference ?? '');
     const online = useOnline();
     const create = useCreateTicket();
@@ -186,10 +208,16 @@ function NewTicketDialog({
                         Não informe matrícula, CPF, e-mail ou senha.
                     </DialogDescription>
                 </DialogHeader>
-                {reference && (
-                    <p className="text-xs wrap-anywhere text-muted-foreground">
-                        Referência pública: {reference}. Informe o problema sem dados pessoais.
-                    </p>
+                {linked && (
+                    <div className="flex flex-col gap-1 rounded-xl border bg-primary/5 p-3 text-sm">
+                        <strong>{label} · vínculo automático</strong>
+                        {context.data && <span className="wrap-anywhere">{context.data}</span>}
+                        <span className="text-xs text-muted-foreground">
+                            {context.isFetching
+                                ? 'Consultando conteúdo...'
+                                : 'O suporte recebe a referência mesmo que você edite o título ou a mensagem.'}
+                        </span>
+                    </div>
                 )}
                 <form
                     className="flex flex-col gap-3"
@@ -202,7 +230,7 @@ function NewTicketDialog({
                                     credential: newKey(),
                                     category,
                                     title: title.trim(),
-                                    body: `${reference ? `Referência pública: ${reference}\n\n` : ''}${body.trim()}`,
+                                    body: body.trim(),
                                     ...(parsedReference
                                         ? {
                                               related_type: parsedReference.type,
@@ -226,15 +254,22 @@ function NewTicketDialog({
                                         seen: 1
                                     });
                                     onCreated(data.id, data.number, data.recovery_code);
-                                    setTitle('');
-                                    setBody('');
+                                    setTitle(null);
+                                    setBody(null);
                                     onOpenChange(false);
                                 }
                             }
                         );
                     }}
                 >
-                    {category === 'moderation_review' && (
+                    {category === 'lost_item_problem' && (
+                        <p className="rounded-xl bg-muted p-3 text-sm">
+                            Descreva o que precisa corrigir ou remover. Se perdeu a chave de
+                            autoria, informe isso aqui. Nunca envie a chave, dados de contato ou
+                            documentos.
+                        </p>
+                    )}
+                    {category === 'moderation_review' && !linked && (
                         <div className="flex flex-col gap-2">
                             <Label htmlFor="appeal-reference">Referência pública do conteúdo</Label>
                             <Input
@@ -252,15 +287,39 @@ function NewTicketDialog({
                         </div>
                     )}
                     <div className="flex flex-col gap-1">
-                        <span className="text-sm font-medium">Assunto</span>
-                        <TabFilter
-                            label="Assunto"
-                            value={category}
-                            options={TICKET_CATEGORIES}
-                            labels={TICKET_CATEGORY_LABELS}
-                            onChange={setCategory}
-                            className="flex-wrap"
-                        />
+                        {linked ? (
+                            <label className="flex flex-col gap-1 text-sm font-medium">
+                                Assunto
+                                <select
+                                    className="h-10 min-w-0 rounded-lg border bg-background px-2 font-normal"
+                                    value={category}
+                                    onChange={(event) => {
+                                        const next = TICKET_CATEGORIES.find(
+                                            (option) => option === event.target.value
+                                        );
+                                        if (next) setCategory(next);
+                                    }}
+                                >
+                                    {TICKET_CATEGORIES.map((option) => (
+                                        <option key={option} value={option}>
+                                            {TICKET_CATEGORY_LABELS[option]}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        ) : (
+                            <>
+                                <span className="text-sm font-medium">Assunto</span>
+                                <TabFilter
+                                    label="Assunto"
+                                    value={category}
+                                    options={TICKET_CATEGORIES}
+                                    labels={TICKET_CATEGORY_LABELS}
+                                    onChange={setCategory}
+                                    className="flex-wrap"
+                                />
+                            </>
+                        )}
                     </div>
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="ticket-title">Título</Label>

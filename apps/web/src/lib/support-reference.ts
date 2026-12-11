@@ -5,10 +5,10 @@ import { TICKET_CATEGORIES } from '#/lib/support';
 import { ownReviews } from '#/queries/reviews';
 
 const REFERENCE =
-    /^(review|material|group|post|reply|tutorial):[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+    /^(review|material|group|post|reply|tutorial|notice):[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 type SupportReference = {
-    type: 'review' | 'material' | 'group' | 'post' | 'reply' | 'tutorial';
+    type: 'review' | 'material' | 'group' | 'post' | 'reply' | 'tutorial' | 'notice';
     id: string;
 };
 
@@ -21,7 +21,8 @@ export function parseSupportReference(value: string): SupportReference | null {
         type === 'group' ||
         type === 'post' ||
         type === 'reply' ||
-        type === 'tutorial'
+        type === 'tutorial' ||
+        type === 'notice'
     )
         return { type, id };
     return null;

@@ -44,6 +44,7 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
             avaliacoes: true,
             materiais: true,
             comunidade: true,
+            achados: true,
             guias: true,
             estagios: true,
             suporte: true,
@@ -53,7 +54,15 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
         },
         menu_order: {
             Planejamento: ['simulador', 'fluxo', 'estatisticas', 'simulador_ira', 'notas_pas'],
-            Comunidade: ['grupos', 'avaliacoes', 'materiais', 'comunidade', 'guias', 'estagios'],
+            Comunidade: [
+                'grupos',
+                'avaliacoes',
+                'materiais',
+                'comunidade',
+                'achados',
+                'guias',
+                'estagios'
+            ],
             Ferramentas: ['automatricula', 'monitor'],
             Ajuda: ['suporte', 'contribua']
         },
@@ -124,6 +133,7 @@ describe('aba Mais e ferramentas', () => {
                 avaliacoes: false,
                 materiais: false,
                 comunidade: false,
+                achados: false,
                 guias: false,
                 estagios: false
             }
@@ -138,6 +148,7 @@ describe('aba Mais e ferramentas', () => {
 
     test('mostra só o Monitor de vagas em Ferramentas por padrão', async () => {
         const view = await renderMais(baseConfig());
+        expect(view.getByText('Achados e perdidos')).toBeTruthy();
         expect(view.queryByText('Automatrícula UnB')).toBeNull();
         expect(view.getByRole('button', { name: /Monitor de vagas \(Telegram\)/ })).toBeTruthy();
     });

@@ -111,6 +111,10 @@ const route = (request: Request) => {
 /** Que credencial este pedido usa: uma nova (criação) ou a guardada da publicação (apagar). */
 function authorKey({ method, parts }: ReturnType<typeof route>): string | undefined {
     const [root, id, child, childId] = parts;
+    if (root === 'lost-items') {
+        if (method === 'POST') return newKey();
+        if ((method === 'DELETE' || method === 'PATCH') && id) return keyFor('notice', id);
+    }
     if (method === 'POST' && (root === 'tutorials' || root === 'materials') && parts.length <= 2)
         return newKey();
     if (method === 'POST' && root === 'forum') {
@@ -136,6 +140,7 @@ function authorKey({ method, parts }: ReturnType<typeof route>): string | undefi
 }
 
 const KIND_BY_ROOT: Record<string, AuthorKind | undefined> = {
+    'lost-items': 'notice',
     forum: 'post',
     materials: 'material',
     tutorials: 'tutorial'

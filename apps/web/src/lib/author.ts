@@ -13,7 +13,7 @@ import { localAccount, STORAGE_KEYS, storedValue } from '#/lib/local-storage';
  */
 const SECRET = /^[0-9a-f]{64}$/;
 
-export type AuthorKind = 'post' | 'reply' | 'material' | 'tutorial' | 'share';
+export type AuthorKind = 'post' | 'reply' | 'material' | 'tutorial' | 'notice' | 'share';
 
 interface Credentials {
     /** segredo antigo (um por conta), só até a migração */
@@ -109,7 +109,7 @@ export function useIsOwn() {
     );
     const keys = typeof value === 'object' && value?.keys ? value.keys : EMPTY.keys;
     return (kind: AuthorKind, id: string, legacyMine = false) =>
-        legacyMine || `${kind}:${id}` in keys;
+        legacyMine || validAuthor(keys[`${kind}:${id}`]);
 }
 
 // ------------------------------------------------------------------ uso opcional (métricas)

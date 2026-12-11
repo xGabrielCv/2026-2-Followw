@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Flag } from 'lucide-react';
+import { Flag, LifeBuoy, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
 import type { ReportReason, ReportTarget } from '#/queries/community';
@@ -44,7 +44,40 @@ interface ReportButtonProps {
     className?: string;
 }
 
-/** Denunciar ou pedir a exclusão: vai para a moderação, que decide. Não precisa de conta. */
+const categories = {
+    notice: 'lost_item_problem',
+    group: 'group_problem',
+    post: 'group_problem',
+    reply: 'group_problem',
+    tutorial: 'help',
+    review: 'review_question',
+    material: 'material_problem'
+} as const;
+
+export function CommunitySupport({ target, id }: Pick<ReportButtonProps, 'target' | 'id'>) {
+    const notice = target === 'notice';
+    return (
+        <Link
+            to="/suporte"
+            search={{ category: categories[target], reference: target + ':' + id }}
+            className="flex min-w-0 items-center gap-3 rounded-xl border bg-primary/5 p-3 text-left text-sm transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <LifeBuoy className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <strong>
+                    {notice ? 'Perdi a chave do aviso' : 'Pedir ajuda ou revisão pelo suporte'}
+                </strong>
+                <span className="text-xs text-muted-foreground">
+                    {notice
+                        ? 'Solicitar correção ou exclusão manual'
+                        : 'Abrir chamado vinculado a este conteúdo'}
+                </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        </Link>
+    );
+}
+
 export function ReportButton({ target, id, what, className }: ReportButtonProps) {
     const [open, setOpen] = useState(false);
     return (
@@ -56,37 +89,32 @@ export function ReportButton({ target, id, what, className }: ReportButtonProps)
                     'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-destructive',
                     className
                 )}
-                aria-label={`Denunciar ou pedir exclusão de ${what}`}
+                aria-label={
+                    target === 'notice'
+                        ? 'Denunciar ou pedir exclusão deste aviso'
+                        : `Denunciar ou pedir exclusão de ${what}`
+                }
                 title="Denunciar ou pedir exclusão"
             >
                 <Flag className="size-3.5" aria-hidden="true" />
+                {target === 'notice' && 'Denunciar'}
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Denunciar ou pedir exclusão</DialogTitle>
+                        <DialogTitle className="pr-6">Denunciar ou pedir exclusão</DialogTitle>
                         <DialogDescription>
-                            O pedido sobre {what} vai para a moderação do Followw, que decide se
-                            apaga. Não guardamos quem pediu.
+                            A moderação do Followw vai analisar {what}. Sua denúncia é anônima.
                         </DialogDescription>
                     </DialogHeader>
-                    {open && <ReportForm target={target} id={id} onDone={() => setOpen(false)} />}
-                    <Link
-                        to="/suporte"
-                        search={{
-                            category:
-                                target === 'material'
-                                    ? 'material_problem'
-                                    : target === 'review'
-                                      ? 'review_question'
-                                      : 'moderation_review',
-                            reference: `${target}:${id}`
-                        }}
-                        className="text-xs font-semibold text-primary underline"
-                        onClick={() => setOpen(false)}
-                    >
-                        Pedir ajuda ou revisão pelo suporte
-                    </Link>
+                    {open && (
+                        <ReportForm
+                            support={<CommunitySupport target={target} id={id} />}
+                            target={target}
+                            id={id}
+                            onDone={() => setOpen(false)}
+                        />
+                    )}
                 </DialogContent>
             </Dialog>
         </>
@@ -96,8 +124,10 @@ export function ReportButton({ target, id, what, className }: ReportButtonProps)
 export function ReportForm({
     target,
     id,
-    onDone
+    onDone,
+    support
 }: {
+    support?: React.ReactNode;
     target: ReportTarget;
     id: string;
     onDone: () => void;
@@ -145,21 +175,28 @@ export function ReportForm({
                     className="flex-wrap"
                 />
             </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="report-message">Explique (opcional)</Label>
-                <Textarea
-                    id="report-message"
-                    value={message}
-                    maxLength={500}
-                    placeholder="Ex.: sou o docente e o comentário é ofensivo."
-                    onChange={(event) => setMessage(event.target.value)}
-                />
-            </div>
+            {target === 'notice' ? (
+                <p className="text-sm text-muted-foreground">
+                    A equipe poderá conferir o aviso e as fotos.
+                </p>
+            ) : (
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="report-message">Explique (opcional)</Label>
+                    <Textarea
+                        id="report-message"
+                        value={message}
+                        maxLength={500}
+                        placeholder="Descreva o problema sem incluir dados pessoais."
+                        onChange={(event) => setMessage(event.target.value)}
+                    />
+                </div>
+            )}
             {report.isError && (
                 <p role="alert" className="text-xs text-destructive">
                     Não foi possível enviar. Tente novamente.
                 </p>
             )}
+            {support}
             <DialogFooter>
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
