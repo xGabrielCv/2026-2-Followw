@@ -17,7 +17,8 @@ for (const [width, height, theme] of [
         await page.getByRole('link', { name: /Mural UnB/ }).click();
         await page.getByRole('button', { name: /Portal da Transparência/ }).click();
         const dialog = page.getByRole('dialog');
-        await expect(dialog.getByText(/nova aba/)).toBeVisible();
+        await expect(dialog.getByText(/nova aba/).first()).toBeVisible();
+        await dialog.getByText('Portal da Transparência (CGU)').click();
         await expect(dialog.getByRole('link', { name: 'Abrir página externa' })).toHaveAttribute(
             'target',
             '_blank'
@@ -126,7 +127,7 @@ test('os 68 cartões abrem detalhes e mostram seus destinos sem sair do Mural', 
                     dialog.getByRole('button', { name: /Abrir página externa/ })
                 ).toBeDisabled();
                 for (let idx = 0; idx < radioCount; idx += 1) {
-                    await radios.nth(idx).click();
+                    await radios.nth(idx).locator('xpath=ancestor::label').click();
                     const link = dialog.getByRole('link', { name: 'Abrir página externa' });
                     await expect(link).toHaveAttribute('href', /^https:\/\//);
                     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
