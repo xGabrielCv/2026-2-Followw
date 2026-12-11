@@ -40,10 +40,12 @@ const formatTooltip: NonNullable<React.ComponentProps<typeof ChartTooltipContent
 
 export function StatisticsChart({
     data,
-    label
+    label,
+    subtitle
 }: {
     data: components['schemas']['StatisticsShare'][];
     label: string;
+    subtitle?: string;
 }) {
     const shares = data
         .filter((share) => share.percentage > 0)
@@ -80,6 +82,7 @@ export function StatisticsChart({
                     />
                 </PieChart>
             </ChartContainer>
+            {subtitle && <p className="text-xs font-medium text-muted-foreground">{subtitle}</p>}
             <ul className="flex flex-col gap-2 text-xs">
                 {shares.map((share) => (
                     <li key={share.situation} className="flex items-center gap-2">

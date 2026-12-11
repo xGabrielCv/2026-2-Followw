@@ -104,13 +104,14 @@ def member_status(semester: str) -> ClassroomStatus:
 
 def class_days(semester: str) -> Iterator[date]:
     """Os dias letivos do semestre, sem feriados e semana universitária."""
-    calendar = default_calendar().get_semester(semester)
+    official = default_calendar()
+    calendar = official.get_semester(semester)
     if calendar is None:
         return
     start, end = calendar.classes.start, calendar.classes.end
     no_class = {
         day
-        for event in calendar.events
+        for event in (*official.holidays, *calendar.events)
         if event.category in _NO_CLASS
         for day in _days(max(event.start_date, start), min(event.end_date, end))
     }
@@ -143,7 +144,7 @@ def merged_calendar(raw: str | None = None) -> AcademicCalendar:
         }
     except ValueError, TypeError, ValidationError:
         return base
-    return AcademicCalendar(semesters={**base.semesters, **extra})
+    return base.model_copy(update={"semesters": {**base.semesters, **extra}})
 
 
 async def read_custom_calendar(
@@ -177,6 +178,20 @@ _COLLECTED_CACHE: (
 ) = None
 
 
+def _with_official_details(
+    collected: SemesterCalendar, bundled: SemesterCalendar | None
+) -> SemesterCalendar:
+    if bundled is None:
+        return collected
+    period = bundled.period.model_copy(
+        update={
+            "start": min(bundled.period.start, collected.classes.start),
+            "end": max(bundled.period.end, collected.classes.end),
+        }
+    )
+    return collected.model_copy(update={"period": period, "events": bundled.events})
+
+
 def _load_collected() -> tuple[dict[str, dict], AcademicCalendar]:
     global _COLLECTED_CACHE
     try:
@@ -187,13 +202,22 @@ def _load_collected() -> tuple[dict[str, dict], AcademicCalendar]:
     if _COLLECTED_CACHE is not None and _COLLECTED_CACHE[0] == stamp:
         return _COLLECTED_CACHE[1], _COLLECTED_CACHE[2]
     try:
-        calendar = AcademicCalendar.model_validate_json(
+        collected = AcademicCalendar.model_validate_json(
             COLLECTED_CALENDAR.read_text(encoding="utf-8")
         )
-        dumped = calendar.model_dump(mode="json")["semesters"]
     except OSError, ValueError:
-        dumped = {}
-        calendar = AcademicCalendar(semesters={})
+        collected = AcademicCalendar(semesters={})
+    base = load_academic_calendar()
+    collected_semesters = {
+        key: _with_official_details(entry, base.get_semester(key))
+        for key, entry in collected.semesters.items()
+    }
+    calendar = base.model_copy(
+        update={"semesters": {**base.semesters, **collected_semesters}}
+    )
+    dumped = {
+        key: entry.model_dump(mode="json") for key, entry in collected_semesters.items()
+    }
     _COLLECTED_CACHE = (stamp, dumped, calendar)
     return dumped, calendar
 

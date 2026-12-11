@@ -134,7 +134,9 @@ def test_preserva_todas_as_situacoes_do_sigaa(statistics_client):
     repository.historical_statistics.return_value = [
         ("2026.1", ["Ana", "João"], shares)
     ]
-    assert _get(client).json()["overall"]["shares"] == shares
+    result = _get(client).json()
+    assert result["semesters"][0]["shares"] == shares
+    assert result["overall"]["shares"] == []
 
 
 def test_turma_inexistente_retorna_404(statistics_client):
@@ -536,3 +538,19 @@ def test_compartilhamento_include_closing_pega_turma_consolidada_sem_duplicar_se
     outcomes = client.get("/public/subjects/FGA0003/outcomes").json()["subject"]
     assert outcomes["classrooms"] == 2
     assert outcomes["failed"] == 20.0  # média de 30% (2025.1) e 10% (2026.2)
+
+
+def test_media_geral_ignora_turmas_com_matriculados_mas_preserva_semestre(
+    statistics_client,
+):
+    client, repository = statistics_client
+    repository.historical_statistics.return_value = [
+        ("2026.1", ["Ana", "João"], [{"situation": "matriculado", "percentage": 100}]),
+        ("2025.2", ["Ana", "João"], _shares(80)),
+    ]
+    result = _get(client).json()
+    assert result["overall"]["classrooms"] == 1
+    assert result["overall"]["shares"] == _shares(80)
+    assert result["semesters"][0]["shares"] == [
+        {"situation": "matriculado", "percentage": 100}
+    ]

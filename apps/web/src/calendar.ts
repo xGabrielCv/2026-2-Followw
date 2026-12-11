@@ -14,6 +14,8 @@ export interface CalendarEvent {
     name: string;
     start_date: string;
     end_date: string;
+    start_time?: string | null;
+    end_time?: string | null;
     category: string;
 }
 
@@ -36,6 +38,7 @@ export interface SemesterCalendar {
 
 export interface AcademicCalendar {
     semesters: Record<string, SemesterCalendar>;
+    holidays: CalendarEvent[];
 }
 
 export const academicCalendar: AcademicCalendar = calendarData;
@@ -74,7 +77,10 @@ const NO_CLASS_EVENT_CATEGORIES: ReadonlySet<string> = new Set<CalendarEventCate
 ]);
 
 export function getNoClassEvents(date: string): CalendarEvent[] {
-    return listSemesters().flatMap(({ period, events }) =>
+    const holidays = academicCalendar.holidays.filter(
+        ({ start_date, end_date }) => start_date <= date && date <= end_date
+    );
+    const semesterEvents = listSemesters().flatMap(({ period, events }) =>
         period.start <= date && date <= period.end
             ? events.filter(
                   (event) =>
@@ -84,6 +90,7 @@ export function getNoClassEvents(date: string): CalendarEvent[] {
               )
             : []
     );
+    return [...holidays, ...semesterEvents];
 }
 
 export function getNoClassReason(date: string): string | undefined {
@@ -184,8 +191,7 @@ export const eventDate = (event: CalendarEvent, date: string) =>
 
 /** Próximos eventos do calendário a partir de `date`; os em andamento contam pelo prazo. */
 export function upcomingEvents(date: string, limit = 3): CalendarEvent[] {
-    return listSemesters()
-        .flatMap(({ events }) => events)
+    return [...academicCalendar.holidays, ...listSemesters().flatMap(({ events }) => events)]
         .filter((event) => event.end_date >= date)
         .toSorted((a, b) => eventDate(a, date).localeCompare(eventDate(b, date)))
         .slice(0, limit);

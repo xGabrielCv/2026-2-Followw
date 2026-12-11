@@ -202,7 +202,13 @@ export function DayDetails({
                                         {[
                                             CATEGORY_LABELS[event.category],
                                             event.start_date !== event.end_date &&
-                                                `${formatDay(event.start_date)} a ${formatDay(event.end_date)}`
+                                                `${formatDay(event.start_date)} a ${formatDay(event.end_date)}`,
+                                            event.start_date === date &&
+                                                event.start_time &&
+                                                `Início às ${formatClock(event.start_time)}`,
+                                            event.end_date === date &&
+                                                event.end_time &&
+                                                `Até ${formatClock(event.end_time)}`
                                         ]
                                             .filter(Boolean)
                                             .join(' · ')}

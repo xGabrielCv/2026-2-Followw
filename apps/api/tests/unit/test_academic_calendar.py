@@ -13,7 +13,7 @@ from api.db.enums import ClassroomStatus
 
 
 @pytest.mark.parametrize(
-    ("dia", "encerrada"), [(date(2026, 12, 21), False), (date(2026, 12, 22), True)]
+    ("dia", "encerrada"), [(date(2026, 12, 22), False), (date(2026, 12, 23), True)]
 )
 def test_participantes_encerram_tres_dias_depois_do_fim_do_semestre(
     hoje, dia, encerrada
@@ -27,9 +27,9 @@ def test_participantes_encerram_tres_dias_depois_do_fim_do_semestre(
     ("synced_at", "congelada"),
     [
         (datetime(2026, 12, 18, tzinfo=UTC), False),
-        # 21/12 às 23h em Brasília: ainda na tolerância.
-        (datetime(2026, 12, 22, 2, tzinfo=UTC), False),
-        (datetime(2026, 12, 22, 3, tzinfo=UTC), True),
+        # 22/12 às 23h em Brasília: ainda na tolerância.
+        (datetime(2026, 12, 23, 2, tzinfo=UTC), False),
+        (datetime(2026, 12, 23, 3, tzinfo=UTC), True),
     ],
 )
 def test_participantes_congelam_no_primeiro_sync_depois_da_tolerancia(
@@ -147,6 +147,26 @@ def test_calendario_padrao_reaproveita_leitura_em_memoria_ate_mudar_arquivo(
     for _ in range(25):
         assert academic_calendar.default_calendar().list_semesters()
     assert leituras <= 1
+
+
+def test_cache_de_aulas_nao_restaura_prazos_ou_periodo_antigos(tmp_path, monkeypatch):
+    import json
+
+    from unb_browser import load_academic_calendar
+
+    from api import academic_calendar
+
+    entry = load_academic_calendar().semesters["2026.2"].model_dump(mode="json")
+    entry["period"]["end"] = "2026-12-18"
+    entry["events"] = []
+    cache = tmp_path / "calendar.json"
+    cache.write_text(json.dumps({"semesters": {"2026.2": entry}}), encoding="utf-8")
+    monkeypatch.setattr(academic_calendar, "COLLECTED_CALENDAR", cache)
+    monkeypatch.setattr(academic_calendar, "_COLLECTED_CACHE", None)
+    loaded = academic_calendar.default_calendar()
+    assert loaded.semesters["2026.2"].period.end == date(2026, 12, 19)
+    assert loaded.semesters["2026.2"].events
+    assert loaded.holidays
 
 
 def test_operacao_multi_ano_dinamica_em_2028_e_2029_sem_semestre_fixo(hoje):

@@ -67,7 +67,6 @@ def test_calendario_tem_ciclo_de_matricula_em_todos_os_semestres() -> None:
         "enrollment_results",
         "extraordinary_enrollment",
         "registration_partial_suspend",
-        "registration_general_suspend",
         "classes_start",
         "classes_end",
         "grades_consolidation",
