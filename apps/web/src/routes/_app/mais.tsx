@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, type LinkProps } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import {
     Award,
     BellRing,
@@ -10,11 +10,11 @@ import {
     CircleHelp,
     CalendarRange,
     ChartColumn,
-    ChevronRight,
     FolderOpen,
     GitFork,
     Search,
     MessagesSquare,
+    University,
     Star
 } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -22,6 +22,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { WhatsAppIcon } from '#/components/community/PlatformIcon';
 import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { CARD_CLASS, CardBody, MenuCard } from '#/components/MenuCard';
 import { TOOLS, ToolDialog, type ToolInfo } from '#/components/tools/ToolDialog';
 import { buttonVariants } from '#/components/ui/button';
 import {
@@ -32,8 +33,8 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
-import { cn } from '#/lib/shadcn';
 import { appConfigQueryOptions, menuVisible } from '#/queries/app-config';
+import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/_app/mais')({
@@ -45,6 +46,8 @@ export const Route = createFileRoute('/_app/mais')({
             </HeaderBar>
         )
     },
+    loader: ({ context }) =>
+        loadQuery(context.queryClient, appConfigQueryOptions).catch(() => undefined),
     component: MaisPage
 });
 
@@ -177,6 +180,15 @@ function MaisPage() {
                     title="Estágios"
                     description="Vagas do mural do SIGAA, com filtros e bolsa."
                 />
+            ),
+            mural_unb: show('mural_unb') && (
+                <MenuCard
+                    link={{ to: '/mural-unb' }}
+                    icon={<University className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Mural UnB"
+                    description="Transporte, mapas, bolsas e serviços oficiais da universidade."
+                />
             )
         },
         Ferramentas: Object.fromEntries(
@@ -267,6 +279,10 @@ function ContributeCard() {
                             As issues são públicas. Remova matrículas, credenciais e informações
                             pessoais.
                         </li>
+                        <li>
+                            Estamos procurando pessoas desenvolvedoras. Se quiser ajudar a
+                            desenvolver o Followw, apresente-se pelo GitHub do projeto.
+                        </li>
                         <li>Para falhas de segurança, use um relato privado no GitHub.</li>
                     </ul>
                     <DialogFooter>
@@ -337,58 +353,5 @@ function MenuGroup({
                 ))}
             </nav>
         </section>
-    );
-}
-
-function MenuCard({
-    link,
-    icon,
-    tone,
-    title,
-    description
-}: {
-    link: LinkProps;
-    icon: React.ReactNode;
-    tone: string;
-    title: string;
-    description: string;
-}) {
-    return (
-        <Link {...link} className={CARD_CLASS}>
-            <CardBody icon={icon} tone={tone} title={title} description={description} />
-        </Link>
-    );
-}
-
-const CARD_CLASS =
-    'group flex flex-col gap-3 rounded-2xl bg-card p-4 text-left shadow-card ring-1 ring-foreground/8 transition-colors outline-none hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring';
-
-function CardBody({
-    icon,
-    tone,
-    title,
-    description
-}: {
-    icon: React.ReactNode;
-    tone: string;
-    title: string;
-    description: string;
-}) {
-    return (
-        <>
-            <span className="flex items-center justify-between">
-                <span className={cn('flex size-10 items-center justify-center rounded-xl', tone)}>
-                    {icon}
-                </span>
-                <ChevronRight
-                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                    aria-hidden="true"
-                />
-            </span>
-            <span className="flex flex-col gap-1">
-                <span className="text-sm leading-tight font-semibold">{title}</span>
-                <span className="text-xs text-muted-foreground">{description}</span>
-            </span>
-        </>
     );
 }

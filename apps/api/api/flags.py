@@ -25,6 +25,47 @@ FLAGS: dict[str, str] = {
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
 }
 
+UNB_LINKS = {
+    "unb_transporte": (
+        "Transporte intercampi",
+        "https://portal.unb.br/institucional-rodape/transportes",
+    ),
+    "unb_circular": (
+        "Circular Darcy Ribeiro",
+        "https://prefeitura.unb.br/intracampus/",
+    ),
+    "unb_mapas": ("Mapas dos campi", "https://vempraunb.unb.br/localizacao/"),
+    "unb_extensao": ("Extensão e bolsas", "https://dex.unb.br/fazerextensao/"),
+    "unb_monitoria": ("Monitoria", "https://deg.unb.br/monitoria/"),
+    "unb_biblioteca": (
+        "Biblioteca e espaços de estudo",
+        "https://bce.unb.br/saloes-de-estudo/",
+    ),
+    "unb_assistencia": (
+        "Assistência estudantil",
+        "https://portal.unb.br/servicos/assistencia-estudantil",
+    ),
+    "unb_eventos": (
+        "Apoio para eventos",
+        "https://deg.unb.br/apoio_participacao_eventos/",
+    ),
+    "unb_regras": ("Manual e serviços da UnB", "https://boasvindas.unb.br/servicos/"),
+    "unb_intercambio": ("Intercâmbio", "https://int.unb.br/"),
+    "unb_acessibilidade": (
+        "Acessibilidade",
+        "https://acessibilidade.unb.br/servicos-de-acessibilidade/",
+    ),
+    "unb_vestibular": (
+        "Vestibular UnB",
+        "https://www.cebraspe.org.br/vestibular-unb-publicacoes/",
+    ),
+    "unb_transparencia": (
+        "Portal da Transparência",
+        "https://portaldatransparencia.gov.br/orgaos/26271-fundacao-universidade-de-brasilia",
+    ),
+}
+
+
 # Cartões do menu Mais: (rótulo, visível por padrão).
 MENU: dict[str, tuple[str, bool]] = {
     "simulador": ("Simulador de grades", True),
@@ -39,6 +80,8 @@ MENU: dict[str, tuple[str, bool]] = {
     "achados": ("Achados e perdidos", True),
     "guias": ("Guias da UnB", True),
     "estagios": ("Estágios", True),
+    "mural_unb": ("Mural UnB", True),
+    **{key: (label, True) for key, (label, _) in UNB_LINKS.items()},
     "suporte": ("Suporte e ajuda", True),
     "contribua": ("Contribua com o Followw", True),
     # Automatrícula fica oculta por padrão; o Monitor de vagas aparece por padrão (link liberado no admin).
@@ -62,7 +105,9 @@ MENU_GROUPS = {
         "achados",
         "guias",
         "estagios",
+        "mural_unb",
     ),
+    "Mural UnB": tuple(UNB_LINKS),
     "Ferramentas": ("automatricula", "monitor"),
     "Ajuda": ("suporte", "contribua"),
 }
@@ -111,6 +156,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "monitor_url": ("Link do bot de monitor de vagas no Telegram", ""),
     "monitor_github_url": ("Link do GitHub do Monitor de vagas (Telegram)", ""),
+    **{key: (f"Mural UnB · {label}", url) for key, (label, url) in UNB_LINKS.items()},
 }
 
 

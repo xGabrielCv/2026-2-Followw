@@ -1,12 +1,12 @@
 from pathlib import Path
 from time import perf_counter
 from typing import Annotated, Any, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
 from api import metrics
@@ -335,6 +335,16 @@ class TextInput(BaseModel):
             strip_whitespace=True, max_length=300, pattern=r"^(https://[^\s<>\"']+)?$"
         ),
     ]
+
+    @field_validator("value")
+    @classmethod
+    def safe_https_destination(cls, value: str) -> str:
+        if not value:
+            return value
+        parsed = urlsplit(value)
+        if not parsed.hostname or parsed.username is not None or "\\" in value:
+            raise ValueError("Envie um endereço HTTPS válido, sem credenciais.")
+        return value
 
 
 @api.put("/menu/{key}", dependencies=[auth.require_permission("configure")])

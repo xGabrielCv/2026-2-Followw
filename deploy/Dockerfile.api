@@ -17,7 +17,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH="/app/.venv/bin:$PATH"
 # Usuário sem privilégios; os materiais cifrados ficam num volume dele.
 RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin followw \
-    && mkdir -p /data/materials /data/tamburetei && chown -R followw:followw /data
+    && mkdir -p /data/materials /data/tamburetei /data/campus-transport && chown -R followw:followw /data
 WORKDIR /app/apps/api
 COPY --from=build --chown=followw:followw /app /app
 USER followw

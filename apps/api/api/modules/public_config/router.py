@@ -9,6 +9,7 @@ from unb_browser import SemesterCalendar
 
 from api.academic_calendar import collected_calendar, read_custom_calendar
 from api.cache import NoStore
+from api.campus_transport import CampusTransport, read_transport
 from api.cookies import ACCESS_COOKIE_NAME, PROFILE_COOKIE_NAME, REFRESH_COOKIE_NAME
 from api.db.main import DatabaseDep
 from api.db.models import (
@@ -22,7 +23,7 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
-from api.flags import flags, menu_and_flags, menu_order, texts
+from api.flags import UNB_LINKS, flags, menu_and_flags, menu_order, texts
 from api.metrics import observe_client_event
 from api.rate_limit import publish_quota
 from api.resilience import SingleFlight
@@ -78,6 +79,8 @@ class AppConfig(BaseModel):
         default_factory=StatisticsSharingPolicy
     )
     banner: PublicBanner | None = None
+    unb_links: dict[str, str] = Field(default_factory=dict)
+    campus_transport: CampusTransport | None = None
 
 
 @router.get(
@@ -106,6 +109,8 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             alert=await read_alert(session),
             sharing_policy=await read_sharing_policy(session),
             banner=await public_banner(session),
+            unb_links={key: links[key] for key in UNB_LINKS},
+            campus_transport=read_transport(),
         )
 
     response.headers["Cache-Control"] = "no-cache"
@@ -166,6 +171,10 @@ async def get_version(db: DatabaseDep, response: Response) -> ContentVersion:
 
             parts["config"] = hashlib.sha256(
                 (parts["config"] + json.dumps(calendar, sort_keys=True)).encode()
+            ).hexdigest()[:12]
+        if transport := read_transport():
+            parts["config"] = hashlib.sha256(
+                (parts["config"] + transport.checked_at.isoformat()).encode()
             ).hexdigest()[:12]
         return ContentVersion(parts=parts)
 

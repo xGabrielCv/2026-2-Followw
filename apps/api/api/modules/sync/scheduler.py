@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api.campus_transport import sync_transport
 from api.db.context import apply_context, use_context
 from api.db.main import Database
 from api.logger import event
@@ -47,6 +48,7 @@ class SyncScheduler:
         self._loop_task: asyncio.Task[None] | None = None
         self._running: dict[str, asyncio.Task[None]] = {}
         self.executors: dict[str, Executor] = executors or {
+            "transport": lambda _settings: sync_transport(),
             "restaurant": lambda settings: sources.run_restaurant(
                 self._sessionmaker, settings.timeout_seconds
             ),
@@ -107,7 +109,11 @@ class SyncScheduler:
             if (task := self._running.get(source)) and not task.cancelling():
                 task.cancel()
         for source in SOURCES:
-            if not settings.enabled_for(source) or source in self._running:
+            if (
+                not settings.enabled_for(source)
+                or source in self._running
+                or (source != "catalog" and source not in self.executors)
+            ):
                 continue
             if await self._claim(source, settings, force=False):
                 await self._launch(source, settings, "schedule")

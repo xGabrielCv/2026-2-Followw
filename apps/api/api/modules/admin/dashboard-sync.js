@@ -41,6 +41,7 @@ function settingsForm(settings, render) {
         const body = {
             catalog_enabled: data.get('catalog_enabled') === 'on',
             restaurant_enabled: data.get('restaurant_enabled') === 'on',
+            transport_enabled: data.get('transport_enabled') === 'on',
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
             catalog_times: String(data.get('catalog_times')).split(',').map((value) => value.trim()).filter(Boolean),
             restaurant_time: String(data.get('restaurant_time')).trim(),
@@ -58,6 +59,7 @@ function settingsForm(settings, render) {
         field('catalog_times', 'Horários do catálogo (HH:MM separados por vírgula, 1 a 6, 1 h de distância)', { value: settings.catalog_times.join(', '), pattern: '^\\s*([01]\\d|2[0-3]):[0-5]\\d(\\s*,\\s*([01]\\d|2[0-3]):[0-5]\\d)*\\s*$' }),
         el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'restaurant_enabled', checked: settings.restaurant_enabled }), ' Verificação diária do RU ligada'),
         field('restaurant_time', 'Horário do RU (HH:MM)', { value: settings.restaurant_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
+        el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'transport_enabled', checked: settings.transport_enabled }), ' Circular Darcy Ribeiro · diário às 06:00'),
         el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'tamburetei_enabled', checked: settings.tamburetei_enabled }), ' Dados públicos Tamburetei (PAS/DPO) ligados'),
         field('tamburetei_time', 'Horário do Tamburetei (HH:MM)', { value: settings.tamburetei_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,
@@ -72,12 +74,12 @@ function historyTable(page, state, render) {
     const pages = Math.max(1, Math.ceil(page.total / page.page_size));
     return el('div', { class: 'panel' },
         el('div', { class: 'toolbar' }, el('h3', { class: 'grow' }, 'Histórico'),
-            select('source', [['', 'Todas as fontes'], ['catalog', 'Catálogo'], ['restaurant', 'Cardápio do RU'], ['tamburetei', 'Tamburetei (PAS/DPO)']]),
+            select('source', [['', 'Todas as fontes'], ['catalog', 'Catálogo'], ['restaurant', 'Cardápio do RU'], ['tamburetei', 'Tamburetei (PAS/DPO)'], ['transport', 'Circular Darcy Ribeiro']]),
             select('status', [['', 'Todos os resultados'], ['running', 'Executando'], ['success', 'Atualizado'], ['unchanged', 'Sem mudanças'], ['failed', 'Falhou'], ['skipped', 'Ignorado'], ['cancelled', 'Cancelado']])),
         page.items.length
             ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Quando', 'Fonte', 'Origem', 'Resultado', 'Registros', 'Detalhe'].map((label) => el('th', {}, label)))),
                 el('tbody', {}, page.items.map((run) => el('tr', {},
-                    el('td', {}, date(run.started_at)), el('td', {}, run.source === 'catalog' ? `Catálogo · ${RESOURCES.find(([key]) => key === run.resource)?.[1] || 'completo'}` : run.source === 'tamburetei' ? 'Tamburetei (PAS/DPO)' : 'Cardápio do RU'),
+                    el('td', {}, date(run.started_at)), el('td', {}, run.source === 'catalog' ? `Catálogo · ${RESOURCES.find(([key]) => key === run.resource)?.[1] || 'completo'}` : run.source === 'tamburetei' ? 'Tamburetei (PAS/DPO)' : run.source === 'transport' ? 'Circular Darcy Ribeiro' : 'Cardápio do RU'),
                     el('td', {}, TRIGGER[run.trigger] || run.trigger), el('td', {}, STATUS[run.status] || run.status, run.changed ? ' (houve mudança)' : ''),
                     el('td', { class: 'num' }, fmt(run.records)), el('td', {}, run.error || '', Object.keys(run.metrics || {}).length ? el('details', {}, el('summary', {}, 'Medições da carga'), el('p', { class: 'muted' }, `Antes: ${fmt(run.metrics.before)} · Depois: ${fmt(run.metrics.after)} · Inseridos: ${fmt(run.metrics.inserted)} · Alterados: ${fmt(run.metrics.changed)} · Inalterados: ${fmt(run.metrics.unchanged)} · Vínculos removidos: ${fmt(run.metrics.removed)} · Carga: ${fmt(run.metrics.duration_ms)} ms`), el('p', { class: 'muted' }, `Banco: ${fmt(run.metrics.database_bytes_before)} → ${fmt(run.metrics.database_bytes_after)} bytes · Índices: ${fmt(run.metrics.index_bytes_before)} → ${fmt(run.metrics.index_bytes_after)} bytes`)) : null))))))
             : el('p', { class: 'muted' }, 'Nenhuma execução registrada com este filtro.'),

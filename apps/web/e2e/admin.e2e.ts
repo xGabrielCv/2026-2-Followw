@@ -116,6 +116,31 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     const links = publicMenu.getByRole('navigation', { name: 'Comunidade' }).getByRole('link');
     await expect(links.nth(1)).toContainText('Material das matérias');
     await expect(links.nth(2)).toContainText('Avaliações de professores');
+    const muralToggle = page.getByRole('checkbox', { name: 'Mural UnB', exact: true });
+    await muralToggle.uncheck();
+    await expect
+        .poll(
+            async () => (await (await page.request.get('/api/public/config')).json()).menu.mural_unb
+        )
+        .toBe(false);
+    await publicMenu.reload();
+    await expect(publicMenu.getByRole('link', { name: /Mural UnB/ })).toHaveCount(0);
+    await muralToggle.check();
+    await expect
+        .poll(
+            async () => (await (await page.request.get('/api/public/config')).json()).menu.mural_unb
+        )
+        .toBe(true);
+    const mapsToggle = page.getByRole('checkbox', { name: 'Mapas dos campi', exact: true });
+    await mapsToggle.uncheck();
+    await expect
+        .poll(
+            async () => (await (await page.request.get('/api/public/config')).json()).menu.unb_mapas
+        )
+        .toBe(false);
+    await publicMenu.goto('/mural-unb');
+    await expect(publicMenu.getByRole('button', { name: /Mapas dos campi/ })).toHaveCount(0);
+    await expect(publicMenu.getByRole('button', { name: /Assistência estudantil/ })).toBeVisible();
     await publicMenu.close();
     await page.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sincronização e catálogos' })).toBeVisible();

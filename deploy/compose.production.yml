@@ -69,6 +69,7 @@ services:
       SIGAA_HTTP_KEEPALIVE_CONNECTIONS: ${SIGAA_HTTP_KEEPALIVE_CONNECTIONS:-32}
       SIGAA_MAX_CONCURRENT_REQUESTS: ${SIGAA_MAX_CONCURRENT_REQUESTS:-32}
       TAMBURETEI_DATA_DIR: /data/tamburetei
+      CAMPUS_TRANSPORT_DATA_DIR: /data/campus-transport
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       # vários workers: cotas sensíveis e bloqueio da sessão SIGAA compartilhados pelo PostgreSQL
@@ -93,6 +94,7 @@ services:
     volumes:
       - materials:/data/materials
       - tamburetei:/data/tamburetei
+      - campus_transport:/data/campus-transport
     tmpfs: ["/tmp"]
     networks: [internal, egress]
     depends_on:
@@ -165,6 +167,7 @@ volumes:
   pgdata:
   materials:
   tamburetei:
+  campus_transport:
   clamav_db:
   caddy_data:
   caddy_config:

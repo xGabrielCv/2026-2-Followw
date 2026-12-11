@@ -756,7 +756,9 @@ class AdminService:
                 session.add(SystemText(key=key, value=value))
             else:
                 text_row.value = value
-            await self._log(session, "text.set", "text", key, value or "(vazio)")
+            await self._log(
+                session, "text.set", "text", key, "alterado" if value else "removido"
+            )
             await session.flush()
             return await texts(session)
 

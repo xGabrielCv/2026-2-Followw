@@ -47,6 +47,7 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
             achados: true,
             guias: true,
             estagios: true,
+            mural_unb: true,
             suporte: true,
             contribua: true,
             automatricula: false,
@@ -61,7 +62,8 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
                 'comunidade',
                 'achados',
                 'guias',
-                'estagios'
+                'estagios',
+                'mural_unb'
             ],
             Ferramentas: ['automatricula', 'monitor'],
             Ajuda: ['suporte', 'contribua']
@@ -135,7 +137,8 @@ describe('aba Mais e ferramentas', () => {
                 comunidade: false,
                 achados: false,
                 guias: false,
-                estagios: false
+                estagios: false,
+                mural_unb: false
             }
         });
         const view = await renderMais(config);
@@ -149,6 +152,7 @@ describe('aba Mais e ferramentas', () => {
     test('mostra só o Monitor de vagas em Ferramentas por padrão', async () => {
         const view = await renderMais(baseConfig());
         expect(view.getByText('Achados e perdidos')).toBeTruthy();
+        expect(view.getByRole('link', { name: /Mural UnB/ })).toBeTruthy();
         expect(view.queryByText('Automatrícula UnB')).toBeNull();
         expect(view.getByRole('button', { name: /Monitor de vagas \(Telegram\)/ })).toBeTruthy();
     });
@@ -165,6 +169,7 @@ describe('aba Mais e ferramentas', () => {
         expect(withoutLink.queryByText(/Em breve/i)).toBeNull();
         expect(withoutLink.getByText(/Sem sobrecarga para a UnB/i)).toBeTruthy();
         expect(withoutLink.getByText(/única consulta compartilhada/i)).toBeTruthy();
+        expect(withoutLink.getByText(/apagar_dados/)).toBeTruthy();
         const openBtn = withoutLink.getByRole('button', { name: 'Abrir no Telegram' });
         expect(openBtn.hasAttribute('disabled')).toBe(true);
         const githubBtn = withoutLink.getByRole('button', { name: 'Ver projeto no GitHub' });

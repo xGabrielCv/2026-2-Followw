@@ -1424,6 +1424,11 @@ export interface components {
             alert: components["schemas"]["SemesterAlertConfig"];
             sharing_policy?: components["schemas"]["StatisticsSharingPolicy"];
             banner?: components["schemas"]["PublicBanner"] | null;
+            /** Unb Links */
+            unb_links?: {
+                [key: string]: string;
+            };
+            campus_transport?: components["schemas"]["CampusTransport"] | null;
         };
         /** AppLinks */
         AppLinks: {
@@ -1505,6 +1510,18 @@ export interface components {
             taxa_evasao: number;
             /** Taxa Media Anual */
             taxa_media_anual?: number | null;
+        };
+        /** CampusTransport */
+        CampusTransport: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Daytime */
+            daytime: string;
+            /** Evening */
+            evening: string;
         };
         CatalogRequirements: components["schemas"]["SubjectRequirement"][][];
         /**

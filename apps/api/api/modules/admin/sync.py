@@ -28,7 +28,7 @@ from api.modules.sync.schedule import BRASILIA, SOURCES, SyncSettings
 from api.modules.sync.scheduler import get_scheduler
 
 router = APIRouter()
-Source = Literal["catalog", "restaurant", "tamburetei"]
+Source = Literal["catalog", "restaurant", "tamburetei", "transport"]
 Resource = Literal[
     "all", "professors", "offers", "subjects", "curricula", "units", "calendar"
 ]

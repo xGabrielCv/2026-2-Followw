@@ -25,6 +25,7 @@ import { Route as AppGruposRouteImport } from './routes/_app/grupos'
 import { Route as AppGuiasRouteImport } from './routes/_app/guias'
 import { Route as AppMaisRouteImport } from './routes/_app/mais'
 import { Route as AppMateriaisRouteImport } from './routes/_app/materiais'
+import { Route as AppMuralUnbRouteImport } from './routes/_app/mural-unb'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRuRouteImport } from './routes/_app/ru'
 import { Route as AppSimuladorRouteImport } from './routes/_app/simulador'
@@ -121,6 +122,11 @@ const AppMaisRoute = AppMaisRouteImport.update({
 const AppMateriaisRoute = AppMateriaisRouteImport.update({
   id: '/materiais',
   path: '/materiais',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMuralUnbRoute = AppMuralUnbRouteImport.update({
+  id: '/mural-unb',
+  path: '/mural-unb',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPerfilRoute = AppPerfilRouteImport.update({
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/guias': typeof AppGuiasRoute
   '/mais': typeof AppMaisRoute
   '/materiais': typeof AppMateriaisRoute
+  '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
@@ -264,6 +271,7 @@ export interface FileRoutesByTo {
   '/guias': typeof AppGuiasRoute
   '/mais': typeof AppMaisRoute
   '/materiais': typeof AppMateriaisRoute
+  '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/_app/guias': typeof AppGuiasRoute
   '/_app/mais': typeof AppMaisRoute
   '/_app/materiais': typeof AppMateriaisRoute
+  '/_app/mural-unb': typeof AppMuralUnbRoute
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/ru': typeof AppRuRoute
   '/_app/simulador': typeof AppSimuladorRoute
@@ -339,6 +348,7 @@ export interface FileRouteTypes {
     | '/guias'
     | '/mais'
     | '/materiais'
+    | '/mural-unb'
     | '/perfil'
     | '/ru'
     | '/simulador'
@@ -373,6 +383,7 @@ export interface FileRouteTypes {
     | '/guias'
     | '/mais'
     | '/materiais'
+    | '/mural-unb'
     | '/perfil'
     | '/ru'
     | '/simulador'
@@ -409,6 +420,7 @@ export interface FileRouteTypes {
     | '/_app/guias'
     | '/_app/mais'
     | '/_app/materiais'
+    | '/_app/mural-unb'
     | '/_app/perfil'
     | '/_app/ru'
     | '/_app/simulador'
@@ -553,6 +565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMateriaisRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/mural-unb': {
+      id: '/_app/mural-unb'
+      path: '/mural-unb'
+      fullPath: '/mural-unb'
+      preLoaderRoute: typeof AppMuralUnbRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/perfil': {
       id: '/_app/perfil'
       path: '/perfil'
@@ -694,6 +713,7 @@ interface AppRouteChildren {
   AppGuiasRoute: typeof AppGuiasRoute
   AppMaisRoute: typeof AppMaisRoute
   AppMateriaisRoute: typeof AppMateriaisRoute
+  AppMuralUnbRoute: typeof AppMuralUnbRoute
   AppPerfilRoute: typeof AppPerfilRoute
   AppRuRoute: typeof AppRuRoute
   AppSimuladorRoute: typeof AppSimuladorRoute
@@ -725,6 +745,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGuiasRoute: AppGuiasRoute,
   AppMaisRoute: AppMaisRoute,
   AppMateriaisRoute: AppMateriaisRoute,
+  AppMuralUnbRoute: AppMuralUnbRoute,
   AppPerfilRoute: AppPerfilRoute,
   AppRuRoute: AppRuRoute,
   AppSimuladorRoute: AppSimuladorRoute,
