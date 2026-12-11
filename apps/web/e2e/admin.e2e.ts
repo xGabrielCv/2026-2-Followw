@@ -150,7 +150,10 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
             return config.menu_order['Mural UnB'][0];
         })
         .toBe('unb_calendario');
-    const tccUrl = page.getByRole('textbox', { name: 'Mural UnB · TCC e depósito na biblioteca' });
+    const tccUrl = page.getByRole('textbox', {
+        name: 'Mural UnB · TCC e depósito na biblioteca',
+        exact: true
+    });
     await tccUrl.fill('https://bdm.unb.br/');
     await tccUrl.locator('..').getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect
@@ -162,6 +165,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await publicMenu.reload();
     await ready(publicMenu);
     await publicMenu.getByRole('button', { name: /TCC e depósito na biblioteca/ }).click();
+    await publicMenu.getByText('Depósito de TCC (BDM)').click();
     await expect(publicMenu.getByRole('link', { name: 'Abrir página externa' })).toHaveAttribute(
         'href',
         'https://bdm.unb.br/'
