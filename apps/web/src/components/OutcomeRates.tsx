@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useHydrated } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import type { OutcomeRates, ProfessorOutcome } from '#/queries/outcomes';
@@ -204,8 +204,9 @@ export function SubjectOutcomesSection({
 
 /** No perfil do docente: o índice geral e o de cada matéria com dados. */
 export function ProfessorOutcomesSection({ siape }: { siape: number }) {
+    const hydrated = useHydrated();
     const query = useQuery(professorOutcomesQueryOptions(siape));
-    if (!query.data) return null;
+    if (!hydrated || !query.data) return null;
     const { overall, subjects } = query.data;
     return (
         <section
