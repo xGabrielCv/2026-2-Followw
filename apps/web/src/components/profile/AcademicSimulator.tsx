@@ -65,6 +65,8 @@ export function AcademicSimulator({
     const groups = groupBySemester(simulationClassrooms(classrooms, entry, current));
     const currentClassrooms = groups.find(([semester]) => semester === current)?.[1] ?? [];
     const previous = groups.filter(([semester]) => semester !== current);
+    const historicalKeys = previous.flatMap(([, items]) => items.map(simulationKey));
+    const hasHistoricalChanges = historicalKeys.some((key) => Object.hasOwn(overrides, key));
     const baseline = simulateIndexes(groups, entry, current, curriculum, {});
     const { ira, mp, evolution } = simulateIndexes(groups, entry, current, curriculum, overrides);
     const hasSimulation = groups.some(([, items]) =>
@@ -79,6 +81,13 @@ export function AcademicSimulator({
         projectedPoint !== undefined &&
         comparisonIra !== null &&
         projectedPoint.ira < comparisonIra - 1e-9;
+
+    function restoreHistoricalGrades() {
+        const next = { ...simulatedGrades.getSnapshot() };
+        for (const key of historicalKeys) delete next[key];
+        simulatedGrades.set(next);
+    }
+
     function rows(items: Classroom[]) {
         return (
             <ul className="divide-y divide-border">
@@ -203,28 +212,6 @@ export function AcademicSimulator({
                     )}
                 </Card>
             </section>
-            {previous.length > 0 && (
-                <section className="flex flex-col gap-2" aria-labelledby="simulator-previous">
-                    <h2 id="simulator-previous" className="px-1 text-sm font-semibold">
-                        Semestres anteriores
-                    </h2>
-                    {previous.map(([semester, items]) => (
-                        <details
-                            key={semester}
-                            className="group overflow-hidden rounded-2xl bg-card text-sm shadow-card ring-1 ring-foreground/8"
-                        >
-                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-                                {semester}
-                                <ChevronDown
-                                    className="size-4 text-muted-foreground group-open:rotate-180"
-                                    aria-hidden="true"
-                                />
-                            </summary>
-                            <div className="border-t border-border">{rows(items)}</div>
-                        </details>
-                    ))}
-                </section>
-            )}
             <section aria-labelledby="simulator-evolution">
                 <h2 id="simulator-evolution" className="mb-2 px-1 text-sm font-semibold">
                     Evolução do IRA
@@ -267,6 +254,37 @@ export function AcademicSimulator({
                 <Button variant="outline" className="w-full" onClick={onIntegralization}>
                     Simular integralização futura
                 </Button>
+            )}
+            {previous.length > 0 && (
+                <section className="flex flex-col gap-2" aria-labelledby="simulator-previous">
+                    <h2 id="simulator-previous" className="px-1 text-sm font-semibold">
+                        Semestres anteriores
+                    </h2>
+                    {previous.map(([semester, items]) => (
+                        <details
+                            key={semester}
+                            className="group overflow-hidden rounded-2xl bg-card text-sm shadow-card ring-1 ring-foreground/8"
+                        >
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+                                {semester}
+                                <ChevronDown
+                                    className="size-4 text-muted-foreground group-open:rotate-180"
+                                    aria-hidden="true"
+                                />
+                            </summary>
+                            <div className="border-t border-border">{rows(items)}</div>
+                        </details>
+                    ))}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-1 h-auto self-start py-2 whitespace-normal"
+                        disabled={!hasHistoricalChanges}
+                        onClick={restoreHistoricalGrades}
+                    >
+                        Restaurar menções anteriores do SIGAA
+                    </Button>
+                </section>
             )}
         </div>
     );

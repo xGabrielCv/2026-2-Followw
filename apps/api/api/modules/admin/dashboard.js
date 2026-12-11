@@ -371,7 +371,7 @@ function officialChannelsPanel(channels) {
       list.lastElementChild.querySelector("input").focus();
     } }, "Adicionar canal"), el("button", { type:"submit", class:"primary" }, "Salvar canais")));
   const fields = [
-    ["name", "Nome", "text", 90], ["description", "Descrição", "text", 180],
+    ["name", "Título", "text", 90], ["description", "Descrição (opcional)", "text", 180],
     ["url", "Link", "url", 300], ["source", "Página da UnB que divulga o canal", "url", 300],
   ];
   function draw() {
