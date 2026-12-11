@@ -341,6 +341,36 @@ def test_denuncia_recusada_mantem_o_conteudo(ana, base, painel, database):
     assert [item["id"] for item in rejeitadas] == [report["id"]]
 
 
+def test_denuncia_recusa_dados_pessoais_na_mensagem(ana, base):
+    post = _postar(ana)
+    for texto in (
+        "Meu CPF é 123.456.789-09",
+        "escreva para aluno@exemplo.com",
+        "matrícula 190012345",
+    ):
+        resposta = ana.post(
+            "/reports",
+            json={
+                "target_type": "post",
+                "target_id": post["id"],
+                "reason": "outro",
+                "message": texto,
+            },
+        )
+        assert resposta.status_code == 422
+        assert texto not in resposta.text
+    aceita = ana.post(
+        "/reports",
+        json={
+            "target_type": "post",
+            "target_id": post["id"],
+            "reason": "outro",
+            "message": "Conteúdo ofensivo.",
+        },
+    )
+    assert aceita.status_code == 201
+
+
 async def test_denuncias_concorrentes_respeitam_limite_por_alvo(
     database, async_database, monkeypatch
 ):
