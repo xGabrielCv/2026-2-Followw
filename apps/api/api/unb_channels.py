@@ -78,6 +78,24 @@ _DEFAULTS = [
         source="https://boasvindas.unb.br/",
     ),
     OfficialChannel(
+        name="SAA · Administração Acadêmica",
+        description="Instagram · Avisos sobre matrícula, prazos e registros acadêmicos.",
+        url="https://www.instagram.com/saa.unb/",
+        source="https://saa.unb.br/",
+    ),
+    OfficialChannel(
+        name="DEG · Graduação UnB",
+        description="Instagram · Comunicados do Decanato de Ensino de Graduação.",
+        url="https://www.instagram.com/graduacaounb/",
+        source="https://vempraunb.unb.br/boasvindas/",
+    ),
+    OfficialChannel(
+        name="Vem pra UnB · Instagram",
+        description="Instagram · Informações de ingresso, cursos e acolhimento.",
+        url="https://www.instagram.com/vempraunb.oficial/",
+        source="https://vempraunb.unb.br/boasvindas/",
+    ),
+    OfficialChannel(
         name="Restaurante Universitário (RU) · Instagram",
         description="Instagram · Comunicados e avisos do Restaurante Universitário.",
         url="https://www.instagram.com/ru.unb_oficial/",
@@ -102,10 +120,34 @@ _DEFAULTS = [
         source="https://bce.unb.br/",
     ),
     OfficialChannel(
+        name="Esporte e Lazer UnB · WhatsApp",
+        description="Canal no WhatsApp · Atividades esportivas e agenda da CEL/DAC.",
+        url="https://www.whatsapp.com/channel/0029VaaIjp2CnA7oPMxGEd3v",
+        source="https://esporte.unb.br/",
+    ),
+    OfficialChannel(
+        name="Cultura UnB (DEAC) · Instagram",
+        description="Instagram · Eventos, editais e programação cultural da UnB.",
+        url="https://www.instagram.com/culturaunb/",
+        source="https://deac.unb.br/",
+    ),
+    OfficialChannel(
         name="Decanato de Extensão (DEX) · Instagram",
         description="Instagram · Editais, eventos e projetos de extensão da UnB.",
         url="https://www.instagram.com/extensaounb/",
         source="https://dex.unb.br/",
+    ),
+    OfficialChannel(
+        name="ProIC · Iniciação Científica",
+        description="Instagram · Chamadas, congressos e bolsas de pesquisa.",
+        url="https://www.instagram.com/proicunb/",
+        source="https://proic.unb.br/",
+    ),
+    OfficialChannel(
+        name="DPG · Pós-Graduação",
+        description="Instagram · Editais e avisos do Decanato de Pós-Graduação.",
+        url="https://www.instagram.com/dpgunb/",
+        source="https://dpg.unb.br/",
     ),
     OfficialChannel(
         name="UnBTV",
@@ -130,6 +172,36 @@ _DEFAULTS = [
         description="Instagram · Avisos e eventos da Faculdade de Comunicação.",
         url="https://www.instagram.com/canalfac/",
         source="https://fac.unb.br/",
+    ),
+    OfficialChannel(
+        name="Faculdade de Ciência da Informação (FCI) · YouTube",
+        description="YouTube · Eventos e palestras da FCI/UnB.",
+        url="https://www.youtube.com/@FaculdadeFCI",
+        source="https://fci.unb.br/",
+    ),
+    OfficialChannel(
+        name="Instituto de Geociências (IG) · Instagram",
+        description="Instagram · Divulgação de atividades e avisos do IG/UnB.",
+        url="https://www.instagram.com/ig.unb/",
+        source="https://ig.unb.br/",
+    ),
+    OfficialChannel(
+        name="Departamento de Matemática (MAT) · Instagram",
+        description="Instagram · Comunicados do Departamento de Matemática.",
+        url="https://www.instagram.com/dmatunb/",
+        source="https://mat.unb.br/",
+    ),
+    OfficialChannel(
+        name="Cálculo 1 UnB · YouTube",
+        description="YouTube · Videoaulas divulgadas pelo Departamento de Matemática.",
+        url="https://www.youtube.com/user/calculo1unb/videos",
+        source="https://mat.unb.br/",
+    ),
+    OfficialChannel(
+        name="PET Matemática UnB · YouTube",
+        description="YouTube · Materiais e eventos do PET Matemática da UnB.",
+        url="https://www.youtube.com/c/PETMatem%C3%A1ticaUnB",
+        source="https://mat.unb.br/",
     ),
     OfficialChannel(
         name="Coordenação de Engenharia de Software",

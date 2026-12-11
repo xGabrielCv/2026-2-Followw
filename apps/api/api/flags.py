@@ -30,6 +30,10 @@ UNB_LINKS = {
         "Boas-vindas aos calouros",
         "https://vempraunb.unb.br/boasvindas/",
     ),
+    "unb_confirmacao_curso": (
+        "Confirmação de curso",
+        "https://saa.unb.br/confirmacao-de-curso/",
+    ),
     "unb_calendario": (
         "Calendário da graduação",
         "https://saa.unb.br/calendario-academico-graduacao/",
@@ -38,6 +42,8 @@ UNB_LINKS = {
         "Matrícula em disciplinas",
         "https://saa.unb.br/matricula-em-disciplinas/",
     ),
+    "unb_sigaa": ("Portal SIGAA UnB", "https://sig.unb.br/sigaa"),
+    "unb_noticias": ("UnB Notícias", "https://noticias.unb.br/"),
     "unb_assistencia": (
         "Assistência estudantil",
         "https://portal.unb.br/servicos/assistencia-estudantil",
@@ -54,6 +60,10 @@ UNB_LINKS = {
     ),
     "unb_normas": ("Normas da graduação", "https://deg.unb.br/legislacoes-estudante/"),
     "unb_formularios": ("Formulários acadêmicos", "https://saa.unb.br/formularios/"),
+    "unb_documentos": (
+        "Documentos acadêmicos",
+        "https://saa.unb.br/documentos-academicos/",
+    ),
     "unb_sei": (
         "Peticionamento no SEI",
         "https://saa.unb.br/peticionamento-eletronico-sei-unb/",
@@ -67,6 +77,10 @@ UNB_LINKS = {
     "unb_conta_digital": (
         "Conta e e-mail institucional",
         "https://sti.unb.br/estudante/",
+    ),
+    "unb_atendimento_ti": (
+        "Suporte e chamados de TI",
+        "https://atendimento.unb.br/",
     ),
     "unb_passe": ("Passe Livre Estudantil", "https://saa.unb.br/passe-estudantil/"),
     "unb_transporte": (
@@ -83,8 +97,12 @@ UNB_LINKS = {
         "https://bce.unb.br/saloes-de-estudo/",
     ),
     "unb_acervo": (
-        "Empréstimos da biblioteca",
+        "Empréstimos e acervo da BCE",
         "https://bce.unb.br/emprestimos/emprestimo-de-materiais/",
+    ),
+    "unb_biblioteca_autosservico": (
+        "Autosserviço da biblioteca",
+        "https://bce.unb.br/autosservico/",
     ),
     "unb_revistas": (
         "Periódicos científicos da UnB",
@@ -146,6 +164,7 @@ UNB_LINKS = {
         "Semana Universitária",
         "https://dex.unb.br/semanauniversitariaunb/",
     ),
+    "unb_cultura": ("Difusão cultural (DDC)", "https://ddc.unb.br/"),
     "unb_idiomas": ("UnB Idiomas", "https://unbidiomas.unb.br/"),
     "unb_intercambio": (
         "Intercâmbio",
@@ -165,13 +184,95 @@ UNB_LINKS = {
         "https://deac.unb.br/coordenacao-de-organizacoes-comunitarias-coc/",
     ),
     "unb_ouvidoria": ("Ouvidoria da UnB", "https://ouvidoria.unb.br/"),
+    "unb_formas_ingresso": (
+        "Formas de ingresso na UnB",
+        "https://saa.unb.br/formas-de-ingresso/",
+    ),
     "unb_vestibular": (
-        "Vestibular UnB",
+        "Vestibular e PAS (Cebraspe)",
         "https://www.cebraspe.org.br/vestibular-unb-publicacoes/",
     ),
     "unb_transparencia": (
         "Portal da Transparência",
         "https://portaldatransparencia.gov.br/orgaos/26271-fundacao-universidade-de-brasilia",
+    ),
+}
+
+# Destinos extras configuráveis para cartões com mais de um site oficial.
+UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
+    "unb_calouros": (
+        "Portal Vem pra UnB",
+        (
+            (
+                "unb_calouros_manual",
+                "Manual do Calouro (DEG)",
+                "https://deg.unb.br/manual-do-calouro/",
+            ),
+        ),
+    ),
+    "unb_calendario": (
+        "Calendário da graduação (SAA)",
+        (
+            (
+                "unb_calendario_pos",
+                "Calendário da pós-graduação (SAA)",
+                "https://saa.unb.br/calendario-academico-pos-graduacao/",
+            ),
+        ),
+    ),
+    "unb_matricula": (
+        "Etapas e critérios na SAA",
+        (("unb_matricula_sigaa", "Acessar SIGAA UnB", "https://sig.unb.br/sigaa"),),
+    ),
+    "unb_identidade": (
+        "Portal de boas-vindas",
+        (
+            (
+                "unb_identidade_saa",
+                "Identidade estudantil digital (SAA)",
+                "https://saa.unb.br/identidade-estudantil-digital/",
+            ),
+        ),
+    ),
+    "unb_conta_digital": (
+        "Acesso do estudante na STI",
+        (
+            (
+                "unb_conta_sigaa",
+                "Sistemas acadêmicos na STI",
+                "https://sti.unb.br/sistemas-academicos/",
+            ),
+        ),
+    ),
+    "unb_acervo": (
+        "Regras de empréstimo (BCE)",
+        (
+            (
+                "unb_acervo_bases",
+                "Bases de dados e e-books (BCE)",
+                "https://bce.unb.br/bases-de-dados-de-acesso-restrito/",
+            ),
+        ),
+    ),
+    "unb_diplomas": (
+        "Orientações na SAA",
+        (
+            (
+                "unb_diplomas_mec",
+                "Validação de diploma digital",
+                "https://diplomaies.unb.br/",
+            ),
+        ),
+    ),
+    "unb_vestibular": (
+        "Publicações do Vestibular (Cebraspe)",
+        (
+            (
+                "unb_vestibular_pas",
+                "Portal do PAS UnB (Cebraspe)",
+                "https://cebraspe.org.br/pas-unb/",
+            ),
+        ),
     ),
 }
 
@@ -273,6 +374,14 @@ TEXTS: dict[str, tuple[str, str]] = {
     "monitor_url": ("Link do bot de monitor de vagas no Telegram", ""),
     "monitor_github_url": ("Link do GitHub do Monitor de vagas (Telegram)", ""),
     **{key: (f"Mural UnB · {label}", url) for key, (label, url) in UNB_LINKS.items()},
+    **{
+        alt_key: (
+            f"Mural UnB · {UNB_LINKS[card_key][0]} — {alt_label}",
+            alt_url,
+        )
+        for card_key, (_, extras) in UNB_EXTRA_LINKS.items()
+        for alt_key, alt_label, alt_url in extras
+    },
 }
 
 

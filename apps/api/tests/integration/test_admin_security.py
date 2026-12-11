@@ -740,7 +740,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
-    assert len(keys) == 52
+    assert len(keys) == 60
     assert (
         client.put(
             "/admin/api/menu-order",
@@ -782,6 +782,21 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     assert public["menu"]["unb_ouvidoria"] is False
     assert public["unb_links"]["unb_tcc"] == destination
     assert set(public["unb_links"]) == set(keys) - {"unb_canais"}
+    assert len(public["unb_link_options"]["unb_matricula"]) == 2
+    client.cookies.update(cookies["administrator"])
+    alt_url = "https://sigaa.unb.br/sigaa/verTelaLogin.do"
+    assert (
+        client.put(
+            "/admin/api/texts/unb_matricula_sigaa",
+            json={"value": alt_url},
+            headers=HEADERS,
+        ).status_code
+        == 200
+    )
+    updated_options = client.get("/public/config").json()["unb_link_options"][
+        "unb_matricula"
+    ]
+    assert updated_options[1]["url"] == alt_url
 
 
 def test_apenas_configurador_publica_canais_com_fonte_da_unb(roles):

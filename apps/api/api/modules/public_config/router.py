@@ -23,7 +23,14 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
-from api.flags import UNB_LINKS, flags, menu_and_flags, menu_order, texts
+from api.flags import (
+    UNB_EXTRA_LINKS,
+    UNB_LINKS,
+    flags,
+    menu_and_flags,
+    menu_order,
+    texts,
+)
 from api.metrics import observe_client_event
 from api.rate_limit import publish_quota
 from api.resilience import SingleFlight
@@ -67,6 +74,11 @@ class AppLinks(BaseModel):
     monitor_github: str | None = None
 
 
+class UnbLinkOption(BaseModel):
+    label: str
+    url: str
+
+
 class AppConfig(BaseModel):
     """O que o app mostra: cartões do Mais, bandeiras públicas, calendário estendido e alerta."""
 
@@ -81,6 +93,7 @@ class AppConfig(BaseModel):
     )
     banner: PublicBanner | None = None
     unb_links: dict[str, str] = Field(default_factory=dict)
+    unb_link_options: dict[str, list[UnbLinkOption]] = Field(default_factory=dict)
     unb_channels: list[OfficialChannel] = Field(default_factory=list)
     campus_transport: CampusTransport | None = None
 
@@ -112,6 +125,21 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             sharing_policy=await read_sharing_policy(session),
             banner=await public_banner(session),
             unb_links={key: links[key] for key in UNB_LINKS},
+            unb_link_options={
+                card_key: [
+                    *(
+                        [UnbLinkOption(label=primary_label, url=links[card_key])]
+                        if links.get(card_key)
+                        else []
+                    ),
+                    *(
+                        UnbLinkOption(label=alt_label, url=links[alt_key])
+                        for alt_key, alt_label, _ in extras
+                        if links.get(alt_key)
+                    ),
+                ]
+                for card_key, (primary_label, extras) in UNB_EXTRA_LINKS.items()
+            },
             unb_channels=await read_channels(session)
             if resolved_menu["unb_canais"]
             else [],

@@ -91,7 +91,7 @@ for (const [width, height, theme] of [
     });
 }
 
-test('os 52 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
+test('os 60 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 460 });
     await page.goto('/mural-unb');
     await ready(page);
@@ -99,19 +99,19 @@ test('os 52 cartões abrem detalhes e mostram seus destinos sem sair do Mural', 
         .getByRole('main')
         .getByRole('button')
         .filter({ has: page.locator('svg') });
-    await expect(cards).toHaveCount(52);
+    await expect(cards).toHaveCount(60);
     await expect(cards.first()).toContainText('Boas-vindas aos calouros');
     const colors = await cards
         .locator('span > span:has(> svg)')
         .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
-    expect(new Set(colors).size).toBeGreaterThanOrEqual(8);
+    expect(new Set(colors).size).toBeGreaterThanOrEqual(12);
     const destinations = new Set<string>();
     for (const card of await cards.all()) {
         const isChannels = (await card.textContent())?.includes('Canais oficiais da UnB');
         await card.click();
         const dialog = page.getByRole('dialog');
         if (isChannels) {
-            await expect(dialog.getByRole('link', { name: 'Abrir canal' })).toHaveCount(8);
+            await expect(dialog.getByRole('link', { name: 'Abrir canal' })).toHaveCount(28);
             await expect(
                 dialog.getByRole('link', { name: 'Fonte oficial' }).first()
             ).toHaveAttribute('href', /noticias\.unb\.br/);
@@ -119,13 +119,28 @@ test('os 52 cartões abrem detalhes e mostram seus destinos sem sair do Mural', 
             await last.scrollIntoViewIfNeeded();
             await expect(last).toBeInViewport();
         } else {
-            const link = dialog.getByRole('link', { name: 'Abrir página externa' });
-            await expect(link).toHaveAttribute('href', /^https:\/\//);
-            await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-            destinations.add((await link.getAttribute('href'))!);
+            const radios = dialog.getByRole('radio');
+            const radioCount = await radios.count();
+            if (radioCount > 1) {
+                await expect(
+                    dialog.getByRole('button', { name: /Abrir página externa/ })
+                ).toBeDisabled();
+                for (let idx = 0; idx < radioCount; idx += 1) {
+                    await radios.nth(idx).click();
+                    const link = dialog.getByRole('link', { name: 'Abrir página externa' });
+                    await expect(link).toHaveAttribute('href', /^https:\/\//);
+                    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+                    destinations.add((await link.getAttribute('href'))!);
+                }
+            } else {
+                const link = dialog.getByRole('link', { name: 'Abrir página externa' });
+                await expect(link).toHaveAttribute('href', /^https:\/\//);
+                await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+                destinations.add((await link.getAttribute('href'))!);
+            }
         }
         expect(await overflowingText(page, '[role="dialog"]')).toEqual([]);
         await dialog.getByRole('button', { name: 'Voltar', exact: true }).click();
     }
-    expect(destinations.size).toBe(51);
+    expect(destinations.size).toBeGreaterThanOrEqual(59);
 });
