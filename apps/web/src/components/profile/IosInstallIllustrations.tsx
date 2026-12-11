@@ -20,18 +20,18 @@ export function IosHomeScreenPreview() {
     return (
         <div className="flex justify-center rounded-2xl bg-linear-to-br from-primary/15 via-muted to-primary/5">
             <img
-                src="/images/ios-install-dock.png"
+                src="/images/ios-install-dock.webp"
                 alt="O Followw ao lado dos seus aplicativos na tela inicial: Spotify, WhatsApp e Instagram"
-                width={1322}
-                height={446}
+                width={960}
+                height={324}
                 loading="lazy"
                 className="h-auto w-full max-w-sm dark:hidden"
             />
             <img
-                src="/images/ios-install-dock-dark.png"
+                src="/images/ios-install-dock-dark.webp"
                 alt="O Followw ao lado dos seus aplicativos na tela inicial: Spotify, WhatsApp e Instagram"
-                width={2160}
-                height={728}
+                width={960}
+                height={324}
                 loading="lazy"
                 className="hidden h-auto w-full max-w-sm dark:block"
             />
