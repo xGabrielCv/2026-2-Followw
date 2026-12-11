@@ -111,7 +111,7 @@ test('os 52 cartões abrem detalhes e mostram seus destinos sem sair do Mural', 
         await card.click();
         const dialog = page.getByRole('dialog');
         if (isChannels) {
-            await expect(dialog.getByRole('link', { name: 'Abrir canal' })).toHaveCount(5);
+            await expect(dialog.getByRole('link', { name: 'Abrir canal' })).toHaveCount(8);
             await expect(
                 dialog.getByRole('link', { name: 'Fonte oficial' }).first()
             ).toHaveAttribute('href', /noticias\.unb\.br/);

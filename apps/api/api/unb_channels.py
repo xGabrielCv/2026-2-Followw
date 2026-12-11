@@ -66,16 +66,70 @@ _DEFAULTS = [
         source="https://noticias.unb.br/informes/8219-reitoria-lanca-canal-oficial-no-whatsapp",
     ),
     OfficialChannel(
+        name="UnB Oficial · Instagram",
+        description="Instagram · Avisos, campanhas e notícias da Universidade.",
+        url="https://www.instagram.com/unb_oficial/",
+        source="https://unb.br/",
+    ),
+    OfficialChannel(
+        name="UnB Oficial · YouTube",
+        description="YouTube · Transmissões e vídeos institucionais da UnB.",
+        url="https://www.youtube.com/channel/UCUUU5zBnxg55vaXymuFJDPw",
+        source="https://boasvindas.unb.br/",
+    ),
+    OfficialChannel(
+        name="Restaurante Universitário (RU) · Instagram",
+        description="Instagram · Comunicados e avisos do Restaurante Universitário.",
+        url="https://www.instagram.com/ru.unb_oficial/",
+        source="https://ru.unb.br/",
+    ),
+    OfficialChannel(
         name="Biblioteca Central",
         description="WhatsApp · Notícias, eventos e avisos da BCE.",
         url="https://whatsapp.com/channel/0029VbDtiaC3bbVBUTmFaz15",
         source="https://noticias.unb.br/component/agenda/agenda/5855",
     ),
     OfficialChannel(
+        name="Biblioteca Central · Instagram",
+        description="Instagram · Serviços, horários e programação da BCE.",
+        url="https://www.instagram.com/bceunb/",
+        source="https://bce.unb.br/",
+    ),
+    OfficialChannel(
+        name="Biblioteca Central · YouTube",
+        description="YouTube · Tutoriais, treinamentos e eventos da BCE.",
+        url="https://www.youtube.com/user/BCEUnB",
+        source="https://bce.unb.br/",
+    ),
+    OfficialChannel(
+        name="Decanato de Extensão (DEX) · Instagram",
+        description="Instagram · Editais, eventos e projetos de extensão da UnB.",
+        url="https://www.instagram.com/extensaounb/",
+        source="https://dex.unb.br/",
+    ),
+    OfficialChannel(
+        name="UnBTV",
+        description="Canal universitário · Programação educativa e cultural da UnB.",
+        url="https://unbtv.unb.br/",
+        source="https://unbtv.unb.br/institucional-2/",
+    ),
+    OfficialChannel(
+        name="Editora UnB · YouTube",
+        description="YouTube · Lançamentos e bate-papos da Editora UnB.",
+        url="https://www.youtube.com/@EditoraUnBOficial",
+        source="https://editora.unb.br/",
+    ),
+    OfficialChannel(
         name="FCTE · Campus Gama",
         description="Instagram · Perfil divulgado no site da faculdade.",
         url="https://www.instagram.com/fcte.unb/",
         source="https://fcte.unb.br/",
+    ),
+    OfficialChannel(
+        name="Faculdade de Comunicação (FAC) · Instagram",
+        description="Instagram · Avisos e eventos da Faculdade de Comunicação.",
+        url="https://www.instagram.com/canalfac/",
+        source="https://fac.unb.br/",
     ),
     OfficialChannel(
         name="Coordenação de Engenharia de Software",
@@ -88,6 +142,18 @@ _DEFAULTS = [
         description="Telegram · Bot divulgado pelo curso para encontrar orientação de estágio.",
         url="https://t.me/estagiosesw_bot",
         source="https://software.unb.br/estagio-nao-obrigatorio/",
+    ),
+    OfficialChannel(
+        name="Ciências Contábeis e Atuariais · WhatsApp",
+        description="Comunicados do Departamento de Ciências Contábeis e Atuariais.",
+        url="https://chat.whatsapp.com/J5ldgnKkf9W6wHf41sBwWN",
+        source="https://www.cca.unb.br/index.php/redes-sociais-cca-2",
+    ),
+    OfficialChannel(
+        name="Ciências Contábeis e Atuariais · Telegram",
+        description="Comunicados do Departamento de Ciências Contábeis e Atuariais.",
+        url="https://t.me/gestaocca",
+        source="https://www.cca.unb.br/index.php/redes-sociais-cca-2",
     ),
 ]
 

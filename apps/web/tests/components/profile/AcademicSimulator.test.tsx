@@ -60,6 +60,46 @@ test('abre o semestre atual e recolhe as disciplinas anteriores preenchidas pelo
     expect(getByText('Módulo livre')).toBeDefined();
 });
 
+test('exibe evolução e integralização antes do histórico e restaura só as menções anteriores', () => {
+    const { fireEvent, render } = dom.testing;
+    const view = render(
+        <AcademicSimulator
+            classrooms={classrooms}
+            entry="2026.1"
+            current="2026.2"
+            curriculum={new Set(['A'])}
+            onIntegralization={() => {}}
+        />
+    );
+    const text = view.container.textContent ?? '';
+    const evolution = text.indexOf('Evolução do IRA');
+    const integralization = text.indexOf('Simular integralização futura');
+    const history = text.indexOf('Semestres anteriores');
+    expect(evolution).toBeGreaterThanOrEqual(0);
+    expect(evolution).toBeLessThan(integralization);
+    expect(integralization).toBeLessThan(history);
+
+    const restore = view.getByRole('button', {
+        name: 'Restaurar menções anteriores do SIGAA'
+    });
+    expect(restore).toHaveProperty('disabled', true);
+    fireEvent.click(view.getByText('2026.1', { selector: 'summary' }));
+    const past = view.getByRole('combobox', {
+        name: 'Menção de Música, 2026.1'
+    });
+    fireEvent.change(view.getByRole('combobox', { name: currentLabel }), {
+        target: { value: 'SS' }
+    });
+    expect(restore).toHaveProperty('disabled', true);
+    fireEvent.change(past, { target: { value: '' } });
+    expect(restore).toHaveProperty('disabled', false);
+    fireEvent.click(restore);
+    expect(past).toHaveProperty('value', 'MS');
+    expect(currentGrade(view.container)).toBe('SS');
+    expect(index(view.container, 'IRA futuro')).toBe('4,667');
+    expect(restore).toHaveProperty('disabled', true);
+});
+
 test('recalcula na alteração, preserva ao voltar e restaura as menções ao limpar', () => {
     const { render, fireEvent } = dom.testing;
     const simulator = (

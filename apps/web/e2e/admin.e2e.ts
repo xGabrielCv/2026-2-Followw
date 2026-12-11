@@ -170,8 +170,8 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         .getByRole('heading', { name: 'Canais oficiais da UnB', exact: true })
         .locator('..');
     await channels.getByRole('button', { name: 'Adicionar canal' }).click();
-    const channel = channels.getByRole('group', { name: 'Canal 6' });
-    await channel.getByLabel('Nome', { exact: true }).fill('Canal institucional de teste');
+    const channel = channels.getByRole('group').last();
+    await channel.getByLabel('Título', { exact: true }).fill('Canal institucional de teste');
     await channel.getByLabel('Link', { exact: true }).fill('https://t.me/canal_exemplo');
     await channel.getByLabel('Página da UnB que divulga o canal').fill('https://bce.unb.br/');
     await channels.getByRole('button', { name: 'Salvar canais' }).click();
