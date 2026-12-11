@@ -60,6 +60,7 @@ export async function syncStatisticsSharing(shared: boolean, includeClosing = fa
     if (error || !data) throw new Error('Não foi possível mudar o compartilhamento');
     if (shared) rememberShareKeys(data.keys ?? {}, account);
     else forgetShareKeys(Object.keys(keys), account);
+    return data;
 }
 
 export function useUpdateSettings() {
@@ -69,11 +70,13 @@ export function useUpdateSettings() {
         mutationFn: async ({ body }: { body: UserSettingsPatch }) => {
             if (!user) throw new Error('Entre na conta para salvar');
             // só o compartilhamento passa pela API; o resto nunca sai do navegador
-            if (body.shareStatistics !== undefined)
-                await syncStatisticsSharing(body.shareStatistics);
+            const sharing =
+                body.shareStatistics !== undefined
+                    ? await syncStatisticsSharing(body.shareStatistics)
+                    : undefined;
             const store = settingsStore(user.registration);
             const next: UserSettings = { ...store.getSnapshot(), ...body };
-            if (body.shareStatistics === true && !body.lastStatisticsShareAt) {
+            if (body.shareStatistics === true && !sharing?.pending && !body.lastStatisticsShareAt) {
                 next.lastStatisticsShareAt = new Date().toISOString();
             } else if (body.shareStatistics === false) {
                 delete next.lastStatisticsShareKey;

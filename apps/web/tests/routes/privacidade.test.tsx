@@ -59,25 +59,26 @@ describe('privacidade e termos', () => {
 
     test('explica que dado pessoal não fica no servidor, a cifra da comunidade e a análise de uso', async () => {
         const markup = await renderPage('/privacidade');
-        expect(markup).toContain('Não gravamos seus dados pessoais do SIGAA no servidor');
-        expect(markup).toContain('cookie cifrado');
+        expect(markup).toContain('não ficam no banco nem nos logs');
+        expect(markup).toContain('cookies cifrados');
         expect(markup).toContain('AES-256-GCM');
         expect(markup).toContain('30 dias por padrão');
         expect(markup).toContain('8 horas');
         expect(markup).not.toContain('PostHog');
-        expect(markup).toContain('rastreador externo nem gravação de sessão');
-        expect(markup).toContain('uma autorização curta e de uso único');
-        expect(markup).toContain('não prometemos anonimato absoluto');
+        expect(markup).toContain('sem identificação acadêmica nem gravação de sessão');
+        expect(markup).toContain('uma autorização temporária de uso único');
+        expect(markup).toContain('não garante anonimato absoluto');
         expect(markup).not.toContain('não exigem login para publicar');
         expect(markup).not.toContain('mailto:');
         expect(markup).not.toContain('contato@followw.app');
         expect(markup).not.toContain('removal@followw.app');
-        expect(markup).toContain('leitura é pública');
+        expect(markup).toContain('são públicos');
         expect(markup).toContain('cifrados no navegador');
-        expect(markup).toContain('texto aberto');
+        expect(markup).toContain('dados acadêmicos legíveis');
         expect(markup).not.toContain('Guardamos em nosso banco de dados cópias');
-        expect(markup).toContain('stalking');
-        expect(markup).toContain('automações são permitidos');
+        expect(markup).toContain('perseguir ou assediar');
+        expect(markup).toContain('2026-12-11');
+        expect(markup.match(/data-slot="card"/g)?.length).toBeGreaterThan(5);
     });
 
     test('rodapé do login oferece links para privacidade e termos de serviço', async () => {

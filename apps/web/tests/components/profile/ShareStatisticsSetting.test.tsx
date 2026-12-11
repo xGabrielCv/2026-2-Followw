@@ -6,7 +6,7 @@ import type { components } from '#/queries/schema.gen';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { apiClient } from '#/queries/client';
 import { meQueryOptions } from '#/queries/me';
-import { settingsStore } from '#/queries/settings';
+import { settingsStore, useUpdateSettings } from '#/queries/settings';
 
 import { useDom } from '../../helpers/dom';
 
@@ -29,13 +29,13 @@ const user: components['schemas']['UserProfile'] = {
     level: 'Graduação'
 };
 
-function render(shareStatistics: boolean) {
+function render(shareStatistics: boolean, Component = ShareStatisticsSetting) {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     client.setQueryData(meQueryOptions.queryKey, user);
     settingsStore(user.registration).set({ shareStatistics });
     return dom.testing.render(
         <QueryClientProvider client={client}>
-            <ShareStatisticsSetting />
+            <Component />
         </QueryClientProvider>
     );
 }
@@ -72,6 +72,34 @@ test('desativar vale na hora', async () => {
         await dom.testing.waitFor(() =>
             expect(settingsStore(user.registration).getSnapshot().shareStatistics).toBe(false)
         );
+    } finally {
+        patch.mockRestore();
+    }
+});
+
+function Confirm() {
+    const update = useUpdateSettings();
+    return (
+        <button type="button" onClick={() => update.mutate({ body: { shareStatistics: true } })}>
+            Confirmar
+        </button>
+    );
+}
+
+test('mantém o consentimento sem registrar como concluída uma coleta pendente', async () => {
+    const patch = spyOn(apiClient, 'PUT').mockResolvedValue({
+        data: { shared: true, classrooms: 0, pending: true },
+        error: undefined,
+        response: new Response()
+    });
+    try {
+        const page = render(false, Confirm);
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Confirmar' }));
+        await dom.testing.waitFor(() => {
+            const settings = settingsStore(user.registration).getSnapshot();
+            expect(settings.shareStatistics).toBe(true);
+            expect(settings.lastStatisticsShareAt).toBeUndefined();
+        });
     } finally {
         patch.mockRestore();
     }
