@@ -76,18 +76,27 @@ class ClassroomRepository:
         return row
 
     async def offer_semester(self) -> str | None:
-        """O semestre mais recente entre as turmas gravadas."""
-        values = await self._session.scalars(select(Classroom.semester).distinct())
+        """O regular mais recente com oferta ativa. Férias exigem seleção explícita."""
+        values = await self._session.scalars(
+            select(Classroom.semester)
+            .where(Classroom.offer_active.is_(True))
+            .distinct()
+        )
         return max(
-            (value for value in values if parse_semester(value)),
-            key=parse_semester,
+            (
+                value
+                for value in values
+                if (term := parse_semester(value)) and term[1] in (1, 2)
+            ),
             default=None,
         )
 
     async def offered_subject_codes(self, semester: str | None) -> list[str]:
         return list(
             await self._session.scalars(
-                select(Classroom.subject_code).where(Classroom.semester == semester)
+                select(Classroom.subject_code).where(
+                    Classroom.semester == semester, Classroom.offer_active.is_(True)
+                )
             )
         )
 

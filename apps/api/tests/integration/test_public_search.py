@@ -67,6 +67,22 @@ def test_busca_todos_os_tipos_numa_resposta(client, catalog):
     assert result["professors"]["page"] == 1
 
 
+def test_ferias_nao_substituem_a_oferta_regular(client, catalog, database):
+    with database.begin() as session:
+        session.add_all(
+            [
+                Classroom(subject_code="FGA0001", number="01", semester="2026.2"),
+                Classroom(subject_code="FGA0001", number="02", semester="2026.4"),
+            ]
+        )
+    assert client.get("/public/subjects/semesters").json() == ["2026.4", "2026.2"]
+    for params, expected in [({}, "01"), ({"semester": "2026.4"}, "02")]:
+        result = _search(client, q="FGA0001", type="subjects", **params)
+        assert [row["number"] for row in result["subjects"][0]["classrooms"]] == [
+            expected
+        ]
+
+
 def test_semester_escolhe_a_oferta_das_materias(client, catalog, database):
     with database.begin() as session:
         session.add_all(

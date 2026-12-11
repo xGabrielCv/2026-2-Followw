@@ -46,19 +46,21 @@ export function PlanningGuide({
             </Card>
         );
     }
-    if (!next) return null;
-    const start = enrollmentStart(next.semester, customCalendar);
+    const target = choices.find((choice) => choice.semester === selected) ?? next;
+    if (!target) return null;
+    const start = enrollmentStart(target.semester, customCalendar);
     return (
         <Card size="sm" className="gap-2 px-3">
             <p className="flex items-center gap-2 text-sm font-semibold">
                 <CalendarPlus className="size-4 text-primary" aria-hidden="true" />
-                Planejar {next.semester}
+                Planejar {target.semester}
+                {target.kind === 'vacation' && ' · Férias'}
             </p>
-            {next.available ? (
+            {target.available ? (
                 <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground">
                     <li>
-                        As recomendações abaixo já são da oferta de {next.semester} e ignoram o que
-                        você concluiu.
+                        As recomendações abaixo já são da oferta de {target.semester} e ignoram o
+                        que você concluiu.
                     </li>
                     <li>
                         Abra uma matéria e toque em + na turma para colocá-la na prévia da grade.
@@ -69,7 +71,7 @@ export function PlanningGuide({
                 </ol>
             ) : (
                 <p className="text-sm text-muted-foreground">
-                    A oferta de {next.semester} ainda não foi publicada
+                    A oferta de {target.semester} ainda não foi publicada
                     {start
                         ? `; a matrícula começa em ${fullDate.format(new Date(`${start}T00:00:00Z`))}`
                         : ''}

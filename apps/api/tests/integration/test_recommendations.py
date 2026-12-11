@@ -847,7 +847,9 @@ def test_oferta_mais_recente_e_semestres_invalidos(scene):
     with scene.db.begin() as session:
         session.add(Classroom(subject_code="OLD", number="01", semester="2025.2"))
         session.add(Classroom(subject_code="OLD", number="01", semester="invalid"))
+        session.add(Classroom(subject_code="OLD", number="02", semester="2026.4"))
     assert codes(scene.get()) == ["A"]
+    assert codes(scene.get(params={"semester": "2026.4"})) == ["OLD"]
 
 
 async def test_referencia_normalizada_da_matriz_conta_sem_oferta(scene, ranked):

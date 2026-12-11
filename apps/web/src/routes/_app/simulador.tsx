@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useHydrated, createFileRoute, Link } from '@tanstack/react-router';
 import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createParser, createStandardSchemaV1 } from 'nuqs/server';
@@ -9,6 +9,7 @@ import type { SchedulePlan } from '#/lib/planned-schedule';
 
 import { useProfessorRatings } from '#/components/community/RatingBadge';
 import { BackHeader } from '#/components/HeaderBar';
+import { LoadingText } from '#/components/LoadingText';
 import { PlannedClassList } from '#/components/schedule/PlannedClassList';
 import { SuggestedPlans } from '#/components/schedule/SuggestedPlans';
 import { usePlannedSchedule } from '#/components/schedule/usePlannedSchedule';
@@ -16,7 +17,7 @@ import { WeeklyTable } from '#/components/schedule/WeeklyTable';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
-import { canAddToSchedule, currentRegularSemester, nextRegularSemester } from '#/lib/offer';
+import { canAddToSchedule, offerChoices } from '#/lib/offer';
 import {
     activePlan,
     createPlan,
@@ -57,6 +58,7 @@ export const Route = createFileRoute('/_app/simulador')({
 const EMPTY_PLANS = { active: '', plans: [] as SchedulePlan[] };
 
 function SimuladorPage() {
+    const hydrated = useHydrated();
     const value = useSyncExternalStore(
         schedulePlans.subscribe,
         schedulePlans.getSnapshot,
@@ -82,12 +84,17 @@ function SimuladorPage() {
     });
     const { calendar, allowCurrentSchedule } = useAppConfig();
     const today = nowInBrasilia().date;
-    const current = currentRegularSemester(today, calendar);
     const { data: available = [] } = useQuery(offerSemestersQueryOptions);
-    const options = [nextRegularSemester(current), current].filter((term) =>
-        available.includes(term)
+    const { choices, resolve, defaultSemester, vacationLabels } = offerChoices(
+        available,
+        today,
+        calendar
     );
-    const semester = picked && options.includes(picked) ? picked : (options[0] ?? current);
+    const next = choices.find((choice) => choice.kind === 'next');
+    const options = choices
+        .filter((choice) => choice.available || choice.semester === defaultSemester)
+        .map((choice) => choice.semester);
+    const semester = resolve(picked);
     const canPlan = available.includes(semester)
         ? canAddToSchedule(semester, {
               today,
@@ -96,6 +103,7 @@ function SimuladorPage() {
           })
         : false;
     const [editing, setEditing] = useState(false);
+    if (!hydrated) return <LoadingText>Carregando grades...</LoadingText>;
     const active = value.plans.length ? activePlan(value) : undefined;
     const items = active?.items.filter((item) => item.semester === semester) ?? [];
     const grid = weeklyGrid(items)[0];
@@ -106,10 +114,9 @@ function SimuladorPage() {
                 Monte até {MAX_PLANS} grades diferentes e compare. A grade escolhida aqui é a que a
                 Busca completa e que aparece em Minhas Turmas.
             </p>
-            {!available.includes(nextRegularSemester(current)) && (
+            {next && !next.available && (
                 <p className="text-sm text-muted-foreground">
-                    A oferta do próximo semestre ({nextRegularSemester(current)}) ainda não foi
-                    coletada. O planejamento ficará disponível após a atualização.
+                    A oferta do próximo semestre ({next.semester}) ainda não foi coletada.
                 </p>
             )}
             {options.length > 1 && (
@@ -117,11 +124,12 @@ function SimuladorPage() {
                     label="Semestre"
                     value={semester}
                     options={options}
+                    labels={vacationLabels}
                     optionClassName={(option) =>
-                        option === options[0] ? 'text-primary' : undefined
+                        option === defaultSemester ? 'text-primary' : undefined
                     }
                     onChange={(option) =>
-                        void setSearch({ semester: option === options[0] ? null : option })
+                        void setSearch({ semester: option === defaultSemester ? null : option })
                     }
                     className="-my-2"
                 />

@@ -43,7 +43,7 @@ async def search(
         str | None,
         Query(
             pattern=r"^[0-9]{4}\.[0-9]$",
-            description="Semestre das turmas das matérias, no formato AAAA.P. Sem ele, usa o mais recente gravado.",
+            description="Semestre das turmas das matérias, no formato AAAA.P. Sem ele, usa o regular ativo mais recente.",
         ),
     ] = None,
 ) -> SearchResult:

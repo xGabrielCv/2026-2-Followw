@@ -27,6 +27,43 @@ def test_semestre_atual_e_o_proximo_pelo_calendario():
     assert update_data.regular_semesters(date(2027, 3, 1)) == ("2027.1", "2027.2")
 
 
+@pytest.mark.parametrize(
+    ("args", "regular", "expected"),
+    [
+        ([], ("2032.2", "2033.1"), ["2032.2", "2033.1", "2032.4"]),
+        (["--offers-only"], ("2032.2", "2033.1"), ["2032.2", "2033.1", "2032.4"]),
+        (["--offers-only"], ("2033.1", "2033.2"), ["2033.1", "2033.2"]),
+        (["--offer", "2032.4"], ("2032.2", "2033.1"), ["2032.4"]),
+    ],
+)
+def test_ferias_entram_na_coleta_e_sobrevivem_a_rodada_sem_oferta(
+    tmp_path, monkeypatch, args, regular, expected
+):
+    calls = []
+    base = _csv(
+        tmp_path / "classrooms.csv", "FGA0030,01,2032.4,,,,,", "FGA0030,01,2031.4,,,,,"
+    )
+
+    async def calendar():
+        pass
+
+    monkeypatch.setattr(update_data.sys, "argv", ["update_data.py", "--no-load", *args])
+    monkeypatch.setattr(update_data, "regular_semesters", lambda _: regular)
+    monkeypatch.setattr(update_data, "refresh_calendar", calendar)
+    monkeypatch.setattr(update_data, "collect_offer", calls.append)
+    monkeypatch.setattr(update_data, "collect_professors", lambda: None)
+    monkeypatch.setattr(update_data, "refresh_structure", lambda _: None)
+    monkeypatch.setattr(update_data, "run", lambda *args: None)
+    monkeypatch.setattr(update_data, "CLASSROOMS", base)
+    monkeypatch.setattr(update_data, "LOCAL", tmp_path)
+    monkeypatch.setattr(update_data, "STATE", tmp_path / "state.json")
+    update_data.main()
+    assert calls == expected
+    assert "2032.4" in base.read_text()
+    if not args:
+        assert "2031.4" not in base.read_text()
+
+
 def test_atualizacao_das_matrizes_e_semanal_sem_cadastrar_semestre(
     tmp_path, monkeypatch
 ):

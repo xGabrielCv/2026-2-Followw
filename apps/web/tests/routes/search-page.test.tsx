@@ -505,6 +505,20 @@ describe('página de busca com estado na URL', () => {
         }
     );
 
+    test('visitante escolhe férias sem trocar o catálogo regular padrão', async () => {
+        offerSemesters = ['2026.4', '2026.2'];
+        const page = renderPage('');
+        await page.findByText('Cálculo 1');
+        const select = page.getByRole('combobox', { name: 'Semestre da oferta' });
+        expect('value' in select && select.value).toBe('2026.2');
+        expect(page.getByRole('option', { name: '2026.4 · Férias' })).toBeDefined();
+        testing.fireEvent.change(select, { target: { value: '2026.4' } });
+        await testing.waitFor(() =>
+            expect(requests.at(-1)?.search).toBe('?semester=2026.4&page=1')
+        );
+        expect(updates.at(-1)?.searchParams.get('semester')).toBe('2026.4');
+    });
+
     test('aba Cursos sem texto lista o catálogo e carrega a próxima página', async () => {
         courses = Array.from({ length: 30 }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?category=courses');
@@ -704,7 +718,7 @@ describe('página de busca com estado na URL', () => {
             expect(page.queryByRole('heading', { name: 'Docentes' })).toBeNull()
         );
         expect(page.queryByRole('region', { name: 'Cursos' })).toBeNull();
-        expect(page.getByText('Cálculo 1')).toBeDefined();
+        await page.findByText('Cálculo 1');
         expect(updates.at(-1)?.searchParams.get('category')).toBe('classrooms');
         testing.fireEvent.click(tab('Cursos'));
         await page.findByRole('heading', { name: 'Estudos Carlos Silva' });
@@ -783,7 +797,33 @@ describe('página de busca com estado na URL', () => {
         expect(page.getByText('Nenhuma matéria encontrada. Tente mudar a busca.')).toBeDefined();
     });
 
-    test('recomendações continuam em Todos e Turmas e não aparecem nas outras categorias', async () => {
+    test('planejamento de férias usa o período da URL no guia e nas recomendações', async () => {
+        offerSemesters = ['2027.1', '2026.4', '2026.2'];
+        prepareRecommendations();
+        const page = renderPage('?semester=2026.4');
+        await page.findByText('Planejar 2026.4 · Férias');
+        await page.findByText('Matérias com turmas · 2026.4');
+        await testing.waitFor(() =>
+            expect(
+                requests.some(
+                    (url) =>
+                        url.pathname.endsWith('/subjects/catalog') &&
+                        url.searchParams.get('semester') === '2026.4'
+                )
+            ).toBe(true)
+        );
+        await testing.waitFor(() =>
+            expect(
+                requests.some(
+                    (url) =>
+                        url.pathname.endsWith('/public/subjects') &&
+                        url.searchParams.get('semester') === '2026.4'
+                )
+            ).toBe(true)
+        );
+    });
+
+    function prepareRecommendations() {
         const user: components['schemas']['UserProfile'] = {
             name: 'Discente',
             registration: '1',
@@ -801,6 +841,10 @@ describe('página de busca com estado na URL', () => {
         };
         client.setQueryData(meQueryOptions.queryKey, user);
         client.setQueryData(allClassroomsQueryOptions.queryKey, []);
+    }
+
+    test('recomendações continuam em Todos e Turmas e não aparecem nas outras categorias', async () => {
+        prepareRecommendations();
         const classrooms = [{ number: '01', semester: '2026.2', professors: [] }];
         recommended = [
             { code: 'MAT0025', name: 'Cálculo 1', kind: 'mandatory', classrooms },

@@ -1,7 +1,7 @@
-"""Atualiza os dados públicos do SIGAA: turmas do semestre atual e do próximo, componentes
+"""Atualiza os dados públicos do SIGAA: turmas regulares e de férias, componentes
 novos que elas citam e o catálogo de docentes. Depois carrega só o que mudou no banco.
 
-Os CSVs ficam ordenados e só com o semestre atual e o próximo, então cada atualização muda
+Os CSVs mantêm o semestre atual, o próximo e as férias entre eles. Cada atualização muda
 apenas as linhas alteradas e o tamanho não cresce com o tempo. Períodos de aulas publicados
 pela SAA complementam o calendário embutido; matrizes dos cursos conhecidos são revistas semanalmente.
 
@@ -207,7 +207,7 @@ def merge_offer(base: Path, new: Path, semester: str) -> None:
 
 
 def prune_offer(keep: set[str]) -> None:
-    """Só o semestre atual e o próximo ficam no CSV: as turmas antigas não fazem falta."""
+    """Descarta as ofertas de fora da janela de coleta."""
     with CLASSROOMS.open(encoding="utf-8", newline="") as file:
         reader = csv.DictReader(file)
         columns = reader.fieldnames or []
@@ -299,16 +299,18 @@ def main() -> None:
     current, upcoming = regular_semesters(
         datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     )
-    offers = args.offer or (
-        [current, upcoming] if everything or args.offers_only else []
-    )
+    offers = args.offer or []
+    if everything or (args.offers_only and not args.offer):
+        offers = [current, upcoming]
+        if current.endswith(".2"):
+            offers.append(f"{current[:4]}.4")
     if everything or args.units_only:
         run(sys.executable, SCRIPTS / "collect_units.py")
     if everything:
         refresh_structure(datetime.now(UTC))
     collected = [semester for semester in offers if collect_offer(semester)]
     if everything:
-        prune_offer({current, upcoming})
+        prune_offer(set(offers))
     if args.curricula_only:
         run(sys.executable, SCRIPTS / "collect_curricula.py")
     if collected or args.subjects_only or everything or args.curricula_only:

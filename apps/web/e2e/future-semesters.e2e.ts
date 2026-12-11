@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-import { ready } from './helpers/student';
+import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
@@ -82,3 +82,39 @@ for (const [width, theme] of [
         });
     });
 }
+
+test('aluno sem recomendações vê as turmas de férias e pode voltar à oferta regular', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await login(page);
+    await page.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
+    await page.route('**/api/public/subjects/semesters', (route) =>
+        route.fulfill({ json: ['2027.1', '2026.4', '2026.2'] })
+    );
+    await page.route('**/api/public/subjects?*', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/public/subjects/catalog?*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get('semester') !== '2026.4') return route.continue();
+        url.searchParams.set('semester', '2027.1');
+        const response = await route.fetch({ url: url.href });
+        const data = await response.json();
+        await route.fulfill({
+            json: JSON.parse(
+                JSON.stringify(data).replaceAll('2027.1', '2026.4').replaceAll('MAT0025', 'FER0001')
+            )
+        });
+    });
+    await page.goto('/buscar?category=classrooms');
+    await ready(page);
+    const select = page.getByLabel('Semestre da oferta');
+    await expect(select).toHaveValue('2027.1');
+    await select.selectOption('2026.4');
+    await expect(
+        page.getByText('Nenhuma matéria de 2026.4 foi recomendada para você.')
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /FER0001/ })).toBeVisible();
+    await select.selectOption('2027.1');
+    await expect(page.getByRole('button', { name: /MAT0025/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /FER0001/ })).toHaveCount(0);
+});

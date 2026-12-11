@@ -54,11 +54,11 @@ export function canAddToSchedule(
 
 export interface OfferChoice {
     semester: string;
-    kind: 'current' | 'next';
+    kind: 'current' | 'next' | 'vacation';
     available: boolean;
 }
 
-/** O próximo e o atual, marcando quais têm oferta; prioriza o próximo se já publicado, senão o atual. */
+/** As férias entre os regulares só aparecem com oferta e nunca são o padrão. */
 export function offerChoices(
     available: readonly string[],
     today: string,
@@ -70,10 +70,16 @@ export function offerChoices(
         { semester: next, kind: 'next', available: available.includes(next) },
         { semester: current, kind: 'current', available: available.includes(current) }
     ];
-    const fallback = choices.find((choice) => choice.available)?.semester ?? current;
+    const fallback = available.includes(next) ? next : current;
+    const vacation = `${current.slice(0, 4)}.4`;
+    const hasVacation = current.endsWith('.2') && available.includes(vacation);
+    if (hasVacation) {
+        choices.push({ semester: vacation, kind: 'vacation', available: true });
+    }
     return {
         choices,
-        /** O escolhido, se tiver oferta; senão o próximo (se disponível), ou o atual, ou o mais recente. */
+        defaultSemester: fallback,
+        vacationLabels: hasVacation ? { [vacation]: `${vacation} · Férias` } : undefined,
         resolve: (picked: string | null) =>
             picked && choices.some((choice) => choice.semester === picked && choice.available)
                 ? picked
