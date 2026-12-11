@@ -42,6 +42,10 @@ UNB_LINKS = {
         "Matrícula em disciplinas",
         "https://saa.unb.br/matricula-em-disciplinas/",
     ),
+    "unb_turmas_publicas": (
+        "Turmas e componentes (SIGAA público)",
+        "https://sigaa.unb.br/sigaa/public/turmas/listar.jsf",
+    ),
     "unb_sigaa": ("Portal SIGAA UnB", "https://sig.unb.br/sigaa"),
     "unb_noticias": ("UnB Notícias", "https://noticias.unb.br/"),
     "unb_assistencia": (
@@ -54,6 +58,10 @@ UNB_LINKS = {
     ),
     "unb_auxilios": ("Auxílios estudantis", "https://dds.dac.unb.br/programas-3/"),
     "unb_mapas": ("Mapas dos campi", "https://vempraunb.unb.br/localizacao/"),
+    "unb_ensalamento": (
+        "Ensalamento e salas de uso comum",
+        "https://prefeitura.unb.br/ensalamento-e-mapa-de-salas/",
+    ),
     "unb_curriculos": (
         "Currículo e integralização",
         "https://sigaa.unb.br/sigaa/public/curso/lista.jsf?aba=p-ensino&nivel=G",
@@ -63,6 +71,10 @@ UNB_LINKS = {
     "unb_documentos": (
         "Documentos acadêmicos",
         "https://saa.unb.br/documentos-academicos/",
+    ),
+    "unb_conferir_documento": (
+        "Autenticidade de documentos",
+        "https://sei.unb.br/sei/controlador_externo.php?acao=documento_conferir&id_orgao_acesso_externo=0",
     ),
     "unb_sei": (
         "Peticionamento no SEI",
@@ -74,6 +86,7 @@ UNB_LINKS = {
         "https://boasvindas.unb.br/identidade-estudantil/",
     ),
     "unb_aprender": ("Aprender 3", "https://aprender3.unb.br/"),
+    "unb_ead": ("Educação a distância (CEAD)", "https://cead.unb.br/"),
     "unb_conta_digital": (
         "Conta e e-mail institucional",
         "https://sti.unb.br/estudante/",
@@ -108,11 +121,16 @@ UNB_LINKS = {
         "Periódicos científicos da UnB",
         "https://bce.unb.br/bibliotecas-digitais/portal-de-periodicos-da-unb/",
     ),
+    "unb_pos_graduacao": (
+        "Programas de pós-graduação",
+        "https://dpg.unb.br/programas-de-pos-graduacao/",
+    ),
     "unb_repositorio": (
         "Repositório da pós-graduação",
         "https://dpg.unb.br/repositorio-institucional-da-unb/",
     ),
     "unb_rede": ("Wi-Fi e serviços digitais", "https://sti.unb.br/servicos/"),
+    "unb_etir": ("Segurança da informação (ETIR)", "https://etir.unb.br/"),
     "unb_acessibilidade": (
         "Acessibilidade",
         "https://acessibilidade.unb.br/servicos-de-acessibilidade/",
@@ -148,6 +166,10 @@ UNB_LINKS = {
         "Mudança de curso e dupla diplomação",
         "https://saa.unb.br/dupla-diplomacao-e-mudanca-de-curso/",
     ),
+    "unb_aluno_especial": (
+        "Aluno especial",
+        "https://saa.unb.br/aluno-especial-graduacao/",
+    ),
     "unb_tcc": (
         "TCC e depósito na biblioteca",
         "https://bce.unb.br/bibliotecas-digitais/bdm/",
@@ -165,6 +187,7 @@ UNB_LINKS = {
         "https://dex.unb.br/semanauniversitariaunb/",
     ),
     "unb_cultura": ("Difusão cultural (DDC)", "https://ddc.unb.br/"),
+    "unb_midia": ("UnBTV e Editora UnB", "https://unbtv.unb.br/"),
     "unb_idiomas": ("UnB Idiomas", "https://unbidiomas.unb.br/"),
     "unb_intercambio": (
         "Intercâmbio",
@@ -222,7 +245,14 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
     ),
     "unb_matricula": (
         "Etapas e critérios na SAA",
-        (("unb_matricula_sigaa", "Acessar SIGAA UnB", "https://sig.unb.br/sigaa"),),
+        (
+            ("unb_matricula_sigaa", "Acessar SIGAA UnB", "https://sig.unb.br/sigaa"),
+            (
+                "unb_matricula_faq",
+                "Perguntas frequentes (SAA)",
+                "https://saa.unb.br/perguntas-frequentes/",
+            ),
+        ),
     ),
     "unb_identidade": (
         "Portal de boas-vindas",
@@ -242,6 +272,11 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "Sistemas acadêmicos na STI",
                 "https://sti.unb.br/sistemas-academicos/",
             ),
+            (
+                "unb_conta_office",
+                "Office 365 para estudantes (SAA)",
+                "https://saa.unb.br/office-365/",
+            ),
         ),
     ),
     "unb_acervo": (
@@ -251,6 +286,11 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_acervo_bases",
                 "Bases de dados e e-books (BCE)",
                 "https://bce.unb.br/bases-de-dados-de-acesso-restrito/",
+            ),
+            (
+                "unb_acervo_catalogo",
+                "Consulta ao catálogo online (BCE)",
+                "https://consulta.bce.unb.br/",
             ),
         ),
     ),
@@ -271,6 +311,261 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_vestibular_pas",
                 "Portal do PAS UnB (Cebraspe)",
                 "https://cebraspe.org.br/pas-unb/",
+            ),
+        ),
+    ),
+    "unb_aprender": (
+        "Aprender 3",
+        (
+            (
+                "unb_aprender2",
+                "Aprender 2 (cursos do CEAD)",
+                "https://aprender2.unb.br/",
+            ),
+        ),
+    ),
+    "unb_turmas_publicas": (
+        "Turmas abertas",
+        (
+            (
+                "unb_turmas_componentes",
+                "Componentes curriculares",
+                "https://sigaa.unb.br/sigaa/public/componentes/busca_componentes.jsf?aba=p-ensino",
+            ),
+            (
+                "unb_turmas_docentes",
+                "Docentes da UnB",
+                "https://sigaa.unb.br/sigaa/public/docente/busca_docentes.jsf?aba=p-academico",
+            ),
+        ),
+    ),
+    "unb_mapas": (
+        "Mapas e localização dos campi",
+        (
+            (
+                "unb_mapas_campi",
+                "Conheça os campi",
+                "https://unb.br/institucional-rodape/campi",
+            ),
+        ),
+    ),
+    "unb_documentos": (
+        "Documentos acadêmicos (SAA)",
+        (
+            (
+                "unb_documentos_taxas",
+                "Taxas (SAA)",
+                "https://saa.unb.br/taxas/",
+            ),
+            (
+                "unb_documentos_revalidacao",
+                "Revalidação de diploma estrangeiro",
+                "https://rrde.unb.br/",
+            ),
+        ),
+    ),
+    "unb_biblioteca": (
+        "Salões de estudo",
+        (
+            (
+                "unb_biblioteca_campi",
+                "Bibliotecas dos campi",
+                "https://bce.unb.br/bibliotecas-setoriais/",
+            ),
+            (
+                "unb_biblioteca_funcionamento",
+                "Funcionamento da BCE",
+                "https://bce.unb.br/funcionamento-da-bce/",
+            ),
+        ),
+    ),
+    "unb_tcc": (
+        "Depósito de TCC (BDM)",
+        (
+            (
+                "unb_tcc_ficha",
+                "Ficha catalográfica (BCE)",
+                "https://bce.unb.br/elaboracao-de-fichas-catalograficas/",
+            ),
+            (
+                "unb_tcc_turnitin",
+                "Verificação de similaridade (Turnitin)",
+                "https://bce.unb.br/turnitin/",
+            ),
+        ),
+    ),
+    "unb_normas": (
+        "Legislação do estudante (DEG)",
+        (
+            (
+                "unb_normas_saa",
+                "Normativos da graduação (SAA)",
+                "https://saa.unb.br/legislacao-de-graduacao/",
+            ),
+            (
+                "unb_normas_estatuto",
+                "Estatuto e Regimento Geral (PDF)",
+                "https://unb.br/images/Documentos/Estatuto_e_Regimento_Geral_UnB.pdf",
+            ),
+        ),
+    ),
+    "unb_transparencia": (
+        "Portal da Transparência (CGU)",
+        (
+            (
+                "unb_transparencia_unb",
+                "Prestação de contas da UnB",
+                "https://unb.br/institucional/transparencia-e-prestacao-de-contas",
+            ),
+        ),
+    ),
+    "unb_ru_unidades": (
+        "Unidades do RU",
+        (
+            (
+                "unb_ru_precos",
+                "Grupos de acesso e valores",
+                "https://ru.unb.br/precos-e-grupos/",
+            ),
+            (
+                "unb_ru_acesso",
+                "Orientações para usar o RU",
+                "https://ru.unb.br/como-acessar/",
+            ),
+        ),
+    ),
+    "unb_auxilios": (
+        "Programas de auxílio (DDS)",
+        (
+            (
+                "unb_auxilios_editais",
+                "Editais (DDS)",
+                "https://dds.dac.unb.br/editais/",
+            ),
+            (
+                "unb_auxilios_socioeconomica",
+                "Avaliação socioeconômica (DDS)",
+                "https://dds.dac.unb.br/avaliacao-socioeconomica/",
+            ),
+            (
+                "unb_auxilios_alimentacao",
+                "Auxílio Alimentação (RU)",
+                "https://ru.unb.br/programa-auxilio-alimentacao/",
+            ),
+        ),
+    ),
+    "unb_trancamento": (
+        "Trancamento (DEG)",
+        (
+            (
+                "unb_trancamento_desligamento",
+                "Desligamento voluntário (SAA)",
+                "https://saa.unb.br/desligamento-voluntario/",
+            ),
+        ),
+    ),
+    "unb_rede": (
+        "Serviços da STI",
+        (
+            (
+                "unb_rede_eduroam",
+                "UnB Wireless e Eduroam",
+                "https://sti.unb.br/unb-wireless-e-eduroam/",
+            ),
+        ),
+    ),
+    "unb_atendimento_ti": (
+        "Abrir chamado (GLPI)",
+        (
+            (
+                "unb_ti_suporte",
+                "Suporte técnico (STI)",
+                "https://sti.unb.br/suporte-tecnico/",
+            ),
+            (
+                "unb_ti_manutencoes",
+                "Agenda de manutenções (STI)",
+                "https://sti.unb.br/agenda-manutencoes-sti/",
+            ),
+        ),
+    ),
+    "unb_extensao": (
+        "Extensão UnB (DEX)",
+        (
+            (
+                "unb_extensao_editais",
+                "Editais e seleções (DEX)",
+                "https://dex.unb.br/editais/",
+            ),
+        ),
+    ),
+    "unb_formas_ingresso": (
+        "Formas de ingresso (SAA)",
+        (
+            (
+                "unb_ingresso_cursos",
+                "Cursos de graduação da UnB",
+                "https://unb.br/graduacao/cursos",
+            ),
+            (
+                "unb_ingresso_novidades",
+                "Novidades no ingresso (DEG)",
+                "https://deg.unb.br/novidades-ingresso/",
+            ),
+        ),
+    ),
+    "unb_saude": (
+        "Acolhimento psicossocial (DASU)",
+        (
+            (
+                "unb_saude_dasu",
+                "Atenção à saúde (DASU)",
+                "https://dasu.unb.br/",
+            ),
+        ),
+    ),
+    "unb_ead": (
+        "Portal do CEAD",
+        (
+            (
+                "unb_ead_cursos",
+                "Cursos a distância",
+                "https://cead.unb.br/cursos/",
+            ),
+            (
+                "unb_ead_estudar",
+                "Como estudar a distância",
+                "https://cead.unb.br/primeiros-passos-como-estudar-a-distancia/",
+            ),
+        ),
+    ),
+    "unb_aluno_especial": (
+        "Aluno especial na graduação",
+        (
+            (
+                "unb_aluno_especial_pos",
+                "Aluno especial na pós-graduação",
+                "https://saa.unb.br/aluno-especial-pos-graduacao/",
+            ),
+        ),
+    ),
+    "unb_pos_graduacao": (
+        "Programas de pós-graduação",
+        (
+            (
+                "unb_pos_editais",
+                "Editais de seleção (DPG)",
+                "https://dpg.unb.br/editais-de-selecao/",
+            ),
+        ),
+    ),
+    "unb_midia": (
+        "UnBTV (Canal Universitário)",
+        (
+            (
+                "unb_midia_editora",
+                "Editora UnB",
+                "https://editora.unb.br/",
             ),
         ),
     ),

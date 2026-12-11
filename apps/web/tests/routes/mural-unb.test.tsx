@@ -157,7 +157,7 @@ function renderDialog(selected: MuralCardKey, config: AppConfig = buildConfig())
 describe('Mural UnB', () => {
     test('usa paleta variada de cores nos cartões e preserva ordem prioritária', async () => {
         const entries = Object.entries(MURAL_CARDS);
-        expect(entries.length).toBeGreaterThanOrEqual(60);
+        expect(entries.length).toBeGreaterThanOrEqual(68);
         expect(entries[0][0]).toBe('unb_calouros');
         const tones = new Set(entries.map(([, card]) => card.tone));
         expect(tones.size).toBeGreaterThanOrEqual(14);
