@@ -231,6 +231,16 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "Manual do Calouro (DEG)",
                 "https://deg.unb.br/manual-do-calouro/",
             ),
+            (
+                "unb_calouros_matricula",
+                "Guia de matrícula (Vem pra UnB)",
+                "https://vempraunb.unb.br/matricula/",
+            ),
+            (
+                "unb_calouros_estudantes",
+                "Manual para estudantes",
+                "https://boasvindas.unb.br/manual-estudantes/",
+            ),
         ),
     ),
     "unb_calendario": (
@@ -240,6 +250,11 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_calendario_pos",
                 "Calendário da pós-graduação (SAA)",
                 "https://saa.unb.br/calendario-academico-pos-graduacao/",
+            ),
+            (
+                "unb_calendario_todos",
+                "Todos os calendários da UnB",
+                "https://saa.unb.br/calendarios-unb/",
             ),
         ),
     ),
@@ -352,11 +367,7 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
     "unb_documentos": (
         "Documentos acadêmicos (SAA)",
         (
-            (
-                "unb_documentos_taxas",
-                "Taxas (SAA)",
-                "https://saa.unb.br/taxas/",
-            ),
+            ("unb_documentos_taxas", "Taxas (SAA)", "https://saa.unb.br/taxas/"),
             (
                 "unb_documentos_revalidacao",
                 "Revalidação de diploma estrangeiro",
@@ -416,6 +427,21 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_transparencia_unb",
                 "Prestação de contas da UnB",
                 "https://unb.br/institucional/transparencia-e-prestacao-de-contas",
+            ),
+            (
+                "unb_transparencia_servidores",
+                "Servidores da UnB na CGU (órgão 26271)",
+                "https://portaldatransparencia.gov.br/servidores/consulta?orgaosServidorExercicio=OR26271",
+            ),
+            (
+                "unb_transparencia_dados",
+                "Dados abertos da UnB",
+                "https://unb.br/acesso-a-informacao/dados-abertos",
+            ),
+            (
+                "unb_transparencia_licitacoes",
+                "Licitações e contratos da UnB",
+                "https://unb.br/acesso-a-informacao/licitacoes-e-contratos",
             ),
         ),
     ),
@@ -517,21 +543,18 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
     "unb_saude": (
         "Acolhimento psicossocial (DASU)",
         (
+            ("unb_saude_dasu", "Atenção à saúde (DASU)", "https://dasu.unb.br/"),
             (
-                "unb_saude_dasu",
-                "Atenção à saúde (DASU)",
-                "https://dasu.unb.br/",
+                "unb_saude_apoio",
+                "Apoio psicológico (portal UnB)",
+                "https://unb.br/servicos/apoio-psicologico",
             ),
         ),
     ),
     "unb_ead": (
         "Portal do CEAD",
         (
-            (
-                "unb_ead_cursos",
-                "Cursos a distância",
-                "https://cead.unb.br/cursos/",
-            ),
+            ("unb_ead_cursos", "Cursos a distância", "https://cead.unb.br/cursos/"),
             (
                 "unb_ead_estudar",
                 "Como estudar a distância",
@@ -557,15 +580,277 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "Editais de seleção (DPG)",
                 "https://dpg.unb.br/editais-de-selecao/",
             ),
+            (
+                "unb_pos_graduacao_bolsas",
+                "Bolsas Demanda Social (DPG)",
+                "https://dpg.unb.br/bolsas-demanda-social/",
+            ),
         ),
     ),
     "unb_midia": (
         "UnBTV (Canal Universitário)",
+        (("unb_midia_editora", "Editora UnB", "https://editora.unb.br/"),),
+    ),
+    "unb_confirmacao_curso": (
+        "Confirmação de curso (SAA)",
         (
             (
-                "unb_midia_editora",
-                "Editora UnB",
-                "https://editora.unb.br/",
+                "unb_confirmacao_curso_calendarios",
+                "Calendários acadêmicos (SAA)",
+                "https://saa.unb.br/calendarios-unb/",
+            ),
+            (
+                "unb_confirmacao_curso_faq",
+                "Perguntas frequentes (SAA)",
+                "https://saa.unb.br/perguntas-frequentes/",
+            ),
+        ),
+    ),
+    "unb_sigaa": (
+        "Entrar no SIGAA",
+        (
+            (
+                "unb_sigaa_publico",
+                "SIGAA público (sem login)",
+                "https://sigaa.unb.br/sigaa/public/home.jsf",
+            ),
+        ),
+    ),
+    "unb_noticias": (
+        "UnB Notícias",
+        (
+            (
+                "unb_noticias_agenda",
+                "UnBAgenda (eventos)",
+                "https://noticias.unb.br/component/agenda/agendas",
+            ),
+            (
+                "unb_noticias_secom",
+                "Comunicação da UnB (Secom)",
+                "https://noticias.unb.br/secom",
+            ),
+        ),
+    ),
+    "unb_moradia": (
+        "Casa do Estudante (DDS)",
+        (
+            (
+                "unb_moradia_coordenacao",
+                "Coordenação de moradia (COGEM)",
+                "https://dds.dac.unb.br/coordenacao-de-moradia-estudantil-cogem/",
+            ),
+            ("unb_moradia_editais", "Editais (DDS)", "https://dds.dac.unb.br/editais/"),
+        ),
+    ),
+    "unb_curriculos": (
+        "Currículos no SIGAA público",
+        (
+            (
+                "unb_curriculos_cursos",
+                "Cursos de graduação da UnB",
+                "https://unb.br/graduacao/cursos",
+            ),
+        ),
+    ),
+    "unb_transporte": (
+        "Transportes da UnB",
+        (
+            (
+                "unb_transporte_prefeitura",
+                "Transporte (Prefeitura da UnB)",
+                "https://prefeitura.unb.br/transporte/",
+            ),
+        ),
+    ),
+    "unb_biblioteca_autosservico": (
+        "Autosserviço da BCE",
+        (
+            (
+                "unb_biblioteca_autosservico_multas",
+                "Multas e pendências",
+                "https://bce.unb.br/pagamento-de-multa/",
+            ),
+            (
+                "unb_biblioteca_autosservico_nada_consta",
+                "Nada consta da biblioteca",
+                "https://bce.unb.br/nada-consta/",
+            ),
+            (
+                "unb_biblioteca_autosservico_referencia",
+                "Capacitações e referência",
+                "https://bce.unb.br/servicos/servicos-de-referencia/",
+            ),
+        ),
+    ),
+    "unb_revistas": (
+        "Portal de periódicos (BCE)",
+        (
+            ("unb_revistas_portal", "Revistas da UnB", "https://periodicos.unb.br/"),
+            (
+                "unb_revistas_acervo",
+                "Periódicos no acervo (BCE)",
+                "https://bce.unb.br/acervos/periodicos/",
+            ),
+        ),
+    ),
+    "unb_repositorio": (
+        "Sobre o repositório (DPG)",
+        (
+            (
+                "unb_repositorio_riunb",
+                "Repositório Institucional",
+                "https://repositorio.unb.br/",
+            ),
+            ("unb_repositorio_bdm", "Monografias (BDM)", "https://bdm.unb.br/"),
+        ),
+    ),
+    "unb_acessibilidade": (
+        "Serviços de acessibilidade",
+        (
+            (
+                "unb_acessibilidade_tutoria",
+                "Programa de tutoria (PTA)",
+                "https://acessibilidade.unb.br/pta/",
+            ),
+            (
+                "unb_acessibilidade_tutor",
+                "Solicitar tutor",
+                "https://acessibilidade.unb.br/solicitacao-de-tutora/",
+            ),
+            (
+                "unb_acessibilidade_orientacoes",
+                "Orientações técnico-educacionais",
+                "https://acessibilidade.unb.br/orientacoes-tecnico-educacionais/",
+            ),
+        ),
+    ),
+    "unb_direitos": (
+        "Secretaria de Direitos Humanos",
+        (
+            (
+                "unb_direitos_assedio",
+                "UnB sem assédio",
+                "https://sdh.unb.br/unb-sem-assedio/",
+            ),
+            (
+                "unb_direitos_mulheres",
+                "Coordenação das Mulheres",
+                "https://sdh.unb.br/coordenacao-das-mulheres/",
+            ),
+            (
+                "unb_direitos_negra",
+                "Coordenação Negra",
+                "https://sdh.unb.br/coordenacao-negra/",
+            ),
+            (
+                "unb_direitos_lgbtqia",
+                "Coordenação LGBTQIA+",
+                "https://sdh.unb.br/coordenacao-lgbtqia/",
+            ),
+            (
+                "unb_direitos_indigena",
+                "Coordenação Indígena",
+                "https://sdh.unb.br/coordenacao-indigena/",
+            ),
+        ),
+    ),
+    "unb_cultura": (
+        "Difusão cultural (DDC)",
+        (
+            (
+                "unb_cultura_casas",
+                "Casas Universitárias de Cultura",
+                "https://ddc.unb.br/casas/",
+            ),
+        ),
+    ),
+    "unb_idiomas": (
+        "UnB Idiomas",
+        (
+            (
+                "unb_idiomas_nivelamento",
+                "Teste de nivelamento",
+                "https://unbidiomas.unb.br/teste-de-nivelamento/",
+            ),
+            (
+                "unb_idiomas_cancelamento",
+                "Cancelamento de matrícula",
+                "https://unbidiomas.unb.br/cancelamento-de-matricula/",
+            ),
+        ),
+    ),
+    "unb_intercambio": (
+        "Mobilidade internacional (INT)",
+        (
+            (
+                "unb_intercambio_tutoria",
+                "Tutoria para estrangeiros",
+                "https://int.unb.br/programa-de-tutoria-de-alunos-internacionais-na-unb/",
+            ),
+            (
+                "unb_intercambio_convenio",
+                "Estudante-convênio de graduação",
+                "https://int.unb.br/programa-de-estudantes-convenio-de-graduacao-e-de-portugues-como-lingua-estrangeira/",
+            ),
+        ),
+    ),
+    "unb_proic": (
+        "Portal do ProIC",
+        (
+            (
+                "unb_proic_congresso",
+                "Congresso e certificados",
+                "https://proic.unb.br/congressos-e-certificados/",
+            ),
+        ),
+    ),
+    "unb_ouvidoria": (
+        "Ouvidoria da UnB",
+        (
+            (
+                "unb_ouvidoria_falabr",
+                "Registrar no Fala.BR",
+                "https://falabr.cgu.gov.br/web/home",
+            ),
+            (
+                "unb_ouvidoria_passo",
+                "Passo a passo do Fala.BR (PDF)",
+                "https://ouvidoria.unb.br/wp-content/uploads/2025/11/Passo_a_passo_para_o_registro_no_FalaBR.pdf",
+            ),
+        ),
+    ),
+    "unb_representacao": (
+        "Organizações comunitárias (DEAC)",
+        (
+            (
+                "unb_representacao_ca",
+                "Registrar Centro Acadêmico",
+                "https://deac.unb.br/registre-seu-centro-academico/",
+            ),
+        ),
+    ),
+    "unb_estagio": (
+        "Legislação de estágio (DEG)",
+        (
+            (
+                "unb_estagio_cartilha",
+                "Cartilha de estágios (licenciatura)",
+                "https://deg.unb.br/cartilha-de-estagios-licenciatura/",
+            ),
+            (
+                "unb_estagio_licenciaturas",
+                "Gestão de estágios das licenciaturas",
+                "https://deg.unb.br/gestao-dos-estagios-curriculares-das-licenciaturas-resolucao-ceg-no-002-2026/",
+            ),
+        ),
+    ),
+    "unb_esporte": (
+        "Programas e ações",
+        (
+            (
+                "unb_esporte_bolsa",
+                "Bolsa Atleta",
+                "https://esporte.unb.br/bolsa-atleta/",
             ),
         ),
     ),
