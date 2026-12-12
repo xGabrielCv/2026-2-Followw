@@ -356,6 +356,26 @@ describe('SemesterAlertPrompt', () => {
         expect(firstDay.professors.map((p) => p.siape)).toEqual([303]);
     });
 
+    test('o primeiro dia de um curso de verão não dispara o aviso do semestre anterior', () => {
+        const summer: SemesterCalendar = {
+            ...sampleCalendar,
+            semester: '2026.4',
+            classes: { start: '2027-01-11', end: '2027-02-17', instructional_days: 30 }
+        };
+        const result = evaluateSemesterAlert({
+            alert: baseAlert,
+            progress: { semester: '2026.4', percent: 3 },
+            currentCalendar: summer,
+            today: '2027-01-11',
+            classrooms: [],
+            previousClassrooms: [classroom('MAT0025', [{ siape: 303, name: 'Carlos' }], '2025.2')],
+            reviews: {},
+            dismissed: {},
+            closedInSession: false
+        });
+        expect(result.mode).not.toBe('first_day');
+    });
+
     test('docente com várias matérias aparece uma vez e abre diálogo para escolher a matéria', async () => {
         const client = new QueryClient({
             defaultOptions: { queries: { retry: false, staleTime: Infinity } }

@@ -272,6 +272,52 @@ def test_admin_configura_e_dispara_politica_de_compartilhamento_e_reflete_no_con
     assert "community.sharing_policy.trigger" in acoes
 
 
+def test_admin_cadastra_primeiro_e_ultimo_dia_de_aula_e_volta_ao_automatico(
+    roles, agendador
+):
+    client, cookies, _ = roles
+    rota = "/admin/api/calendar/dates"
+    como(client, cookies["moderator"])
+    corpo = {"semester": "2027.1", "start": "2027-03-08", "end": "2027-07-23"}
+    assert client.put(rota, json=corpo, headers=HEADERS).status_code == 403
+
+    como(client, cookies["owner"])
+
+    def semestre(nome):
+        itens = client.get("/admin/api/calendar", headers=HEADERS).json()["semesters"]
+        return next((i for i in itens if i["semester"] == nome), None)
+
+    antes = semestre("2027.1")
+    assert antes["source"] != "manual"
+    for invalido in (
+        {**corpo, "end": "2027-03-01"},
+        {**corpo, "start": "2026-03-08"},
+        {**corpo, "semester": "2027.3"},
+        {**corpo, "semester": "2027.4"},
+    ):
+        assert client.put(rota, json=invalido, headers=HEADERS).status_code == 422
+
+    assert client.put(rota, json=corpo, headers=HEADERS).status_code == 200
+    depois = semestre("2027.1")
+    assert (depois["start"], depois["end"]) == ("2027-03-08", "2027-07-23")
+    assert depois["source"] == "manual"
+    publico = client.get("/public/config").json()["calendar"]["2027.1"]
+    assert publico["classes"]["start"] == "2027-03-08"
+    assert publico["period"]["end"] >= "2027-07-23"
+    assert publico["events"], "cadastrar datas não pode apagar os prazos do semestre"
+
+    # Semestre que o aplicativo ainda não conhece também pode ser cadastrado.
+    novo = {"semester": "2031.1", "start": "2031-03-10", "end": "2031-07-12"}
+    assert client.put(rota, json=novo, headers=HEADERS).status_code == 200
+    assert semestre("2031.1")["source"] == "manual"
+
+    for nome in ("2027.1", "2031.1"):
+        assert client.delete(f"{rota}/{nome}", headers=HEADERS).status_code == 200
+    assert semestre("2027.1") == antes
+    assert semestre("2031.1") is None
+    assert client.delete(f"{rota}/2027.1", headers=HEADERS).status_code == 404
+
+
 @pytest.mark.parametrize(
     "corpo",
     [

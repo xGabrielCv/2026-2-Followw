@@ -101,6 +101,11 @@ export interface AlertEvaluationResult {
     pendingCount: number;
 }
 
+/** O convite do primeiro dia é só de semestre regular: o verão não abre um semestre novo. */
+function startsRegularSemester({ semester, classes }: SemesterCalendar, today: string) {
+    return today === classes.start && /\.[12]$/.test(semester);
+}
+
 const subscribeNothing = () => () => {};
 const isClient = () => true;
 const isServer = () => false;
@@ -232,7 +237,7 @@ export function evaluateSemesterAlert({
         };
     }
 
-    const isFirstDay = Boolean(currentCalendar && today && today === currentCalendar.classes.start);
+    const isFirstDay = Boolean(currentCalendar && startsRegularSemester(currentCalendar, today));
     const isLastDay = Boolean(currentCalendar && today && today === currentCalendar.classes.end);
 
     // 1) Primeiro dia letivo do próximo semestre -> avalia professores do semestre anterior.
@@ -423,7 +428,7 @@ function AccountSemesterAlert() {
         };
     }, []);
     const currentCalendar = hydrated ? currentCalendarForDate(today, calendar) : undefined;
-    const isFirstDay = Boolean(currentCalendar && today === currentCalendar.classes.start);
+    const isFirstDay = Boolean(currentCalendar && startsRegularSemester(currentCalendar, today));
 
     const classroomsQuery = useQuery({
         ...classroomsQueryOptions,
