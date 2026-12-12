@@ -381,3 +381,43 @@ async def test_pagina_inicial_com_parametros_nao_e_pulada():
         await c.authenticate()
     landing = next(r for r in requests if r.url.path == "/sigaa/paginaInicial.do")
     assert landing.url.params["destino"] == "avisos"
+
+
+async def test_confirmacao_segue_o_portal_que_passa_pela_pagina_inicial():
+    sigaa = FakeSigaa()
+    aviso = _parando_em(sigaa, "/sigaa/telaAvisoLogon.jsf", autentica=True)
+    visitas = []
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if (
+            path == PORTAL_PATH
+            and _cookie(request, "JSESSIONID") == "app7~NO.sigaa07"
+            and sigaa.valid_tokens
+        ):
+            visitas.append(path)
+            alvo = "/sigaa/paginaInicial.do" if len(visitas) == 1 else DASHBOARD_PATH
+            return httpx.Response(302, headers={"location": alvo})
+        if path == "/sigaa/paginaInicial.do":
+            return httpx.Response(302, headers={"location": PORTAL_PATH})
+        return await aviso.handle_async_request(request)
+
+    async with SigaaClient(CREDENTIALS, transport=httpx.MockTransport(handle)) as c:
+        assert await c.authenticate() == "app7~NO.sigaa07"
+    assert len(visitas) == 2
+
+
+async def test_painel_confirma_a_sessao_quando_o_portal_para_antes():
+    """Conta com vários vínculos: o portal não leva ao painel, mas o painel abre."""
+    transport = _parando_em(FakeSigaa(), "/sigaa/escolhaVinculo.jsf", autentica=True)
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        cookie = _cookie(request, "JSESSIONID")
+        if request.url.path == PORTAL_PATH and cookie == "app7~NO.sigaa07":
+            return httpx.Response(200, text="<html>Escolha o vínculo</html>")
+        if request.url.path == DASHBOARD_PATH and cookie == "app7~NO.sigaa07":
+            return httpx.Response(200, text='<div id="perfil-docente"></div>')
+        return await transport.handle_async_request(request)
+
+    async with SigaaClient(CREDENTIALS, transport=httpx.MockTransport(handle)) as c:
+        assert await c.authenticate() == "app7~NO.sigaa07"

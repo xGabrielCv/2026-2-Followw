@@ -46,6 +46,9 @@ _SIGAA = httpx.URL(SIGAA_BASE_URL)
 
 _MAX_STREAM_REDIRECTS = 5
 _MAX_LOGIN_REDIRECTS = 20
+_MAX_PROBE_REDIRECTS = 4
+# Só o painel do discente autenticado tem este bloco.
+_DASHBOARD_MARKER = 'id="perfil-docente"'
 
 
 class Session:
@@ -253,15 +256,32 @@ class Session:
         return response
 
     async def _session_opened(self) -> bool:
-        """Logado, o portal manda ao painel; sem sessão, ao login do CAS."""
-        probe = await self._http.get(PORTAL_PATH, follow_redirects=False)
-        if not probe.is_redirect:
-            probe.raise_for_status()
-            return False
-        target = _redirect(probe, _LOGIN_HOSTS)
-        return _is_sigaa_page(
-            _login_shortcut(target.url, origin=probe.url), DASHBOARD_PATH
-        )
+        """Logado, o SIGAA chega ao painel; sem sessão, à tela de login."""
+        return await self._portal_leads_to_dashboard() or await self._dashboard_opens()
+
+    async def _portal_leads_to_dashboard(self) -> bool:
+        # O portal pode passar pela página inicial antes do painel.
+        request = self._http.build_request("GET", PORTAL_PATH)
+        for _ in range(_MAX_PROBE_REDIRECTS):
+            response = await self._http.send(request, follow_redirects=False)
+            if not response.is_redirect:
+                response.raise_for_status()
+                return False
+            target = _redirect(response, _LOGIN_HOSTS)
+            url = _login_shortcut(target.url, origin=response.url)
+            if _is_sigaa_page(url, DASHBOARD_PATH):
+                return True
+            if _is_unauthenticated(response):
+                return False
+            request = (
+                target if url == target.url else self._http.build_request("GET", url)
+            )
+        return False
+
+    async def _dashboard_opens(self) -> bool:
+        """Segunda prova, para contas em que o portal para antes (ex.: vários vínculos)."""
+        page = await self._http.get(DASHBOARD_PATH, follow_redirects=False)
+        return page.is_success and _DASHBOARD_MARKER in page.text
 
     def _store_token(self, token: str) -> None:
         self._token = token
