@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-import { setupOwner } from './helpers/admin';
+import { resetAdmin, setupOwner } from './helpers/admin';
 
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
 test('CloudBeaver real exige Owner, abre canal de eventos e mostra interface em português', async ({
     page
 }) => {

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { resetAdmin } from './helpers/admin';
 import { ready } from './helpers/student';
 
 const password = 'senha-sintetica-apenas-para-e2e';
@@ -20,6 +21,8 @@ function totp(secret: string) {
     return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
 test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido', async ({
     page
 }) => {

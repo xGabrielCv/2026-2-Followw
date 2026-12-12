@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 function code(secret: string) {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -33,4 +35,12 @@ export async function setupOwner(page: Page) {
             })
         ).status()
     ).toBe(200);
+}
+
+/** As jornadas dividem o mesmo banco: quem mexe no painel começa e termina do zero. */
+export function resetAdmin() {
+    execFileSync('uv', ['run', '--no-sync', 'python', 'tests/e2e_reset.py'], {
+        cwd: fileURLToPath(new URL('../../../api/', import.meta.url)),
+        stdio: 'inherit'
+    });
 }

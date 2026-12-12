@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-import { setupOwner } from './helpers/admin';
+import { resetAdmin, setupOwner } from './helpers/admin';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
 
@@ -28,6 +28,8 @@ const adminViewports = [
     { width: 1440, height: 900, label: '1440x900' }
 ];
 
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
 test('painel admin, banner operacional, plano de ensino e modos forçados em múltiplos dispositivos', async ({
     page
 }) => {

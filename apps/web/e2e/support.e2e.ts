@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { resetAdmin } from './helpers/admin';
+
 const password = 'senha-sintetica-apenas-para-e2e';
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
@@ -18,6 +20,8 @@ function totp(secret: string) {
     return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
 test('aluno abre chamado sem login, o atendimento responde e o aluno vê a resposta', async ({
     browser
 }) => {
