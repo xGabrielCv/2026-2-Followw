@@ -6,6 +6,7 @@ from pydantic import SecretStr
 from sigaa_client import Credentials, SigaaClient
 from sqlalchemy import inspect, select
 
+from api import session_lock
 from api.anonymous import anonymous_key
 from api.cookies import (
     ACCESS_COOKIE_NAME,
@@ -13,6 +14,7 @@ from api.cookies import (
     REFRESH_COOKIE_NAME,
     decrypt_cookie,
 )
+from api.core.config import settings
 from api.db.models import ActiveUser, SystemFlag
 from api.modules.auth.account import periods
 
@@ -320,3 +322,15 @@ def test_refresh_com_sigaa_fora_do_ar_e_502(client, sigaa, cookies, ler_cookies)
 
     assert response.status_code == 502
     assert "set-cookie" not in response.headers
+
+
+def test_login_nao_ocupa_o_bloqueio_de_sessao(client, sigaa, monkeypatch):
+    """Sessão nova não tem tela aberta a proteger; o bloqueio seguraria uma conexão do banco."""
+
+    async def proibido(*_args, **_kwargs):
+        raise AssertionError("o login não deve pedir o bloqueio de sessão")
+
+    monkeypatch.setattr(settings, "session_lock_backend", "postgres")
+    monkeypatch.setattr(session_lock, "acquire", proibido)
+
+    assert client.post("/auth/sigaa", json=LOGIN).status_code == 200

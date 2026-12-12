@@ -36,7 +36,9 @@ async def sigaa_login(
 ):
     await limit_registration(body.registration)
     credentials = Credentials(registration=body.registration, password=body.password)
-    connection = SigaaConnection(credentials, response=response)
+    # Login cria uma sessão nova no SIGAA, sem tela aberta a proteger: sem o bloqueio por aluno,
+    # ele não segura uma conexão do PostgreSQL enquanto o SIGAA responde.
+    connection = SigaaConnection(credentials, response=response, lock_session=False)
     try:
         await start_account(
             Account(connection, response=response),
