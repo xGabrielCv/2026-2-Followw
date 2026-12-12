@@ -1,6 +1,6 @@
 import pytest
 
-from api.community_limits import CommunityLimits
+from api.community_limits import CommunityLimits, forget_cached_limits
 
 from . import test_admin_security as admin
 from . import test_materials as materials
@@ -126,3 +126,28 @@ def test_teto_global_de_materiais_recusa_upload_e_limpa_arquivo(
     )
     assert resposta.status_code == 409
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+
+def test_folga_por_rede_multiplica_a_cota_de_publicacao(owner, materia, logado, client):
+    """Muitos alunos saem pelo mesmo IP no campus; o painel precisa abrir folga."""
+    guide = {
+        "title": "Como usar a biblioteca",
+        "category": "outros",
+        "summary": "Um resumo sintético do guia de teste.",
+        "body": "Texto sintético com tamanho suficiente para o guia. " * 3,
+    }
+
+    def post(index):
+        return client.post(
+            "/tutorials", json={**guide, "title": f"Guia número {index}"}
+        ).status_code
+
+    assert [post(i) for i in range(4)] == [201, 201, 201, 429]
+    values = client.get("/admin/api/limits", headers=admin.HEADERS).json()
+    values["network_quota_multiplier"] = 2
+    saved = client.put("/admin/api/limits", json=values, headers=admin.HEADERS)
+    assert saved.status_code == 200
+    try:
+        assert post(5) == 201
+    finally:
+        forget_cached_limits()

@@ -170,3 +170,98 @@ def seed(connection) -> None:
             author_key=None,
         )
     )
+
+
+def seed_volume(connection, students: int) -> None:
+    """Acumulado de um mês de uso por `students` pessoas, todo sintético."""
+    from datetime import date, timedelta
+    from uuid import uuid4
+
+    from api.db.models import ForumPost, ForumReply, LostItem, ProfessorReview, Tutorial
+
+    professor = UUID("10000000-0000-4000-8000-000000000001")
+    subjects = ["FGA0146", "FGA0158", "MAT0025"]
+    text_ = "Conteúdo sintético de carga, com o tamanho de uma publicação comum. " * 4
+    posts = [uuid4() for _ in range(students // 2)]
+
+    def bulk(model, rows):
+        for start in range(0, len(rows), 1000):
+            connection.execute(insert(model), rows[start : start + 1000])
+
+    bulk(
+        ForumPost,
+        [
+            {
+                "id": post,
+                "kind": "duvida" if i % 2 else "post",
+                "title": f"Dúvida sintética número {i}",
+                "body": text_,
+                "subject_code": subjects[i % 3],
+                "author_key": f"carga-{i}",
+                "reply_count": 4,
+            }
+            for i, post in enumerate(posts)
+        ],
+    )
+    bulk(
+        ForumReply,
+        [
+            {"post_id": posts[i % len(posts)], "body": text_, "author_key": f"r{i}"}
+            for i in range(students * 2)
+        ],
+    )
+    bulk(
+        ProfessorReview,
+        [
+            {
+                "professor_id": professor,
+                "subject_code": subjects[i % 3],
+                "rating": 20 * (1 + i % 5),
+                "comment": text_[:200],
+                "attendance": "cobra",
+                "token_hash": f"carga-{i}",
+                "semester": "2026.2",
+                "criteria": {},
+            }
+            for i in range(students // 5)
+        ],
+    )
+    today = date.today()
+    bulk(
+        LostItem,
+        [
+            {
+                "day": today - timedelta(days=i % 30),
+                "campus": "gama",
+                "kind": "lost" if i % 2 else "found",
+                "details": '{"item": "Chaves", "color": "Preta", "place": "Biblioteca"'
+                + ("}" if i % 2 else ', "handoff": "portaria"}'),
+                "archive_on": today + timedelta(days=60),
+                "expires_on": today + timedelta(days=150),
+                "author_key": f"carga-{i}",
+            }
+            for i in range(students // 10)
+        ],
+    )
+    bulk(
+        Tutorial,
+        [
+            {
+                "title": f"Guia sintético {i}",
+                "summary": "Orientações sintéticas de carga.",
+                "body": text_ * 4,
+                "category": "matricula",
+                "status": "approved",
+                "approved_at": datetime.now(UTC),
+                "author_key": None,
+            }
+            for i in range(60)
+        ],
+    )
+    connection.execute(
+        text(
+            "INSERT INTO active_users (period, key) "
+            "SELECT 'm:2026-12', 'carga-' || n FROM generate_series(1, :n) n"
+        ),
+        {"n": students},
+    )

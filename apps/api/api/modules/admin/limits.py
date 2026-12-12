@@ -4,7 +4,12 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.community_limits import KEY, CommunityLimits, read_limits
+from api.community_limits import (
+    KEY,
+    CommunityLimits,
+    forget_cached_limits,
+    read_limits,
+)
 from api.db.main import DatabaseDep
 from api.db.models import SystemText
 from api.modules.admin import auth
@@ -47,7 +52,9 @@ async def set_limits(
         )
         return body
 
-    return await db.write(write)
+    result = await db.write(write)
+    forget_cached_limits()
+    return result
 
 
 class PhotoCleanup(BaseModel):

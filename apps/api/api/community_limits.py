@@ -1,4 +1,9 @@
-"""Tetos ajustáveis da comunidade; a administração só pode reduzir os máximos seguros."""
+"""Tetos ajustáveis da comunidade; a administração só reduz os máximos seguros.
+
+A exceção é a folga por rede, que aumenta as cotas quando muitos alunos dividem um IP.
+"""
+
+import time
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -25,6 +30,8 @@ class CommunityLimits(BaseModel):
     # Autorizações de envio por navegador, matéria e dia (não é um limite por aluno).
     upload_attempts_per_day: int = Field(default=10, ge=1, le=10)
     tutorials_pending: int = Field(default=60, ge=1, le=60)
+    # Multiplica as cotas de publicação por rede: muita gente sai pelo mesmo IP no campus.
+    network_quota_multiplier: int = Field(default=1, ge=1, le=20)
 
 
 async def read_limits(session: AsyncSession) -> CommunityLimits:
@@ -37,3 +44,22 @@ async def read_limits(session: AsyncSession) -> CommunityLimits:
         raise HTTPException(
             503, "Os limites da comunidade precisam ser conferidos pela administração."
         ) from None
+
+
+_MULTIPLIER_SECONDS = 30
+_multiplier: tuple[float, int] = (0.0, 1)
+
+
+def forget_cached_limits() -> None:
+    global _multiplier
+    _multiplier = (0.0, 1)
+
+
+async def network_quota_multiplier(db) -> int:
+    """Lido a cada publicação, então fica alguns segundos em memória."""
+    global _multiplier
+    expires, value = _multiplier
+    if time.monotonic() >= expires:
+        value = (await db.read(read_limits)).network_quota_multiplier
+        _multiplier = (time.monotonic() + _MULTIPLIER_SECONDS, value)
+    return value

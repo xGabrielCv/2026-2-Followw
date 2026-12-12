@@ -15,6 +15,7 @@ const fields = [
     ['forum_replies', 'Respostas por conversa', 500],
     ['upload_attempts_per_day', 'Autorizações de envio por matéria, navegador e dia', 10],
     ['tutorials_pending', 'Guias aguardando moderação', 60],
+    ['network_quota_multiplier', 'Folga para muitos alunos na mesma rede (multiplica os limites de envio por hora)', 20],
 ];
 
 export async function limitsView(render) {

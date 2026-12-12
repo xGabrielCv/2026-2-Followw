@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.anonymous import owns, resource_key
 from api.community_limits import read_limits
-from api.crypto import matches
 from api.db.context import apply_context, set_context
 from api.db.main import DatabaseDep
 from api.db.models import Course, ForumPost, ForumReply, Subject
 from api.db.pagination import paginate
 from api.modules.class_groups.service import Campus
+from api.modules.forum import search
 from api.schemas import SubjectReference
 
 PostKind = Literal["duvida", "post"]
@@ -216,13 +216,19 @@ class ForumService:
             query = select(ForumPost).where(*conditions).order_by(sort, ForumPost.id)
             if q:
                 # Título e texto são cifrados no banco: a busca é feita já decifrada.
-                found = [
-                    post
-                    for post in await session.scalars(query.limit(_SEARCH_WINDOW))
-                    if matches(q, post.title, post.body)
-                ]
+                candidates = query.with_only_columns(
+                    ForumPost.id, ForumPost.updated_at
+                ).limit(_SEARCH_WINDOW)
+                found = await search.find(session, candidates, q)
                 start = (page - 1) * page_size
-                posts, total = found[start : start + page_size], len(found)
+                wanted = found[start : start + page_size]
+                by_id = {
+                    post.id: post
+                    for post in await session.scalars(
+                        select(ForumPost).where(ForumPost.id.in_(wanted))
+                    )
+                }
+                posts, total = [by_id[i] for i in wanted if i in by_id], len(found)
             else:
                 posts, total = await paginate(session, query, page, page_size)
             courses, subjects = await _refs(session, posts)

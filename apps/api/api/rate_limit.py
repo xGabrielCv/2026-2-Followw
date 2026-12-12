@@ -14,8 +14,10 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 from upstash_ratelimit.asyncio import FixedWindow, Ratelimit, Response
 
+from api.community_limits import network_quota_multiplier
 from api.cookies import derive_key
 from api.core.config import settings
+from api.db.main import DatabaseDep
 from api.logger import event
 from api.redis import redis_client
 
@@ -249,13 +251,15 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
     (memória/Redis, com expiração) e nunca é gravado junto de uma publicação.
     """
 
-    async def check(request: Request) -> None:
+    async def check(request: Request, db: DatabaseDep) -> None:
         if request.method == "OPTIONS":
             return
         await limit_by(
             f"publish:{group}",
             _bucket(_client_host(request)),
-            limit * settings.publish_quota_multiplier,
+            limit
+            * settings.publish_quota_multiplier
+            * await network_quota_multiplier(db),
             window_seconds,
         )
 

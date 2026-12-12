@@ -44,6 +44,10 @@ READS = [
     (6, "/materials"),
     (6, "/tutorials"),
     (5, "/public/restaurant?campus=Darcy"),
+    (6, "/forum/40000000-0000-4000-8000-000000000001"),
+    (4, "/forum?q=sintetica"),
+    (5, "/lost-items"),
+    (4, "/public/professors/1000001/reviews"),
 ]
 
 
@@ -111,18 +115,25 @@ def server_env(name: str, log: Path, args) -> dict:
     return env
 
 
-def prepare_schema(env: dict) -> None:
+def prepare_schema(env: dict, volume: int = 0) -> None:
     code = """import asyncio
 from api.db.main import create_schema, maintenance_engine
-from loadtest.fixtures import seed
+from loadtest.fixtures import seed, seed_volume
 async def prepare():
     async with maintenance_engine.begin() as connection:
         await connection.run_sync(create_schema)
         await connection.run_sync(seed)
+        if VOLUME:
+            await connection.run_sync(seed_volume, VOLUME)
     await maintenance_engine.dispose()
 asyncio.run(prepare())
 """
-    subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, check=True)
+    subprocess.run(
+        [sys.executable, "-c", code.replace("VOLUME", str(int(volume)))],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
 
 
 def start_server(env: dict, workers: int) -> subprocess.Popen:
@@ -377,7 +388,7 @@ async def main_async(args) -> dict:
     env = server_env(name, log, args)
     server = None
     try:
-        prepare_schema(env)
+        prepare_schema(env, args.volume)
         server = start_server(env, args.workers)
         await wait_ready(workers=args.workers)
         proc = psutil.Process(server.pid)
@@ -473,6 +484,12 @@ def main() -> None:
     parser.add_argument("--origin-latency", type=float, default=0.4)
     parser.add_argument("--lock-pool", type=int, default=5)
     parser.add_argument("--shards", type=int, default=4, help="processos-cliente")
+    parser.add_argument(
+        "--volume",
+        type=int,
+        default=0,
+        help="semeia o conteúdo acumulado de N alunos (ex.: 5000)",
+    )
     parser.add_argument("--out", default="")
     args = parser.parse_args()
     args.levels = [int(x) for x in args.levels.split(",")]

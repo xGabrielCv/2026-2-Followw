@@ -117,7 +117,7 @@ async def virtual_user(
             and response.json().get("registration") != registration
         ):
             measurements.isolation_errors += 1
-        await asyncio.sleep(random.uniform(0.5, 1.5))
+        await asyncio.sleep(THINK * random.uniform(0.5, 1.5))
 
 
 async def level(users, args, process, database, offset):
@@ -204,7 +204,13 @@ async def level(users, args, process, database, offset):
     }
 
 
+# Pausa média entre ações de cada aluno; `--think` imita uso de verdade (ex.: 5 s).
+THINK = 1.0
+
+
 async def run(args):
+    global THINK
+    THINK = args.think
     database = database_name()
     counter = Path(tempfile.gettempdir()) / (database + ".origin")
     create_database(database)
@@ -296,6 +302,7 @@ if __name__ == "__main__":
     parser.add_argument("--overflow", type=int, default=5)
     parser.add_argument("--origin-latency", type=float, default=0.02)
     parser.add_argument("--lock-pool", type=int, default=5)
+    parser.add_argument("--think", type=float, default=1.0)
     parser.add_argument("--out", default="")
     args = parser.parse_args()
     args.levels = [int(value) for value in args.levels.split(",")]
