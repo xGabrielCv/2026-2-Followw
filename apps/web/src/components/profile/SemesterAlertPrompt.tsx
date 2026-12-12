@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Check, ChevronRight, X } from 'lucide-react';
+import { Bell, Check, ChevronRight, Circle, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { SemesterCalendar } from '#/calendar';
@@ -332,7 +332,77 @@ const MODE_BADGES: Record<AlertMode, string> = {
     first_day: 'Semestre anterior'
 };
 
-/** Modal de avaliação de professores e estatísticas controlado pelo admin/semestre. */
+const CARD_BUTTON =
+    'group flex w-full min-w-0 items-center gap-3 rounded-2xl border bg-card px-3 py-2.5 text-left transition-colors outline-none hover:border-primary/40 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-muted/70';
+
+function StatusPill({ done, label }: { done: boolean; label: string }) {
+    const Icon = done ? Check : X;
+    return (
+        <span
+            className={cn(
+                'inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+                done ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
+            )}
+        >
+            <Icon className="size-3" aria-hidden="true" />
+            {label}
+        </span>
+    );
+}
+
+function professorStatus({ evaluated, evaluatedCount, subjects }: AlertProfessorItem) {
+    const count = subjects.length > 1 ? `${evaluatedCount}/${subjects.length}` : null;
+    if (evaluated) return count ?? 'Avaliado';
+    return count ? `Pendente (${count})` : 'Pendente';
+}
+
+/** Um docente por cartão, com cada matéria na própria linha e o que ainda falta avaliar. */
+function ProfessorCard({
+    professor,
+    onClick
+}: {
+    professor: AlertProfessorItem;
+    onClick: () => void;
+}) {
+    const multiSubject = professor.subjects.length > 1;
+    return (
+        <button type="button" onClick={onClick} className={cn(CARD_BUTTON, 'h-full')}>
+            <PersonPhoto src={professor.photo} size="md" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-sm leading-snug font-semibold break-words">
+                    {professor.name}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                    {professor.subjects.map((subject) => (
+                        <span
+                            key={subject.code}
+                            className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground"
+                        >
+                            {multiSubject &&
+                                (subject.evaluated ? (
+                                    <Check
+                                        className="mt-0.5 size-3 shrink-0 text-success"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Circle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                                ))}
+                            <span className="line-clamp-2 min-w-0">
+                                {subject.code} · {subject.name}
+                            </span>
+                        </span>
+                    ))}
+                </span>
+                <StatusPill done={professor.evaluated} label={professorStatus(professor)} />
+            </span>
+            <ChevronRight
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+            />
+        </button>
+    );
+}
+
 export function SemesterAlertPrompt() {
     const { data: user } = useQuery(meQueryOptions);
     return user ? <AccountSemesterAlert key={user.registration} /> : null;
@@ -519,105 +589,74 @@ function AccountSemesterAlert() {
                     if (!open && !reviewTarget && !activePickerProf) closeSession();
                 }}
             >
-                <DialogContent className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[32rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-lg forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
-                    <DialogHeader className="min-w-0 pr-7">
-                        <div className="flex min-w-0 items-center gap-2 text-primary">
-                            <Bell className="size-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate text-xs font-medium tracking-wide uppercase">
+                <DialogContent className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[32rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-2xl forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
+                    <DialogHeader className="min-w-0 gap-3 pr-7">
+                        <div className="flex min-w-0 items-center gap-2.5 text-primary">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                                <Bell className="size-4" aria-hidden="true" />
+                            </span>
+                            <span className="min-w-0 text-xs font-semibold tracking-wide uppercase">
                                 {evaluation.mode
                                     ? MODE_BADGES[evaluation.mode]
                                     : MODE_BADGES.manual}
                             </span>
                         </div>
-                        <DialogTitle className="break-words">{evaluation.title}</DialogTitle>
-                        <DialogDescription className="break-words">
-                            {evaluation.message}
-                        </DialogDescription>
+                        <div className="flex min-w-0 flex-col gap-1.5">
+                            <DialogTitle className="text-lg leading-snug font-semibold break-words">
+                                {evaluation.title}
+                            </DialogTitle>
+                            <DialogDescription className="break-words">
+                                {evaluation.message}
+                            </DialogDescription>
+                        </div>
                     </DialogHeader>
 
-                    <div className="flex min-w-0 flex-col gap-3">
-                        <div className="flex min-w-0 flex-col gap-1.5">
-                            <p className="text-xs font-medium text-muted-foreground">
-                                Docentes das suas turmas {evaluation.periodLabel} (
-                                {evaluation.evaluatedSubjects}/{evaluation.totalSubjects} avaliada
-                                {evaluation.totalSubjects === 1 ? '' : 's'})
+                    <div className="flex min-w-0 flex-col gap-2.5">
+                        <p className="text-xs font-medium text-muted-foreground">
+                            Docentes das suas turmas {evaluation.periodLabel} (
+                            {evaluation.evaluatedSubjects}/{evaluation.totalSubjects} avaliada
+                            {evaluation.totalSubjects === 1 ? '' : 's'})
+                        </p>
+                        {evaluation.totalSubjects > 0 && (
+                            <div aria-hidden="true" className="h-1.5 rounded-full bg-muted">
+                                <div
+                                    className="h-full rounded-full bg-primary transition-[width]"
+                                    style={{
+                                        width: `${(evaluation.evaluatedSubjects / evaluation.totalSubjects) * 100}%`
+                                    }}
+                                />
+                            </div>
+                        )}
+                        {evaluation.professors.length === 0 ? (
+                            <p className="rounded-2xl border border-dashed p-3 text-xs text-muted-foreground">
+                                Nenhum docente vinculado às suas turmas foi encontrado.
                             </p>
-                            {evaluation.professors.length === 0 ? (
-                                <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                                    Nenhum docente vinculado às suas turmas foi encontrado.
-                                </p>
-                            ) : (
-                                <ul className="flex max-h-56 min-w-0 flex-col gap-1.5 overflow-y-auto pr-0.5">
-                                    {evaluation.professors.map((prof) => {
-                                        const multiSubject = prof.subjects.length > 1;
-                                        const subjectSummary = prof.subjects
-                                            .map((s) => `${s.code} · ${s.name}`)
-                                            .join(' • ');
-                                        return (
-                                            <li key={prof.siape} className="min-w-0">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openProfessor(prof)}
-                                                    className="flex w-full min-w-0 items-center gap-2.5 rounded-lg border bg-card p-2.5 text-left transition-colors hover:bg-muted/50"
-                                                >
-                                                    <PersonPhoto src={prof.photo} size="sm" />
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="truncate text-sm font-medium">
-                                                            {prof.name}
-                                                        </p>
-                                                        <p className="line-clamp-2 text-xs text-muted-foreground">
-                                                            {subjectSummary}
-                                                        </p>
-                                                    </div>
-                                                    <span
-                                                        className={cn(
-                                                            'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                                                            prof.evaluated
-                                                                ? 'bg-success/10 text-success'
-                                                                : 'bg-destructive/10 text-destructive'
-                                                        )}
-                                                    >
-                                                        {prof.evaluated ? (
-                                                            <>
-                                                                <Check
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                {multiSubject
-                                                                    ? `${prof.evaluatedCount}/${prof.subjects.length}`
-                                                                    : 'Avaliado'}
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <X
-                                                                    className="size-3"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                {multiSubject
-                                                                    ? `Pendente (${prof.evaluatedCount}/${prof.subjects.length})`
-                                                                    : 'Pendente'}
-                                                            </>
-                                                        )}
-                                                    </span>
-                                                    <ChevronRight
-                                                        className="size-4 shrink-0 text-muted-foreground"
-                                                        aria-hidden="true"
-                                                    />
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            )}
-                        </div>
-
-                        <div className="min-w-0 rounded-lg border bg-muted/30 p-3">
-                            <ShareStatisticsSetting />
-                            <ShareStatisticsExplanation />
-                        </div>
+                        ) : (
+                            <ul
+                                className={cn(
+                                    'grid min-w-0 grid-cols-1 gap-2',
+                                    evaluation.professors.length > 1 && 'desk:grid-cols-2'
+                                )}
+                            >
+                                {evaluation.professors.map((prof) => (
+                                    <li key={prof.siape} className="min-w-0">
+                                        <ProfessorCard
+                                            professor={prof}
+                                            onClick={() => openProfessor(prof)}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
 
-                    <DialogFooter className="flex-row flex-wrap items-center justify-end gap-2 sm:justify-between">
+                    <div className="min-w-0 rounded-2xl border bg-muted/30 p-3">
+                        <ShareStatisticsSetting />
+                        <ShareStatisticsExplanation />
+                    </div>
+
+                    {/* Fica à vista enquanto a lista rola: fechar não depende de chegar ao fim. */}
+                    <DialogFooter className="sticky -bottom-4 z-10 flex-row flex-wrap items-center justify-end gap-2 bg-popover sm:justify-between">
                         {!alert.always_on && (
                             <Button
                                 type="button"
@@ -628,7 +667,7 @@ function AccountSemesterAlert() {
                                 Não mostrar novamente
                             </Button>
                         )}
-                        <Button type="button" onClick={() => closeSession()}>
+                        <Button type="button" className="ml-auto" onClick={() => closeSession()}>
                             Fechar
                         </Button>
                     </DialogFooter>
@@ -663,36 +702,22 @@ function AccountSemesterAlert() {
                                                 subjectCode: sub.code
                                             })
                                         }
-                                        className="flex w-full min-w-0 items-center gap-2.5 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/50"
+                                        className={CARD_BUTTON}
                                     >
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-semibold">{sub.code}</p>
-                                            <p className="truncate text-xs text-muted-foreground">
+                                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                                            <span className="text-sm font-semibold">
+                                                {sub.code}
+                                            </span>
+                                            <span className="text-xs break-words text-muted-foreground">
                                                 {sub.name}
-                                            </p>
-                                        </div>
-                                        <span
-                                            className={cn(
-                                                'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
-                                                sub.evaluated
-                                                    ? 'bg-success/10 text-success'
-                                                    : 'bg-destructive/10 text-destructive'
-                                            )}
-                                        >
-                                            {sub.evaluated ? (
-                                                <>
-                                                    <Check className="size-3" aria-hidden="true" />
-                                                    Avaliado
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <X className="size-3" aria-hidden="true" />
-                                                    Pendente
-                                                </>
-                                            )}
+                                            </span>
+                                            <StatusPill
+                                                done={sub.evaluated}
+                                                label={sub.evaluated ? 'Avaliado' : 'Pendente'}
+                                            />
                                         </span>
                                         <ChevronRight
-                                            className="size-4 shrink-0 text-muted-foreground"
+                                            className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                                             aria-hidden="true"
                                         />
                                     </button>

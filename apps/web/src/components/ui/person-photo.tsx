@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { cn } from '#/lib/shadcn';
 
-const WIDTHS = { sm: 'w-9', lg: 'w-20', xl: 'w-28' };
+const WIDTHS = { sm: 'w-9', md: 'w-11', lg: 'w-20', xl: 'w-28' };
 
 export function PersonPhoto({
     src,
@@ -22,7 +22,7 @@ export function PersonPhoto({
                 src={src}
                 alt=""
                 referrerPolicy="no-referrer"
-                className={cn(className, 'object-cover', size !== 'sm' && 'ring-1 ring-foreground/10')}
+                className={cn(className, 'object-cover', (size === 'lg' || size === 'xl') && 'ring-1 ring-foreground/10')}
                 onError={() => setFailedSrc(src)}
             />
         );
@@ -30,7 +30,7 @@ export function PersonPhoto({
 
     return (
         <div className={cn(className, 'flex items-center justify-center bg-primary/10 text-primary')}>
-            <UserRound className={size === 'sm' ? 'size-4' : 'size-8'} aria-hidden="true" />
+            <UserRound className={size === 'sm' || size === 'md' ? 'size-4' : 'size-8'} aria-hidden="true" />
         </div>
     );
 }
