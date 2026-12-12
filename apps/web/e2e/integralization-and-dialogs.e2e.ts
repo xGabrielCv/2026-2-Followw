@@ -102,11 +102,11 @@ test('integralização abre dentro do simulador, calcula resultados e não alter
     await login(page);
     await page.getByRole('link', { name: 'Simular IRA e MP', exact: true }).click();
     await ready(page);
-    const open = page.getByRole('button', { name: 'Calcular integralização futura', exact: true });
+    const open = page.getByRole('button', { name: 'Simular integralização futura', exact: true });
     await open.scrollIntoViewIfNeeded();
     await open.click();
     await expect(
-        page.getByRole('heading', { name: 'Calcular integralização futura', exact: true })
+        page.getByRole('heading', { name: 'Simular integralização futura', exact: true })
     ).toBeVisible();
     await expect(page.getByText('Integralização atual', { exact: true })).toBeVisible();
     const results = page.getByRole('region', { name: 'Resultados simulados para integralização' });
