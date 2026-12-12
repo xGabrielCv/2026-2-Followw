@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { components } from '#/queries/schema.gen';
 
 import { newKey } from '#/lib/author';
+import { isHeld } from '#/lib/held-submission';
 import { flushLocalStorage, localAccount, STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { api } from '#/queries/api';
 import { apiClient } from '#/queries/client';
@@ -150,7 +151,7 @@ export async function saveReview({ siape, body }: SaveReview) {
     if (!data) throw new Error('Não foi possível salvar a avaliação');
     store.set({
         ...store.getSnapshot(),
-        [key]: { ...body, id: data.review.id, token: credential }
+        [key]: { ...body, id: isHeld(data) ? data.id : data.review.id, token: credential }
     });
     await flushLocalStorage();
 }

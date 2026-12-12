@@ -13,6 +13,13 @@ from api.db.main import DatabaseDep
 from api.db.models import Classroom, ClassroomGroup, Subject
 from api.db.pagination import paginate
 from api.db.search import all_terms, contains_term
+from api.modules.community.review_queue import (
+    Held,
+    discard,
+    hold,
+    hold_hours,
+    pending,
+)
 
 Platform = Literal["whatsapp", "telegram", "teams", "aprender3"]
 Campus = Literal["darcy", "gama", "ceilandia", "planaltina"]
@@ -201,34 +208,62 @@ class GroupService:
 
     async def save(
         self, code: str, semester: str, number: str, body: GroupsInput
-    ) -> ClassroomGroups:
-        async def write(session: AsyncSession) -> ClassroomGroups:
+    ) -> ClassroomGroups | Held:
+        async def write(session: AsyncSession) -> ClassroomGroups | Held:
             classroom, name = await _classroom(
                 session, code, semester, number, for_update=True
             )
-            # A lista inteira é trocada: quem edita vê e manda todos os grupos.
-            await session.execute(
-                delete(ClassroomGroup).where(
-                    ClassroomGroup.classroom_id == classroom.id
-                )
+            current = {
+                (group.platform, group.url, group.password)
+                for group in (await _groups(session, classroom, name)).groups
+            }
+            added = [
+                group
+                for group in body.groups
+                if (group.platform, group.url, group.password) not in current
+            ]
+            # Só remover ou reordenar não publica nada novo, então não espera aprovação.
+            hours = added and await hold_hours(
+                session, "class_group", *(f"{g.url} {g.password or ''}" for g in added)
             )
-            session.add_all(
-                ClassroomGroup(
-                    classroom_id=classroom.id,
-                    position=position,
-                    platform=group.platform,
-                    url=group.url,
-                    password=group.password,
+            for row, _ in await pending(session, "class_group", str(classroom.id)):
+                await discard(session, row)
+            if hours:
+                return await hold(
+                    session,
+                    "class_group",
+                    body.model_dump(),
+                    hours=hours,
+                    action="edit",
+                    target_id=str(classroom.id),
                 )
-                for position, group in enumerate(body.groups)
-            )
-            await session.flush()
-            from api.modules.community.activity import record_deletion
-
-            await record_deletion(session, "groups")
+            await replace_groups(session, classroom.id, body)
             return await _groups(session, classroom, name)
 
         return await self._db.write(write)
+
+
+async def replace_groups(
+    session: AsyncSession, classroom_id: uuid.UUID, body: GroupsInput
+) -> None:
+    # A lista inteira é trocada: quem edita vê e manda todos os grupos.
+    await session.execute(
+        delete(ClassroomGroup).where(ClassroomGroup.classroom_id == classroom_id)
+    )
+    session.add_all(
+        ClassroomGroup(
+            classroom_id=classroom_id,
+            position=position,
+            platform=group.platform,
+            url=group.url,
+            password=group.password,
+        )
+        for position, group in enumerate(body.groups)
+    )
+    await session.flush()
+    from api.modules.community.activity import record_deletion
+
+    await record_deletion(session, "groups")
 
 
 async def _classroom(

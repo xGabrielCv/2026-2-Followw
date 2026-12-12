@@ -135,6 +135,10 @@ class Row(BaseModel):
     detail: str | None
     tags: list[str]
     created_at: datetime
+    # Anexos, para abrir sem sair da lista.
+    photos: int = 0
+    mime: str | None = None
+    filename: str | None = None
 
 
 class Page(BaseModel):
@@ -211,6 +215,8 @@ def _row(kind: str, item: Any) -> Row:
                 tags=[item.kind, item.semester]
                 + ([f"turma {item.classroom_number}"] if item.classroom_number else []),
                 created_at=item.created_at,
+                mime=item.mime,
+                filename=item.filename,
             )
         case "post":
             return Row(
@@ -266,6 +272,22 @@ def _row(kind: str, item: Any) -> Row:
 
 def _text(row: Row) -> list[str | None]:
     return [row.title, row.detail, *row.tags]
+
+
+async def _with_photos(session: AsyncSession, kind: str, rows: list[Row]) -> list[Row]:
+    if kind == "notice" and rows:
+        counts = dict(
+            (
+                await session.execute(
+                    select(LostPhoto.item_id, func.count())
+                    .where(LostPhoto.item_id.in_([row.id for row in rows]))
+                    .group_by(LostPhoto.item_id)
+                )
+            ).all()
+        )
+        for row in rows:
+            row.photos = counts.get(row.id, 0)
+    return rows
 
 
 async def _preview(
@@ -576,11 +598,15 @@ class AdminService:
         days: int | None,
         page: int,
         page_size: int,
+        order: Literal["newest", "oldest"] = "newest",
     ) -> Page:
         model = _MODELS[kind]
 
         async def read(session: AsyncSession) -> Page:
-            query = select(model).order_by(model.created_at.desc(), model.id)
+            created = model.created_at
+            query = select(model).order_by(
+                created.desc() if order == "newest" else created, model.id
+            )
             if status and hasattr(model, "status"):
                 query = query.where(model.status == status)
             if subject and hasattr(model, "subject_code"):
@@ -598,7 +624,9 @@ class AdminService:
                 ]
                 start = (page - 1) * page_size
                 return Page(
-                    items=rows[start : start + page_size],
+                    items=await _with_photos(
+                        session, kind, rows[start : start + page_size]
+                    ),
                     total=len(rows),
                     page=page,
                     page_size=page_size,
@@ -610,11 +638,21 @@ class AdminService:
                 query.offset((page - 1) * page_size).limit(page_size)
             )
             return Page(
-                items=[_row(kind, item) for item in items],
+                items=await _with_photos(
+                    session, kind, [_row(kind, item) for item in items]
+                ),
                 total=total or 0,
                 page=page,
                 page_size=page_size,
             )
+
+        return await self._db.read(read)
+
+    async def content_counts(self) -> dict[str, int]:
+        async def read(session: AsyncSession) -> dict[str, int]:
+            return {
+                kind: await _count(session, model) for kind, model in _MODELS.items()
+            }
 
         return await self._db.read(read)
 
@@ -655,34 +693,55 @@ class AdminService:
 
         return await self._db.read(read)
 
+    async def _delete(
+        self,
+        session: AsyncSession,
+        kind: ContentType,
+        content_id: uuid.UUID,
+        reason: str | None,
+    ) -> bool:
+        row = await session.get(_MODELS[kind], content_id)
+        proof = (
+            (
+                getattr(row, "uploader_key", None)
+                or getattr(row, "author_key", None)
+                or getattr(row, "token_hash", None)
+            )
+            if row
+            else None
+        )
+        if kind == "report":
+            result = await session.execute(
+                delete(Report).where(Report.id == content_id)
+            )
+            found = bool(result.rowcount)
+        else:
+            found = await delete_target(session, kind, content_id)
+        if found:
+            await self._log(
+                session, "delete", kind, content_id, reason, content_proof=proof
+            )
+        return found
+
     async def delete(
         self, kind: ContentType, content_id: uuid.UUID, reason: str | None
     ) -> None:
         async def write(session: AsyncSession) -> None:
-            row = await session.get(_MODELS[kind], content_id)
-            proof = (
-                (
-                    getattr(row, "uploader_key", None)
-                    or getattr(row, "author_key", None)
-                    or getattr(row, "token_hash", None)
-                )
-                if row
-                else None
-            )
-            if kind == "report":
-                result = await session.execute(
-                    delete(Report).where(Report.id == content_id)
-                )
-                found = bool(result.rowcount)
-            else:
-                found = await delete_target(session, kind, content_id)
-            if not found:
+            if not await self._delete(session, kind, content_id, reason):
                 raise HTTPException(404, "Conteúdo não encontrado.")
-            await self._log(
-                session, "delete", kind, content_id, reason, content_proof=proof
-            )
 
         await self._db.write(write)
+
+    async def delete_many(
+        self, kind: ContentType, ids: list[uuid.UUID], reason: str | None
+    ) -> int:
+        async def write(session: AsyncSession) -> int:
+            removed = 0
+            for content_id in ids:
+                removed += await self._delete(session, kind, content_id, reason)
+            return removed
+
+        return await self._db.write(write)
 
     async def material_file(self, material_id: uuid.UUID) -> tuple[Material, bytes]:
         material = await self._db.read(

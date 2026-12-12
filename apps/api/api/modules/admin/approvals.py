@@ -1,0 +1,546 @@
+"""Fila de aprovação prévia: ver o envio inteiro e decidir se ele sobe para o aplicativo."""
+
+import json
+import uuid
+from datetime import date, datetime
+from typing import Annotated, Literal
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.community_limits import read_limits
+from api.crypto import matches
+from api.db.context import apply_context, set_context
+from api.db.main import DatabaseDep
+from api.db.models import (
+    Classroom,
+    ForumPost,
+    ForumReply,
+    LostItem,
+    Material,
+    PendingSubmission,
+    Professor,
+    ProfessorReview,
+    Subject,
+    SystemText,
+    Tutorial,
+)
+from api.modules.admin import auth
+from api.modules.admin.moderation import Decision, decide
+from api.modules.admin.service import log
+from api.modules.class_groups.service import GroupsInput, replace_groups
+from api.modules.community.review_queue import (
+    KINDS,
+    SETTINGS_KEY,
+    Kind,
+    ModerationSettings,
+    discard,
+    purge_expired_submissions,
+    read_settings,
+    review_time,
+)
+from api.modules.lost_items.router import Details, Notice, publish
+from api.modules.lost_items.storage import lock_photos
+from api.storage import material_storage
+
+router = APIRouter(dependencies=[auth.require_permission("moderate")])
+# Mesma trava das decisões de denúncia: duas pessoas não decidem o mesmo item.
+_LOCK = 865942119
+_APPROVED = "Aprovado na fila de envios."
+_REJECTED = "Recusado na fila de envios."
+
+
+class Attachment(BaseModel):
+    name: str
+    mime: str
+    size: int
+
+
+class Submission(BaseModel):
+    id: uuid.UUID
+    kind: Kind
+    kind_label: str
+    action: str
+    title: str
+    detail: str | None
+    fields: dict[str, str]
+    created_at: datetime
+    photos: int = 0
+    file: Attachment | None = None
+
+
+class SubmissionPage(BaseModel):
+    items: list[Submission]
+    total: int
+    page: int
+    page_size: int
+    counts: dict[str, int]
+
+
+def _fields(**values: object) -> dict[str, str]:
+    return {key.replace("_", " "): str(value) for key, value in values.items() if value}
+
+
+async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
+    data = json.loads(row.payload)
+    title, detail, fields, photos, file = "Envio", None, {}, 0, None
+    match row.kind:
+        case "forum_post":
+            title, detail = data["title"], data["body"]
+            fields = _fields(
+                tipo="Dúvida" if data["kind"] == "duvida" else "Post",
+                campus=data.get("campus"),
+                matéria=data.get("subject"),
+            )
+        case "forum_reply":
+            post = await session.get(ForumPost, uuid.UUID(row.target_id))
+            title = f"Resposta em “{post.title}”" if post else "Resposta sem publicação"
+            detail = data["body"]
+        case "review":
+            review = (
+                await session.get(ProfessorReview, uuid.UUID(row.target_id))
+                if row.action == "edit"
+                else None
+            )
+            professor_id = review.professor_id if review else row.target_id
+            professor = await session.get(Professor, professor_id)
+            title = (
+                f"Nota {data['rating']} · {professor.name if professor else 'docente'}"
+            )
+            detail = data.get("comment")
+            criteria = data.get("criteria") or {}
+            fields = _fields(
+                matéria=data.get("subject"),
+                semestre=data.get("semester"),
+                chamada={
+                    "cobra": "cobra chamada",
+                    "nao_cobra": "não cobra",
+                    "varia": "varia",
+                }.get(data.get("attendance")),
+                clareza=criteria.get("clarity"),
+                organização=criteria.get("organization"),
+                avaliação=criteria.get("assessment"),
+            )
+        case "material":
+            title = f"{row.target_id} · {data['title']}"
+            fields = _fields(
+                tipo=data.get("kind"),
+                semestre=data.get("semester"),
+                turma=data.get("classroom_number"),
+                docentes=", ".join(data.get("professors") or []),
+            )
+            if row.action == "new":
+                file = Attachment(
+                    name=data["filename"], mime=data["mime"], size=row.size
+                )
+        case "lost_item":
+            if row.action == "edit":
+                title = "Novo local de entrega"
+                detail = data.get("other_handoff")
+            else:
+                title = data.get("other_item") or data["item"]
+                detail = data.get("description")
+                fields = _fields(
+                    situação="Perdido" if data["kind"] == "lost" else "Encontrado",
+                    campus=data.get("other_campus") or data["campus"],
+                    cor=data.get("other_color") or data.get("color"),
+                    local=data.get("other_place") or data.get("place"),
+                    entrega=data.get("other_handoff") or data.get("handoff"),
+                    dia=data["day"],
+                )
+                photos = len(data["photos"])
+        case "class_group":
+            classroom = await session.get(Classroom, uuid.UUID(row.target_id))
+            title = (
+                f"Grupos de {classroom.subject_code} · turma {classroom.number} ({classroom.semester})"
+                if classroom
+                else "Grupos de uma turma que não existe mais"
+            )
+            detail = "\n".join(
+                f"{group['platform']}: {group['url']}"
+                + (f" (senha: {group['password']})" if group.get("password") else "")
+                for group in data["groups"]
+            )
+    return Submission(
+        id=row.id,
+        kind=row.kind,
+        kind_label=KINDS[row.kind],
+        action=row.action,
+        title=title,
+        detail=detail,
+        fields=fields,
+        created_at=row.created_at,
+        photos=photos,
+        file=file,
+    )
+
+
+def _tutorial_view(row: Tutorial) -> Submission:
+    return Submission(
+        id=row.id,
+        kind="tutorial",
+        kind_label=KINDS["tutorial"],
+        action="new",
+        title=row.title,
+        detail=f"{row.summary}\n\n{row.body}",
+        fields=_fields(categoria=row.category),
+        created_at=row.created_at,
+    )
+
+
+@router.get("/approvals")
+async def list_submissions(
+    db: DatabaseDep,
+    kind: Kind | None = None,
+    q: Annotated[str, Query(max_length=120)] = "",
+    order: Literal["newest", "oldest"] = "oldest",
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> SubmissionPage:
+    async def read(session: AsyncSession) -> SubmissionPage:
+        rows = list(await session.scalars(select(PendingSubmission)))
+        tutorials = list(
+            await session.scalars(select(Tutorial).where(Tutorial.status == "pending"))
+        )
+        counts = dict.fromkeys(KINDS, 0)
+        for row in rows:
+            counts[row.kind] += 1
+        counts["tutorial"] += len(tutorials)
+        chosen = [row for row in rows if kind in (None, row.kind)]
+        if kind in (None, "tutorial"):
+            chosen += tutorials
+        chosen.sort(key=lambda row: (row.created_at, row.id), reverse=order == "newest")
+        if q.strip():
+            # O conteúdo é cifrado no banco: a busca acontece depois de decifrar.
+            chosen = [
+                row
+                for row in chosen
+                if matches(
+                    q.strip(),
+                    row.payload
+                    if isinstance(row, PendingSubmission)
+                    else f"{row.title} {row.summary} {row.body}",
+                )
+            ]
+        items = [
+            _tutorial_view(row)
+            if isinstance(row, Tutorial)
+            else await _view(session, row)
+            for row in chosen[(page - 1) * page_size : page * page_size]
+        ]
+        return SubmissionPage(
+            items=items,
+            total=len(chosen),
+            page=page,
+            page_size=page_size,
+            counts=counts,
+        )
+
+    async def purge(session: AsyncSession) -> None:
+        await purge_expired_submissions(session)
+
+    await db.write(purge)
+    return await db.read(read)
+
+
+async def _row(session: AsyncSession, item_id: uuid.UUID) -> PendingSubmission:
+    row = await session.get(PendingSubmission, item_id)
+    if row is None:
+        raise HTTPException(404, "Este envio já foi decidido; atualize a fila.")
+    return row
+
+
+@router.get("/approvals/{item_id}/file")
+async def submission_file(item_id: uuid.UUID, db: DatabaseDep) -> Response:
+    async def read(session: AsyncSession):
+        row = await _row(session, item_id)
+        if row.kind != "material" or row.action != "new":
+            raise HTTPException(404, "Este envio não tem arquivo.")
+        data = json.loads(row.payload)
+        return row.storage_key, data["filename"], data["mime"]
+
+    key, filename, mime = await db.read(read)
+    content = await material_storage().read(key)
+    if content is None:
+        raise HTTPException(404, "Arquivo não encontrado no armazenamento.")
+    return Response(
+        content,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/approvals/{item_id}/photos/{position}")
+async def submission_photo(
+    item_id: uuid.UUID, position: int, db: DatabaseDep
+) -> dict[str, str]:
+    async def read(session: AsyncSession) -> str:
+        data = json.loads((await _row(session, item_id)).payload)
+        photos = data.get("photos") or []
+        if not 1 <= position <= len(photos):
+            raise HTTPException(404, "Foto não encontrada.")
+        return photos[position - 1]
+
+    return {"png": await db.read(read)}
+
+
+def _gone() -> HTTPException:
+    return HTTPException(
+        409, "O conteúdo ligado a este envio não existe mais. Recuse o envio."
+    )
+
+
+async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
+    data = json.loads(row.payload)
+    match row.kind:
+        case "forum_post":
+            session.add(
+                ForumPost(
+                    id=row.id,
+                    kind=data["kind"],
+                    title=data["title"],
+                    body=data["body"],
+                    campus=data.get("campus"),
+                    course_id=data.get("course_id"),
+                    subject_code=data.get("subject"),
+                    author_key=row.owner_key,
+                )
+            )
+        case "forum_reply":
+            post_id = uuid.UUID(row.target_id)
+            post = await session.get(ForumPost, post_id)
+            if post is None:
+                raise _gone()
+            limit = (await read_limits(session)).forum_replies
+            if post.reply_count >= limit:
+                raise HTTPException(409, "A conversa já chegou ao limite de respostas.")
+            set_context(reply_limit=str(limit))
+            await apply_context(session)
+            session.add(
+                ForumReply(
+                    id=row.id,
+                    post_id=post_id,
+                    body=data["body"],
+                    author_key=row.owner_key,
+                    by_op=data["by_op"],
+                )
+            )
+        case "review":
+            values = {
+                "semester": data.get("semester"),
+                "criteria": {
+                    key: value
+                    for key, value in (data.get("criteria") or {}).items()
+                    if value is not None
+                }
+                or None,
+                "subject_code": data.get("subject"),
+                "rating": data["rating"],
+                "comment": data.get("comment") or None,
+                "attendance": data.get("attendance"),
+            }
+            if row.action == "edit":
+                review = await session.get(ProfessorReview, uuid.UUID(row.target_id))
+                if review is None:
+                    raise _gone()
+                for key, value in values.items():
+                    setattr(review, key, value)
+            else:
+                if await session.get(Professor, uuid.UUID(row.target_id)) is None:
+                    raise _gone()
+                session.add(
+                    ProfessorReview(
+                        id=row.id,
+                        professor_id=uuid.UUID(row.target_id),
+                        token_hash=row.owner_key,
+                        **values,
+                    )
+                )
+        case "material":
+            values = {
+                "title": data["title"],
+                "kind": data["kind"],
+                "semester": data["semester"],
+                "classroom_number": data.get("classroom_number"),
+                "professors": data.get("professors") or [],
+            }
+            if row.action == "edit":
+                material = await session.get(Material, uuid.UUID(data["material_id"]))
+                if material is None:
+                    raise _gone()
+                for key, value in values.items():
+                    setattr(material, key, value)
+            else:
+                if await session.get(Subject, row.target_id) is None:
+                    raise _gone()
+                if await session.scalar(
+                    select(func.count(Material.id)).where(
+                        Material.subject_code == row.target_id,
+                        Material.sha256 == data["sha256"],
+                    )
+                ):
+                    raise HTTPException(409, "Esse arquivo já está na matéria.")
+                session.add(
+                    Material(
+                        id=row.id,
+                        subject_code=row.target_id,
+                        filename=data["filename"],
+                        mime=data["mime"],
+                        size=row.size,
+                        sha256=data["sha256"],
+                        storage_key=row.storage_key,
+                        uploader_key=row.owner_key,
+                        **values,
+                    )
+                )
+        case "lost_item":
+            await lock_photos(session)
+            if row.action == "edit":
+                item = await session.get(LostItem, uuid.UUID(row.target_id))
+                if item is None:
+                    raise _gone()
+                details = Details.model_validate_json(item.details)
+                details.handoff = data["handoff"]
+                details.other_handoff = data["other_handoff"]
+                item.details = details.model_dump_json()
+            else:
+                photos = data.pop("photos")
+                data["day"] = date.fromisoformat(data["day"])
+                await publish(
+                    session,
+                    row.id,
+                    Notice.model_validate(data),
+                    row.owner_key,
+                    photos,
+                )
+        case "class_group":
+            classroom = await session.get(Classroom, uuid.UUID(row.target_id))
+            if classroom is None:
+                raise _gone()
+            await replace_groups(
+                session, classroom.id, GroupsInput.model_validate(data)
+            )
+
+
+class Choice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["approve", "reject"]
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+    reason: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)
+        ]
+        | None
+    ) = None
+
+    @field_validator("ids")
+    @classmethod
+    def unique(cls, value):
+        return list(dict.fromkeys(value))
+
+
+@router.post("/approvals")
+async def decide_submissions(
+    body: Choice, request: Request, db: DatabaseDep
+) -> dict[str, int]:
+    approve = body.action == "approve"
+    reason = body.reason or (_APPROVED if approve else _REJECTED)
+
+    async def write(session: AsyncSession) -> dict[str, int]:
+        await session.execute(text(f"SELECT pg_advisory_xact_lock({_LOCK})"))
+        for item_id in body.ids:
+            row = await session.get(PendingSubmission, item_id)
+            if row is None:
+                tutorial = await session.get(Tutorial, item_id)
+                if tutorial is None or tutorial.status != "pending":
+                    raise HTTPException(
+                        409, "A fila mudou; atualize antes de decidir de novo."
+                    )
+                await decide(
+                    session,
+                    "tutorial",
+                    item_id,
+                    Decision(action="accept" if approve else "reject", reason=reason),
+                    request.state.admin,
+                )
+                continue
+            if approve:
+                await _publish(session, row)
+                await session.flush()
+                row.storage_key = None  # o arquivo agora pertence ao material publicado
+                await session.flush()
+            await log(
+                session,
+                f"submission.{body.action}",
+                row.kind,
+                row.id,
+                reason,
+                actor=request.state.admin,
+                content_proof=row.owner_key,
+            )
+            await discard(session, row)
+        return {"processed": len(body.ids)}
+
+    return await db.write(write)
+
+
+class SettingsView(BaseModel):
+    kinds: list[dict[str, object]]
+    review_hours: int
+    review_time: str
+    blocked_terms: list[str]
+    hold_links: bool
+    expire_days: int
+
+
+def _settings_view(settings: ModerationSettings) -> SettingsView:
+    return SettingsView(
+        kinds=[
+            {"kind": kind, "label": label, "held": settings.requires_approval(kind)}
+            for kind, label in KINDS.items()
+        ],
+        review_hours=settings.review_hours,
+        review_time=review_time(settings.review_hours),
+        blocked_terms=settings.blocked_terms,
+        hold_links=settings.hold_links,
+        expire_days=settings.expire_days,
+    )
+
+
+@router.get("/approvals/settings")
+async def get_settings(db: DatabaseDep) -> SettingsView:
+    async def read(session: AsyncSession) -> SettingsView:
+        return _settings_view(await read_settings(session))
+
+    return await db.read(read)
+
+
+@router.put("/approvals/settings", dependencies=[auth.require_permission("configure")])
+async def put_settings(
+    body: ModerationSettings, request: Request, db: DatabaseDep
+) -> SettingsView:
+    async def write(session: AsyncSession) -> SettingsView:
+        value = body.model_dump_json()
+        row = await session.get(SystemText, SETTINGS_KEY)
+        if row is None:
+            session.add(SystemText(key=SETTINGS_KEY, value=value))
+        else:
+            row.value = value
+        held = ", ".join(k for k in KINDS if body.requires_approval(k)) or "nenhum"
+        await log(
+            session,
+            "moderation.settings",
+            detail=f"aprovação: {held}; prazo {body.review_hours} h",
+            actor=request.state.admin,
+        )
+        return _settings_view(body)
+
+    return await db.write(write)

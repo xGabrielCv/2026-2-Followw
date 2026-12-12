@@ -5,6 +5,7 @@ Nada de quem avaliou é gravado. O navegador gera a credencial; o banco guarda s
 
 import hashlib
 import hmac
+import json
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -16,7 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.cookies import derive_key
 from api.db.context import set_context
 from api.db.main import DatabaseDep
-from api.db.models import Professor, ProfessorReview, Subject
+from api.db.models import PendingSubmission, Professor, ProfessorReview, Subject
+from api.modules.community.review_queue import (
+    Held,
+    discard,
+    hold,
+    hold_hours,
+    pending,
+    read_settings,
+)
 from api.schemas import SubjectReference
 
 Attendance = Literal["cobra", "nao_cobra", "varia"]
@@ -174,6 +183,26 @@ async def _own(session: AsyncSession, review_id: UUID, token: str) -> ProfessorR
     return review
 
 
+def _content(body: ReviewInput) -> dict:
+    return body.model_dump(
+        include=set(ReviewInput.model_fields), exclude_none=False, mode="json"
+    )
+
+
+async def _queued(
+    session: AsyncSession, review_id: UUID, token: str
+) -> PendingSubmission | None:
+    """A avaliação ainda em análise que este segredo controla."""
+    row = await session.get(PendingSubmission, review_id)
+    if (
+        row is None
+        or row.kind != "review"
+        or not hmac.compare_digest(row.owner_key or "", _hash(token))
+    ):
+        return None
+    return row
+
+
 class ReviewService:
     def __init__(self, db: DatabaseDep) -> None:
         self._db = db
@@ -211,13 +240,28 @@ class ReviewService:
                     "Este comentário já foi publicado para este docente, matéria e semestre. Edite sua avaliação existente.",
                 )
 
-    async def create(self, body: NewReview) -> CreatedReview:
+    async def create(self, body: NewReview) -> CreatedReview | Held:
         token = body.credential
         set_context(review_hash=_hash(token))
 
-        async def write(session: AsyncSession) -> Review:
+        async def write(session: AsyncSession) -> Review | Held:
             professor_id = await _professor_id(session, body.siape)
             await self._check_duplicate(session, professor_id, body)
+            hours = await hold_hours(session, "review", body.comment)
+            if hours:
+                queued = await pending(session, "review", str(professor_id))
+                if body.comment and any(
+                    data["comment"] == body.comment for _, data in queued
+                ):
+                    raise HTTPException(409, "Este comentário já está em análise.")
+                return await hold(
+                    session,
+                    "review",
+                    _content(body) | {"siape": body.siape},
+                    hours=hours,
+                    target_id=str(professor_id),
+                    owner_key=_hash(token),
+                )
             review = ProfessorReview(
                 professor_id=professor_id,
                 semester=body.semester,
@@ -235,14 +279,39 @@ class ReviewService:
             await session.refresh(review)
             return _review(review, await _names(session, {body.subject}))
 
-        return CreatedReview(review=await self._db.write(write), token=token)
+        result = await self._db.write(write)
+        if isinstance(result, Held):
+            return result
+        return CreatedReview(review=result, token=token)
 
-    async def update(self, review_id: UUID, token: str, body: ReviewInput) -> Review:
+    async def update(
+        self, review_id: UUID, token: str, body: ReviewInput
+    ) -> Review | Held:
         set_context(review_hash=_hash(token))
 
-        async def write(session: AsyncSession) -> Review:
+        async def write(session: AsyncSession) -> Review | Held:
+            waiting = await _queued(session, review_id, token)
+            if waiting is not None:
+                # Ainda em análise: a versão enviada agora substitui a anterior.
+                data = json.loads(waiting.payload) | _content(body)
+                waiting.payload = json.dumps(data, ensure_ascii=False)
+                settings = await read_settings(session)
+                return Held(review_id, settings.review_hours)
             review = await _own(session, review_id, token)
             await self._check_duplicate(session, review.professor_id, body, review_id)
+            hours = await hold_hours(session, "review", body.comment)
+            if hours:
+                for row, _ in await pending(session, "review", str(review_id)):
+                    await discard(session, row)
+                return await hold(
+                    session,
+                    "review",
+                    _content(body),
+                    hours=hours,
+                    action="edit",
+                    target_id=str(review_id),
+                    owner_key=_hash(token),
+                )
             review.semester = body.semester
             review.criteria = (
                 body.criteria.model_dump(exclude_none=True) if body.criteria else None
@@ -260,7 +329,13 @@ class ReviewService:
         set_context(review_hash=_hash(token))
 
         async def write(session: AsyncSession) -> None:
+            waiting = await _queued(session, review_id, token)
+            if waiting is not None:
+                await discard(session, waiting)
+                return
             await session.delete(await _own(session, review_id, token))
+            for row, _ in await pending(session, "review", str(review_id)):
+                await discard(session, row)
             from api.modules.community.activity import record_deletion
 
             await record_deletion(session, "reviews")

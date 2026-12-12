@@ -422,6 +422,25 @@ class LostPhoto(Base):
     content: Mapped[str] = mapped_column(Encrypted("lost_photos.content"))
 
 
+class PendingSubmission(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Envio da comunidade aguardando aprovação; some ao ser aprovado ou recusado."""
+
+    __tablename__ = "pending_submissions"
+    __table_args__ = (
+        Index("ix_pending_submissions_kind_target", "kind", "target_id"),
+        Index("ix_pending_submissions_created", "created_at"),
+    )
+
+    kind: Mapped[str] = mapped_column()
+    # "new" cria o conteúdo com este mesmo id; "edit" altera o conteúdo `target_id`.
+    action: Mapped[str] = mapped_column(default="new")
+    target_id: Mapped[str | None] = mapped_column()
+    payload: Mapped[str] = mapped_column(Encrypted("pending.payload"))
+    owner_key: Mapped[str | None] = mapped_column()
+    storage_key: Mapped[str | None] = mapped_column()
+    size: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
 class Tutorial(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Guia escrito pela comunidade; só aparece depois de aprovado pela moderação."""
 

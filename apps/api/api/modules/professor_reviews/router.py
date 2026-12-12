@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header
 from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import Held, held_response
 from api.modules.professor_reviews.service import (
     CreatedReview,
     NewReview,
@@ -41,7 +42,8 @@ _NOT_FOUND = {404: {"description": "Avaliação não encontrada ou segredo errad
 async def create_review(
     _: CommunityWriteDep, service: ReviewServiceDep, body: NewReview
 ) -> CreatedReview:
-    return await service.create(body)
+    result = await service.create(body)
+    return held_response(result) if isinstance(result, Held) else result
 
 
 @router.put(
@@ -58,7 +60,10 @@ async def update_review(
     token: Token,
     body: ReviewInput,
 ) -> Review:
-    return await service.update(review_id, token, body)
+    result = await service.update(review_id, token, body)
+    if isinstance(result, Held):
+        return held_response(result, created=False)
+    return result
 
 
 @router.delete(

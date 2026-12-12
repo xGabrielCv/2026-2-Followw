@@ -48,10 +48,16 @@ export function TutorialForm() {
         return (
             <div className="flex flex-col items-center gap-3 rounded-2xl bg-card p-6 text-center">
                 <CheckCircle2 className="size-8 text-primary" aria-hidden="true" />
-                <p className="text-sm font-semibold">Guia enviado para a moderação!</p>
+                <p className="text-sm font-semibold">
+                    {submit.data?.status === 'approved'
+                        ? 'Guia publicado!'
+                        : 'Guia enviado para a moderação!'}
+                </p>
                 <p className="text-sm text-muted-foreground">
-                    Ele aparece na lista assim que for aprovado. Obrigado por ajudar quem está
-                    chegando.
+                    {submit.data?.status === 'approved'
+                        ? 'Ele já está na lista. '
+                        : 'Ele aparece na lista assim que for aprovado. '}
+                    Obrigado por ajudar quem está chegando.
                 </p>
                 <Link to="/guias" className={buttonVariants({ variant: 'outline' })}>
                     Voltar aos guias
@@ -78,9 +84,8 @@ export function TutorialForm() {
             <p className="flex gap-2 rounded-xl bg-primary/10 p-3 text-xs">
                 <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span>
-                    <strong className="font-semibold">O guia não leva seu nome.</strong> Ele passa
-                    pela moderação antes de aparecer para todos. Escreva o passo a passo como você
-                    gostaria de ter lido quando entrou.
+                    <strong className="font-semibold">O guia não leva seu nome.</strong> Escreva o
+                    passo a passo como você gostaria de ter lido quando entrou.
                 </span>
             </p>
             <div className="flex flex-col gap-1">

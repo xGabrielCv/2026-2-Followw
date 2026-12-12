@@ -11,6 +11,7 @@ import {
     rememberKeyAt,
     usageHeader
 } from '#/lib/author';
+import { announceHeld } from '#/lib/held-submission';
 import { flushLocalStorage, localAccount, localStorageRepository } from '#/lib/local-storage';
 import { initializeLocalVault } from '#/lib/local-vault';
 import { communityRequest } from '#/queries/community-permissions';
@@ -175,6 +176,8 @@ const authorMiddleware: Middleware = {
     async onResponse({ request, response, id }) {
         const account = pendingAuthors.get(id);
         pendingAuthors.delete(id);
+        const reviewTime = response.headers.get('X-Followw-Review-Time');
+        if (response.ok && reviewTime) announceHeld(route(request).parts, reviewTime);
         const created = response.headers.get('X-Created-Id');
         const key = request.headers.get('X-Followw-Author');
         if (!response.ok || !created || !key || account === undefined) return;

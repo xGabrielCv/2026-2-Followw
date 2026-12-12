@@ -8,6 +8,7 @@ from api.cache import NoStore
 from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import HELD_HEADER
 from api.modules.tutorials.service import (
     Category,
     TutorialDetails,
@@ -70,4 +71,6 @@ async def submit_tutorial(
 ) -> TutorialSubmitted:
     submitted = await service.submit(author, body)
     response.headers["X-Created-Id"] = str(submitted.id)
+    if submitted.review_time:
+        response.headers[HELD_HEADER] = submitted.review_time
     return submitted

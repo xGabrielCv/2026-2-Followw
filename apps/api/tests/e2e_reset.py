@@ -25,7 +25,7 @@ def reset():
                 "Reinício recusado: marcador de banco descartável ausente."
             )
         db.execute(
-            "TRUNCATE admin_accounts, admin_sessions, system_flags, system_texts CASCADE"
+            "TRUNCATE admin_accounts, admin_sessions, system_flags, system_texts, pending_submissions CASCADE"
         )
 
 

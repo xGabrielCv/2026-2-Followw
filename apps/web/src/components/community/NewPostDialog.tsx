@@ -20,6 +20,7 @@ import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { CAMPUS_LABELS, CAMPUSES } from '#/lib/campus';
+import { isHeld } from '#/lib/held-submission';
 import { useOnline } from '#/lib/online';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { apiMessage, useCreatePost } from '#/queries/community';
@@ -91,7 +92,8 @@ export function NewPostForm({
                     {
                         onSuccess: (post) => {
                             onDone();
-                            if (post)
+                            // em análise ainda não há página para abrir
+                            if (post && !isHeld(post))
                                 void navigate({ to: '/comunidade/$id', params: { id: post.id } });
                         }
                     }

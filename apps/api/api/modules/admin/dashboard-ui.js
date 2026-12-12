@@ -17,6 +17,7 @@ const ICONS = {
     operations: 'M3 12h4l3-8 4 16 3-8h4', breakdown: 'M12 3v9h9M12 3a9 9 0 1 0 9 9',
     sync: 'M20 7a8 8 0 0 0-14-2L4 7m0-4v4h4M4 17a8 8 0 0 0 14 2l2-2m0 4v-4h-4',
     moderation: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+    approvals: 'M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z',
     data: 'M4 6h16M4 12h16M4 18h10', support: 'M4 5h16v11H9l-5 4z',
     accounts: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .5 4 2.5 4 6',
     system: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01', audit: 'M7 3h10l2 3v15H5V6zM8 11h8M8 15h8',
@@ -27,7 +28,7 @@ const ICONS = {
 
 const PAGES = {
     overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos',
-    moderation: 'Moderação', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
+    moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
     audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração',
 };
 
@@ -310,6 +311,7 @@ const ACTIONS = {
     'admin.sessions_revoked': 'Sessões de uma conta encerradas', 'admin.statistics_reset': 'Estatísticas redefinidas', 'community.alert': 'Lembretes alterados',
     'community.alert.trigger': 'Campanha de lembrete enviada', 'community.limits': 'Limites alterados', 'community.sharing_policy': 'Regra de compartilhamento alterada',
     'community.sharing_policy.trigger': 'Compartilhamento disparado', 'demo.clear': 'Demonstração apagada', 'demo.disable': 'Demonstração desligada',
+    'submission.approve': 'Envio aprovado', 'submission.reject': 'Envio recusado', 'moderation.settings': 'Regras de aprovação alteradas',
     'demo.enable': 'Demonstração ligada', 'demo.load': 'Demonstração carregada', 'demo.reload': 'Demonstração recarregada', 'flag.off': 'Função desligada', 'flag.on': 'Função ligada',
     'menu.hide': 'Cartão escondido', 'menu.reorder': 'Cartões reordenados', 'menu.show': 'Cartão mostrado', 'report.accept': 'Denúncia aceita', 'report.reject': 'Denúncia recusada',
     'support.message': 'Mensagem de aluno', 'support.note': 'Nota interna em chamado', 'support.reply': 'Chamado respondido', 'support.update': 'Chamado atualizado',

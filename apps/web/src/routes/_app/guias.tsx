@@ -48,7 +48,8 @@ function GuiasPage() {
             <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
                 <p className="text-sm text-muted-foreground">
                     Passo a passo de coisas da UnB escritos por outros alunos: estágio, matrícula,
-                    documentos, auxílios. Todo guia passa pela moderação antes de aparecer.
+                    documentos, auxílios. A moderação pode conferir os guias antes de eles
+                    aparecerem.
                 </p>
                 <Link
                     to={user ? '/guias/novo' : '/login'}

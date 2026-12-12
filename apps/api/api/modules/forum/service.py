@@ -18,6 +18,7 @@ from api.db.main import DatabaseDep
 from api.db.models import Course, ForumPost, ForumReply, Subject
 from api.db.pagination import paginate
 from api.modules.class_groups.service import Campus
+from api.modules.community.review_queue import Held, hold, hold_hours, pending
 from api.modules.forum import search
 from api.schemas import SubjectReference
 
@@ -278,10 +279,10 @@ class ForumService:
         self,
         author: str,
         body: PostInput,
-    ) -> PostDetails:
+    ) -> PostDetails | Held:
         post_id = uuid.uuid4()
 
-        async def write(session: AsyncSession) -> None:
+        async def write(session: AsyncSession) -> Held | None:
             await session.execute(text("SELECT pg_advisory_xact_lock(865942121)"))
             course_id = body.course_id
             if course_id is not None and await session.get(Course, course_id) is None:
@@ -314,6 +315,22 @@ class ForumService:
                         409,
                         "Esta publicação já apareceu aqui nas últimas 24 horas. Confira a conversa existente.",
                     )
+            hours = await hold_hours(session, "forum_post", body.title, body.body)
+            if hours:
+                queued = await pending(session, "forum_post")
+                if any(
+                    (data["title"], data["body"]) == (body.title, body.body)
+                    for _, data in queued
+                ):
+                    raise HTTPException(409, "Esta publicação já está em análise.")
+                return await hold(
+                    session,
+                    "forum_post",
+                    body.model_dump(),
+                    hours=hours,
+                    item_id=post_id,
+                    owner_key=resource_key(author),
+                )
             session.add(
                 ForumPost(
                     id=post_id,
@@ -327,8 +344,8 @@ class ForumService:
                 )
             )
 
-        await self._db.write(write)
-        return await self.get(post_id, author)
+        held = await self._db.write(write)
+        return held or await self.get(post_id, author)
 
     async def set_resolved(
         self, post_id: uuid.UUID, author: str, resolved: bool
@@ -352,11 +369,11 @@ class ForumService:
         author: str,
         body: ReplyInput,
         op_key: str | None = None,
-    ) -> tuple[PostDetails, uuid.UUID]:
+    ) -> tuple[PostDetails, uuid.UUID] | Held:
         reply_id = uuid.uuid4()
         set_context(reply_limit=str(MAX_REPLIES))
 
-        async def write(session: AsyncSession) -> None:
+        async def write(session: AsyncSession) -> Held | None:
             await session.execute(
                 text("SELECT pg_advisory_xact_lock(:key)"),
                 {"key": post_id.int % (2**63 - 1)},
@@ -380,18 +397,33 @@ class ForumService:
                     " ".join(value.casefold().split()) == normalized for value in recent
                 ):
                     raise HTTPException(409, "Esta resposta já existe na conversa.")
+            by_op = owns(post.author_key, op_key, _scope(post_id))
+            hours = await hold_hours(session, "forum_reply", body.body)
+            if hours:
+                queued = await pending(session, "forum_reply", str(post_id))
+                if any(data["body"] == body.body for _, data in queued):
+                    raise HTTPException(409, "Esta resposta já está em análise.")
+                return await hold(
+                    session,
+                    "forum_reply",
+                    {"body": body.body, "by_op": by_op},
+                    hours=hours,
+                    item_id=reply_id,
+                    target_id=str(post_id),
+                    owner_key=resource_key(author),
+                )
             session.add(
                 ForumReply(
                     id=reply_id,
                     post_id=post_id,
                     body=body.body,
                     author_key=resource_key(author),
-                    by_op=owns(post.author_key, op_key, _scope(post_id)),
+                    by_op=by_op,
                 )
             )
 
         try:
-            await self._db.write(write)
+            held = await self._db.write(write)
         except IntegrityError as error:
             cause = getattr(error.orig, "__cause__", None)
             if getattr(cause, "constraint_name", None) == "forum_reply_limit":
@@ -399,7 +431,7 @@ class ForumService:
                     409, "A conversa chegou ao limite de respostas."
                 ) from None
             raise
-        return await self.get(post_id, author), reply_id
+        return held or (await self.get(post_id, author), reply_id)
 
     async def delete_post(self, post_id: uuid.UUID, author: str) -> None:
         async def write(session: AsyncSession) -> None:

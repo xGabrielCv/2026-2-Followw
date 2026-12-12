@@ -25,9 +25,17 @@ from api.cache import NoStore
 from api.community_limits import read_limits
 from api.db.main import Database, DatabaseDep
 from api.db.models import LostItem, LostPhoto
-from api.flags import menu
+from api.flags import menu, require_enabled
 from api.modules.class_groups.service import Campus
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import (
+    Held,
+    discard,
+    held_response,
+    hold,
+    hold_hours,
+    pending,
+)
 from api.modules.lost_items.retention import deadline
 from api.modules.lost_items.safety import clean_photo, private_text
 from api.modules.lost_items.storage import lock_photos, trim
@@ -281,47 +289,91 @@ async def list_items(
     return await db.read(read)
 
 
+def custom_texts(details: Details) -> list[str | None]:
+    return [
+        details.description,
+        details.other_item,
+        details.other_color,
+        details.other_place,
+        details.other_handoff,
+        details.other_campus,
+    ]
+
+
+async def publish(
+    session: AsyncSession,
+    item_id: UUID,
+    notice: Notice,
+    author_key: str,
+    photos: list[str],
+) -> Published:
+    """Grava o aviso já validado; os prazos contam a partir de agora."""
+    configured = await read_limits(session)
+    now = today()
+    row = LostItem(
+        id=item_id,
+        day=notice.day,
+        kind=notice.kind,
+        campus=notice.campus,
+        details=Details(
+            **notice.model_dump(include=set(Details.model_fields))
+        ).model_dump_json(),
+        photo_count=len(photos),
+        author_key=author_key,
+        created_at=datetime.now(UTC),
+        archive_on=deadline(now, configured.lost_archive_days, 3),
+        expires_on=deadline(now, configured.lost_expiry_days, 6),
+    )
+    session.add(row)
+    await session.flush()
+    for position, content in enumerate(photos, 1):
+        session.add(LostPhoto(item_id=item_id, position=position, content=content))
+    if photos:
+        await session.flush()
+        await trim(session, budget=configured.lost_storage_gb * 1024**3)
+    return present(row, len(photos))
+
+
 async def save(
     body: Submission, author: str, db: Database, response: Response, photos: list[str]
 ) -> Published:
     item_id = uuid4()
-    details = Details(**body.model_dump(include=set(Details.model_fields)))
+    notice = Notice(**body.model_dump(include=set(Notice.model_fields)))
 
-    async def write(session: AsyncSession) -> Published:
+    async def write(session: AsyncSession) -> Published | Held:
         await lock_photos(session)
         await ensure_visible(session)
         configured = await read_limits(session)
         if len(photos) > configured.lost_photos:
             raise HTTPException(422, "Quantidade de fotos acima do limite.")
-        now = today()
-        row = LostItem(
-            id=item_id,
-            day=body.day,
-            kind=body.kind,
-            campus=body.campus,
-            details=details.model_dump_json(),
-            photo_count=len(photos),
-            author_key=resource_key(author),
-            created_at=datetime.now(UTC),
-            archive_on=deadline(now, configured.lost_archive_days, 3),
-            expires_on=deadline(now, configured.lost_expiry_days, 6),
-        )
-        session.add(row)
-        await session.flush()
-        for position, content in enumerate(photos, 1):
-            session.add(LostPhoto(item_id=item_id, position=position, content=content))
-        if photos:
-            await session.flush()
-            await trim(session, budget=configured.lost_storage_gb * 1024**3)
-        return present(row, len(photos))
+        hours = await hold_hours(session, "lost_item", *custom_texts(notice))
+        if hours:
+            return await hold(
+                session,
+                "lost_item",
+                notice.model_dump(mode="json") | {"photos": photos},
+                hours=hours,
+                item_id=item_id,
+                owner_key=resource_key(author),
+                size=sum(map(len, photos)),
+            )
+        return await publish(session, item_id, notice, resource_key(author), photos)
 
     result = await db.write(write)
+    if isinstance(result, Held):
+        return held_response(result)
     response.headers["X-Created-Id"] = str(item_id)
     return result
 
 
 @router.post(
-    "", status_code=201, dependencies=[NoStore, publish_quota("lost-items", 30)]
+    "",
+    status_code=201,
+    dependencies=[
+        NoStore,
+        require_enabled("lost_items"),
+        publish_quota("lost-items", 30),
+    ],
 )
 async def publish_item(
     body: Submission,
@@ -334,7 +386,13 @@ async def publish_item(
 
 
 @router.post(
-    "/photos", status_code=201, dependencies=[NoStore, publish_quota("lost-items", 30)]
+    "/photos",
+    status_code=201,
+    dependencies=[
+        NoStore,
+        require_enabled("lost_items"),
+        publish_quota("lost-items", 30),
+    ],
 )
 async def publish_photos(
     metadata: Annotated[str, Form(max_length=4096)],
@@ -408,7 +466,7 @@ async def change_status(
     permission: CommunityWriteDep,
     db: DatabaseDep,
 ) -> Published:
-    async def write(session: AsyncSession) -> Published:
+    async def write(session: AsyncSession) -> Published | Held:
         await lock_photos(session)
         await ensure_visible(session)
         row = await session.scalar(
@@ -422,6 +480,7 @@ async def change_status(
         )
         if row is None:
             raise HTTPException(404, "Aviso não encontrado.")
+        held = None
         if body.handoff:
             if row.kind != "found" or (
                 body.handoff == "central" and row.campus != "darcy"
@@ -433,7 +492,24 @@ async def change_status(
             texts = [value for value in details.model_dump().values() if value]
             if body.other_handoff and private_text(" ".join(texts)):
                 raise HTTPException(422, "Remova dados pessoais.")
-            row.details = details.model_dump_json()
+            hours = body.other_handoff and await hold_hours(
+                session, "lost_item", body.other_handoff
+            )
+            if hours:
+                # O prazo é renovado já; só o texto novo espera a aprovação.
+                for waiting, _ in await pending(session, "lost_item", str(row.id)):
+                    await discard(session, waiting)
+                held = await hold(
+                    session,
+                    "lost_item",
+                    {"handoff": body.handoff, "other_handoff": body.other_handoff},
+                    hours=hours,
+                    action="edit",
+                    target_id=str(row.id),
+                    owner_key=row.author_key,
+                )
+            else:
+                row.details = details.model_dump_json()
         if body.action == "renew":
             row.status = "open"
             config = await read_limits(session)
@@ -447,9 +523,12 @@ async def change_status(
             .select_from(LostPhoto)
             .where(LostPhoto.item_id == row.id)
         )
-        return present(row, count or 0)
+        return held or present(row, count or 0)
 
-    return await db.write(write)
+    result = await db.write(write)
+    if isinstance(result, Held):
+        return held_response(result, created=False)
+    return result
 
 
 @router.delete("/{item_id}", status_code=204, dependencies=[NoStore])

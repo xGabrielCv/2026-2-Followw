@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.main import Database, DatabaseDep
 from api.db.models import SystemFlag, SystemText
 
-FlagKey = Literal["materials", "forum", "reviews", "groups", "tutorials", "reports"]
+FlagKey = Literal[
+    "materials", "forum", "reviews", "groups", "tutorials", "reports", "lost_items"
+]
 
 # Escritas da comunidade (ligadas por padrão): desligar para conter spam ou manutenção.
 FLAGS: dict[str, str] = {
@@ -21,6 +23,7 @@ FLAGS: dict[str, str] = {
     "groups": "Edição dos grupos das turmas",
     "tutorials": "Envio de guias",
     "reports": "Denúncias e pedidos de exclusão",
+    "lost_items": "Novos avisos de achados e perdidos",
     "telemetry": "Contagem de uso com consentimento",
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
 }

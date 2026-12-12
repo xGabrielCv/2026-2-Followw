@@ -10,7 +10,14 @@ from sqlalchemy import delete, func, select, text
 
 from api.crypto import matches
 from api.db.main import DatabaseDep
-from api.db.models import AdminLog, LostPhoto, MaterialRejection, Report, Tutorial
+from api.db.models import (
+    AdminLog,
+    LostPhoto,
+    MaterialRejection,
+    PendingSubmission,
+    Report,
+    Tutorial,
+)
 from api.db.pagination import paginate
 from api.modules.admin import auth
 from api.modules.admin.service import ReportView, TutorialView, _preview, log
@@ -36,6 +43,10 @@ async def summary(db: DatabaseDep) -> dict[str, int]:
                 select(func.count())
                 .select_from(Tutorial)
                 .where(Tutorial.status == "pending")
+            )
+            or 0,
+            "submissions": await session.scalar(
+                select(func.count()).select_from(PendingSubmission)
             )
             or 0,
         }

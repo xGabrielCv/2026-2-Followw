@@ -48,7 +48,7 @@ _SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src blob:; object-src blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
 }
 
 
@@ -108,6 +108,8 @@ async def dashboard_asset(
         "dashboard-ui.js",
         "dashboard-help.js",
         "dashboard-calendar.js",
+        "dashboard-approvals.js",
+        "dashboard-files.js",
     ],
 ) -> Response:
     return Response(
@@ -234,6 +236,7 @@ async def content(
     days: Annotated[int | None, Query(ge=1, le=3650)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+    order: Literal["newest", "oldest"] = "newest",
 ) -> Page:
     return await service.content(
         kind,
@@ -243,7 +246,29 @@ async def content(
         days=days,
         page=page,
         page_size=page_size,
+        order=order,
     )
+
+
+@api.get("/content-counts", dependencies=[auth.require_permission("moderate")])
+async def content_counts(service: AdminServiceDep) -> dict[str, int]:
+    return await service.content_counts()
+
+
+class BatchDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[UUID] = Field(min_length=1, max_length=100)
+    reason: Annotated[str, StringConstraints(max_length=300)] | None = None
+
+
+@api.post(
+    "/content/{kind}/batch-delete",
+    dependencies=[auth.require_permission("moderate")],
+)
+async def delete_many(
+    service: AdminServiceDep, kind: ContentType, body: BatchDelete
+) -> dict[str, int]:
+    return {"deleted": await service.delete_many(kind, body.ids, body.reason)}
 
 
 @api.get(
@@ -588,6 +613,7 @@ async def database_status() -> dict:
     return {"enabled": settings.cloudbeaver_enabled, "url": "/api/admin/database/"}
 
 
+from api.modules.admin.approvals import router as approvals_router
 from api.modules.admin.calendar_alert import router as calendar_alert_router
 from api.modules.admin.database_gateway import router as database_router
 from api.modules.admin.database_socket import router as database_socket_router
@@ -604,6 +630,7 @@ api.include_router(tickets_router, prefix="/tickets")
 api.include_router(statistics_router, prefix="/statistics")
 api.include_router(operations_router, prefix="/operations")
 api.include_router(moderation_router)
+api.include_router(approvals_router)
 api.include_router(limits_router, prefix="/limits")
 api.include_router(calendar_alert_router)
 api.include_router(sync_router, prefix="/sync")

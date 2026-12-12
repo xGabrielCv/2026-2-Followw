@@ -3,6 +3,7 @@ import { createElement } from 'react';
 
 import { BottomNavigation } from '#/components/BottomNavigation';
 import { HeaderBar } from '#/components/HeaderBar';
+import { HeldSubmissionDialog } from '#/components/HeldSubmissionDialog';
 import { LocalStorageWarning } from '#/components/LocalStorageWarning';
 import { OfflineBanner } from '#/components/OfflineBanner';
 import { PageStateProvider } from '#/components/PageState';
@@ -46,6 +47,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                     {children}
                 </main>
                 <Toaster />
+                <HeldSubmissionDialog />
             </div>
         );
 
@@ -66,6 +68,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </PageStateProvider>
                 <BottomNavigation />
                 <Toaster />
+                <HeldSubmissionDialog />
             </div>
         </div>
     );

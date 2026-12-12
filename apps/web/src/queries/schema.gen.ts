@@ -3699,9 +3699,11 @@ export interface components {
             /**
              * Status
              * @default pending
-             * @constant
+             * @enum {string}
              */
-            status: "pending";
+            status: "pending" | "approved";
+            /** Review Time */
+            review_time?: string | null;
         };
         /** UnbDashboardSummary */
         UnbDashboardSummary: {

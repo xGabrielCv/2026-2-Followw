@@ -14,6 +14,7 @@ from api.modules.class_groups.service import (
     GroupsInput,
 )
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import Held, held_response
 from api.rate_limit import publish_quota
 from api.schemas import SearchText
 
@@ -79,4 +80,7 @@ async def put_groups(
     number: Number,
     body: GroupsInput,
 ) -> ClassroomGroups:
-    return await service.save(code.upper(), semester, number, body)
+    result = await service.save(code.upper(), semester, number, body)
+    if isinstance(result, Held):
+        return held_response(result, created=False)
+    return result

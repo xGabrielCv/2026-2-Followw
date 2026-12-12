@@ -26,6 +26,7 @@ from api.db.main import DatabaseDep, after_commit, after_rollback
 from api.db.models import Classroom, Material, MaterialRejection, Subject
 from api.db.search import contains_term
 from api.modules.community.quotas import MAX_DAILY_UPLOAD_ATTEMPTS
+from api.modules.community.review_queue import Held, discard, hold, hold_hours, pending
 from api.modules.materials import av, scanner
 from api.modules.materials.sanitize import EXTENSIONS, InvalidFile, sanitize, sniff
 from api.schemas import SubjectReference
@@ -244,7 +245,7 @@ class MaterialService:
         meta: MaterialUpload,
         filename: str,
         data: bytes,
-    ) -> MaterialItem:
+    ) -> MaterialItem | Held:
         oldest = oldest_semester()
         newest = academic_calendar.shift_regular_semester(
             academic_calendar.current_regular_semester(), 1
@@ -342,7 +343,7 @@ class MaterialService:
 
         entered_session = False
 
-        async def write(session: AsyncSession) -> MaterialItem:
+        async def write(session: AsyncSession) -> MaterialItem | Held:
             nonlocal entered_session
             entered_session = True
             after_rollback(session, partial(self._storage.delete, storage_key))
@@ -368,6 +369,10 @@ class MaterialService:
                 await session.scalar(select(func.coalesce(func.sum(Material.size), 0)))
                 or 0
             )
+            # O que espera aprovação já ocupa disco e vaga na matéria.
+            queued = await pending(session, "material")
+            waiting = [(row, item) for row, item in queued if row.target_id == code]
+            total_bytes += sum(row.size for row, _ in queued if row.action == "new")
             if total_bytes + len(clean) > total_cap:
                 raise HTTPException(
                     409,
@@ -384,6 +389,10 @@ class MaterialService:
             ).one()
             if duplicate:
                 raise HTTPException(409, "Esse arquivo já foi enviado nesta matéria.")
+            if any(item.get("sha256") == digest for _, item in waiting):
+                raise HTTPException(409, "Esse arquivo já está em análise.")
+            files += sum(row.action == "new" for row, _ in waiting)
+            size += sum(row.size for row, _ in waiting if row.action == "new")
             if files >= configured.max_per_subject:
                 raise HTTPException(
                     409,
@@ -404,6 +413,24 @@ class MaterialService:
                 )
                 if classroom is not None:
                     professors = [professor.name for professor in classroom.professors]
+            hours = await hold_hours(session, "material", meta.title, filename)
+            if hours:
+                return await hold(
+                    session,
+                    "material",
+                    meta.model_dump()
+                    | {
+                        "professors": professors,
+                        "filename": safe_filename(filename, mime),
+                        "mime": mime,
+                        "sha256": digest,
+                    },
+                    hours=hours,
+                    target_id=code,
+                    owner_key=key,
+                    storage_key=storage_key,
+                    size=len(clean),
+                )
             material = Material(
                 subject_code=code,
                 semester=meta.semester,
@@ -457,7 +484,7 @@ class MaterialService:
         material_id: uuid.UUID,
         author: str,
         meta: MaterialUpload,
-    ) -> MaterialItem:
+    ) -> MaterialItem | Held:
         oldest = oldest_semester()
         newest = academic_calendar.shift_regular_semester(
             academic_calendar.current_regular_semester(), 1
@@ -467,7 +494,7 @@ class MaterialService:
                 422, f"O semestre precisa estar entre {oldest} e {newest}."
             )
 
-        async def write(session: AsyncSession) -> MaterialItem:
+        async def write(session: AsyncSession) -> MaterialItem | Held:
             material = await session.get(Material, material_id)
             if (
                 material is None
@@ -487,6 +514,23 @@ class MaterialService:
                 )
                 if classroom is not None:
                     professors = [professor.name for professor in classroom.professors]
+            hours = meta.title != material.title and await hold_hours(
+                session, "material", meta.title
+            )
+            for row, item in await pending(session, "material", code):
+                if row.action == "edit" and item["material_id"] == str(material_id):
+                    await discard(session, row)
+            if hours:
+                return await hold(
+                    session,
+                    "material",
+                    meta.model_dump()
+                    | {"professors": professors, "material_id": str(material_id)},
+                    hours=hours,
+                    action="edit",
+                    target_id=code,
+                    owner_key=material.uploader_key,
+                )
             material.title = meta.title
             material.kind = meta.kind
             material.semester = meta.semester

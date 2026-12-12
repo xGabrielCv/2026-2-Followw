@@ -10,6 +10,7 @@ from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.class_groups.service import Campus
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import Held, held_response
 from api.modules.forum.service import (
     FORUM_PAGE_SIZE,
     ForumServiceDep,
@@ -106,6 +107,8 @@ async def create_post(
     response: Response,
 ) -> PostDetails:
     details = await service.create(author, body)
+    if isinstance(details, Held):
+        return held_response(details)
     response.headers["X-Created-Id"] = str(details.id)
     return details
 
@@ -144,7 +147,10 @@ async def reply_post(
         str | None, Header(alias="X-Followw-Op-Key", include_in_schema=False)
     ] = None,
 ) -> PostDetails:
-    details, reply_id = await service.reply(post_id, author, body, op_key)
+    result = await service.reply(post_id, author, body, op_key)
+    if isinstance(result, Held):
+        return held_response(result)
+    details, reply_id = result
     response.headers["X-Created-Id"] = str(reply_id)
     return details
 

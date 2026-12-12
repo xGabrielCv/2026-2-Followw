@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { components } from '#/queries/schema.gen';
 
+import { isHeld } from '#/lib/held-submission';
 import { api } from '#/queries/api';
 import { apiClient } from '#/queries/client';
 
@@ -48,6 +49,8 @@ export function useSaveGroups(key: ClassroomKey) {
             return data;
         },
         onSuccess: (data) => {
+            // em análise, a lista publicada continua a anterior
+            if (isHeld(data)) return;
             queryClient.setQueryData(queryKey, data);
             // a contagem da lista de turmas muda junto
             void queryClient.invalidateQueries({ queryKey: ['get', '/groups'] });

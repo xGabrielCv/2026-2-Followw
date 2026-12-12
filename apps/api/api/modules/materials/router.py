@@ -10,6 +10,7 @@ from api.cache import NoStore
 from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.community.permissions import CommunityWriteDep
+from api.modules.community.review_queue import Held, held_response
 from api.modules.materials.service import (
     MAX_FILE_BYTES,
     MaterialItem,
@@ -107,6 +108,8 @@ async def upload_material(
         file.filename or "material",
         bytes(data),
     )
+    if isinstance(item, Held):
+        return held_response(item)
     response.headers["X-Created-Id"] = str(item.id)
     return item
 
@@ -174,7 +177,7 @@ async def update_material(
     material_id: UUID,
     body: MaterialUpdateInput,
 ) -> MaterialItem:
-    return await service.update(
+    result = await service.update(
         code.upper(),
         material_id,
         author,
@@ -185,6 +188,9 @@ async def update_material(
             classroom_number=body.classroom_number,
         ),
     )
+    if isinstance(result, Held):
+        return held_response(result, created=False)
+    return result
 
 
 @router.delete(

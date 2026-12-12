@@ -2,6 +2,7 @@ import { infiniteQueryOptions, useMutation, useQueryClient } from '@tanstack/rea
 
 import type { components, paths } from '#/queries/schema.gen';
 
+import { isHeld } from '#/lib/held-submission';
 import { api } from '#/queries/api';
 import { apiClient } from '#/queries/client';
 import { ApiError } from '#/queries/errors';
@@ -164,6 +165,8 @@ export function useReply(id: string) {
     const queryClient = useQueryClient();
     return api.useMutation('post', '/forum/{post_id}/replies', {
         onSuccess: (data) => {
+            // resposta em análise não entra na conversa
+            if (isHeld(data)) return;
             queryClient.setQueryData(forumPostQueryOptions(id).queryKey, data);
             void queryClient.invalidateQueries({ queryKey: ['get', '/forum'] });
         }

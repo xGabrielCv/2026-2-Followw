@@ -8,6 +8,8 @@ import { statisticsPanel } from './dashboard-statistics.js';
 import { operationsView } from './dashboard-operations.js';
 import { auditView } from './dashboard-audit.js';
 import { limitsView } from './dashboard-limits.js';
+import { approvalsView } from './dashboard-approvals.js';
+import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { syncView } from './dashboard-sync.js';
 import { logsView } from './dashboard-logs.js';
@@ -65,7 +67,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -82,9 +84,10 @@ async function render() {
 async function updatePending() {
   try {
     const o = await call("/moderation/summary");
-    const total = o.reports + o.tutorials;
-    $("#pending-count").hidden = !total;
-    $("#pending-count").textContent = total;
+    for (const [selector, total] of [["#pending-count", o.reports + o.tutorials], ["#approval-count", o.submissions]]) {
+      $(selector).hidden = !total;
+      $(selector).textContent = total;
+    }
   } catch {}
 }
 
@@ -169,28 +172,54 @@ function editTutorial(t) {
 
 async function data() {
   const d = state.data;
-  const params = new URLSearchParams({ page:d.page, page_size:25 });
+  d.size ??= 25; d.order ??= "newest";
+  const params = new URLSearchParams({ page:d.page, page_size:d.size, order:d.order });
   for (const key of ["q", "status", "subject", "days"]) if (d[key]) params.set(key, d[key]);
-  const page = await call(`/content/${d.kind}?${params}`);
+  const [page, counts] = await Promise.all([call(`/content/${d.kind}?${params}`), call("/content-counts")]);
+  const selected = new Set();
+  const boxes = [];
   const kinds = el("div", { class:"tabs" }, Object.entries(LABELS).map(([kind, label]) =>
-    el("button", { "aria-pressed":String(d.kind === kind), onclick:() => { Object.assign(d, { kind, page:1, status:"" }); render(); } }, label)));
-  const q = el("input", { type:"search", placeholder:"Buscar no conteúdo (decifrado)", value:d.q, maxlength:"32" });
-  const subject = el("input", { placeholder:"Matéria (ex.: FGA0030)", value:d.subject, maxlength:"16", size:"16" });
-  const days = el("select", { "aria-label":"Período" }, [["", "Todo o período"], ["1", "Último dia"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "1 ano"]].map(([v, l]) => el("option", { value:v, selected:d.days === v }, l)));
+    el("button", { "aria-pressed":String(d.kind === kind), onclick:() => { Object.assign(d, { kind, page:1, status:"" }); render(); } }, `${label} (${fmt(counts[kind] || 0)})`)));
+  const q = el("input", { type:"search", class:"grow", placeholder:"Buscar no conteúdo (decifrado)", "aria-label":"Buscar no conteúdo", value:d.q, maxlength:"32" });
+  const subject = el("input", { placeholder:"Matéria (ex.: FGA0030)", "aria-label":"Matéria", value:d.subject, maxlength:"16", size:"16" });
+  const select = (label, value, options) => el("select", { "aria-label":label }, options.map(([v, l]) => el("option", { value:v, selected:String(value) === v }, l)));
+  const days = select("Período", d.days, [["", "Todo o período"], ["1", "Último dia"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "1 ano"]]);
+  const order = select("Ordem", d.order, [["newest", "Mais recentes primeiro"], ["oldest", "Mais antigos primeiro"]]);
+  const size = select("Itens por página", d.size, [["25", "25 por página"], ["50", "50 por página"], ["100", "100 por página"]]);
   const statuses = { tutorial:["", "pending", "approved", "rejected"], report:["", "pending", "accepted", "rejected"] }[d.kind];
-  const status = statuses ? el("select", { "aria-label":"Situação" }, statuses.map((s) => el("option", { value:s, selected:d.status === s }, s ? STATUS[s] : "Todas as situações"))) : null;
-  const apply = (e) => { e?.preventDefault(); Object.assign(d, { q:q.value.trim(), subject:subject.value.trim(), days:days.value, status:status?.value || "", page:1 }); render(); };
+  const status = statuses ? select("Situação", d.status, statuses.map((s) => [s, s ? STATUS[s] : "Todas as situações"])) : null;
+  const apply = (e) => { e?.preventDefault(); Object.assign(d, { q:q.value.trim(), subject:subject.value.trim(), days:days.value, order:order.value, size:Number(size.value), status:status?.value || "", page:1 }); render(); };
   const pages = Math.max(1, Math.ceil(page.total / page.page_size));
+  const removeSelected = async () => {
+    if (!selected.size) { notice("Selecione pelo menos um item.", true); return; }
+    const reason = await confirmation(`Apagar ${selected.size} item(ns)?`, "Não dá para desfazer. O motivo é opcional e fica no registro de auditoria, sem dados pessoais.", { reason:true, label:"Apagar conteúdo" });
+    if (reason === null) return;
+    try {
+      const done = await call(`/content/${d.kind}/batch-delete`, { method:"POST", body:JSON.stringify({ ids:[...selected], reason:reason || null }) });
+      notice(`${done.deleted} item(ns) apagado(s).`); render();
+    } catch (error) { notice(error.message, true); }
+  };
+  const box = (row) => {
+    const input = el("input", { type:"checkbox", "aria-label":`Selecionar ${row.title}`, onclick:(e) => e.stopPropagation(), onchange:(e) => { if (e.target.checked) selected.add(row.id); else selected.delete(row.id); } });
+    boxes.push([input, row.id]);
+    return input;
+  };
+  const extra = (row) => row.mime ? el("span", { class:"badge ok" }, row.mime === "application/pdf" ? "PDF" : row.mime.startsWith("image/") ? "Imagem" : "Arquivo") : row.photos ? el("span", { class:"badge ok" }, `${row.photos} foto(s)`) : null;
   return [
-    pageHeader("Conteúdo compartilhado", "O que os alunos publicaram. Toque em uma linha para ver tudo."),
+    pageHeader("Conteúdo compartilhado", "O que os alunos publicaram. Toque em uma linha para ver tudo, com fotos e arquivos."),
     kinds,
-    el("form", { class:"toolbar filters", onsubmit:apply }, q, subject, days, status, el("button", { class:"primary", type:"submit" }, "Filtrar"),
-      el("span", { class:"muted grow" }, `${fmt(page.total)} itens`)),
+    el("form", { class:"toolbar filters", onsubmit:apply }, q, subject, days, status, order, size, el("button", { class:"primary", type:"submit" }, "Filtrar")),
+    el("div", { class:"toolbar" },
+      el("span", { class:"muted grow" }, `${fmt(page.total)} itens com estes filtros`),
+      el("button", { type:"button", disabled:!page.items.length, onclick:() => { const check = boxes.some(([input]) => !input.checked); for (const [input, id] of boxes) { input.checked = check; if (check) selected.add(id); else selected.delete(id); } } }, "Selecionar a página"),
+      el("button", { type:"button", class:"danger", disabled:!page.items.length, onclick:removeSelected }, "Apagar selecionados"),
+      el("button", { type:"button", disabled:!page.items.length, onclick:() => downloadData(`followw-${d.kind}`, page.items, "csv") }, "Exportar CSV")),
     el("div", { class:"panel" }, page.items.length ? tableWrap(el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Conteúdo"), el("th", {}, "Marcadores"), el("th", {}, "Criado em"), el("th", {}))),
-      el("tbody", {}, page.items.map((row) => el("tr", { class:"click", tabindex:0, onkeydown:(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showDetail(d.kind, row.id); } }, onclick:() => showDetail(d.kind, row.id) },
+      el("thead", {}, el("tr", {}, el("th", { "aria-label":"Seleção" }), el("th", {}, "Conteúdo"), el("th", {}, "Marcadores"), el("th", {}, "Criado em"), el("th", {}))),
+      el("tbody", {}, page.items.map((row) => el("tr", { class:"click", tabindex:0, onkeydown:(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); showDetail(d.kind, row.id); } }, onclick:() => showDetail(d.kind, row.id) },
+        el("td", {}, box(row)),
         el("td", {}, el("strong", {}, row.title), row.detail ? el("div", { class:"muted clip" }, row.detail) : null),
-        el("td", {}, row.tags.map((t) => el("span", { class:"badge" }, t))),
+        el("td", {}, extra(row), row.tags.map((t) => el("span", { class:"badge" }, t))),
         el("td", {}, when(row.created_at)),
         el("td", {}, el("button", { class:"ghost", onclick:(e) => { e.stopPropagation(); remove(d.kind, row.id); } }, "Apagar")))))))
       : el("p", { class:"muted" }, "Nenhum item com estes filtros."),
@@ -213,17 +242,13 @@ async function showDetail(kind, id) {
   openDrawer(
     el("h2", {}, LABELS[kind]),
     el("p", { class:"muted" }, "Conteúdo já destrancado para leitura. Quem publicou continua anônimo."),
-    kind === "notice" ? Array.from({length:item.photo_count}, (_,index)=>el('button',{onclick:async event=>{
-      const button=event.currentTarget;
-      button.disabled=true;
-      try {
-        const photo=await call('/content/notice/'+id+'/photos/'+(index+1));
-        button.replaceWith(el('img',{src:'data:image/png;base64,'+photo.png,alt:'Foto '+(index+1),width:'100%'}));
-      }catch(error){button.disabled=false;notice(error.message,true);}
-    }},'Ver foto '+(index+1))) : null,
+    attachments({
+      file: kind === "material" ? { url:`/materials/${id}/file`, mime:item.mime, name:item.filename, label:`${item.filename} · ${bytes(item.size)}` } : null,
+      photos: kind === "notice" ? item.photo_count : 0,
+      photoUrl: (position) => `/content/notice/${id}/photos/${position}`,
+    }),
     el("dl", {}, Object.entries(item).filter(([, value]) => value !== null && value !== "").flatMap(([key, value]) => [el("dt", {}, fieldName(key)), el("dd", {}, fieldValue(value))])),
     el("div", { class:"toolbar" },
-      kind === "material" ? el("a", { class:"btn-link", href:`${base}/materials/${id}/file`, download:"" }, "Baixar arquivo") : null,
       el("button", { class:"danger", onclick:() => remove(kind, id) }, "Apagar")));
 }
 
@@ -383,9 +408,11 @@ const FLAG_INFO = {
   groups:["Edição dos grupos das turmas", "Desligado: os links de grupo não podem ser mudados."],
   tutorials:["Envio de guias", "Desligado: ninguém envia guias novos."],
   reports:["Denúncias e pedidos de exclusão", "Desligado: o app não recebe denúncias."],
+  lost_items:["Novos avisos de achados e perdidos", "Desligado: ninguém publica avisos novos; o mural continua visível."],
   telemetry:["Contagem opcional de uso (exige consentimento)", "Conta o uso de forma anônima, só de quem aceitou."],
   current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
 };
+const UPLOAD_FLAGS = ["materials", "forum", "reviews", "groups", "tutorials", "lost_items"];
 const CLEANUP = { materials:"Materiais antigos", usage:"Registros de uso", reports:"Denúncias resolvidas", sessions:"Sessões encerradas", admin_sessions:"Sessões encerradas", rate_windows:"Janelas de cota vencidas", quotas:"Janelas de cota vencidas", events:"Eventos técnicos", app_events:"Eventos técnicos", active_users:"Registros de uso" };
 const cleanupName = (key) => CLEANUP[key] || capital(key).replaceAll("_", " ");
 
@@ -435,7 +462,18 @@ async function system() {
     el('details', {}, el('summary', { 'data-help': 'Os 15 endereços mais chamados e o tempo de resposta de cada um.' }, 'Tempo de resposta por endereço'),
       tableWrap(el('table', {}, el('thead', {}, el('tr', {}, ['Rota', 'Pedidos', 'Erros do servidor', 'Tempo típico', 'Quase todos em até'].map((label) => el('th', {}, label)))),
         el('tbody', {}, health.metrics.routes.slice(0, 15).map((row) => el('tr', {}, el('td', {}, `${row.method} ${row.route}`), el('td', { class: 'num' }, fmt(row.requests)), el('td', { class: 'num' }, fmt(row.errors)), el('td', { class: 'num' }, `${row.p50_ms} ms`), el('td', { class: 'num' }, `${row.p95_ms} ms`))))))));
+  const setUploads = async (enabled) => {
+    if (!await confirmation(enabled ? "Retomar todos os envios?" : "Pausar todos os envios?", enabled ? "Os alunos voltam a publicar." : "Ninguém publica nada novo até você retomar. O que já está no ar continua visível.")) return;
+    try {
+      for (const key of UPLOAD_FLAGS) await call(`/flags/${key}`, { method:"PUT", body:JSON.stringify({ enabled }) });
+      notice(enabled ? "Envios retomados." : "Envios pausados.");
+    } catch (error) { notice(error.message, true); }
+    void render();
+  };
   const flags = el("section", { class:"panel" }, el("h3", {}, "Funções do app"), el("p", { class:"muted" }, "A mudança vale na hora e o aluno vê um aviso no lugar da função."),
+    hasPermission("configure") ? el("div", { class:"toolbar" },
+      el("button", { type:"button", class:"danger", "data-help":"Desliga de uma vez todos os envios de alunos. Útil em um ataque de spam.", onclick:() => void setUploads(false) }, "Pausar todos os envios"),
+      el("button", { type:"button", "data-help":"Religa todos os envios de alunos.", onclick:() => void setUploads(true) }, "Retomar todos os envios")) : null,
     Object.entries(o.flags).map(([key, enabled]) => {
       const [label, help] = FLAG_INFO[key] || [key, ""];
       return el("label", { class:"switch", "data-help":help }, el("span", {}, label), toggle(key, label, enabled));

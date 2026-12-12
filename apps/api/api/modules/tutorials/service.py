@@ -1,7 +1,7 @@
 """Guias escritos pela comunidade (estágio, matrícula, documentos...), publicados após aprovação."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException
@@ -14,6 +14,7 @@ from api.community_limits import read_limits
 from api.crypto import matches
 from api.db.main import DatabaseDep
 from api.db.models import Tutorial
+from api.modules.community.review_queue import hold_hours, review_time
 
 Category = Literal[
     "matricula", "estagio", "documentos", "auxilios", "campus", "sigaa", "outros"
@@ -52,7 +53,9 @@ class TutorialDetails(TutorialItem):
 
 class TutorialSubmitted(BaseModel):
     id: uuid.UUID
-    status: Literal["pending"] = "pending"
+    status: Literal["pending", "approved"] = "pending"
+    # Tempo médio de análise, quando o guia fica na fila.
+    review_time: str | None = None
 
 
 def _item(tutorial: Tutorial) -> TutorialItem:
@@ -108,10 +111,22 @@ class TutorialService:
                     409,
                     "Há guias demais esperando aprovação. Tente de novo mais tarde.",
                 )
-            tutorial = Tutorial(**body.model_dump(), author_key=key, status="pending")
+            hours = await hold_hours(
+                session, "tutorial", body.title, body.summary, body.body
+            )
+            tutorial = Tutorial(
+                **body.model_dump(),
+                author_key=key,
+                status="pending" if hours else "approved",
+                approved_at=None if hours else datetime.now(UTC),
+            )
             session.add(tutorial)
             await session.flush()
-            return TutorialSubmitted(id=tutorial.id)
+            return TutorialSubmitted(
+                id=tutorial.id,
+                status=tutorial.status,
+                review_time=review_time(hours) if hours else None,
+            )
 
         return await self._db.write(write)
 

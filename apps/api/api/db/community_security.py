@@ -76,6 +76,9 @@ def policies() -> list[tuple[str, str, str | None, str | None]]:
     ]
     classroom = "EXISTS (SELECT 1 FROM classrooms c WHERE c.id = classroom_groups.classroom_id AND c.subject_code = current_setting('app.group_subject', true) AND c.semester = current_setting('app.group_semester', true) AND c.number = current_setting('app.group_number', true))"
     group_write = f"{ADMIN} OR ({operation('groups_put')} AND {classroom})"
+    # A fila de aprovação nunca é lida por consultas públicas.
+    queue = f"{ADMIN} OR {WRITE}"
+    result.append(("pending_submissions", "ALL", queue, queue))
     result += [
         ("classroom_groups", "SELECT", "true", None),
         ("classroom_groups", "INSERT", None, group_write),
@@ -95,14 +98,15 @@ def policies() -> list[tuple[str, str, str | None, str | None]]:
             f"{ADMIN} OR current_setting('app.scope',true)='lost_photo_rotation'",
             None,
         ),
-        ("lost_photos", "INSERT", None, photo_insert),
+        # O administrador grava o que aprovou na fila.
+        ("lost_photos", "INSERT", None, f"{ADMIN} OR ({photo_insert})"),
         ("lost_items", "UPDATE", f"{ADMIN} OR ({changed})", f"{ADMIN} OR ({changed})"),
         ("lost_items", "SELECT", "true", None),
         (
             "lost_items",
             "INSERT",
             None,
-            f"{operation('lost-items_post')} AND {same_author}",
+            f"{ADMIN} OR ({operation('lost-items_post')} AND {same_author})",
         ),
         (
             "lost_items",
