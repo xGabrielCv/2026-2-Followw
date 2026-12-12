@@ -271,8 +271,16 @@ def postgres(worker_id, testrun_uid, request):
             request.addfinalizer(remove_worker)
             url = parsed.set(database=name)
         engine = create_engine(url)
-        with engine.begin() as conn:
-            create_schema(conn)
+        # O papel da aplicação vale para o servidor inteiro, e a trava do `create_schema`
+        # só vale dentro de um banco: os processos do xdist precisam entrar um de cada vez.
+        gate = create_engine(parsed.set(database="postgres"))
+        try:
+            with gate.begin() as lock:
+                lock.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
+                with engine.begin() as conn:
+                    create_schema(conn)
+        finally:
+            gate.dispose()
         return engine
 
     # Sem Docker: aponta para um Postgres já rodando (o run.ps1 sobe um local).
