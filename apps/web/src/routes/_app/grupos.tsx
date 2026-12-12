@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useHydrated } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
@@ -68,7 +68,8 @@ function Groups({ unitId }: { unitId?: number }) {
         scroll: false
     });
     const { data: offer } = useQuery(offerSemestersQueryOptions);
-    const semesters = offerChoices(offer ?? [], nowInBrasilia().date)
+    // o servidor não traz a oferta: usar o cache salvo antes de hidratar trocaria a tela inteira
+    const semesters = offerChoices((useHydrated() && offer) || [], nowInBrasilia().date)
         .choices.filter(({ available }) => available)
         .map(({ semester }) => semester);
     const semester =

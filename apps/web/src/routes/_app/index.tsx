@@ -1,5 +1,5 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useHydrated } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
 import { getNoClassReason } from '#/calendar';
@@ -109,7 +109,9 @@ function HomePage() {
         ...classroomsQueryOptions,
         enabled: Boolean(user)
     });
-    const classrooms = classroomsQuery.data ?? [];
+    // o cache salvo pode voltar antes de esta parte hidratar; o servidor nunca traz as turmas
+    const saved = useHydrated() ? classroomsQuery.data : undefined;
+    const classrooms = saved ?? [];
     const menu = useMenuPreview({ campus: campusOf(user?.unit?.code), date, now });
     const entries = useCalendarEntries().data ?? [];
 
@@ -130,7 +132,7 @@ function HomePage() {
                 isLoading={menu.isLoading}
                 day={label}
             />
-            <HomeInsights date={now.date} user={user} classrooms={classroomsQuery.data} />
+            <HomeInsights date={now.date} user={user} classrooms={saved} />
         </>
     );
 
