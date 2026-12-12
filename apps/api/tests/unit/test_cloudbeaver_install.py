@@ -177,3 +177,41 @@ def test_inicializador_reaproveita_supervisor_ou_inicia_sem_reinstalar(existing)
     )
     assert result.returncode == 0, result.stderr.decode(errors="replace")
     assert result.stdout.strip() == (b"42:0" if existing else b"43:1")
+
+
+class Comandos:
+    def __init__(self):
+        self.sql = []
+
+    def execute(self, query, params=None):
+        self.sql.append(query if isinstance(query, str) else query.as_string(None))
+        return self
+
+    def fetchall(self):
+        return [("lessons",), ("forum_posts",)]
+
+
+def test_acesso_total_so_por_opcao_e_sem_superusuario(tmp_path):
+    banco = Comandos()
+    installer.grant_full_access(banco)
+    comandos = "\n".join(banco.sql)
+    assert "BYPASSRLS" in comandos and "SUPERUSER" not in comandos
+    assert 'ALTER TABLE public."lessons" OWNER TO "followw_db_manager"' in comandos
+    assert "GRANT ALL ON ALL TABLES IN SCHEMA public" in comandos
+
+    conexoes = tmp_path / "usuario/.dbeaver/data-sources.json"
+    conexoes.parent.mkdir(parents=True)
+    conexoes.write_text(
+        json.dumps(
+            {
+                "connections": {
+                    "a": {"read-only": True, "configuration": {"user": installer.ROLE}},
+                    "b": {"read-only": True, "configuration": {"user": "outro"}},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert installer.writable_connections(tmp_path) == 1
+    salvas = json.loads(conexoes.read_text(encoding="utf-8"))["connections"]
+    assert (salvas["a"]["read-only"], salvas["b"]["read-only"]) == (False, True)

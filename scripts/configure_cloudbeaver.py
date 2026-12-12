@@ -36,10 +36,8 @@ TABLES = (
 ROLE = "followw_db_manager"
 
 
-def configure(java: Path, source: Path | None = None) -> None:
-    install = ROOT / ".local/cloudbeaver"
-    source = source or ROOT / ".local/cloudbeaver-source"
-    private = install / "connection.private.json"
+def local_database() -> str:
+    """Endereço de manutenção do PostgreSQL, somente quando ele é desta máquina."""
     env_file = ROOT / "apps/api/.env"
     if not env_file.exists():
         raise SystemExit("Configure primeiro o Followw com scripts/run.ps1.")
@@ -50,9 +48,82 @@ def configure(java: Path, source: Path | None = None) -> None:
         or env.get("DATABASE_URL")
         or "postgresql://postgres@127.0.0.1:5432/followw"
     )
-    url = make_url(address)
-    if url.host not in {"localhost", "127.0.0.1"}:
+    if make_url(address).host not in {"localhost", "127.0.0.1"}:
         raise SystemExit("Este instalador configura somente o PostgreSQL local.")
+    return address
+
+
+def grant_full_access(db: psycopg.Connection) -> None:
+    """Opção do dono para a própria máquina: ler, alterar e apagar tudo pelo CloudBeaver.
+
+    Continua sem SUPERUSER, que permitiria executar programas do Windows pelo navegador.
+    Nunca é aplicada pela instalação comum.
+    """
+    role = sql.Identifier(ROLE)
+    db.execute(sql.SQL("ALTER ROLE {} BYPASSRLS").format(role))
+    db.execute(sql.SQL("GRANT USAGE, CREATE ON SCHEMA public TO {}").format(role))
+    for kind in ("TABLES", "SEQUENCES", "FUNCTIONS"):
+        db.execute(
+            sql.SQL("GRANT ALL ON ALL {} IN SCHEMA public TO {}").format(
+                sql.SQL(kind), role
+            )
+        )
+        # Vale também para o que o Followw criar depois.
+        db.execute(
+            sql.SQL(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON {} TO {}"
+            ).format(sql.SQL(kind), role)
+        )
+    # Ser dono das tabelas é o que permite também alterar a estrutura.
+    for (table,) in db.execute(
+        "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+    ).fetchall():
+        db.execute(
+            sql.SQL("ALTER TABLE public.{} OWNER TO {}").format(
+                sql.Identifier(table), role
+            )
+        )
+
+
+def writable_connections(workspace: Path) -> int:
+    """Tira a trava "somente leitura" das conexões que já usam o papel do gerenciador."""
+    changed = 0
+    for path in workspace.rglob("data-sources.json"):
+        content = json.loads(path.read_text(encoding="utf-8"))
+        dirty = False
+        for connection in content.get("connections", {}).values():
+            if connection.get("configuration", {}).get("user") != ROLE:
+                continue
+            if connection.get("read-only"):
+                connection["read-only"] = False
+                dirty = True
+                changed += 1
+        if dirty:
+            path.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
+    return changed
+
+
+def full_access() -> None:
+    install = ROOT / ".local/cloudbeaver"
+    if not (install / "connection.private.json").exists():
+        raise SystemExit("CloudBeaver ainda não foi configurado nesta máquina.")
+    url = make_url(local_database())
+    with psycopg.connect(
+        url.set(drivername="postgresql").render_as_string(hide_password=False)
+    ) as db:
+        grant_full_access(db)
+    count = writable_connections(install / "workspace")
+    print(
+        f"Acesso total liberado ao banco {url.database}; {count} conexão(ões) deixaram de ser "
+        "somente leitura. Reinicie o CloudBeaver para recarregar as conexões."
+    )
+
+
+def configure(java: Path, source: Path | None = None) -> None:
+    install = ROOT / ".local/cloudbeaver"
+    source = source or ROOT / ".local/cloudbeaver-source"
+    private = install / "connection.private.json"
+    url = make_url(local_database())
     # O administrador do PostgreSQL so e usado na instalacao; nao vai ao CloudBeaver.
     with psycopg.connect(
         url.set(drivername="postgresql").render_as_string(hide_password=False)
@@ -217,7 +288,17 @@ def configure(java: Path, source: Path | None = None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--java", type=Path, required=True)
+    parser.add_argument("--java", type=Path)
     parser.add_argument("--source", type=Path)
+    parser.add_argument(
+        "--acesso-total",
+        action="store_true",
+        help="somente na própria máquina: ler, alterar e apagar tudo",
+    )
     args = parser.parse_args()
-    configure(args.java, args.source)
+    if args.acesso_total:
+        full_access()
+    elif args.java:
+        configure(args.java, args.source)
+    else:
+        parser.error("informe --java ou --acesso-total")
