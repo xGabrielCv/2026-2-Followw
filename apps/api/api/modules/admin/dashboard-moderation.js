@@ -1,4 +1,5 @@
 import { call, confirmation, el, notice, when } from './dashboard-core.js';
+import { actionName, pageHeader, sectionNav } from './dashboard-ui.js';
 
 const filters = { reports: 'pending', tutorials: 'pending', reportPage: 1, tutorialPage: 1, rejectionPage: 1, reason: '', target: '', reportSearch: '', tutorialSearch: '', reportOrder: 'newest', tutorialOrder: 'newest' };
 const reasons = { ofensivo: 'Ofensivo', dados_pessoais: 'Expõe alguém', spam: 'Spam', falso: 'Falso', direitos_autorais: 'Direitos autorais', outro: 'Outro' };
@@ -26,18 +27,18 @@ export async function moderationView(render, editTutorial) {
         } catch (error) { notice(error.message, true); }
     };
     const tabs = (key, options) => el('div', { class: 'tabs' }, options.map(([value, title]) => el('button', { 'aria-pressed': String(filters[key] === value), onclick: () => { filters[key] = value; filters[key === 'reports' ? 'reportPage' : 'tutorialPage'] = 1; void render(); } }, title)));
-    const history = (item) => item.history.length ? el('details', {}, el('summary', {}, 'Histórico de decisões'), item.history.map((entry) => el('p', { class: 'muted pre' }, `${when(entry.created_at)} · ${entry.action} · ${entry.reason || 'Registro legado sem justificativa'}`))) : null;
+    const history = (item) => item.history.length ? el('details', {}, el('summary', {}, 'Histórico de decisões'), item.history.map((entry) => el('p', { class: 'muted pre' }, `${when(entry.created_at)} · ${actionName(entry.action)} · ${entry.reason || 'Registro legado sem justificativa'}`))) : null;
     const checkbox = (kind, item, title) => item.status === 'pending' ? el('input', { type: 'checkbox', 'aria-label': `Selecionar ${title}`, onchange: (event) => { if (event.target.checked) selected[kind].add(item.id); else selected[kind].delete(item.id); } }) : null;
     const batch = (kind) => el('div', { class: 'toolbar' }, el('p', { class: 'muted grow' }, 'Seleção vale só para esta página. Lotes de até 20 itens; qualquer falha reverte o lote inteiro.'),
         el('button', { onclick: () => act(kind, [...selected[kind]], 'accept', true) }, kind === 'report' ? 'Aceitar selecionadas' : 'Aprovar selecionados'),
         el('button', { onclick: () => act(kind, [...selected[kind]], 'reject', true) }, 'Recusar selecionados'));
-    const pager = (result, key) => el('div', { class: 'pager' }, el('button', { disabled: result.page <= 1, onclick: () => { filters[key]--; void render(); } }, 'Anterior'), el('span', {}, `Página ${result.page} de ${Math.max(1, Math.ceil(result.total / result.page_size))} · ${result.total} itens`), el('button', { disabled: result.page * result.page_size >= result.total, onclick: () => { filters[key]++; void render(); } }, 'Próxima'));
+    const pager = (result, key) => el('div', { class: 'pager' }, el('button', { disabled: result.page <= 1, onclick: () => { filters[key]--; void render(); } }, 'Anterior'), el('span', {}, `Página ${result.page} de ${Math.max(1, Math.ceil(result.total / result.page_size))} · ${result.total} ${result.total === 1 ? 'item' : 'itens'}`), el('button', { disabled: result.page * result.page_size >= result.total, onclick: () => { filters[key]++; void render(); } }, 'Próxima'));
     const filter = (key, title, options) => el('label', {}, title, el('select', { 'aria-label': title, onchange: (event) => { filters[key] = event.target.value; filters.reportPage = 1; void render(); } }, el('option', { value: '' }, 'Todos'), Object.entries(options).map(([value, name]) => el('option', { value, selected: filters[key] === value }, name))));
     const search = (kind, title) => el('form', { class: 'toolbar', onsubmit: (event) => { event.preventDefault(); filters[kind + 'Page'] = 1; void render(); } },
         el('label', {}, title, el('input', { type: 'search', value: filters[kind + 'Search'], maxlength: '120', oninput: (event) => { filters[kind + 'Search'] = event.target.value; } })),
         el('label', {}, 'Ordenação', el('select', { 'aria-label': `Ordenação de ${title}`, onchange: (event) => { filters[kind + 'Order'] = event.target.value; filters[kind + 'Page'] = 1; void render(); } }, [['newest', 'Mais recentes'], ['oldest', 'Mais antigos']].map(([value, name]) => el('option', { value, selected: filters[kind + 'Order'] === value }, name)))),
         el('button', { type: 'submit' }, 'Buscar'));
-    return [el('h1', {}, 'Moderação'),
+    const sections = [
         el('div', { class: 'panel' }, el('h2', {}, 'Denúncias e pedidos de exclusão'), tabs('reports', [['pending', 'Pendentes'], ['accepted', 'Aceitas'], ['rejected', 'Recusadas']]),
             el('div', { class: 'toolbar' }, filter('reason', 'Motivo', reasons), filter('target', 'Conteúdo', types)),
             search('report', 'Buscar mensagem, motivo ou ID do conteúdo'),
@@ -68,4 +69,7 @@ export async function moderationView(render, editTutorial) {
                 el('p', { class: 'pre' }, item.reason_detail),
                 el('p', { class: 'muted' }, `${when(item.created_at)} · MIME: ${item.detected_mime} · ${item.size_bytes} B · SHA256: ${item.sha256_prefix}…`)))) : el('p', { role: 'status', class: 'muted' }, 'Nenhum envio recusado registrado.'),
             pager(rejections, 'rejectionPage'))];
+    return [pageHeader('Moderação', 'Decida o que fica e o que sai. Toda decisão pede um motivo e fica registrada.', el('button', { onclick: () => void render() }, 'Atualizar')),
+        sectionNav([['Denúncias', sections[0]], ['Guias', sections[1]], ['Envios barrados', sections[2]]]),
+        ...sections];
 }

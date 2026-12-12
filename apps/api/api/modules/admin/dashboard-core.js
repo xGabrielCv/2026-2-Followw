@@ -24,6 +24,9 @@ export function el(tag, attrs = {}, ...children) {
     return node;
 }
 
+/** Pedaços vazios de uma tela nunca podem virar o texto "null" ou "false". */
+export const present = (children) => children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false);
+
 export async function call(path, options = {}, _retried = false) {
     const headers = { ...options.headers, 'X-Admin-Request': '1' };
     if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
@@ -70,16 +73,20 @@ export function promptStepUpMfa() {
     });
 }
 
+let noticeTimer;
+/** Erros ficam até serem fechados; confirmações de sucesso somem sozinhas para não cobrir a tela. */
 export function notice(message, error = false) {
     const output = $('#notice');
-    output.textContent = message;
+    clearTimeout(noticeTimer);
+    output.replaceChildren(el('span', {}, message), el('button', { type: 'button', class: 'ghost', 'aria-label': 'Fechar aviso', onclick: () => { output.hidden = true; } }, '×'));
     output.classList.toggle('error', error);
     output.hidden = false;
+    if (!error) noticeTimer = setTimeout(() => { output.hidden = true; }, 12_000);
 }
 
 export function openDrawer(...children) {
     const drawer = $('#drawer');
-    drawer.replaceChildren(el('button', { class: 'drawer-close ghost', type: 'button', 'aria-label': 'Fechar detalhes', onclick: closeDrawer }, 'Fechar ×'), ...children);
+    drawer.replaceChildren(el('button', { class: 'drawer-close ghost', type: 'button', 'aria-label': 'Fechar detalhes', onclick: closeDrawer }, 'Fechar ×'), ...present(children));
     if (!drawer.open) drawer.showModal();
 }
 export function closeDrawer() { $('#drawer').close(); $('#drawer').replaceChildren(); }
@@ -89,8 +96,8 @@ export function confirmation(title, description, { reason = false, text = '', la
         const dialog = $('#confirmation');
         let answer = null;
         const input = reason ? el('textarea', { maxlength: 300, rows: 3, placeholder: 'Motivo sem dados pessoais', 'aria-label': 'Motivo' }) : text ? el('input', { 'aria-label': 'Confirmação textual', placeholder: `Digite ${text}`, autocomplete: 'off' }) : null;
-        dialog.replaceChildren(el('h2', {}, title), el('p', { class: 'muted' }, description), input,
-            el('div', { class: 'toolbar' }, el('button', { onclick: () => dialog.close() }, 'Cancelar'),
+        dialog.replaceChildren(...present([el('h2', {}, title), el('p', { class: 'muted' }, description), input]),
+            el('div', { class: 'toolbar end' }, el('button', { onclick: () => dialog.close() }, 'Cancelar'),
                 el('button', { class: 'primary', onclick: () => { if (text && input.value.trim() !== text) { notice(`Digite ${text} para confirmar.`, true); return; } answer = reason ? input.value.trim() : true; dialog.close(); } }, label)));
         dialog.addEventListener('close', () => { dialog.replaceChildren(); resolve(answer); }, { once: true });
         dialog.showModal();

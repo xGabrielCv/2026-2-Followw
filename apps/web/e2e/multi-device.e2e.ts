@@ -50,11 +50,11 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
     const sections: { view: string; expectedText: string }[] = [
         { view: 'overview', expectedText: 'Visão geral' },
         { view: 'usage', expectedText: 'Exportar CSV' },
-        { view: 'operations', expectedText: 'Pool HTTP SIGAA' },
+        { view: 'operations', expectedText: 'Servidor e proteção contra abuso' },
         { view: 'breakdown', expectedText: 'Distribuições' },
         { view: 'sync', expectedText: 'Sincronização e catálogos' },
         { view: 'moderation', expectedText: 'Denúncias e pedidos de exclusão' },
-        { view: 'data', expectedText: 'Dados' },
+        { view: 'data', expectedText: 'Conteúdo compartilhado' },
         { view: 'support', expectedText: 'Chamados de suporte' },
         { view: 'accounts', expectedText: 'Equipe administrativa' },
         { view: 'system', expectedText: 'Manutenção e limpeza de efêmeros' },
@@ -92,10 +92,12 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
     });
     const navToggle = page.locator('#nav-toggle');
     await expect(navToggle).toBeVisible();
-    await navToggle.click();
+    // No celular o menu se recolhe sozinho depois de escolher uma seção.
     await expect(navToggle).toHaveAttribute('aria-expanded', 'false');
     await navToggle.click();
     await expect(navToggle).toHaveAttribute('aria-expanded', 'true');
+    await navToggle.click();
+    await expect(navToggle).toHaveAttribute('aria-expanded', 'false');
 
     // Publica aviso operacional público com palavra longa e encerra sessão admin
     const saveBanner = await page.request.put('/api/admin/api/operations/banner', {

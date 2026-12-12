@@ -1,4 +1,6 @@
+import { datesEditor } from './dashboard-calendar.js';
 import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
+import { pageHeader, sectionNav } from './dashboard-ui.js';
 
 const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem mudanças', failed: 'Falhou', skipped: 'Ignorado', cancelled: 'Cancelado' };
 const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
@@ -14,27 +16,42 @@ const NUMBERS = [
 const fmt = (value) => (value === null || value === undefined ? '—' : new Intl.NumberFormat('pt-BR').format(value));
 const date = (iso) => (iso ? when(iso) : '—');
 
-function sourceRow(source, render) {
+const TONE = { success: 'ok', unchanged: 'ok', failed: 'warn', cancelled: 'warn' };
+const fact = (label, value) => el('div', { class: 'fact' }, el('span', { 'data-help': '' }, label), el('strong', {}, value));
+
+function sourceCard(source, render) {
     const resource = el('select', { 'aria-label': 'Recurso do catálogo', disabled: source.running }, RESOURCES.map(([value, label]) => el('option', { value }, label)));
     const run = async () => {
         if (!await confirmation(`Sincronizar agora: ${source.label}?`, 'Roda em segundo plano e consulta só fontes públicas. O resultado aparece no histórico.')) return;
         try { await call(`/sync/${source.key}/run?resource=${source.key === 'catalog' ? resource.value : 'all'}`, { method: 'POST' }); notice('Sincronização iniciada em segundo plano.'); render(); }
         catch (error) { notice(error.message, true); }
     };
-    return el('tr', {},
-        el('td', {}, el('strong', {}, source.label), el('div', { class: 'muted' }, source.enabled ? `Horários (Brasília): ${source.scheduled_times.join(', ')}` : 'Desligada')),
-        el('td', {}, source.running ? 'Sincronizando…' : STATUS[source.last_status] || '—', source.running ? el('div', { class: 'muted' }, source.stage || 'Em segundo plano', ' · Prazo: ', date(source.deadline_at)) : null, source.consecutive_failures ? el('div', { class: 'muted' }, `${source.consecutive_failures} falha(s) seguidas`) : null),
-        el('td', {}, date(source.last_attempt_at)),
-        el('td', {}, date(source.last_success_at)),
-        el('td', {}, date(source.last_change_at)),
-        el('td', {}, source.enabled ? date(source.next_run_at) : '—'),
-        el('td', { class: 'num' }, fmt(source.records)),
-        el('td', {}, source.key === 'catalog' ? resource : null, hasPermission('operations') ? el('button', { disabled: source.running, onclick: run }, source.key === 'catalog' ? 'Atualizar catálogo agora' : 'Sincronizar agora') : null,
-            source.running ? el('button', { onclick: async () => { if (!await confirmation('Cancelar sincronização?', 'Aguarda o encerramento seguro do coletor. O último catálogo válido é preservado.')) return; try { await call(`/sync/${source.key}/cancel`, { method: 'POST' }); notice('Cancelamento solicitado. Pode levar até 30 segundos.'); render(); } catch(error) { notice(error.message, true); } } }, 'Cancelar execução') : null));
+    const cancel = async () => {
+        if (!await confirmation('Cancelar sincronização?', 'Aguarda o encerramento seguro do coletor. O último catálogo válido é preservado.')) return;
+        try { await call(`/sync/${source.key}/cancel`, { method: 'POST' }); notice('Cancelamento solicitado. Pode levar até 30 segundos.'); render(); }
+        catch (error) { notice(error.message, true); }
+    };
+    const status = source.running ? 'Sincronizando…' : STATUS[source.last_status] || 'Nunca rodou';
+    return el('section', { class: 'panel source' },
+        el('div', { class: 'toolbar' }, el('h3', { class: 'grow', 'data-help': source.enabled ? `Atualiza sozinho às ${source.scheduled_times.join(', ')} (horário de Brasília).` : 'A atualização automática desta fonte está desligada.' }, source.label),
+            el('span', { class: `badge ${source.running ? 'ok' : TONE[source.last_status] || ''}` }, status)),
+        source.running ? el('p', { class: 'muted' }, `${source.stage || 'Em segundo plano'} · prazo: ${date(source.deadline_at)}`) : null,
+        source.consecutive_failures ? el('p', { class: 'error' }, `${source.consecutive_failures} falha(s) seguidas`) : null,
+        el('div', { class: 'facts' },
+            fact('Último sucesso', date(source.last_success_at)),
+            fact('Última consulta', date(source.last_attempt_at)),
+            fact('Última mudança real', date(source.last_change_at)),
+            fact('Próxima execução', source.enabled ? date(source.next_run_at) : 'Desligada'),
+            fact('Registros', fmt(source.records))),
+        el('div', { class: 'toolbar bottom' },
+            source.key === 'catalog' ? resource : null,
+            hasPermission('operations') ? el('button', { class: 'primary', disabled: source.running, onclick: run }, source.key === 'catalog' ? 'Atualizar catálogo agora' : 'Sincronizar agora') : null,
+            source.running ? el('button', { onclick: cancel }, 'Cancelar execução') : null));
 }
 
 function settingsForm(settings, render) {
     const field = (name, label, attrs) => el('label', {}, label, el('input', { name, required: true, ...attrs }));
+    const toggle = (name, label) => el('label', { class: 'switch' }, el('span', {}, label), el('input', { type: 'checkbox', name, checked: settings[name] }));
     return el('form', { class: 'panel', onsubmit: async (event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -55,12 +72,12 @@ function settingsForm(settings, render) {
     el('h3', {}, 'Configuração'),
     el('p', { class: 'muted' }, 'Horários no fuso America/Sao_Paulo. Os limites seguros são fixos no servidor; este painel só escolhe dentro deles. Só as fontes conhecidas podem ser sincronizadas.'),
     el('div', { class: 'grid g2' },
-        el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'catalog_enabled', checked: settings.catalog_enabled }), ' Catálogo ligado'),
+        toggle('catalog_enabled', 'Catálogo ligado'),
         field('catalog_times', 'Horários do catálogo (HH:MM separados por vírgula, 1 a 6, 1 h de distância)', { value: settings.catalog_times.join(', '), pattern: '^\\s*([01]\\d|2[0-3]):[0-5]\\d(\\s*,\\s*([01]\\d|2[0-3]):[0-5]\\d)*\\s*$' }),
-        el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'restaurant_enabled', checked: settings.restaurant_enabled }), ' Verificação diária do RU ligada'),
+        toggle('restaurant_enabled', 'Verificação diária do RU ligada'),
         field('restaurant_time', 'Horário do RU (HH:MM)', { value: settings.restaurant_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
-        el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'transport_enabled', checked: settings.transport_enabled }), ' Circular Darcy Ribeiro · diário às 06:00'),
-        el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', name: 'tamburetei_enabled', checked: settings.tamburetei_enabled }), ' Dados públicos Tamburetei (PAS/DPO) ligados'),
+        toggle('transport_enabled', 'Circular Darcy Ribeiro · diário às 06:00'),
+        toggle('tamburetei_enabled', 'Dados públicos Tamburetei (PAS/DPO) ligados'),
         field('tamburetei_time', 'Horário do Tamburetei (HH:MM)', { value: settings.tamburetei_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,
             el('input', { name: key, type: 'number', min, max, step: 1, required: true, value: settings[key] }),
@@ -125,10 +142,11 @@ function calendarPanel(calendar, active, render) {
             input.value = '';
         }
     } });
-    return el('div', { class: 'panel' },
-        el('h3', {}, 'Calendário acadêmico e ajustes excepcionais'),
-        el('p', { class: 'muted' }, `Semestre regular atual: ${calendar.current_semester} · Próximo: ${calendar.next_semester} · Matrícula ativa agora: ${calendar.enrollment_active ? 'sim' : 'não'}. A rotina do catálogo atualiza os períodos de aulas publicados pela SAA. Sem publicação, só o identificador do semestre é estimado; datas e prazos não são deduzidos da oferta.`),
-        el('p', { class: 'muted' }, `Calendários coletados: ${calendar.collected?.join(', ') || 'nenhum ainda'}. Use o editor abaixo apenas para correções oficiais excepcionais: ajustes manuais têm prioridade sobre a coleta. Não é necessário cadastrar cada semestre para atualizar ofertas.`),
+    return el('section', { class: 'panel' },
+        el('h3', {}, 'Calendário acadêmico'),
+        el('p', { class: 'muted' }, `Semestre atual: ${calendar.current_semester} · próximo: ${calendar.next_semester} · matrícula aberta agora: ${calendar.enrollment_active ? 'sim' : 'não'}. Semestres coletados: ${calendar.collected?.join(', ') || 'nenhum ainda'}.`),
+        datesEditor(calendar, render, { collecting: active }),
+        el('details', { class: 'group' }, el('summary', { 'data-help': 'Para casos especiais, como prazos de matrícula. No dia a dia use as datas acima.' }, 'Ajustes avançados (JSON)'),
         el('div', { class: 'toolbar' },
             el('button', { type: 'button', disabled: active, onclick: async () => {
                 try {
@@ -158,7 +176,7 @@ function calendarPanel(calendar, active, render) {
                     notice('Calendário customizado salvo.');
                     render();
                 } catch (error) { notice(error.message, true); }
-            } }, 'Salvar calendário')));
+            } }, 'Salvar calendário'))));
 }
 
 export async function syncView(render) {
@@ -182,18 +200,22 @@ export async function syncView(render) {
         };
         refreshTimer = setTimeout(refresh, 5000);
     }
+    const sources = el('div', { class: 'grid g2 top' }, overview.sources.map((source) => sourceCard(source, render)));
+    const calendarSection = calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render);
+    const activity = el('section', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
+        el('p', { class: 'muted' }, 'Só números somados: a última atividade aparece em hora cheia e nada liga um item a quem o publicou.'),
+        el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Recurso', 'Última atividade (hora)', 'Nas últimas 24 h', 'Total'].map((label) => el('th', {}, label)))),
+            el('tbody', {}, resources.map((item) => el('tr', {}, el('td', {}, item.label), el('td', {}, item.last_activity_hour ? new Date(item.last_activity_hour).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'), el('td', { class: 'num' }, fmt(item.last_24_hours)), el('td', { class: 'num' }, fmt(item.total))))))));
+    const settings = hasPermission('configure') ? settingsForm(overview.settings, render) : null;
+    const historySection = historyTable(history, historyState, render);
     return [
-        el('div', { class: 'toolbar' }, el('h2', { class: 'grow' }, 'Sincronização e catálogos'), el('button', { onclick: render }, 'Atualizar')),
-        !overview.scheduler_enabled ? el('p', { class: 'muted' }, 'O agendador está desligado na configuração desta execução (por exemplo, -Offline ou -SkipDataUpdate). Os horários abaixo continuam configurados, mas não serão disparados automaticamente. A execução manual continua sujeita ao acesso de rede permitido.') : null,
-        el('p', { class: 'muted' }, 'O catálogo e o cardápio são públicos: nada aqui envolve dados de alunos. Se uma fonte falhar, o último dado válido continua sendo servido e uma nova tentativa acontece com espera crescente.'),
-        el('div', { class: 'panel table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fonte', 'Situação', 'Última consulta', 'Último sucesso', 'Última mudança real', 'Próxima execução', 'Registros', ''].map((label) => el('th', {}, label)))),
-            el('tbody', {}, overview.sources.map((source) => sourceRow(source, render))))),
-        calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render),
-        el('div', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
-            el('p', { class: 'muted' }, 'Só agregados: a última atividade aparece em hora cheia e não há como ligar um item a quem o publicou.'),
-            el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Recurso', 'Última atividade (hora)', 'Nas últimas 24 h', 'Total'].map((label) => el('th', {}, label)))),
-                el('tbody', {}, resources.map((item) => el('tr', {}, el('td', {}, item.label), el('td', {}, item.last_activity_hour ? new Date(item.last_activity_hour).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'), el('td', { class: 'num' }, fmt(item.last_24_hours)), el('td', { class: 'num' }, fmt(item.total)))))))),
-        hasPermission('configure') ? settingsForm(overview.settings, render) : null,
-        historyTable(history, historyState, render),
-    ].filter(Boolean);
+        pageHeader('Sincronização e catálogos', 'Atualização dos dados públicos da UnB. Se uma fonte falhar, o último dado válido continua valendo.', el('button', { onclick: render }, 'Atualizar')),
+        !overview.scheduler_enabled ? el('p', { class: 'notice' }, 'O agendador está desligado nesta execução (por exemplo, -Offline ou -SkipDataUpdate): os horários não disparam sozinhos. A execução manual continua funcionando.') : null,
+        sectionNav([['Fontes', sources], ['Calendário', calendarSection], ['Atividade', activity], ['Configuração', settings], ['Histórico', historySection]]),
+        sources,
+        calendarSection,
+        activity,
+        settings,
+        historySection,
+    ];
 }

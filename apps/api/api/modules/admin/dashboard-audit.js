@@ -1,4 +1,5 @@
-import { call, downloadData, el, when } from './dashboard-core.js';
+import { call, downloadData, el, ROLES, when } from './dashboard-core.js';
+import { actionName, pageHeader } from './dashboard-ui.js';
 
 const state = { page: 1, page_size: 20, order: 'newest' };
 
@@ -17,7 +18,7 @@ export async function auditView(render) {
         target_id: item.target_id || '',
         detail: item.detail || '',
     }));
-    const filters = el('form', { class: 'toolbar', onsubmit: (event) => {
+    const filters = el('form', { class: 'toolbar filters', onsubmit: (event) => {
         event.preventDefault();
         Object.assign(state, Object.fromEntries(new FormData(event.currentTarget)), { page: 1 });
         void render();
@@ -35,11 +36,11 @@ export async function auditView(render) {
     el('button', { type: 'button', onclick: () => downloadData('followw-auditoria', exportRows(), 'csv') }, 'Exportar CSV'),
     el('button', { type: 'button', onclick: () => downloadData('followw-auditoria', exportRows(), 'json') }, 'Exportar JSON'));
     const pages = Math.max(1, Math.ceil(result.total / result.page_size));
-    return [el('h1', {}, 'Auditoria'), el('p', { class: 'muted' }, 'Ações administrativas e justificativas. Registro somente de leitura; filtros por data usam UTC.'),
+    return [pageHeader('Auditoria', 'O que a administração fez e por quê. Só leitura. As datas do filtro usam o horário UTC.'),
         el('div', { class: 'panel' }, filters,
             result.items.length ? el('div', { class: 'table-scroll', tabindex: 0, 'aria-label': 'Registros de auditoria' }, el('table', {},
                 el('thead', {}, el('tr', {}, ['Quando', 'Conta / cargo', 'Ação', 'Alvo', 'Justificativa'].map((label) => el('th', {}, label)))),
-                el('tbody', {}, result.items.map((item) => el('tr', {}, el('td', {}, when(item.created_at)), el('td', {}, [item.actor || 'Legado', item.actor_role].filter(Boolean).join(' · ')), el('td', {}, item.action), el('td', {}, [item.target_type, item.target_id].filter(Boolean).join(' · ')), el('td', {}, item.detail || '—'))))))
+                el('tbody', {}, result.items.map((item) => el('tr', {}, el('td', {}, when(item.created_at)), el('td', {}, [item.actor || 'Registro antigo', ROLES[item.actor_role] || item.actor_role].filter(Boolean).join(' · ')), el('td', {}, el('span', { title: item.action }, actionName(item.action))), el('td', {}, [item.target_type, item.target_id].filter(Boolean).join(' · ')), el('td', {}, item.detail || '—'))))))
                 : el('p', { role: 'status', class: 'muted' }, 'Nenhum registro corresponde aos filtros.'),
             el('div', { class: 'pager' }, el('button', { disabled: result.page <= 1, onclick: () => { state.page--; void render(); } }, 'Anterior'),
                 el('span', { role: 'status' }, `Página ${result.page} de ${pages} · ${result.total} registros`),

@@ -61,6 +61,30 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await expect(page.getByRole('heading', { name: 'Saúde e latência' })).toBeVisible();
     await expect(page.locator('#main')).toContainText('PostgreSQL respondeu');
     await expect(page.locator('#main')).toContainText('Ativar lembretes');
+    // Cada opção tem uma bolinha "?" que explica sem abrir janela; no toque ela não aciona a opção.
+    const flagHelp = page.getByText('Envio de materiais').locator('.help');
+    await flagHelp.hover();
+    await expect(page.locator('#help-bubble')).toContainText('enviar arquivos');
+    await flagHelp.click();
+    await expect(page.getByRole('switch', { name: 'materials' })).toBeChecked();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Primeiro e último dia de aula: cadastro manual e volta ao automático.
+    const current = page.locator('.dates-editor tr.current');
+    const lastDay = current.locator('input[type="date"]').nth(1);
+    const automatic = await lastDay.inputValue();
+    const changed = new Date(`${automatic}T12:00:00Z`);
+    changed.setUTCDate(changed.getUTCDate() + 1);
+    await lastDay.fill(changed.toISOString().slice(0, 10));
+    await current.getByRole('button', { name: 'Salvar datas' }).click();
+    await page.locator('#confirmation').getByRole('button', { name: 'Confirmar' }).click();
+    await expect(current).toContainText('Manual');
+    await expect(current.locator('input[type="date"]').nth(1)).toHaveValue(
+        changed.toISOString().slice(0, 10)
+    );
+    await current.getByRole('button', { name: 'Voltar ao automático' }).click();
+    await page.locator('#confirmation').getByRole('button', { name: 'Confirmar' }).click();
+    await expect(current).toContainText('Automática');
+    await expect(current.locator('input[type="date"]').nth(1)).toHaveValue(automatic);
     await page.getByText('Metade do semestre', { exact: true }).click();
     await expect(
         page.getByLabel('Intervalo entre exibições (sessões)', { exact: true })
@@ -100,6 +124,11 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await expect(page.locator('#main')).toContainText('Modo de manutenção');
     await expect(page.locator('#main')).toContainText('Não existe botão de reiniciar');
     await page.getByRole('button', { name: 'Sistema e armazenamento', exact: true }).click();
+    // Cartões e links ficam em grupos fechados; abre todos.
+    const openAll = page.getByRole('button', { name: 'Abrir ou fechar tudo' });
+    await expect(openAll).toHaveCount(2);
+    await openAll.first().click();
+    await openAll.last().click();
     const materialsToggle = page.getByRole('checkbox', {
         name: 'Material das matérias',
         exact: true
@@ -221,6 +250,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         )
     });
     await expect(page.locator('#notice')).toContainText('Arquivo lido');
+    await page.getByText('Ajustes avançados (JSON)').click();
     await page.getByRole('button', { name: 'Salvar calendário', exact: true }).click();
     await page
         .locator('#confirmation')
@@ -406,6 +436,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         true
     );
     expect(failures).toEqual([]);
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await page.getByLabel('Pseudônimo', { exact: true }).fill('administrador-sintetico');
     await page.getByLabel('Senha', { exact: true }).fill(password);

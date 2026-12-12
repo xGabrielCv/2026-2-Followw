@@ -396,6 +396,8 @@ def test_historico_filtra_e_pagina(roles, agendador):
 def test_arquivo_da_interface_e_servido_e_registrado(roles, agendador):
     client, _, _ = roles
     client.cookies.clear()
+    for nome in ("ui", "help", "calendar"):
+        assert client.get(f"/admin/assets/dashboard-{nome}.js").status_code == 200
     resposta = client.get("/admin/assets/dashboard-sync.js")
     assert resposta.status_code == 200
     assert "javascript" in resposta.headers["content-type"]

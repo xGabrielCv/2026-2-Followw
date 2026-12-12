@@ -1,6 +1,8 @@
+import { currentSemester, datesEditor } from './dashboard-calendar.js';
 import { call, confirmation, el, notice, when } from './dashboard-core.js';
+import { day } from './dashboard-ui.js';
 
-export function alertPanel(info, refresh) {
+export function alertPanel(info, refresh, calendar) {
   if (!info) return null;
   const cfg = info.config;
   const titleInput = el("input", { type:"text", value:cfg.title, maxlength:120, required:true });
@@ -9,7 +11,7 @@ export function alertPanel(info, refresh) {
     ["custom", "Personalizado (Disparo manual)"],
     ["mid_semester", "50% do semestre"],
     ["last_day", "Último dia do semestre"],
-    ["first_day", "Primeiro dia (Semestre anterior)"],
+    ["first_day", "Primeiro dia (semestre anterior)"],
   ].map(([value, label]) => el("option", { value, selected: cfg.preset === value }, label)));
   presetSelect.addEventListener("change", () => {
     const preset = info.presets?.[presetSelect.value];
@@ -53,14 +55,15 @@ export function alertPanel(info, refresh) {
   const form = el("form", { class:"panel alert-settings", onsubmit:(event) => event.preventDefault() },
     el("h3", {}, "Lembretes de avaliações e compartilhamento"),
     el("p", { class:"muted" }, "Convide estudantes a avaliar docentes e, se quiserem, compartilhar índices das turmas. A participação é opcional. Nenhuma avaliação ou estatística é enviada automaticamente."),
-    el("div", { class:"alert-status" },
+    currentSemester(calendar, info.progress_percent) || el("div", { class:"alert-status" },
       el("strong", {}, `Semestre: ${info.current_semester}`),
-      el("span", {}, info.progress_percent != null ? `${info.progress_percent}% do período de aulas` : "Datas oficiais ainda indisponíveis: lembretes automáticos aguardam calendário"),
-      el("span", { class:"muted" }, cfg.triggered_at ? `Última campanha: ${when(cfg.triggered_at)}` : "Nenhuma campanha manual disparada")),
+      el("span", {}, info.progress_percent != null ? `${info.progress_percent}% do período de aulas` : "Sem datas para este semestre: cadastre abaixo")),
+    el("p", { class:"muted" }, cfg.triggered_at ? `Última campanha enviada: ${when(cfg.triggered_at)}` : "Nenhuma campanha manual enviada ainda."),
     el("div", { class:"grid g2" },
       el("label", { class:"switch" }, el("span", {}, "Ativar lembretes"), enabledInput),
       el("label", { class:"switch" }, el("span", {}, "Forçar exibição para teste"), alwaysOnInput)),
     el("p", { class:"muted" }, "Desativar lembretes interrompe os convites, inclusive o modo de teste. Ativo, o teste permite abrir sem avaliações pendentes. Alterações chegam ao app em até um minuto ou ao voltar à aba. Fechar vale para esta sessão; ‘Não mostrar novamente’ vale para a versão ou campanha neste aparelho."),
+    datesEditor(calendar, refresh),
     el("h4", {}, "Lembretes automáticos"),
     el("p", { class:"muted" }, "Usam as datas publicadas do semestre, sem precisar trocar o ano. Só aparecem para estudantes autenticados com avaliações pendentes. O primeiro dia tem prioridade, seguido do último dia, campanha manual e metade do semestre."),
     version("Metade do semestre", "A partir de 50% do período de aulas, na primeira abertura e depois a cada N novas sessões do navegador.",
@@ -105,7 +108,17 @@ export function alertPanel(info, refresh) {
   return form;
 }
 
-export function sharingPolicyPanel(info, refresh) {
+/** Dia em que o semestre atual chega à porcentagem escolhida. */
+function reachDay(calendar, percent) {
+  const semester = calendar?.semesters?.find((item) => item.current);
+  if (!semester) return null;
+  const start = Date.parse(semester.start);
+  const total = (Date.parse(semester.end) - start) / 86400000 + 1;
+  const reach = new Date(start + (Math.ceil(total * percent / 100) - 1) * 86400000).toISOString();
+  return el("span", {}, `Chega a ${percent}% em ${day(reach)}`);
+}
+
+export function sharingPolicyPanel(info, refresh, calendar) {
   if (!info) return null;
   const cfg = info.config;
   const percentInput = el("input", { type:"number", min:50, max:100, step:1, value: cfg.semester_percent ?? 98, required:true });
@@ -116,6 +129,7 @@ export function sharingPolicyPanel(info, refresh) {
     el("div", { class:"alert-status" },
       el("strong", {}, `Semestre: ${info.current_semester}`),
       el("span", {}, info.progress_percent != null ? `${info.progress_percent}% do período de aulas` : "Progresso indisponível sem calendário"),
+      reachDay(calendar, cfg.semester_percent ?? 98),
       el("span", { class:"muted" }, cfg.triggered_at ? `Último disparo global: ${when(cfg.triggered_at)}` : "Nenhum disparo global manual")),
     el("div", { class:"grid g2" },
       el("label", { class:"form-field" }, "Porcentagem de conclusão do semestre (50–100%)", percentInput),

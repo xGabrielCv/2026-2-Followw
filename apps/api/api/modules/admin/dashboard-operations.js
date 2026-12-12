@@ -1,12 +1,10 @@
 import { call, confirmation, el, hasPermission, notice } from './dashboard-core.js';
+import { bytes, chart, fmt, hbars, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 
-const fmt = (n) => (n === null || n === undefined ? '—' : new Intl.NumberFormat('pt-BR').format(n));
-const bytes = (n) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0)} ${u[i]}`; };
-const tile = (label, value, warn) => el('div', { class: `panel tile${warn ? ' warn' : ''}` }, el('div', { class: 'value' }, value), el('div', { class: 'label' }, label));
-const ms = (n) => (n === null || n === undefined ? '—' : `${Number(n).toFixed(1)} ms`);
-const row = (label, value) => el('tr', {}, el('td', {}, label), el('td', { class: 'num' }, value));
+const ms = (n) => (n === null || n === undefined ? '—' : `${Number(n).toFixed(1).replace('.', ',')} ms`);
+const row = (label, value) => el('div', { class: 'fact' }, el('span', {}, label), el('strong', {}, value));
 const tableWrap = (table) => el('div', { class: 'table-scroll' }, table);
-const CIRCUIT = { closed: 'fechado (saudável)', open: 'aberto (usando cache)', half_open: 'testando a origem' };
+const CIRCUIT = { closed: 'Funcionando', open: 'Pausada (usando a cópia)', half_open: 'Testando o site' };
 const ORIGIN_LABELS = { ru: 'Cardápio do RU (UnB)', sigaa_units: 'SIGAA público · Unidades', sigaa_classrooms: 'SIGAA público · Turmas' };
 
 function bannerPanel(banner, render) {
@@ -24,7 +22,7 @@ function bannerPanel(banner, render) {
     return el('div', { class: 'panel' },
         el('h3', {}, 'Aviso operacional público (topo do app)'),
         el('p', { class: 'muted' }, 'Exibe um aviso informativo sem bloquear o uso do Followw (por exemplo, quando o SIGAA da UnB estiver fora do ar). Expira sozinho se uma data limite for informada.'),
-        el('label', { class: 'inline-check' }, enabled, 'Exibir aviso no app'),
+        el('label', { class: 'switch' }, el('span', {}, 'Exibir aviso no app'), enabled),
         el('div', { class: 'grid g2' },
             el('label', {}, 'Nível', level),
             el('label', {}, 'Expira em (opcional)', expires)),
@@ -61,76 +59,81 @@ export async function operationsView(render) {
         try { await call('/operations/cache/clear', { method: 'POST', body: JSON.stringify({ target }) }); notice('Cache limpo.'); render(); } catch (error) { notice(error.message, true); }
     } }, label);
     const recoverOrigin = (originName) => el('button', { onclick: async () => {
-        if (!await confirmation('Reabrir circuito de origem?', `Zera a contagem de falhas de ${ORIGIN_LABELS[originName] || originName} para permitir nova consulta imediata.`)) return;
-        try { await call(`/operations/origins/${originName}/recover`, { method: 'POST' }); notice('Circuito reaberto.'); render(); } catch (error) { notice(error.message, true); }
-    } }, 'Reabrir circuito');
+        if (!await confirmation('Tentar consultar este site de novo?', `Zera a contagem de falhas de ${ORIGIN_LABELS[originName] || originName} para permitir nova consulta imediata.`)) return;
+        try { await call(`/operations/origins/${originName}/recover`, { method: 'POST' }); notice('Consulta liberada.'); render(); } catch (error) { notice(error.message, true); }
+    } }, 'Tentar de novo');
     const maintMessage = el('input', { maxlength: 240, value: live.maintenance_message || '', placeholder: 'O Followw está em manutenção. Volte em alguns minutos.', disabled: !hasPermission('owner') });
     const toggleMaintenance = async (next) => {
         if (!await confirmation(next ? 'Ligar o modo de manutenção?' : 'Desligar o modo de manutenção?', next ? 'O app responderá 503 com a mensagem informada até você desligar. Exige MFA recente.' : 'O app volta a atender imediatamente.')) return;
         try { await call('/operations/maintenance', { method: 'PUT', body: JSON.stringify({ enabled: next, message: maintMessage.value.trim() }) }); notice(next ? 'Manutenção ligada.' : 'Manutenção desligada.'); render(); } catch (error) { notice(error.message, true); }
     };
     const rateBackendLabel = rl.backend === 'redis' ? 'Redis compartilhado' : rl.backend === 'postgres' ? `PostgreSQL compartilhado (${fmt(rl.postgres_windows)} janelas em rate_windows)` : `Memória deste processo (${fmt(rl.memory_keys)} chaves)`;
+    const volume = [['5 min', a.last_5_minutes], ['15 min', a.last_15_minutes], ['1 hora', a.last_hour], ['24 horas', a.last_24_hours]];
+    const now = el('div', { class: 'grid g4' },
+        tile('Pedidos agora (em andamento)', fmt(a.in_flight)),
+        tile('Pedidos por segundo (último minuto)', fmt(a.requests_per_second)),
+        tile('Erros do servidor em 24 h', fmt(a.errors_24_hours), { warn: a.errors_24_hours > 0, hint: a.errors_24_hours ? 'Veja Registros técnicos' : 'Tudo certo' }),
+        tile('Tempo de resposta', ms(a.latency_ms.p50), { hint: `95% em até ${ms(a.latency_ms.p95)} · 99% em até ${ms(a.latency_ms.p99)}` }));
+    const traffic = el('div', { class: 'grid g2' },
+        el('section', { class: 'panel' }, el('h3', {}, 'Volume de pedidos'),
+            el('div', { class: 'facts' }, row('Pedidos nos últimos 5 min', fmt(a.last_5_minutes)), row('Pedidos nos últimos 15 min', fmt(a.last_15_minutes)), row('Pedidos na última hora', fmt(a.last_hour)), row('Pedidos em 24 h', fmt(a.last_24_hours))),
+            chart(volume.map(([label]) => label), volume.map(([, value]) => value), { unit: 'pedidos', height: 170, types: false, name: 'Volume de pedidos', summary: 'Aponte uma barra para ver o número' })),
+        el('section', { class: 'panel' }, el('h3', {}, 'Erros por módulo (24 h)'),
+            modules.length ? hbars(modules) : el('p', { class: 'muted empty' }, 'Nenhum erro do servidor nas últimas 24 horas.')));
+    const infrastructure = el('div', { class: 'grid g2 top' },
+        el('section', { class: 'panel' }, el('h3', {}, 'Banco de dados e conexões'),
+            el('div', { class: 'facts' },
+                row('Conexões ativas / abertas / máximo', `${fmt(db.active)} / ${fmt(db.connections)} / ${fmt(db.max_connections)}`),
+                row('Esperas por trava / travas ativas', `${fmt(db.waiting_locks)} / ${fmt(sl.active_advisory_locks)}`),
+                row('Tamanho do banco', bytes(db.size_bytes)),
+                row('Conexões do app (em uso / livres / total)', pool.size === undefined ? 'sem dados' : `${fmt(pool.in_use)} / ${fmt(pool.idle)} / ${fmt(pool.size)} (+${fmt(Math.max(0, pool.overflow))} extras)`),
+                row('Conexões de trava (em uso / total)', `${fmt(sl.in_use)} / ${fmt(sl.size)} (+${fmt(sl.overflow)}/${fmt(sl.max_overflow)}) · ${sl.backend || '—'}`))),
+        el('section', { class: 'panel' }, el('h3', {}, 'Servidor e proteção contra abuso'),
+            el('div', { class: 'facts' },
+                row('Número do processo (PID) / pai', `${p.pid} / ${p.parent_pid ?? '—'}`),
+                row('Memória / tarefas paralelas / subprocessos', `${bytes(p.memory_bytes)} / ${p.threads} / ${fmt(p.children)}`),
+                row('Ligado há', `${Math.floor(a.uptime_seconds / 60)} min · ambiente ${live.environment}`),
+                row('Consultas ao SIGAA agora / limite', `${fmt(hp.active_requests)} / ${fmt(hp.max_concurrent)} (recusas por lotação: ${fmt(hp.saturated)})`),
+                row('Conexões reaproveitadas com o SIGAA / máximo', `${fmt(hp.keepalive_connections)} / ${fmt(hp.max_connections)}`),
+                row('Onde ficam os limites contra abuso', rateBackendLabel))));
+    const origins = el('section', { class: 'panel' }, el('h3', {}, 'Sites da UnB e memória temporária'),
+        tableWrap(el('table', {},
+            el('thead', {}, el('tr', {}, ['Origem pública', 'Proteção', 'Consultas', 'Pedidos barrados', 'Ação'].map((h) => el('th', {}, h)))),
+            el('tbody', {}, Object.entries(ORIGIN_LABELS).map(([key, label]) => {
+                const orig = live.origins[key] || { circuit: 'closed', origin_calls: 0, circuit_rejections: 0 };
+                return el('tr', {},
+                    el('td', {}, label),
+                    el('td', {}, el('span', { class: `badge ${orig.circuit === 'closed' ? 'ok' : 'warn'}` }, CIRCUIT[orig.circuit] || orig.circuit)),
+                    el('td', { class: 'num' }, fmt(orig.origin_calls)),
+                    el('td', { class: 'num' }, fmt(orig.circuit_rejections)),
+                    el('td', {}, orig.circuit !== 'closed' ? recoverOrigin(key) : el('span', { class: 'muted' }, 'Nada a fazer')));
+            })))),
+        el('div', { class: 'facts' },
+            row('Respostas vindas da memória', c.hit_rate === null ? 'sem dados' : `${(c.hit_rate * 100).toFixed(0)}% (${fmt(c.hits)} de ${fmt(c.hits + c.misses)})`),
+            row('Respostas com a cópia antiga (site fora do ar)', fmt(c.stale_served)),
+            row('Pedidos iguais atendidos juntos', fmt(c.single_flight_shared))),
+        el('p', { class: 'muted' }, 'Limpar faz a próxima consulta buscar tudo de novo no site da UnB.'),
+        el('div', { class: 'toolbar' }, clear('units', 'Limpar unidades'), clear('classrooms', 'Limpar turmas'), clear('subjects', 'Limpar busca de matérias'), clear('all', 'Limpar tudo')));
+    const banner = bannerPanel(live.banner, render);
+    const maintenance = el('section', { class: 'panel' }, el('h3', {}, 'Modo de manutenção'),
+        el('p', { class: 'muted' }, 'Com o modo ligado, o app mostra a mensagem abaixo para todos; o painel continua aberto. Vale em até 5 segundos.'),
+        el('p', {}, el('span', { class: `badge ${live.maintenance ? 'warn' : 'ok'}` }, live.maintenance ? 'Ligado agora' : 'Desligado')),
+        el('label', {}, 'Mensagem exibida durante a manutenção', maintMessage),
+        hasPermission('owner')
+            ? el('div', { class: 'toolbar' },
+                el('button', { class: live.maintenance ? 'primary' : 'danger', onclick: () => toggleMaintenance(!live.maintenance) }, live.maintenance ? 'Desligar manutenção' : 'Ligar manutenção'),
+                live.maintenance ? el('button', { type: 'button', onclick: () => toggleMaintenance(true) }, 'Atualizar mensagem') : null)
+            : el('p', { class: 'muted' }, 'Só o Owner liga e desliga.'));
+    const restart = el('section', { class: 'panel' }, el('h3', {}, 'Reiniciar serviços'),
+        el('p', { class: 'muted' }, `${live.restart.reason} Não existe botão de reiniciar de propósito: o painel nunca recebe controle sobre o servidor.`));
     return [
-        el('div', { class: 'toolbar' }, el('h2', { class: 'grow' }, 'Operações e atividade'), el('button', { onclick: render }, 'Atualizar')),
-        el('p', { class: 'muted' }, 'Pedidos recebidos, não pessoas: o mesmo aluno gera vários pedidos e não há como contá-lo sem identificá-lo. Os números são deste processo e zeram ao reiniciar.'),
-        el('div', { class: 'grid g4' },
-            tile('Pedidos agora (em andamento)', fmt(a.in_flight)),
-            tile('Pedidos por segundo (último minuto)', fmt(a.requests_per_second)),
-            tile('Pedidos nos últimos 5 min', fmt(a.last_5_minutes)),
-            tile('Pedidos nos últimos 15 min', fmt(a.last_15_minutes))),
-        el('div', { class: 'grid g4' },
-            tile('Pedidos na última hora', fmt(a.last_hour)),
-            tile('Pedidos em 24 h', fmt(a.last_24_hours)),
-            tile('Erros 5xx em 24 h', fmt(a.errors_24_hours), a.errors_24_hours > 0),
-            tile('Latência p50 / p95 / p99', `${ms(a.latency_ms.p50)} / ${ms(a.latency_ms.p95)} / ${ms(a.latency_ms.p99)}`)),
-        el('div', { class: 'panel' }, el('h3', {}, 'Erros por módulo (24 h)'),
-            modules.length
-                ? tableWrap(el('table', {}, el('tbody', {}, modules.map(([name, n]) => row(name, fmt(n))))))
-                : el('p', { class: 'muted' }, 'Nenhum erro 5xx nas últimas 24 horas neste processo.')),
-        el('div', { class: 'grid g2' },
-            el('div', { class: 'panel' }, el('h3', {}, 'PostgreSQL e pools de sessão'),
-                tableWrap(el('table', {}, el('tbody', {},
-                    row('Conexões (ativas visíveis / total / máximo)', `${fmt(db.active)} / ${fmt(db.connections)} / ${fmt(db.max_connections)}`),
-                    row('Locks esperando / advisory locks ativos', `${fmt(db.waiting_locks)} / ${fmt(sl.active_advisory_locks)}`),
-                    row('Tamanho do banco', bytes(db.size_bytes)),
-                    row('Pool principal (em uso / ociosas / tamanho)', pool.size === undefined ? 'sem dados' : `${fmt(pool.in_use)} / ${fmt(pool.idle)} / ${fmt(pool.size)} (+${fmt(pool.overflow)})`),
-                    row('Pool session_lock (em uso / tamanho + overflow)', `${fmt(sl.in_use)} / ${fmt(sl.size)} (+${fmt(sl.overflow)}/${fmt(sl.max_overflow)}) · ${sl.backend || '—'}`))))),
-            el('div', { class: 'panel' }, el('h3', {}, 'Processo, pool HTTP SIGAA e cotas'),
-                tableWrap(el('table', {}, el('tbody', {},
-                    row('PID / pai', `${p.pid} / ${p.parent_pid ?? '—'}`),
-                    row('Memória / threads / filhos', `${bytes(p.memory_bytes)} / ${p.threads} / ${fmt(p.children)}`),
-                    row('No ar há / ambiente', `${Math.floor(a.uptime_seconds / 60)} min · ${live.environment}`),
-                    row('Pool HTTP SIGAA (ativas / limite simultâneo)', `${fmt(hp.active_requests)} / ${fmt(hp.max_concurrent)} (saturações 503: ${fmt(hp.saturated)})`),
-                    row('Keep-alive HTTP SIGAA (keepalive / máx.)', `${fmt(hp.keepalive_connections)} / ${fmt(hp.max_connections)}`),
-                    row('Backend de cotas anti-abuso', rateBackendLabel)))))),
-        el('div', { class: 'panel' }, el('h3', {}, 'SIGAA/UnB públicos, circuitos e cache compartilhado'),
-            tableWrap(el('table', {},
-                el('thead', {}, el('tr', {}, ['Origem pública', 'Circuito', 'Consultas', 'Rejeições (aberto)', 'Ação'].map((h) => el('th', {}, h)))),
-                el('tbody', {}, Object.entries(ORIGIN_LABELS).map(([key, label]) => {
-                    const orig = live.origins[key] || { circuit: 'closed', origin_calls: 0, circuit_rejections: 0 };
-                    return el('tr', {},
-                        el('td', {}, label),
-                        el('td', {}, el('span', { class: `badge ${orig.circuit === 'closed' ? 'ok' : 'warn'}` }, CIRCUIT[orig.circuit] || orig.circuit)),
-                        el('td', { class: 'num' }, fmt(orig.origin_calls)),
-                        el('td', { class: 'num' }, fmt(orig.circuit_rejections)),
-                        el('td', {}, orig.circuit !== 'closed' ? recoverOrigin(key) : el('span', { class: 'muted' }, 'Normal')));
-                })))),
-            tableWrap(el('table', {}, el('tbody', {},
-                row('Taxa de acerto do cache em memória', c.hit_rate === null ? 'sem dados' : `${(c.hit_rate * 100).toFixed(0)}% (${fmt(c.hits)} acertos, ${fmt(c.misses)} falhas)`),
-                row('Respostas da cópia vencida (origem fora do ar)', fmt(c.stale_served)),
-                row('Pedidos compartilhados em SingleFlight', fmt(c.single_flight_shared))))),
-            el('div', { class: 'toolbar' }, clear('units', 'Limpar unidades'), clear('classrooms', 'Limpar turmas'), clear('subjects', 'Limpar busca de matérias'), clear('all', 'Limpar tudo'))),
-        bannerPanel(live.banner, render),
-        el('div', { class: 'panel' }, el('h3', {}, 'Modo de manutenção'),
-            el('p', { class: 'muted' }, 'Com o modo ligado, o app responde 503 a todos com a mensagem abaixo; o painel continua aberto. Vale em até 5 s em todos os processos.'),
-            el('p', {}, live.maintenance ? 'Ligado agora.' : 'Desligado.'),
-            el('label', {}, 'Mensagem exibida durante a manutenção', maintMessage),
-            hasPermission('owner')
-                ? el('div', { class: 'toolbar' },
-                    el('button', { class: live.maintenance ? 'primary' : 'danger', onclick: () => toggleMaintenance(!live.maintenance) }, live.maintenance ? 'Desligar manutenção' : 'Ligar manutenção'),
-                    live.maintenance ? el('button', { type: 'button', onclick: () => toggleMaintenance(true) }, 'Atualizar mensagem') : null)
-                : el('p', { class: 'muted' }, 'Só o Owner liga e desliga.')),
-        el('div', { class: 'panel' }, el('h3', {}, 'Reiniciar serviços'),
-            el('p', { class: 'muted' }, `${live.restart.reason} Não existe botão de reiniciar de propósito: o painel nunca recebe controle sobre o servidor.`)),
+        pageHeader('Operações e atividade', 'Como o servidor está agora. Conta pedidos, não pessoas, e zera quando o servidor reinicia.', el('button', { onclick: render }, 'Atualizar')),
+        sectionNav([['Agora', traffic], ['Infraestrutura', infrastructure], ['Sites da UnB', origins], ['Aviso no app', banner], ['Manutenção', maintenance]]),
+        now,
+        traffic,
+        infrastructure,
+        origins,
+        el('div', { class: 'grid g2 top' }, banner, maintenance),
+        restart,
     ];
 }

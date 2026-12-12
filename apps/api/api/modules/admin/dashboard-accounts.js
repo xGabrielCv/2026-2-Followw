@@ -1,5 +1,6 @@
 import { call, closeDrawer, confirmation, currentUser, el, hasPermission, notice, openDrawer, promptStepUpMfa, ROLES, when } from './dashboard-core.js';
 import { showLogin, showRecovery } from './dashboard-auth.js';
+import { pageHeader } from './dashboard-ui.js';
 
 const field = (label, input) => el('label', { class: 'form-field' }, label, input);
 
@@ -65,7 +66,11 @@ export async function accountsView(refresh) {
         } catch (failure) { notice(failure.message, true); }
     };
     const actor = currentUser();
-    return [el('div', { class: 'toolbar page-heading' }, el('div', { class: 'grow' }, el('h1', {}, 'Equipe administrativa'), el('p', { class: 'muted' }, 'Contas independentes, permissões no servidor e MFA obrigatório.')), el('button', { class: 'primary', onclick: create }, 'Nova conta')),
+    return [pageHeader('Equipe administrativa', 'Cada pessoa tem a própria conta, com um cargo e o código do autenticador.', el('button', { class: 'primary', onclick: create }, 'Nova conta')),
+        el('div', { class: 'grid g3' },
+            el('div', { class: 'panel role' }, el('h3', {}, 'Moderador'), el('p', { class: 'muted' }, 'Cuida de denúncias, guias e chamados.')),
+            el('div', { class: 'panel role' }, el('h3', {}, 'Administrador'), el('p', { class: 'muted' }, 'Tudo do moderador, mais sistema, limites, sincronização e criar moderadores.')),
+            el('div', { class: 'panel role' }, el('h3', {}, 'Owner'), el('p', { class: 'muted' }, 'Dono da instalação. Só existe um e pode tudo, inclusive o banco de dados.'))),
         el('div', { class: 'panel table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Pseudônimo', 'Cargo', 'Status', 'MFA', 'Sessões', 'Criada em', 'Ações'].map((title) => el('th', {}, title)))),
             el('tbody', {}, accounts.map((account) => {
                 const manageable = account.role !== 'owner' && account.id !== actor.id && (hasPermission('owner') || account.role === 'moderator');
@@ -88,13 +93,12 @@ export async function accountsView(refresh) {
 export async function securityView() {
     const actor = currentUser();
     const sessions = await call('/self/sessions').catch(() => []);
-    const blocks = [el('div', { class: 'toolbar page-heading' },
-        el('div', { class: 'grow' }, el('h1', {}, 'Segurança da administração'), el('p', { class: 'muted' }, `${actor.username} · ${ROLES[actor.role]}`)),
-        el('button', { type: 'button', onclick: () => void promptStepUpMfa() }, 'Renovar MFA (15 min)')),
+    const blocks = [pageHeader('Segurança da administração', `${actor.username} · ${ROLES[actor.role]}`,
+        el('button', { type: 'button', 'data-help': 'Informe o código do autenticador de novo para liberar ações sensíveis por 15 minutos.', onclick: () => void promptStepUpMfa() }, 'Renovar MFA (15 min)')),
         el('div', { class: 'grid g2' },
             el('section', { class: 'panel' }, el('h2', {}, 'Senha e recuperação'), el('p', { class: 'muted' }, 'Gerar novos códigos invalida os anteriores. Trocar a senha desconecta outros aparelhos mantendo esta sessão.'),
                 el('div', { class: 'toolbar' },
-                    el('button', { onclick: () => passwordChangeForm(() => notice('Senha atualizada com Argon2id.')) }, 'Alterar senha'),
+                    el('button', { onclick: () => passwordChangeForm(() => notice('Senha atualizada.')) }, 'Alterar senha'),
                     el('button', { onclick: () => strongForm('Gerar novos códigos de recuperação', (body) => call('/self/recovery-codes', { method: 'POST', body: JSON.stringify(body) }), (result) => showRecovery(result.recovery_codes)) }, 'Gerar códigos'))),
             el('section', { class: 'panel' }, el('h2', {}, 'Redefinir autenticador'), el('p', { class: 'muted' }, 'Revoga todas as sessões e os códigos antigos. O próximo acesso exigirá cadastrar TOTP novamente.'),
                 el('div', { class: 'toolbar' },

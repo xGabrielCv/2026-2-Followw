@@ -1,9 +1,11 @@
 import { call, downloadData, el, when } from './dashboard-core.js';
+import { pageHeader, tile } from './dashboard-ui.js';
 
 const state = { level: '', event: '', q: '', since: '', from: '', until: '', status_code: '', order: 'newest', page: 1 };
 const LEVELS = [['', 'Todos os níveis'], ['INFO', 'Informação'], ['WARNING', 'Aviso'], ['ERROR', 'Erro'], ['CRITICAL', 'Crítico']];
 const WINDOWS = [['', 'Todo o período'], ['1', 'Última hora'], ['24', 'Últimas 24 h'], ['168', 'Últimos 7 dias']];
 const fmt = (value) => new Intl.NumberFormat('pt-BR').format(value ?? 0);
+const HINTS = { level: 'Gravidade do acontecimento.', since: 'Atalho para um período recente.', order: 'Mais novos ou mais antigos primeiro.' };
 const fields = (item) => Object.entries(item.fields).map(([key, value]) => `${key}=${value}`).join('  ');
 
 // Eventos técnicos já filtrados no servidor: sem corpo de pedido, cookie, matrícula ou texto de usuário.
@@ -19,20 +21,18 @@ export async function logsView(render) {
     query.set('order', state.order);
     const [page, summary] = await Promise.all([call(`/logs?${query}`), call('/logs/summary')]);
     const pages = Math.max(1, Math.ceil(page.total / page.page_size));
-    const select = (name, labelText, options) => el('label', {}, labelText, el('select', { 'aria-label': name, onchange: (event) => { state[name] = event.target.value; state.page = 1; render(); } },
+    const select = (name, labelText, options) => el('label', { 'data-help': HINTS[name] }, labelText, el('select', { 'aria-label': labelText, onchange: (event) => { state[name] = event.target.value; state.page = 1; render(); } },
         options.map(([value, label]) => el('option', { value, selected: state[name] === value }, label))));
     const exportRows = () => page.items.map((item) => ({ at: item.at, level: item.level, event: item.event, fields: fields(item) }));
     return [
-        el('div', { class: 'toolbar' },
-            el('h2', { class: 'grow' }, 'Registros técnicos'),
+        pageHeader('Registros técnicos', `Avisos e erros do servidor, guardados por ${summary.retention_days} dias. Sem texto de aluno, matrícula ou cookie.`,
             el('button', { type: 'button', onclick: () => downloadData('followw-eventos-tecnicos', exportRows(), 'csv') }, 'Exportar CSV'),
             el('button', { type: 'button', onclick: () => downloadData('followw-eventos-tecnicos', exportRows(), 'json') }, 'Exportar JSON'),
             el('button', { onclick: render }, 'Atualizar')),
-        el('p', { class: 'muted' }, `Avisos, erros, sincronização e respostas 5xx, guardados por ${summary.retention_days} dias. Não há texto de usuário, matrícula, cookie nem corpo de pedido. O painel lê só do banco; não abre arquivos do servidor.`),
         el('div', { class: 'grid g4' }, ['INFO', 'WARNING', 'ERROR', 'CRITICAL'].map((level) =>
-            el('div', { class: `panel tile${level === 'ERROR' || level === 'CRITICAL' ? ' warn' : ''}` }, el('div', { class: 'value' }, fmt(summary.last_24_hours[level])), el('div', { class: 'label' }, `${LEVELS.find(([value]) => value === level)[1]} (24 h)`)))),
+            tile(`${LEVELS.find(([value]) => value === level)[1]} (24 h)`, fmt(summary.last_24_hours[level]), { warn: (level === 'ERROR' || level === 'CRITICAL') && summary.last_24_hours[level] > 0 }))),
         summary.dropped_in_this_process ? el('p', { class: 'muted' }, `${fmt(summary.dropped_in_this_process)} evento(s) descartado(s) neste processo por excesso ou falha de gravação.`) : null,
-        el('form', { class: 'toolbar', onsubmit: (event) => {
+        el('form', { class: 'panel toolbar filters', onsubmit: (event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             state.q = String(data.get('q') || '').trim();
@@ -51,7 +51,7 @@ export async function logsView(render) {
             el('button', { type: 'submit', class: 'primary' }, 'Filtrar')),
         el('div', { class: 'panel' }, page.items.length
             ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Quando', 'Nível', 'Evento', 'Campos'].map((label) => el('th', {}, label)))),
-                el('tbody', {}, page.items.map((item) => el('tr', {}, el('td', {}, when(item.at)), el('td', {}, item.level), el('td', {}, item.event), el('td', { class: 'muted' }, fields(item)))))))
+                el('tbody', {}, page.items.map((item) => el('tr', {}, el('td', {}, when(item.at)), el('td', {}, el('span', { class: `badge ${item.level === 'INFO' ? '' : 'warn'}` }, LEVELS.find(([value]) => value === item.level)?.[1] || item.level)), el('td', {}, item.event), el('td', { class: 'muted' }, fields(item)))))))
             : el('p', { class: 'muted' }, 'Nenhum registro com este filtro.'),
             el('div', { class: 'pager' }, el('button', { disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'),
                 el('span', { class: 'muted' }, `Página ${page.page} de ${pages} · ${fmt(page.total)} registro(s)`),

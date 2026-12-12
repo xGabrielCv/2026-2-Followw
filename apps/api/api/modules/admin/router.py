@@ -105,6 +105,9 @@ async def dashboard_asset(
         "dashboard-logs.js",
         "dashboard-demo.js",
         "dashboard-alert.js",
+        "dashboard-ui.js",
+        "dashboard-help.js",
+        "dashboard-calendar.js",
     ],
 ) -> Response:
     return Response(
