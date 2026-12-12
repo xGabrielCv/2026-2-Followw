@@ -58,3 +58,18 @@ async def test_pool_reserva_vaga_ate_fechar_corpo_da_resposta(monkeypatch):
         await retry.aclose()
     finally:
         await http_pool.close()
+
+
+async def test_conexoes_do_cas_e_do_sigaa_tem_keepalive_proprio():
+    await http_pool.close()
+    try:
+        pool = http_pool._current_pool().transport
+        # O CAS derruba conexão ociosa em ~5 s; reaproveitá-la depois falharia o envio da senha.
+        assert pool._cas._pool._keepalive_expiry < 5
+        assert pool._default._pool._keepalive_expiry >= 30
+        for transporte in (pool._cas, pool._default):
+            assert (
+                transporte._pool._max_connections == settings.sigaa_http_max_connections
+            )
+    finally:
+        await http_pool.close()

@@ -12,6 +12,7 @@ from weakref import WeakKeyDictionary
 
 import httpx
 from fastapi import HTTPException
+from sigaa_client import SigaaPool
 
 from api.core.config import settings
 from api.logger import event
@@ -25,13 +26,12 @@ def shared_ssl_context() -> ssl.SSLContext:
 
 class _LoopPool:
     def __init__(self) -> None:
-        self.transport = httpx.AsyncHTTPTransport(
+        # CAS e SIGAA em pools separados: o CAS derruba conexão ociosa em ~5 s, e reaproveitá-la
+        # depois disso faz o envio da senha falhar.
+        self.transport = SigaaPool(
+            max_connections=settings.sigaa_http_max_connections,
+            max_keepalive_connections=settings.sigaa_http_keepalive_connections,
             verify=shared_ssl_context(),
-            limits=httpx.Limits(
-                max_connections=settings.sigaa_http_max_connections,
-                max_keepalive_connections=settings.sigaa_http_keepalive_connections,
-                keepalive_expiry=30.0,
-            ),
         )
         self.semaphore = asyncio.Semaphore(settings.sigaa_max_concurrent_requests)
 

@@ -10,7 +10,7 @@ from secrets import token_hex
 
 import httpx
 from sigaa_client import SigaaClient as RealSigaaClient
-from sigaa_client.config import CLASSROOMS_PATH, DASHBOARD_PATH
+from sigaa_client.config import CLASSROOMS_PATH, DASHBOARD_PATH, PORTAL_PATH
 
 LOGIN = """<form action="/sso-server/login?service=x" method="post">
 <input type="text" name="username"/><input type="password" name="password"/><input type="hidden" name="lt" value="LT-local"/>
@@ -261,6 +261,8 @@ class SimulatedSigaa:
             )
         registration, selected = self.sessions[token]
         self.observe("authenticated")
+        if path == PORTAL_PATH:
+            return httpx.Response(302, headers={"location": DASHBOARD_PATH})
         if path == DASHBOARD_PATH:
             self.observe("profile" if request.method == "GET" else "grades")
             if request.method == "POST" and any(

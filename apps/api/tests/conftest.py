@@ -153,6 +153,10 @@ class FakeSigaa:
             self.classrooms_requests += 1
             return httpx.Response(self.classrooms_status, text=self.classrooms)
 
+        if path == "/sigaa/verPortalDiscente.do":
+            return httpx.Response(
+                302, headers={"location": "/sigaa/portais/discente/discente.jsf"}
+            )
         if path == "/sigaa/portais/discente/discente.jsf" and request.method == "POST":
             return httpx.Response(200, text=self.grades)
         self.profile_requests += 1

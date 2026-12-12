@@ -209,12 +209,10 @@ function StudentCardDrawer({
             >
                 <QrCode className="size-6" aria-hidden="true" />
             </DrawerTrigger>
-            <DrawerContent data-theme="light" className="mx-auto max-w-lg">
+            <DrawerContent className="mx-auto max-w-lg">
                 <DrawerHeader className="md:text-center">
                     <DrawerTitle>Carteirinha estudantil</DrawerTitle>
-                    <DrawerDescription>
-                        QR code para acesso ao Restaurante Universitário.
-                    </DrawerDescription>
+                    <DrawerDescription>Apresente este QR code na entrada do RU.</DrawerDescription>
                 </DrawerHeader>
                 <div className="p-4">
                     {credentials.data && <StudentCard credentials={credentials.data} />}
@@ -291,27 +289,27 @@ export function StudentCard({
 }) {
     const expired = cardIsExpired(credentials.valid_until, date);
     return (
-        <div className="mt-4 text-center">
+        <div className="my-4 text-center">
             {expired ? (
                 <p className="text-sm font-semibold text-destructive">
                     Carteirinha vencida. Atualize para consultar uma nova carteirinha no SIGAA.
                 </p>
             ) : (
-                <>
+                <div
+                    data-theme="light"
+                    className="mx-auto w-fit max-w-full overflow-hidden rounded-2xl"
+                >
                     <QRCodeSVG
                         value={credentials.token}
                         size={256}
-                        marginSize={4}
+                        marginSize={3}
                         level="M"
                         fgColor="var(--foreground)"
                         bgColor="var(--background)"
                         title="QR code da carteirinha estudantil"
-                        className="ph-no-capture mx-auto h-auto w-64 max-w-full"
+                        className="ph-no-capture block h-auto w-60 max-w-full"
                     />
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Apresente este QR code na entrada do RU.
-                    </p>
-                </>
+                </div>
             )}
             <p className="mt-2 text-xs font-bold text-muted-foreground">
                 Validade: {validity.format(new Date(`${credentials.valid_until}T00:00:00Z`))}
