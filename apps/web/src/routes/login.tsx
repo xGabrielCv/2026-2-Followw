@@ -93,9 +93,11 @@ function LoginPage() {
                         autoComplete="username"
                         required
                         pattern="\d{9}"
-                        maxLength={9}
                         value={registration}
-                        onChange={(event) => setRegistration(event.target.value.replace(/\D/g, ''))}
+                        onChange={(event) =>
+                            // Limita depois de filtrar: matrícula colada com pontuação não perde dígitos.
+                            setRegistration(event.target.value.replace(/\D/g, '').slice(0, 9))
+                        }
                         placeholder="Matrícula"
                         className="h-12 rounded-2xl bg-background px-4 shadow-sm"
                     />

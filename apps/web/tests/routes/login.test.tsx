@@ -126,6 +126,10 @@ describe('página de login', () => {
         dom.testing.fireEvent.change(input, { target: { value: '25a1.00-0b000' } });
 
         expect(input).toHaveProperty('value', '251000000');
+
+        dom.testing.fireEvent.change(input, { target: { value: '25.100.000-99' } });
+
+        expect(input).toHaveProperty('value', '251000009');
     });
 
     test.each([
