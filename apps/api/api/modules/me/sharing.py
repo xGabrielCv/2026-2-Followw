@@ -80,8 +80,12 @@ async def set_sharing(
                 )
         except TimeoutError, SigaaError, httpx.HTTPError:
             pending = True
+    # Com as chaves recém-sorteadas, para a mesma turma não ganhar uma segunda liberação. Ao desativar,
+    # vale toda turma que o navegador tem chave, inclusive a do semestre em encerramento.
+    known = {**keys, **minted}
+    targets = eligible_ids if shared else list(keys)
     count, more = await db.write(
-        lambda session: _share(session, keys, eligible_ids, shared)
+        lambda session: _share(session, known, targets, shared)
     )
     minted.update(more)
     return SharingStatus(

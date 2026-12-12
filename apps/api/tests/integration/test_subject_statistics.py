@@ -379,6 +379,9 @@ def test_liberar_busca_indices_na_requisicao_sem_persistir_credenciais(
     assert status.pop("keys")
     assert status == {"shared": True, "classrooms": 1, "pending": False}
     assert qstash.published == []
+    # uma liberação por turma: a chave devolvida precisa bastar para desfazer
+    with database() as session:
+        assert len(session.scalars(select(SharedStatistics)).all()) == 1
     outcomes = client.get("/public/subjects/FGA0003/outcomes").json()
     assert outcomes["subject"]["classrooms"] == 1
     assert outcomes["subject"]["failed"] == 30.0
@@ -538,6 +541,14 @@ def test_compartilhamento_include_closing_pega_turma_consolidada_sem_duplicar_se
     outcomes = client.get("/public/subjects/FGA0003/outcomes").json()["subject"]
     assert outcomes["classrooms"] == 2
     assert outcomes["failed"] == 20.0  # média de 30% (2025.1) e 10% (2026.2)
+
+    # desativar apaga também o que foi liberado do semestre ainda em encerramento
+    client.put(
+        "/me/statistics-sharing",
+        json={"shared": False, "keys": {**sem_closing["keys"], **com_closing["keys"]}},
+    )
+    with database() as session:
+        assert session.scalars(select(SharedStatistics)).all() == []
 
 
 def test_media_geral_ignora_turmas_com_matriculados_mas_preserva_semestre(
