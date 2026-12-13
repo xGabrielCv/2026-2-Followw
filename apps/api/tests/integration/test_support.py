@@ -466,7 +466,7 @@ def test_recuperacao_tem_limite_de_tentativas_por_chamado(client):
 def test_dados_pessoais_no_texto_sao_recusados(client, texto):
     response = client.post("/support/tickets", json={**NOVO, "body": texto})
     assert response.status_code == 422
-    assert "dados pessoais" in response.json()["detail"]
+    assert "dados que identifiquem" in response.json()["detail"]
 
 
 def test_abrir_chamado_tem_cota_por_origem_de_rede_e_por_hora(client):
@@ -621,3 +621,27 @@ def test_rotas_de_atendimento_exigem_sessao(client):
     for method, path in [("GET", ""), ("GET", "/summary"), ("GET", f"/{uuid4()}")]:
         response = client.request(method, "/admin/api/tickets" + path, headers=HEADERS)
         assert response.status_code == 401
+
+
+def test_chamado_guarda_o_vinculo_do_envio_barrado_sem_o_dado(client, database):
+    barrado = client.post(
+        "/support/tickets", json={**NOVO, "body": "meu cpf é 123.456.789-09"}
+    ).json()["personal_data"]
+    contexto = {
+        "area": "materials",
+        "formats": barrado["formats"],
+        "shapes": barrado["shapes"],
+    }
+    pedido = {**NOVO, "category": "personal_data_error", "blocked": contexto}
+    pedido["credential"] = secrets.token_hex(32)
+    assert client.post("/support/tickets", json=pedido).status_code == 201
+    with database() as session:
+        salvo = session.execute(
+            text("SELECT blocked_context FROM tickets")
+        ).scalar_one()
+    assert "cpf_formatted" in salvo and "123.456" not in salvo
+    # o desenho não aceita dígitos nem letras de volta
+    vazando = {**contexto, "shapes": ["123.456.789-09"]}
+    pedido = {**NOVO, "category": "personal_data_error", "blocked": vazando}
+    pedido["credential"] = secrets.token_hex(32)
+    assert client.post("/support/tickets", json=pedido).status_code == 422

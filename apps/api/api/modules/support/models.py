@@ -41,6 +41,8 @@ class Ticket(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     appeal_author_proven: Mapped[bool] = mapped_column(
         default=False, server_default="false"
     )
+    # Envio barrado pelo filtro de dados pessoais: área, grafias e desenhos, nunca o texto.
+    blocked_context: Mapped[str | None] = mapped_column()
     appeal_outcome: Mapped[str | None] = mapped_column()
     appeal_digest: Mapped[str | None] = mapped_column()
     message_count: Mapped[int] = mapped_column(default=0)

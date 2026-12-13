@@ -20,7 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import after_commit
 from api.db.models import PendingSubmission, SystemText
-from api.modules.community.personal_data import reject_identifiable
+from api.modules.community.personal_data import (
+    PersonalDataRules,
+    reject_identifiable,
+    reject_identifiable_file,
+)
 from api.storage import material_storage
 
 Kind = Literal[
@@ -57,6 +61,7 @@ class ModerationSettings(BaseModel):
     blocked_terms: list[str] = Field(default_factory=list, max_length=200)
     hold_links: bool = False
     expire_days: int = Field(default=0, ge=0, le=90)
+    personal_data: PersonalDataRules = Field(default_factory=PersonalDataRules)
 
     @field_validator("blocked_terms")
     @classmethod
@@ -98,17 +103,24 @@ def _fold(value: str) -> str:
     return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
+async def reject_personal_data(session: AsyncSession, *texts: str | None) -> None:
+    """Para o que não passa pela fila (chamados e denúncias): as mesmas regras do painel."""
+    reject_identifiable((await read_settings(session)).personal_data, *texts)
+
+
+async def reject_personal_file(session: AsyncSession, content: str) -> None:
+    reject_identifiable_file((await read_settings(session)).personal_data, content)
+
+
 async def hold_hours(
     session: AsyncSession, kind: Kind, *texts: str | None
 ) -> int | None:
     """Horas estimadas se este envio precisa de aprovação; `None` se publica na hora.
 
     Todo texto publicado passa por aqui, então é também onde dados pessoais são barrados.
-    Grupos (links e senhas) e achados e perdidos têm validação própria.
     """
-    if kind not in {"class_group", "lost_item"}:
-        reject_identifiable(*texts)
     settings = await read_settings(session)
+    reject_identifiable(settings.personal_data, *texts)
     content = _fold(" ".join(value for value in texts if value))
     if (
         settings.requires_approval(kind)

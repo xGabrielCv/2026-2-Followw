@@ -14,6 +14,7 @@ import {
 import { announceHeld } from '#/lib/held-submission';
 import { flushLocalStorage, localAccount, localStorageRepository } from '#/lib/local-storage';
 import { initializeLocalVault } from '#/lib/local-vault';
+import { announceBlocked } from '#/lib/personal-block';
 import { communityRequest } from '#/queries/community-permissions';
 import { toApiError } from '#/queries/errors.ts';
 
@@ -176,6 +177,14 @@ const authorMiddleware: Middleware = {
     async onResponse({ request, response, id }) {
         const account = pendingAuthors.get(id);
         pendingAuthors.delete(id);
+        if (response.status === 422)
+            announceBlocked(
+                route(request).parts,
+                await response
+                    .clone()
+                    .json()
+                    .catch(() => null)
+            );
         const reviewTime = response.headers.get('X-Followw-Review-Time');
         if (response.ok && reviewTime) announceHeld(route(request).parts, reviewTime);
         const created = response.headers.get('X-Created-Id');

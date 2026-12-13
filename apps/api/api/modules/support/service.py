@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends, Header, HTTPException
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.cookies import derive_key
 from api.db.context import use_context
 from api.db.main import DatabaseDep
+from api.modules.community.personal_data import FORMATS, Format
+from api.modules.community.review_queue import reject_personal_data
 from api.modules.support.models import Ticket, TicketMessage
 from api.rate_limit import limit_by
 
@@ -30,6 +32,7 @@ Category = Literal[
     "group_problem",
     "lost_item_problem",
     "moderation_review",
+    "personal_data_error",
     "other",
 ]
 Status = Literal[
@@ -51,20 +54,7 @@ MAX_MESSAGES = 100
 REOPEN_DAYS = 30
 RECOVERY_ATTEMPTS = 5
 
-# CPF, e-mail e matrícula (9 dígitos): o chamado não precisa de nenhum deles.
-_PERSONAL = re.compile(
-    r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b|[\w.+-]+@[\w-]+\.[\w.-]+|\b\d{9}\b|\b\d{2}/\d{7}\b"
-)
-
 KEY_HEADER = "X-Ticket-Key"
-
-
-def reject_personal_data(*texts: str | None) -> None:
-    if any(text and _PERSONAL.search(text) for text in texts):
-        raise HTTPException(
-            422,
-            "Remova CPF, e-mail ou matrícula do texto: o chamado não precisa de dados pessoais.",
-        )
 
 
 def _hash(value: str, purpose: str) -> str:
@@ -82,6 +72,29 @@ def _normalize_code(code: str) -> str:
     return re.sub(r"[^0-9A-F]", "", code.upper())
 
 
+Area = Literal[
+    "forum",
+    "reply",
+    "reviews",
+    "materials",
+    "lost-items",
+    "groups",
+    "tutorials",
+    "reports",
+    "support",
+    "other",
+]
+# Só máscaras (#, x e pontuação): o servidor não aceita que um dado volte por aqui.
+Shape = Annotated[str, StringConstraints(pattern=r"^[#x .\-/_,()+:\[\]{}@?=]{1,80}$")]
+
+
+class BlockedContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    area: Area
+    formats: list[Format] = Field(min_length=1, max_length=len(FORMATS))
+    shapes: list[Shape] = Field(default_factory=list, max_length=5)
+
+
 class TicketInput(BaseModel):
     credential: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
     category: Category
@@ -89,6 +102,7 @@ class TicketInput(BaseModel):
     body: Body
     related_type: RelatedType | None = None
     related_id: uuid.UUID | None = None
+    blocked: BlockedContext | None = None
     author_proof: (
         Annotated[
             str, StringConstraints(pattern=r"^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$")
@@ -194,7 +208,9 @@ class SupportService:
         self._db = db
 
     async def create(self, body: TicketInput) -> TicketCreated:
-        reject_personal_data(body.title, body.body)
+        await self._db.read(
+            lambda session: reject_personal_data(session, body.title, body.body)
+        )
         if bool(body.related_type) != bool(body.related_id):
             raise HTTPException(422, "Referência incompleta.")
         decision, proven, digest = None, False, None
@@ -227,6 +243,9 @@ class SupportService:
                 appeal_decision_id=decision,
                 appeal_author_proven=proven,
                 appeal_digest=digest,
+                blocked_context=body.blocked.model_dump_json()
+                if body.blocked and body.category == "personal_data_error"
+                else None,
                 message_count=1,
             )
             session.add(ticket)
@@ -263,7 +282,7 @@ class SupportService:
     async def reply(
         self, ticket_id: uuid.UUID, key: str, body: MessageInput
     ) -> TicketView:
-        reject_personal_data(body.body)
+        await self._db.read(lambda session: reject_personal_data(session, body.body))
 
         async def write(session: AsyncSession) -> TicketView:
             ticket = await _owned(session, ticket_id, key)

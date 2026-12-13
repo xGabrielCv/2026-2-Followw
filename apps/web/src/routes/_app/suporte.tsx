@@ -3,9 +3,10 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Copy, KeyRound, LifeBuoy, Plus, ShieldCheck } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1 } from 'nuqs/server';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { BackHeader } from '#/components/HeaderBar';
+import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
@@ -22,8 +23,8 @@ import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { newKey } from '#/lib/author';
 import { useOnline } from '#/lib/online';
+import { AREA_LABELS, blockedReport, TYPE_LABELS, type PersonalBlock } from '#/lib/personal-block';
 import {
-    hasPersonalData,
     OPEN_STATUSES,
     TICKET_CATEGORIES,
     TICKET_CATEGORY_LABELS,
@@ -60,6 +61,12 @@ function SupportPage() {
         scroll: false
     });
     const [recovering, setRecovering] = useState(false);
+    // o envio barrado que o aluno pediu para contestar
+    const blocked = useSyncExternalStore(
+        blockedReport.subscribe,
+        blockedReport.snapshot,
+        blockedReport.serverSnapshot
+    );
     const [created, setCreated] = useState<{ id: string; number: number; code: string } | null>(
         null
     );
@@ -99,10 +106,12 @@ function SupportPage() {
                 </ul>
             )}
             <NewTicketDialog
-                key={reference ?? 'novo'}
-                open={creating || Boolean(reference)}
+                key={reference ?? (blocked ? 'barrado' : 'novo')}
+                open={creating || Boolean(reference) || Boolean(blocked)}
+                blocked={blocked}
                 onOpenChange={(open) => {
                     setCreating(open);
+                    if (!open) blockedReport.set(null);
                     if (!open) void setReference({ reference: null, category: null });
                 }}
                 initialCategory={category}
@@ -156,8 +165,10 @@ function NewTicketDialog({
     onOpenChange,
     onCreated,
     initialCategory,
-    reference
+    reference,
+    blocked
 }: {
+    blocked: PersonalBlock | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onCreated: (id: string, number: number, code: string) => void;
@@ -182,21 +193,25 @@ function NewTicketDialog({
         : '';
     const title =
         editedTitle ??
-        (linked ? (label + ' · ' + (context.data ?? 'Solicitação de suporte')).slice(0, 120) : '');
+        (linked
+            ? (label + ' · ' + (context.data ?? 'Solicitação de suporte')).slice(0, 120)
+            : blocked
+              ? `Barrado por engano em ${AREA_LABELS[blocked.area]}`
+              : '');
     const body =
         editedBody ??
         (linked?.type === 'notice'
             ? 'Perdi a chave deste aviso e preciso de ajuda para corrigir ou excluir a publicação.'
-            : '');
+            : blocked
+              ? 'O sistema barrou meu texto como dado pessoal e acho que foi um engano.'
+              : '');
     const [appealReference, setAppealReference] = useState(reference ?? '');
     const online = useOnline();
     const create = useCreateTicket();
-    const personal = hasPersonalData(title, body);
     const parsedReference = parseSupportReference(reference ?? appealReference);
     const valid =
         title.trim().length >= 5 &&
         body.trim().length >= 5 &&
-        !personal &&
         (category !== 'moderation_review' || !!parsedReference);
 
     return (
@@ -208,6 +223,18 @@ function NewTicketDialog({
                         Não informe matrícula, CPF, e-mail ou senha.
                     </DialogDescription>
                 </DialogHeader>
+                {blocked && category === 'personal_data_error' && (
+                    <div className="flex flex-col gap-1 rounded-xl border bg-primary/5 p-3 text-sm">
+                        <strong>Envio barrado · vínculo automático</strong>
+                        <span>
+                            {AREA_LABELS[blocked.area]} ·{' '}
+                            {blocked.types.map((type) => TYPE_LABELS[type]).join(', ')}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                            Seu texto não é enviado. Não repita o dado na mensagem.
+                        </span>
+                    </div>
+                )}
                 {linked && (
                     <div className="flex flex-col gap-1 rounded-xl border bg-primary/5 p-3 text-sm">
                         <strong>{label} · vínculo automático</strong>
@@ -231,6 +258,15 @@ function NewTicketDialog({
                                     category,
                                     title: title.trim(),
                                     body: body.trim(),
+                                    ...(blocked && category === 'personal_data_error'
+                                        ? {
+                                              blocked: {
+                                                  area: blocked.area,
+                                                  formats: blocked.formats,
+                                                  shapes: blocked.shapes
+                                              }
+                                          }
+                                        : {}),
                                     ...(parsedReference
                                         ? {
                                               related_type: parsedReference.type,
@@ -329,6 +365,7 @@ function NewTicketDialog({
                             maxLength={120}
                             onChange={(event) => setTitle(event.target.value)}
                         />
+                        <MinHint value={title} min={5} />
                     </div>
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="ticket-body">Mensagem</Label>
@@ -339,12 +376,8 @@ function NewTicketDialog({
                             maxLength={4000}
                             onChange={(event) => setBody(event.target.value)}
                         />
+                        <MinHint value={body} min={5} />
                     </div>
-                    {personal && (
-                        <p role="alert" className="text-xs text-destructive">
-                            Parece haver CPF, e-mail ou matrícula no texto. Remova para continuar.
-                        </p>
-                    )}
                     {create.isError && (
                         <p role="alert" className="text-xs text-destructive">
                             {apiMessage(create.error, 'Não foi possível abrir o chamado agora.')}

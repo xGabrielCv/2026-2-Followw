@@ -8,6 +8,7 @@ from api.db.models import PendingSubmission, ProfessorReview, Tutorial
 from api.modules.community.review_queue import KINDS, review_time
 
 from . import test_admin_security as admin
+from . import test_lost_items as lost
 from . import test_materials as materials
 from .test_lost_items import notice
 
@@ -267,3 +268,45 @@ def test_publicacao_com_dado_pessoal_nao_e_guardada(aluno):
     assert post.status_code == 422
     assert "matrícula" in post.json()["detail"]
     assert aluno.get("/forum").json()["total"] == 0
+
+
+def test_painel_desliga_o_bloqueio_de_dados_pessoais(aluno):
+    body = publicacao(body="Escreva para fulano@gmail.com")
+    assert aluno.post("/forum", json=body).status_code == 422
+    salvo = configurar(aluno, personal_data={"email": False})
+    assert salvo["personal_data"]["email"] is False
+    assert salvo["personal_data"]["cpf"] is True
+    assert aluno.post("/forum", json=body).status_code == 201
+    configurar(aluno, personal_data={"enabled": False})
+    outra = publicacao(title="Outra pergunta", body="Matrícula 251000000")
+    assert aluno.post("/forum", json=outra).status_code == 201
+
+
+def test_texto_dentro_do_material_tambem_e_conferido(aluno, materia):
+    def enviar(conteudo):
+        return materials._enviar(aluno, conteudo.encode(), name="notas.txt")
+
+    recusado = enviar("Nome e Matrícula: 19/0012345\nQuestão 1")
+    assert recusado.status_code == 422, recusado.text
+    assert "de dentro do arquivo" in recusado.json()["detail"]
+    assert recusado.json()["personal_data"]["formats"] == ["reg_labeled"]
+    # números soltos de uma prova não barram
+    assert enviar("Calcule 251000000 + 12345678909").status_code == 201
+    configurar(aluno, personal_data={"scan_files": False})
+    assert enviar("Matrícula: 19/0012345, segunda via").status_code == 201
+
+
+def test_achado_e_perdido_tambem_avisa_o_que_encontrou(client):
+    corpo = lost.notice(
+        item="Outro objeto", other_item="cpf 123.456.789-09", privacy_confirmed=True
+    )
+    resposta = client.post(lost.PATH, json=corpo, headers=lost.headers())
+    assert resposta.status_code == 422, resposta.text
+    assert resposta.json()["personal_data"]["types"] == ["cpf"]
+    # a regra própria dos achados continua valendo para o que o filtro não cobre
+    corpo = lost.notice(
+        item="Outro objeto", other_item="meu nome na tampa", privacy_confirmed=True
+    )
+    resposta = client.post(lost.PATH, json=corpo, headers=lost.headers())
+    assert resposta.status_code == 422
+    assert "personal_data" not in resposta.json()

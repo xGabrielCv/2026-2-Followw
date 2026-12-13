@@ -7,6 +7,7 @@ import { HeldSubmissionDialog } from '#/components/HeldSubmissionDialog';
 import { LocalStorageWarning } from '#/components/LocalStorageWarning';
 import { OfflineBanner } from '#/components/OfflineBanner';
 import { PageStateProvider } from '#/components/PageState';
+import { PersonalDataDialog } from '#/components/PersonalDataDialog';
 import { SystemNoticeBanner } from '#/components/SystemNoticeBanner';
 import { Toaster } from '#/components/ui/toast';
 import { cn } from '#/lib/shadcn';
@@ -48,6 +49,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </main>
                 <Toaster />
                 <HeldSubmissionDialog />
+                <PersonalDataDialog />
             </div>
         );
 
@@ -69,6 +71,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 <BottomNavigation />
                 <Toaster />
                 <HeldSubmissionDialog />
+                <PersonalDataDialog />
             </div>
         </div>
     );

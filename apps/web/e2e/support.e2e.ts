@@ -45,8 +45,10 @@ test('aluno abre chamado sem login, o atendimento responde e o aluno vê a respo
     }).toPass({ timeout: 15_000 });
     await form.getByLabel('Título').fill('Agenda do dia não abre');
     await form.getByLabel('Mensagem').fill('Minha matrícula é 190012345 e a agenda trava.');
-    await expect(form.getByRole('alert')).toContainText('CPF, e-mail ou matrícula');
-    await expect(form.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    await form.getByRole('button', { name: 'Enviar' }).click();
+    const warning = phone.getByRole('dialog', { name: 'Dado pessoal identificado' });
+    await expect(warning).toContainText('Matrícula');
+    await warning.getByRole('button', { name: 'Corrigir o texto' }).click();
     await form.getByLabel('Mensagem').fill('A agenda do dia fica em branco ao abrir o app.');
     await form.getByRole('button', { name: 'Enviar' }).click();
     const code = phone.getByRole('dialog', { name: /Chamado #\d+ aberto/ });

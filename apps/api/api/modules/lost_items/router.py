@@ -148,10 +148,6 @@ class Submission(Notice):
         )
         if texts and not self.privacy_confirmed:
             raise ValueError("Confirme que não há informações pessoais.")
-        if any(private_text(value) for value in texts) or private_text(" ".join(texts)):
-            raise ValueError(
-                "Remova nomes, dados pessoais, números de identificação e contatos."
-            )
         return self
 
 
@@ -192,9 +188,7 @@ class Change(BaseModel):
             raise ValueError("Corrija a entrega ao renovar o aviso.")
         if (self.handoff == "other") != bool(self.other_handoff):
             raise ValueError("Confira o local de entrega.")
-        if self.other_handoff and (
-            not self.privacy_confirmed or private_text(self.other_handoff)
-        ):
+        if self.other_handoff and not self.privacy_confirmed:
             raise ValueError("Confirme uma unidade sem dados pessoais.")
         return self
 
@@ -300,6 +294,15 @@ def custom_texts(details: Details) -> list[str | None]:
     ]
 
 
+def reject_private(values: list[str | None]) -> None:
+    """Regra própria dos achados e perdidos, mais rígida e sempre ligada."""
+    texts = [value for value in values if value]
+    if any(private_text(value) for value in texts) or private_text(" ".join(texts)):
+        raise HTTPException(
+            422, "Remova nomes, dados pessoais, números de identificação e contatos."
+        )
+
+
 async def publish(
     session: AsyncSession,
     item_id: UUID,
@@ -347,6 +350,7 @@ async def save(
         if len(photos) > configured.lost_photos:
             raise HTTPException(422, "Quantidade de fotos acima do limite.")
         hours = await hold_hours(session, "lost_item", *custom_texts(notice))
+        reject_private(custom_texts(notice))
         if hours:
             return await hold(
                 session,
@@ -490,11 +494,11 @@ async def change_status(
             details.handoff = body.handoff
             details.other_handoff = body.other_handoff
             texts = [value for value in details.model_dump().values() if value]
-            if body.other_handoff and private_text(" ".join(texts)):
-                raise HTTPException(422, "Remova dados pessoais.")
             hours = body.other_handoff and await hold_hours(
                 session, "lost_item", body.other_handoff
             )
+            if body.other_handoff:
+                reject_private(texts)
             if hours:
                 # O prazo é renovado já; só o texto novo espera a aprovação.
                 for waiting, _ in await pending(session, "lost_item", str(row.id)):

@@ -21,8 +21,8 @@ from api.db.models import (
     Report,
     Tutorial,
 )
+from api.modules.community.review_queue import reject_personal_data
 from api.modules.materials.service import delete_material
-from api.modules.support.service import reject_personal_data
 
 TargetType = Literal[
     "review", "group", "material", "post", "reply", "tutorial", "notice"
@@ -89,7 +89,7 @@ class ReportService:
     async def create(self, body: ReportInput) -> ReportCreated:
         if body.target_type == "notice" and body.message:
             raise HTTPException(422, "Selecione apenas o motivo, sem dados pessoais.")
-        reject_personal_data(body.message)
+        await self._db.read(lambda session: reject_personal_data(session, body.message))
         set_context(scope="report_submit", report_target=str(body.target_id))
 
         async def write(session: AsyncSession) -> ReportCreated:

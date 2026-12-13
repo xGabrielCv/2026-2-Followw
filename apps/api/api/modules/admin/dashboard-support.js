@@ -1,9 +1,10 @@
-import { call, closeDrawer, currentUser, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { call, closeDrawer, confirmation, currentUser, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
 const STATUS = { open: 'Aberto', in_review: 'Em análise', waiting_student: 'Aguardando aluno', answered: 'Respondido', resolved: 'Resolvido', closed: 'Encerrado' };
 const STATUS_FILTER = { all: 'Todos (incluir encerrados)', ...STATUS };
-const CATEGORY = { bug: 'Problema no app', help: 'Ajuda', suggestion: 'Sugestão', praise: 'Elogio', complaint: 'Reclamação', review_question: 'Questionar avaliação', material_problem: 'Problema em material', group_problem: 'Problema em grupo', lost_item_problem:'Achados e perdidos', moderation_review: 'Revisão de moderação', other: 'Outro' };
+const CATEGORY = { bug: 'Problema no app', help: 'Ajuda', suggestion: 'Sugestão', praise: 'Elogio', complaint: 'Reclamação', review_question: 'Questionar avaliação', material_problem: 'Problema em material', group_problem: 'Problema em grupo', lost_item_problem:'Achados e perdidos', moderation_review: 'Revisão de moderação', personal_data_error: 'Dado pessoal por engano', other: 'Outro' };
+const AREA = { forum: 'Dúvidas e posts', reply: 'Respostas do fórum', reviews: 'Avaliações de docentes', materials: 'Materiais', 'lost-items': 'Achados e perdidos', groups: 'Grupos das turmas', tutorials: 'Guias', reports: 'Denúncias', support: 'Chamados', other: 'Outro lugar' };
 const PRIORITY = { low: 'Baixa', normal: 'Normal', high: 'Alta', urgent: 'Urgente' };
 const RELATED = { notice: 'um aviso de achados e perdidos', review: 'uma avaliação', group: 'um grupo', material: 'um material', post: 'uma publicação', reply: 'uma resposta', tutorial: 'um guia', report: 'uma denúncia' };
 const SENDER = { student: 'Aluno', staff: 'Atendimento', note: 'Nota interna' };
@@ -36,8 +37,31 @@ async function open(id, render) {
         el('select', { 'aria-label': 'Atribuir responsável', onchange: (event) => change({ assign: true, assigned_to: event.target.value || null }) },
             el('option', { value: '', selected: !ticket.assigned_to }, 'Sem responsável'),
             activeTeam.map((a) => el('option', { value: a.id, selected: ticket.assigned_to === a.id }, a.username)))) : null;
+    let blocked = null;
+    if (ticket.blocked) {
+        const settings = await call('/approvals/settings').catch(() => null);
+        const stop = async (rule) => {
+            if (!await confirmation('Parar de bloquear esta grafia?', `"${rule.label}" deixa de ser recusada em todo o aplicativo.`)) return;
+            const rules = settings.personal_data;
+            if (rule.code === 'phone_landline') rules.landline = false;
+            else rules.formats = { ...rules.formats, [rule.code]: false };
+            const body = { kinds: Object.fromEntries(settings.kinds.map((k) => [k.kind, k.held])), review_hours: settings.review_hours, blocked_terms: settings.blocked_terms, hold_links: settings.hold_links, expire_days: settings.expire_days, personal_data: rules };
+            try { await call('/approvals/settings', { method: 'PUT', body: JSON.stringify(body) }); notice('Grafia liberada.'); closeDrawer(); render(); }
+            catch (error) { notice(error.message, true); }
+        };
+        const found = (settings?.personal_formats || []).filter((f) => ticket.blocked.formats.includes(f.code));
+        blocked = el('section', { class: 'panel field-stack' },
+            el('h3', {}, 'Envio barrado vinculado'),
+            el('p', {}, `Onde: ${AREA[ticket.blocked.area] || 'Outro lugar'}`),
+            ticket.blocked.shapes.length ? el('p', { class: 'pre' }, `Desenho do trecho (# número, x letra): ${ticket.blocked.shapes.join('  ·  ')}`) : null,
+            el('p', { class: 'muted' }, 'O texto original não foi guardado.'),
+            found.map((rule) => el('div', { class: 'toolbar' }, el('span', { class: 'grow' }, `${rule.label} (${rule.example})`),
+                rule.on && hasPermission('configure') ? el('button', { type: 'button', onclick: () => void stop(rule) }, 'Parar de bloquear') : el('span', { class: 'badge' }, rule.on ? 'Bloqueando' : 'Liberada'))),
+            el('div', { class: 'toolbar end' }, el('button', { type: 'button', onclick: () => { closeDrawer(); document.querySelector('nav [data-view="approvals"]').click(); } }, 'Ajustar regras de dados pessoais')));
+    }
     openDrawer(
         el('h2', {}, `#${ticket.number} · ${ticket.title}`),
+        blocked,
         el('p', { class: 'muted' }, `${CATEGORY[ticket.category] || ticket.category} · aberto em ${when(ticket.created_at)}`
             + (ticket.related_type ? ` · refere-se a ${RELATED[ticket.related_type] || 'um conteúdo'}` : '')),
         ticket.related_label ? el('p', { class: 'item' }, ticket.related_label) : null,

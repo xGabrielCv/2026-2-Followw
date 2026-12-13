@@ -21,6 +21,7 @@ from unb_browser import UnbBrowserError
 from api.cookies import clear_cookies
 from api.db.units import UnitNotFound
 from api.logger import error_fields, event
+from api.modules.community.personal_data import PersonalDataFound
 
 Handler = Callable[[Request, Exception], Awaitable[JSONResponse]]
 
@@ -33,6 +34,14 @@ async def _invalid_input(_: Request, error: RequestValidationError) -> JSONRespo
                 for item in error.errors()
             ]
         },
+        status_code=422,
+    )
+
+
+async def _personal_data(_: Request, error: PersonalDataFound) -> JSONResponse:
+    # O app usa `personal_data` para avisar o que foi encontrado, sem devolver o dado.
+    return JSONResponse(
+        {"detail": error.detail, "personal_data": error.found.model_dump()},
         status_code=422,
     )
 
@@ -64,6 +73,7 @@ async def _document_unavailable(_: Request, error: Exception) -> JSONResponse:
 # SIGAA que morre mesmo após o relogin é falha da origem (502), não do login.
 EXCEPTION_HANDLERS: dict[type[Exception], Handler] = {
     RequestValidationError: _invalid_input,
+    PersonalDataFound: _personal_data,
     AuthenticationFailed: _authentication_failed,
     ClassroomNotFound: _error(404, "Classroom not found"),
     NewsNotFound: _error(404, "News not found"),

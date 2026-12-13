@@ -3,26 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { STORAGE_KEYS } from '#/lib/local-storage';
 import { RETENTION_DAYS } from '#/lib/local-vault';
 import { LocalVault } from '#/lib/local-vault';
-import {
-    hasPersonalData,
-    OPEN_STATUSES,
-    TICKET_CATEGORIES,
-    TICKET_CATEGORY_LABELS
-} from '#/lib/support';
+import { OPEN_STATUSES, TICKET_CATEGORIES, TICKET_CATEGORY_LABELS } from '#/lib/support';
 
 describe('textos de chamado', () => {
-    test('detecta CPF, e-mail e matrícula', () => {
-        expect(hasPersonalData('meu cpf 123.456.789-09')).toBe(true);
-        expect(hasPersonalData('fale comigo em aluno@exemplo.com')).toBe(true);
-        expect(hasPersonalData('matrícula 190012345')).toBe(true);
-        expect(hasPersonalData('19/0012345')).toBe(true);
-    });
-
-    test('deixa passar texto comum', () => {
-        expect(hasPersonalData('A agenda do dia trava no celular desde ontem')).toBe(false);
-        expect(hasPersonalData('versão 2.0 e turma 12')).toBe(false);
-    });
-
     test('toda categoria tem rótulo em português', () => {
         for (const category of TICKET_CATEGORIES)
             expect(TICKET_CATEGORY_LABELS[category].length).toBeGreaterThan(3);

@@ -3,11 +3,12 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
 import { BackHeader } from '#/components/HeaderBar';
+import { MinHint } from '#/components/MinHint';
 import { Badge } from '#/components/ui/badge';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Textarea } from '#/components/ui/textarea';
 import { cn } from '#/lib/shadcn';
-import { hasPersonalData, TICKET_CATEGORY_LABELS, TICKET_STATUS_LABELS } from '#/lib/support';
+import { TICKET_CATEGORY_LABELS, TICKET_STATUS_LABELS } from '#/lib/support';
 import { apiMessage } from '#/queries/community';
 import {
     forgetTicket,
@@ -69,7 +70,6 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
         );
 
     const closed = ticket.status === 'closed';
-    const personal = hasPersonalData(body);
 
     return (
         <div className="flex flex-col gap-4 pb-8">
@@ -133,7 +133,7 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
                     className="flex flex-col gap-2"
                     onSubmit={(event) => {
                         event.preventDefault();
-                        if (body.trim().length < 5 || personal || reply.isPending) return;
+                        if (body.trim().length < 5 || reply.isPending) return;
                         reply.mutate({ body: body.trim() }, { onSuccess: () => setBody('') });
                     }}
                 >
@@ -145,11 +145,7 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
                         placeholder="Escreva sua resposta"
                         onChange={(event) => setBody(event.target.value)}
                     />
-                    {personal && (
-                        <p role="alert" className="text-xs text-destructive">
-                            Remova CPF, e-mail ou matrícula do texto.
-                        </p>
-                    )}
+                    <MinHint value={body} min={5} />
                     {reply.isError && (
                         <p role="alert" className="text-xs text-destructive">
                             {apiMessage(reply.error, 'Não foi possível enviar agora.')}
@@ -159,7 +155,7 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
                         <Button
                             type="submit"
                             className="flex-1"
-                            disabled={body.trim().length < 5 || personal || reply.isPending}
+                            disabled={body.trim().length < 5 || reply.isPending}
                         >
                             Enviar
                         </Button>

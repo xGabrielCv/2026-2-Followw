@@ -3570,6 +3570,18 @@ export interface components {
             /** Recovery Code */
             recovery_code: string;
         };
+        /** BlockedContext */
+        BlockedContext: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "forum" | "reply" | "reviews" | "materials" | "lost-items" | "groups" | "tutorials" | "reports" | "support" | "other";
+            /** Formats */
+            formats: string[];
+            /** Shapes */
+            shapes?: string[];
+        };
         /** TicketInput */
         TicketInput: {
             /** Credential */
@@ -3578,7 +3590,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "other";
+            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "personal_data_error" | "other";
             /** Title */
             title: string;
             /** Body */
@@ -3589,6 +3601,7 @@ export interface components {
             related_id?: string | null;
             /** Author Proof */
             author_proof?: string | null;
+            blocked?: components["schemas"]["BlockedContext"] | null;
         };
         /** TicketView */
         TicketView: {
@@ -3603,7 +3616,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "other";
+            category: "bug" | "help" | "suggestion" | "praise" | "complaint" | "review_question" | "material_problem" | "group_problem" | "lost_item_problem" | "moderation_review" | "personal_data_error" | "other";
             /** Title */
             title: string;
             /**

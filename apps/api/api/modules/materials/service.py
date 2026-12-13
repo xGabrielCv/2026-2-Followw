@@ -26,9 +26,17 @@ from api.db.main import DatabaseDep, after_commit, after_rollback
 from api.db.models import Classroom, Material, MaterialRejection, Subject
 from api.db.search import contains_term
 from api.modules.community.quotas import MAX_DAILY_UPLOAD_ATTEMPTS
-from api.modules.community.review_queue import Held, discard, hold, hold_hours, pending
+from api.modules.community.review_queue import (
+    Held,
+    discard,
+    hold,
+    hold_hours,
+    pending,
+    reject_personal_file,
+)
 from api.modules.materials import av, scanner
 from api.modules.materials.sanitize import EXTENSIONS, InvalidFile, sanitize, sniff
+from api.modules.materials.text import extract
 from api.schemas import SubjectReference
 from api.storage import LocalStorage, material_storage
 
@@ -323,6 +331,8 @@ class MaterialService:
         if len(clean) > MAX_FILE_BYTES:
             raise HTTPException(413, "Arquivo maior que 20 MB.")
         try:
+            # o enviado e o reconstruído: quem manda ameaça é recusado mesmo que a limpeza a tirasse
+            await av.scan(data)
             await av.scan(clean)
         except HTTPException as error:
             if error.status_code == 422:
@@ -337,6 +347,9 @@ class MaterialService:
                 )
             raise
         digest = hashlib.sha256(clean).hexdigest()
+        content_text = await to_thread.run_sync(
+            extract, clean, mime, limiter=_SANITIZERS
+        )
         key = resource_key(author)
         storage_key = uuid.uuid4().hex
         set_context(oldest_semester=oldest_semester())
@@ -414,6 +427,7 @@ class MaterialService:
                 if classroom is not None:
                     professors = [professor.name for professor in classroom.professors]
             hours = await hold_hours(session, "material", meta.title, filename)
+            await reject_personal_file(session, content_text)
             if hours:
                 return await hold(
                     session,

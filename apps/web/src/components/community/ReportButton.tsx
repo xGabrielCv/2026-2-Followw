@@ -17,7 +17,6 @@ import {
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { cn } from '#/lib/shadcn';
-import { hasPersonalData } from '#/lib/support';
 import { useReport } from '#/queries/community';
 
 export const REASONS: ReportReason[] = [
@@ -136,7 +135,6 @@ export function ReportForm({
     const [reason, setReason] = useState<ReportReason>('ofensivo');
     const [message, setMessage] = useState('');
     const report = useReport();
-    const personal = target !== 'notice' && hasPersonalData(message);
 
     if (report.isSuccess)
         return (
@@ -155,7 +153,7 @@ export function ReportForm({
             className="flex flex-col gap-3"
             onSubmit={(event) => {
                 event.preventDefault();
-                if (report.isPending || personal) return;
+                if (report.isPending) return;
                 report.mutate({
                     body: {
                         target_type: target,
@@ -193,13 +191,7 @@ export function ReportForm({
                     />
                 </div>
             )}
-            {personal && (
-                <p role="alert" className="text-xs text-destructive">
-                    Remova CPF, e-mail ou matrícula do texto: o pedido não precisa de dados
-                    pessoais.
-                </p>
-            )}
-            {report.isError && !personal && (
+            {report.isError && (
                 <p role="alert" className="text-xs text-destructive">
                     Não foi possível enviar. Tente novamente.
                 </p>
@@ -209,7 +201,7 @@ export function ReportForm({
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
                 </Button>
-                <Button type="submit" variant="destructive" disabled={report.isPending || personal}>
+                <Button type="submit" variant="destructive" disabled={report.isPending}>
                     {report.isPending ? 'Enviando...' : 'Enviar pedido'}
                 </Button>
             </DialogFooter>

@@ -32,6 +32,7 @@ from api.modules.admin import auth
 from api.modules.admin.moderation import Decision, decide
 from api.modules.admin.service import log
 from api.modules.class_groups.service import GroupsInput, replace_groups
+from api.modules.community.personal_data import FORMATS, PersonalDataRules
 from api.modules.community.review_queue import (
     KINDS,
     SETTINGS_KEY,
@@ -499,6 +500,8 @@ class SettingsView(BaseModel):
     blocked_terms: list[str]
     hold_links: bool
     expire_days: int
+    personal_data: PersonalDataRules
+    personal_formats: list[dict[str, object]]
 
 
 def _settings_view(settings: ModerationSettings) -> SettingsView:
@@ -512,6 +515,20 @@ def _settings_view(settings: ModerationSettings) -> SettingsView:
         blocked_terms=settings.blocked_terms,
         hold_links=settings.hold_links,
         expire_days=settings.expire_days,
+        personal_data=settings.personal_data,
+        personal_formats=[
+            {
+                "code": code,
+                "type": kind,
+                "label": label,
+                "example": example,
+                "on": code == "phone_landline"
+                and settings.personal_data.landline
+                or code != "phone_landline"
+                and settings.personal_data.formats.get(code, True),
+            }
+            for code, (kind, label, example) in FORMATS.items()
+        ],
     )
 
 
@@ -535,10 +552,19 @@ async def put_settings(
         else:
             row.value = value
         held = ", ".join(k for k in KINDS if body.requires_approval(k)) or "nenhum"
+        rules = body.personal_data
+        blocked = ", ".join(
+            name
+            for name in ("cpf", "registration", "email", "phone", "landline")
+            if rules.enabled and getattr(rules, name)
+        )
+        muted = sum(not on for on in rules.formats.values())
+        if muted:
+            blocked += f" ({muted} grafia(s) desligada(s))"
         await log(
             session,
             "moderation.settings",
-            detail=f"aprovação: {held}; prazo {body.review_hours} h",
+            detail=f"aprovação: {held}; prazo {body.review_hours} h; dados bloqueados: {blocked or 'nenhum'}",
             actor=request.state.admin,
         )
         return _settings_view(body)

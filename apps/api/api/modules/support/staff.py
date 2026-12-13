@@ -18,6 +18,7 @@ from api.modules.admin.service import log
 from api.modules.support.context import public_label
 from api.modules.support.models import Ticket, TicketMessage
 from api.modules.support.service import (
+    BlockedContext,
     Body,
     Category,
     Priority,
@@ -60,6 +61,7 @@ class StaffTicket(BaseModel):
 
 
 class StaffDetail(StaffTicket):
+    blocked: BlockedContext | None = None
     related_label: str | None
     messages: list[StaffMessage]
 
@@ -220,6 +222,9 @@ class StaffService:
             names = await _names(session, ids)
             return StaffDetail(
                 **_ticket(ticket, names).model_dump(),
+                blocked=BlockedContext.model_validate_json(ticket.blocked_context)
+                if ticket.blocked_context
+                else None,
                 related_label=await public_label(
                     session, ticket.related_type, ticket.related_id
                 ),

@@ -25,6 +25,33 @@ function settingsPanel(settings, render) {
     const links = el('input', { type: 'checkbox', role: 'switch', checked: settings.hold_links, disabled: !canEdit, 'aria-label': 'Segurar envios com links' });
     const expire = el('input', { type: 'number', min: 0, max: 90, required: true, value: settings.expire_days, disabled: !canEdit, 'aria-label': 'Descartar envios parados (dias)' });
     const all = (held) => { for (const input of switches) input.checked = held; };
+    const rules = settings.personal_data;
+    const toggle = (label, checked, data, help) => {
+        const input = el('input', { type: 'checkbox', role: 'switch', checked, disabled: !canEdit, 'aria-label': label, ...data });
+        return el('label', { class: 'switch' }, el('span', {}, label, help ? el('small', { class: 'muted' }, ` ${help}`) : null), input);
+    };
+    const rule = (key, label) => toggle(label, rules[key], { 'data-rule': key });
+    const filter = rule('enabled', 'Bloquear publicações com dados pessoais');
+    const groups = [['cpf', 'CPF'], ['registration', 'Matrícula'], ['email', 'E-mail'], ['phone', 'Celular e telefone']].map(([type, title]) => {
+        const master = rule(type, title);
+        const formats = el('div', { class: 'switch-grid' }, settings.personal_formats.filter((f) => f.type === type)
+            .map((f) => toggle(f.label, f.on, { 'data-format': f.code }, f.example)),
+            type === 'email' ? rule('allow_unb_email', 'Liberar e-mail oficial @unb.br') : null);
+        return el('fieldset', { class: 'rule-group', 'aria-label': title }, master, formats);
+    });
+    const options = el('div', { class: 'field-stack' }, groups);
+    const exceptions = el('textarea', { rows: 3, disabled: !canEdit, placeholder: 'Um por linha. Ex.: 23106.012345/2026-11', 'aria-label': 'Exceções que nunca são bloqueadas' }, rules.exceptions.join('\n'));
+    const sync = () => {
+        const on = filter.querySelector('input').checked;
+        for (const group of groups) {
+            const [master, ...rest] = group.querySelectorAll('input');
+            master.disabled = !canEdit || !on;
+            for (const input of rest) input.disabled = !canEdit || !on || !master.checked;
+        }
+    };
+    options.addEventListener('change', sync);
+    filter.addEventListener('change', sync);
+    sync();
     return el('form', { class: 'panel field-stack', onsubmit: async (event) => {
         event.preventDefault();
         const body = {
@@ -33,6 +60,13 @@ function settingsPanel(settings, render) {
             blocked_terms: terms.value.split('\n').map((term) => term.trim()).filter(Boolean),
             hold_links: links.checked,
             expire_days: Number(expire.value),
+            personal_data: {
+                ...Object.fromEntries([...event.target.querySelectorAll('[data-rule]')].map((input) => [input.dataset.rule, input.checked])),
+                // o telefone fixo é uma grafia na tela, mas uma chave própria na configuração
+                landline: event.target.querySelector('[data-format="phone_landline"]').checked,
+                formats: Object.fromEntries([...event.target.querySelectorAll('[data-format]')].filter((input) => input.dataset.format !== 'phone_landline').map((input) => [input.dataset.format, input.checked])),
+                exceptions: exceptions.value.split('\n').map((line) => line.trim()).filter(Boolean),
+            },
         };
         try {
             await call('/approvals/settings', { method: 'PUT', body: JSON.stringify(body) });
@@ -44,6 +78,12 @@ function settingsPanel(settings, render) {
         el('p', { class: 'muted' }, 'Ligado: o envio espera na fila abaixo. Desligado: aparece no aplicativo na hora.'),
         el('div', { class: 'switch-grid' }, settings.kinds.map((item, index) => el('label', { class: 'switch' }, el('span', {}, item.label), switches[index]))),
         canEdit ? el('div', { class: 'toolbar' }, el('button', { type: 'button', onclick: () => all(true) }, 'Ligar para todos'), el('button', { type: 'button', onclick: () => all(false) }, 'Desligar para todos')) : null,
+        el('h3', {}, 'Dados pessoais'),
+        el('p', { class: 'muted' }, 'O envio com um destes dados é recusado na hora e não é guardado. Vale em todo lugar onde o aluno escreve: fórum, avaliações, materiais, achados e perdidos, grupos, guias, denúncias e chamados. Achados e perdidos têm ainda uma regra própria, sempre ligada. Nomes de pessoas não são reconhecidos.'),
+        filter, rule('scan_files', 'Ler também o texto dentro dos materiais'),
+        el('p', { class: 'muted' }, 'Em PDF, DOCX, PPTX, XLSX e texto, procura só CPF com pontuação ou rotulado e matrícula escrita depois da palavra. Fotos e PDFs escaneados não são lidos.'),
+        options,
+        el('label', { class: 'form-field' }, 'Exceções que nunca são bloqueadas', exceptions),
         el('h3', {}, 'Regras de análise'),
         el('div', { class: 'toolbar filters' }, el('label', {}, 'Tempo médio de análise', amount), el('label', {}, 'Unidade', unit), el('label', {}, 'Descartar envios parados (dias)', expire)),
         preview,
