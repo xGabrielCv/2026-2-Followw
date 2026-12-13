@@ -44,6 +44,7 @@ class SyncSettings(BaseModel):
     restaurant_enabled: bool = True
     restaurant_time: HHMM = "06:00"
     transport_enabled: bool = True
+    transport_time: HHMM = "06:00"
     tamburetei_enabled: bool = True
     tamburetei_time: HHMM = "00:00"
     timeout_seconds: int = Field(default=5400, ge=60, le=7200)
@@ -69,7 +70,7 @@ class SyncSettings(BaseModel):
 
     def times_for(self, source: str) -> list[str]:
         if source == "transport":
-            return ["06:00"]
+            return [self.transport_time]
         if source == "catalog":
             return self.catalog_times
         if source == "tamburetei":

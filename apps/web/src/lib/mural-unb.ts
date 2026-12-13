@@ -4,6 +4,7 @@ import {
     ArrowLeftRight,
     Award,
     BadgeCheck,
+    BarChart3,
     BookCheck,
     BookOpen,
     BriefcaseBusiness,
@@ -12,6 +13,7 @@ import {
     CalendarDays,
     CalendarX,
     Clapperboard,
+    ClipboardCheck,
     ClipboardList,
     DoorOpen,
     Dumbbell,
@@ -26,6 +28,7 @@ import {
     HandHeart,
     Headset,
     HeartHandshake,
+    Hospital,
     House,
     IdCard,
     Landmark,
@@ -33,6 +36,7 @@ import {
     Laptop,
     Layers,
     LibraryBig,
+    Lightbulb,
     ListChecks,
     Mail,
     MapPin,
@@ -407,6 +411,14 @@ export const MURAL_CARDS = {
         icon: HeartHandshake,
         tone: TONES.pink
     },
+    unb_hub: {
+        title: 'Hospital Universitário (HUB)',
+        description: 'Atendimento, assistência e ensino em saúde.',
+        details:
+            'O Hospital Universitário de Brasília (HUB-UnB) integra assistência pelo SUS, ensino e pesquisa. Consulte informações de atendimento, contatos e serviços no portal oficial.',
+        icon: Hospital,
+        tone: TONES.teal
+    },
     unb_direitos: {
         title: 'Direitos humanos e acolhimento',
         description: 'Apoio em casos de violência ou discriminação.',
@@ -487,6 +499,14 @@ export const MURAL_CARDS = {
         icon: BookCheck,
         tone: TONES.violet
     },
+    unb_enade: {
+        title: 'ENADE na UnB',
+        description: 'Orientações sobre participação e regularidade.',
+        details:
+            'O Decanato de Ensino de Graduação reúne comunicados, critérios de enquadramento e orientações aos estudantes convocados para o Exame Nacional de Desempenho dos Estudantes.',
+        icon: ClipboardCheck,
+        tone: TONES.emerald
+    },
     unb_diplomas: {
         title: 'Colação de grau e diplomas',
         description: 'Orientações na SAA e diploma digital.',
@@ -526,6 +546,14 @@ export const MURAL_CARDS = {
             'Veja como participar de ações de extensão e encontre editais e oportunidades. Cada seleção publica seus próprios requisitos e prazos.',
         icon: University,
         tone: TONES.indigo
+    },
+    unb_inovacao: {
+        title: 'Inovação, CDT e PCTec',
+        description: 'Empreendedorismo, propriedade intelectual e parque tecnológico.',
+        details:
+            'O Centro de Apoio ao Desenvolvimento Tecnológico (CDT) e o Parque Científico e Tecnológico (PCTec) apoiam projetos de inovação, empresas juniores, incubação e parcerias na UnB.',
+        icon: Lightbulb,
+        tone: TONES.cyan
     },
     unb_semana_universitaria: {
         title: 'Semana Universitária',
@@ -630,5 +658,13 @@ export const MURAL_CARDS = {
             'O portal da CGU permite consultar orçamento, gastos e outras informações públicas da UnB. O Followw apenas abre o portal. A consulta e o uso das informações são de sua responsabilidade e seguem as regras do serviço oficial.',
         icon: Landmark,
         tone: TONES.indigo
+    },
+    unb_em_numeros: {
+        title: 'UnB em números',
+        description: 'Indicadores institucionais e dados da Universidade.',
+        details:
+            'Consulte o painel institucional com quantitativos de estudantes, docentes, cursos, estrutura e indicadores oficiais divulgados pela Universidade de Brasília.',
+        icon: BarChart3,
+        tone: TONES.amber
     }
 } as const;

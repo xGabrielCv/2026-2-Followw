@@ -102,12 +102,12 @@ async def save_calendar_dates(
 ) -> dict:
     # O verão (.4) acontece em janeiro e fevereiro do ano seguinte ao do nome.
     year = int(body.semester[:4]) + body.semester.endswith(".4")
-    if body.start.year != year or not (
+    if not (year <= body.start.year <= year + 1) or not (
         timedelta(days=14) <= body.end - body.start <= timedelta(days=250)
     ):
         raise HTTPException(
             422,
-            f"Confira as datas: {body.semester} começa em {year} e o último dia vem de 2 semanas a 8 meses depois.",
+            f"Confira as datas: {body.semester} começa em {year} ou {year + 1} e o último dia vem de 2 semanas a 8 meses depois.",
         )
 
     async def write(session: AsyncSession) -> dict:
@@ -132,9 +132,10 @@ async def save_calendar_dates(
             }
         )
         entry["classes"] = classes
+        events = entry.get("events") or []
         entry["period"] = {
-            "start": min(entry["period"]["start"], body.start),
-            "end": max(entry["period"]["end"], body.end),
+            "start": min([body.start, *(e["start_date"] for e in events)]),
+            "end": max([body.end, *(e["end_date"] for e in events)]),
         }
         manual[body.semester] = SemesterCalendar.model_validate(entry)
         await _save_manual(session, manual)
@@ -212,6 +213,9 @@ async def save_calendar_admin(
     )
 
     async def write(session: AsyncSession) -> dict:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext('config:academic-calendar'))")
+        )
         row = await session.get(SystemText, academic_calendar.CALENDAR_KEY)
         if row is None:
             session.add(SystemText(key=academic_calendar.CALENDAR_KEY, value=payload))

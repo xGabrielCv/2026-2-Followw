@@ -740,7 +740,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
-    assert len(keys) == 68
+    assert len(keys) == 72
     assert (
         client.put(
             "/admin/api/menu-order",

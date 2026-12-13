@@ -1,6 +1,7 @@
 """Painel de sincronização: permissões, validação segura, execução manual e auditoria."""
 
 import importlib.util
+import json
 import pathlib
 import time
 
@@ -353,6 +354,7 @@ def test_recursos_da_comunidade_mostram_so_agregados(roles, agendador):
         "tutorials",
         "reports",
         "groups",
+        "lost_items",
     }
     for item in itens:
         assert set(item) == {
@@ -446,3 +448,32 @@ async def test_marca_de_exclusao_e_agregada_e_nao_amplia_escopo_rls(async_databa
             ).all()
             assert len(rows) == 1 and rows[0][0] == "activity.forum"
             assert rows[0][1][14:19] == "00:00"
+
+
+def test_horario_do_circular_e_semestre_atrasado_funcionam(roles, agendador):
+    from datetime import date
+
+    from api import academic_calendar
+
+    client, cookies, _ = roles
+    como(client, cookies["owner"])
+    atual = client.get("/admin/api/sync", headers=HEADERS).json()["settings"]
+    alterado = client.put(
+        "/admin/api/sync/settings",
+        json={**atual, "transport_time": "05:30"},
+        headers=HEADERS,
+    )
+    assert alterado.status_code == 200, alterado.text
+    assert alterado.json()["transport_time"] == "05:30"
+    visao = client.get("/admin/api/sync", headers=HEADERS).json()
+    transporte = next(s for s in visao["sources"] if s["key"] == "transport")
+    assert transporte["scheduled_times"] == ["05:30"]
+
+    atrasado = {"semester": "2032.2", "start": "2033-01-10", "end": "2033-05-12"}
+    resposta = client.put("/admin/api/calendar/dates", json=atrasado, headers=HEADERS)
+    assert resposta.status_code == 200, resposta.text
+    publico = client.get("/public/config").json()["calendar"]
+    cal = academic_calendar.merged_calendar(json.dumps(publico))
+    dias = list(academic_calendar.class_days("2032.2", calendar=cal))
+    assert dias[0] == date(2033, 1, 10)
+    assert dias[-1] == date(2033, 5, 12)

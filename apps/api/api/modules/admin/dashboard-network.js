@@ -79,9 +79,10 @@ export async function networkView(render) {
         const [amount, amountRow] = number(unit, value.amount, 3, 10000);
         const [minutes, minutesRow] = number('Janela (minutos)', value.window_minutes, 1, 1440);
         const [ban, banRow] = number('Bloqueio (horas)', value.ban_hours, 1, 720);
+        const [prog, progRow] = toggle('Dobrar o tempo de quem reincidir', value.progressive);
         return {
-            node: el('div', { class: 'rule-group' }, onRow, hint(help), el('div', { class: 'toolbar filters' }, amountRow, minutesRow, banRow)),
-            value: () => ({ enabled: on.checked, amount: Number(amount.value), window_minutes: Number(minutes.value), ban_hours: Number(ban.value) }),
+            node: el('div', { class: 'rule-group' }, onRow, hint(help), el('div', { class: 'toolbar filters' }, amountRow, minutesRow, banRow), progRow),
+            value: () => ({ enabled: on.checked, amount: Number(amount.value), window_minutes: Number(minutes.value), ban_hours: Number(ban.value), progressive: prog.checked }),
         };
     };
     const flood = limit('Bloquear excesso de pedidos', 'Contra robôs que disparam pedidos. No campus muitos alunos saem pelo mesmo endereço: mantenha o número alto.', s.flood, 'Pedidos permitidos');
@@ -176,7 +177,7 @@ export async function networkView(render) {
             : el('p', { class: 'muted', role: 'status' }, 'Nenhum bloqueio ativo.'),
         el('h3', {}, 'Ocorrências recentes'),
         data.recent.length
-            ? el('div', { class: 'list' }, data.recent.map((item) => el('p', { class: 'item' }, `${when(item.at)} · ${item.reason}${item.observed ? ' · só observado' : ''}`)))
+            ? el('div', { class: 'list' }, data.recent.map((item) => el('div', { class: 'item' }, `${when(item.at)} · ${item.reason}${item.observed ? ' · só observado' : ''}`)))
             : hint('Nada desde que o servidor ligou.'));
 
     return [

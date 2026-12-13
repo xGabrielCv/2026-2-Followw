@@ -226,3 +226,29 @@ def test_lista_publica_e_simulador(rede, monkeypatch):
     }
     assert simular(address=BRASILEIRO)["blocked"] is False
     assert simular(address="127.0.0.1")["blocked"] is False
+
+
+def test_isencoes_exatas_mescla_de_faixas_e_dobra_progressiva(rede):
+    from ipaddress import ip_address
+
+    from api.network_guard import Ranges, _is_exempt
+
+    assert _is_exempt("/admin") is True
+    assert _is_exempt("/admin/api/network") is True
+    assert _is_exempt("/admin.php") is False
+    assert _is_exempt("/health/live") is True
+    assert _is_exempt("/healthcheck") is False
+
+    faixas = Ranges("10.0.0.0/25\n10.0.0.64/26\n10.0.0.128/25")
+    assert ip_address("10.0.0.1") in faixas
+    assert ip_address("10.0.0.200") in faixas
+    assert ip_address("10.0.1.1") not in faixas
+
+    atual = rede.get(BASE, headers=admin.HEADERS).json()["settings"]
+    atual["flood"]["progressive"] = True
+    atual["passwords"]["progressive"] = True
+    salvo = rede.put(f"{BASE}/settings", json=atual, headers=admin.HEADERS)
+    assert salvo.status_code == 200, salvo.text
+    atualizado = rede.get(BASE, headers=admin.HEADERS).json()["settings"]
+    assert atualizado["flood"]["progressive"] is True
+    assert atualizado["passwords"]["progressive"] is True

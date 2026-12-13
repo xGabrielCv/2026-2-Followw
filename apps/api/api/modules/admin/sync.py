@@ -14,6 +14,7 @@ from api.db.models import (
     ClassroomGroup,
     ForumPost,
     ForumReply,
+    LostItem,
     Material,
     ProfessorReview,
     Report,
@@ -244,6 +245,7 @@ async def resources(db: DatabaseDep) -> list[Activity]:
         ("tutorials", "Guias", Tutorial),
         ("reports", "Denúncias", Report),
         ("groups", "Grupos de turmas", ClassroomGroup),
+        ("lost_items", "Achados e perdidos", LostItem),
     )
 
     async def read(session: AsyncSession) -> list[Activity]:

@@ -1,8 +1,10 @@
 """Aba "Rede": proteções de acesso ligadas e desligadas pelo painel."""
 
+import asyncio
 import json
 from datetime import UTC, datetime
-from ipaddress import IPv4Address, ip_network, summarize_address_range
+from ipaddress import IPv4Address, ip_address, ip_network, summarize_address_range
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
@@ -13,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api import network_guard as guard
 from api.db.main import DatabaseDep
 from api.db.models import NetworkBan, SystemText
+from api.http_pool import shared_ssl_context
 from api.modules.admin import auth
 from api.modules.admin.service import log
 from api.rate_limit import _client_host
@@ -140,23 +143,61 @@ def parse_list(text: str) -> list[str]:
     return ranges
 
 
-async def download(url: str) -> str:
+def _safe_redirect(target: str) -> str:
+    parts = urlsplit(target)
+    host = parts.hostname or ""
+    if parts.scheme != "https" or not host or parts.username is not None:
+        raise HTTPException(502, "Redirecionamento inválido na origem da lista.")
     try:
-        async with (
-            httpx.AsyncClient(timeout=60, follow_redirects=True) as client,
-            client.stream("GET", url) as response,
+        addr = ip_address(host)
+    except ValueError:
+        if host == "localhost" or host.endswith(".local"):
+            raise HTTPException(
+                502, "Redirecionamento inválido na origem da lista."
+            ) from None
+    else:
+        if (
+            addr.is_private
+            or addr.is_loopback
+            or addr.is_link_local
+            or addr.is_reserved
         ):
-            response.raise_for_status()
-            data = bytearray()
-            async for chunk in response.aiter_bytes():
-                data += chunk
-                if len(data) > _MAX_BYTES:
-                    raise HTTPException(502, "A lista baixada veio grande demais.")
+            raise HTTPException(
+                502, "Redirecionamento inválido na origem da lista."
+            ) from None
+    return target
+
+
+async def download(url: str) -> str:
+    current = url
+    try:
+        async with httpx.AsyncClient(
+            timeout=60, follow_redirects=False, verify=shared_ssl_context()
+        ) as client:
+            for _ in range(4):
+                async with client.stream("GET", current) as response:
+                    if response.is_redirect:
+                        location = response.headers.get("location")
+                        if not location:
+                            raise HTTPException(
+                                502, "Redirecionamento incompleto na origem da lista."
+                            )
+                        current = _safe_redirect(urljoin(current, location))
+                        continue
+                    response.raise_for_status()
+                    data = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        data += chunk
+                        if len(data) > _MAX_BYTES:
+                            raise HTTPException(
+                                502, "A lista baixada veio grande demais."
+                            )
+                    return data.decode("ascii", errors="ignore")
+            raise HTTPException(502, "Muitos redirecionamentos na origem da lista.")
     except httpx.HTTPError:
         raise HTTPException(
             502, "Não foi possível baixar a lista agora. Tente de novo mais tarde."
         ) from None
-    return data.decode("ascii", errors="ignore")
 
 
 async def download_registry() -> str:
@@ -169,7 +210,8 @@ async def _saved_ranges(
     row = await session.get(SystemText, key)
     if row is None:
         return guard.Ranges(), None
-    return guard.Ranges(row.value), row.updated_at
+    parsed = await asyncio.to_thread(guard.Ranges, row.value)
+    return parsed, row.updated_at
 
 
 async def _state(session: AsyncSession, settings: guard.NetworkSettings) -> guard.State:
@@ -314,13 +356,18 @@ async def put_network(
 
 
 async def _store_ranges(
-    request: Request, db: DatabaseDep, key: str, ranges: list[str], detail: str
+    request: Request,
+    db: DatabaseDep,
+    key: str,
+    ranges: list[str],
+    detail: str,
+    action: str = "network.brazil",
 ) -> NetworkView:
     async def write(session: AsyncSession) -> NetworkView:
         await _save(session, key, "\n".join(ranges))
         await log(
             session,
-            "network.brazil",
+            action,
             detail=f"{detail}: {len(ranges)} faixas",
             actor=request.state.admin,
         )
@@ -341,9 +388,11 @@ def _complete(ranges: list[str], minimum: int) -> None:
 
 @router.post("/brazil")
 async def update_brazil(request: Request, db: DatabaseDep) -> NetworkView:
-    ranges = parse_brazil(await download_registry())
+    ranges = await asyncio.to_thread(parse_brazil, await download_registry())
     _complete(ranges, MIN_RANGES)
-    return await _store_ranges(request, db, guard.BRAZIL_KEY, ranges, "Brasil")
+    return await _store_ranges(
+        request, db, guard.BRAZIL_KEY, ranges, "Brasil", "network.brazil"
+    )
 
 
 @router.post("/lists/{name}")
@@ -352,10 +401,15 @@ async def update_list(
 ) -> NetworkView:
     ranges: list[str] = []
     for url in LIST_SOURCES[name]:
-        ranges += parse_list(await download(url))
+        ranges += await asyncio.to_thread(parse_list, await download(url))
     _complete(ranges, MIN_LIST[name])
     return await _store_ranges(
-        request, db, guard.LIST_PREFIX + name, ranges, guard.LISTS[name]
+        request,
+        db,
+        guard.LIST_PREFIX + name,
+        ranges,
+        guard.LISTS[name],
+        "network.list",
     )
 
 

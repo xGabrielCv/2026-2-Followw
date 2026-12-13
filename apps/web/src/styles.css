@@ -37,9 +37,13 @@
 }
 
 .viewport-dialog,
-[data-slot='drawer-content'] {
+[data-slot='drawer-content'],
+[data-slot='select-content'],
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'] {
     overscroll-behavior-y: contain;
     scroll-padding-block: 1rem;
+    -webkit-overflow-scrolling: touch;
 }
 
 /* Preserva a altura dos controles quando cabeçalho e ações ocupam toda a tela. */

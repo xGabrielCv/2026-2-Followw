@@ -76,6 +76,7 @@ async def set_sharing(
                         keys,
                         turmas=turmas,
                         include_closing=include_closing,
+                        share=False,
                     )
                 )
         except TimeoutError, SigaaError, httpx.HTTPError:
@@ -103,6 +104,7 @@ async def fetch_and_share_statistics(
     *,
     turmas: list | None = None,
     include_closing: bool = False,
+    share: bool = True,
 ) -> dict[uuid.UUID, str]:
     """Job: busca os índices das turmas encerradas (ou em encerramento >= 98%) que faltam e os libera."""
     if turmas is None:
@@ -125,6 +127,8 @@ async def fetch_and_share_statistics(
                 session
             ).save_statistics(turma.row.id, shares, datetime.now(UTC))
         )
+    if not share:
+        return {}
     _, minted = await db.write(
         lambda session: _share(session, keys, eligible_ids, shared=True)
     )
@@ -149,6 +153,8 @@ async def _share(
             )
         )
     )
+    if not with_statistics:
+        return 0, {}
     minted: dict[uuid.UUID, str] = {}
     if shared:
         existing = set(

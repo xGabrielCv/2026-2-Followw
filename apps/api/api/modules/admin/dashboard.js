@@ -110,7 +110,8 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 async function overview() {
   const [o, s] = await Promise.all([call("/overview"), call("/series?days=30")]);
   const users = s.series["alunos ativos"];
-  const pending = o.pending["denúncias"] + o.pending["guias"];
+  const submissions = o.pending["envios"] || 0;
+  const pending = o.pending["denúncias"] + o.pending["guias"] + submissions;
   return [
     pageHeader("Visão geral", "O que está acontecendo no Followw agora.", el("button", { onclick:render }, "Atualizar")),
     o.demo_data ? el("p", { class:"notice" }, "Dados de demonstração ligados. Desligue antes de publicar o app.") : null,
@@ -118,7 +119,7 @@ async function overview() {
       tile("Alunos ativos hoje", fmt(o.users["hoje"])),
       tile("Alunos nesta semana", fmt(o.users["esta semana"])),
       tile("Alunos neste mês", fmt(o.users["este mês"])),
-      tile("Pendências de moderação", fmt(pending), { warn:pending > 0, hint:pending ? "Abra Moderação para decidir" : "Nada esperando" })),
+      tile("Pendências de moderação", fmt(pending), { warn:pending > 0, hint:pending ? (submissions ? "Abra Moderação ou Aprovações" : "Abra Moderação para decidir") : "Nada esperando" })),
     panel("Alunos ativos por dia (30 dias)",
       el("p", { class:"muted" }, "A contagem é anônima: dá para saber quantos, nunca quem."),
       chart(s.days, users, { unit:"alunos ativos", name:"Alunos ativos por dia" })),

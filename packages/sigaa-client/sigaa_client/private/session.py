@@ -226,6 +226,9 @@ class Session:
             async with asyncio.timeout(PIN_NODE_TIMEOUT):
                 for _ in range(2):
                     await self._http.get(PORTAL_PATH, follow_redirects=False)
+                    token = self._read_token_from_jar()
+                    if token and "~" in token:
+                        break
 
     async def _follow_login(self, request: httpx.Request) -> httpx.Response:
         """Segue o login até o redirecionamento para o painel, sem baixá-lo."""
@@ -248,6 +251,12 @@ class Session:
         else:
             raise SigaaParseError("Login excedeu o limite de redirecionamentos.")
 
+        if (
+            not response.is_redirect
+            and _is_sigaa_page(response.url, DASHBOARD_PATH)
+            and _DASHBOARD_MARKER in response.text
+        ):
+            return response
         # Um aviso ou um redirecionamento direto pode vir com um JSESSIONID anônimo.
         if _is_unauthenticated(response) or not await self._session_opened():
             raise SigaaParseError(

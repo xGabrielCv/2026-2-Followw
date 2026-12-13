@@ -146,6 +146,10 @@ UNB_LINKS = {
         "Acolhimento psicossocial",
         "https://dasu.unb.br/coordenacao-de-atencao-psicossocial/",
     ),
+    "unb_hub": (
+        "Hospital Universitário (HUB)",
+        "https://www.gov.br/hubrasil/pt-br/hospitais-universitarios/regiao-centro-oeste/hub-unb",
+    ),
     "unb_direitos": ("Direitos humanos e acolhimento", "https://sdh.unb.br/"),
     "unb_seguranca": ("Segurança nos campi", "https://prefeitura.unb.br/seguranca/"),
     "unb_perdidos_oficial": (
@@ -177,6 +181,7 @@ UNB_LINKS = {
         "TCC e depósito na biblioteca",
         "https://bce.unb.br/bibliotecas-digitais/bdm/",
     ),
+    "unb_enade": ("ENADE na UnB", "https://deg.unb.br/enade/"),
     "unb_diplomas": (
         "Colação de grau e diplomas",
         "https://saa.unb.br/diplomas-e-certificados/",
@@ -185,6 +190,7 @@ UNB_LINKS = {
     "unb_proic": ("Iniciação científica", "https://proic.unb.br/"),
     "unb_pet": ("Programa de Educação Tutorial", "https://deg.unb.br/pet/"),
     "unb_extensao": ("Extensão e bolsas", "https://dex.unb.br/fazerextensao/"),
+    "unb_inovacao": ("Inovação, CDT e PCTec", "https://cdt.unb.br/pt-br/"),
     "unb_semana_universitaria": (
         "Semana Universitária",
         "https://dex.unb.br/semanauniversitariaunb/",
@@ -221,6 +227,10 @@ UNB_LINKS = {
     "unb_transparencia": (
         "Portal da Transparência",
         "https://portaldatransparencia.gov.br/orgaos/26271-fundacao-universidade-de-brasilia",
+    ),
+    "unb_em_numeros": (
+        "UnB em números",
+        "https://unb.br/institucional-rodape/unb-em-numeros",
     ),
 }
 
@@ -854,6 +864,16 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_esporte_bolsa",
                 "Bolsa Atleta",
                 "https://esporte.unb.br/bolsa-atleta/",
+            ),
+        ),
+    ),
+    "unb_inovacao": (
+        "CDT — Inovação e empreendedorismo",
+        (
+            (
+                "unb_inovacao_pctec",
+                "Parque Científico e Tecnológico (PCTec)",
+                "https://pctec.unb.br/",
             ),
         ),
     ),

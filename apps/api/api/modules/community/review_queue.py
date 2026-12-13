@@ -58,6 +58,7 @@ class ModerationSettings(BaseModel):
     # Só os guias nasceram com aprovação; o resto publica na hora até o administrador ligar.
     kinds: dict[Kind, bool] = Field(default_factory=dict)
     review_hours: int = Field(default=24, ge=1, le=720)
+    max_pending_per_kind: int = Field(default=500, ge=20, le=1000)
     blocked_terms: list[str] = Field(default_factory=list, max_length=200)
     hold_links: bool = False
     expire_days: int = Field(default=0, ge=0, le=90)
@@ -151,15 +152,26 @@ async def discard(session: AsyncSession, row: PendingSubmission) -> None:
     )
 
 
-async def purge_expired_submissions(session: AsyncSession) -> int:
-    days = (await read_settings(session)).expire_days
+async def purge_expired_submissions(
+    session: AsyncSession, *, days: int | None = None
+) -> int:
+    if days is None:
+        days = (await read_settings(session)).expire_days
     if not days:
+        return 0
+    cutoff = datetime.now(UTC) - timedelta(days=days)
+    if (
+        await session.scalar(
+            select(PendingSubmission.id)
+            .where(PendingSubmission.created_at < cutoff)
+            .limit(1)
+        )
+        is None
+    ):
         return 0
     rows = list(
         await session.scalars(
-            select(PendingSubmission).where(
-                PendingSubmission.created_at < datetime.now(UTC) - timedelta(days=days)
-            )
+            select(PendingSubmission).where(PendingSubmission.created_at < cutoff)
         )
     )
     for row in rows:
@@ -180,11 +192,12 @@ async def hold(
     storage_key: str | None = None,
     size: int = 0,
 ) -> Held:
-    await purge_expired_submissions(session)
+    settings = await read_settings(session)
+    await purge_expired_submissions(session, days=settings.expire_days)
     count = await session.scalar(
         select(func.count(PendingSubmission.id)).where(PendingSubmission.kind == kind)
     )
-    if (count or 0) >= MAX_PENDING_PER_KIND:
+    if (count or 0) >= settings.max_pending_per_kind:
         raise HTTPException(
             409, "Há muitos envios aguardando análise. Tente de novo mais tarde."
         )

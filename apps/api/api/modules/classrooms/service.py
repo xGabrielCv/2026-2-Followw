@@ -119,7 +119,8 @@ class ClassroomService:
             }
 
         curriculum = await self._db.read(kinds)
-        return [to_classroom(turma, grades, curriculum) for turma in turmas]
+        cal = await self._db.read(academic_calendar.read_calendar)
+        return [to_classroom(turma, grades, curriculum, cal) for turma in turmas]
 
     async def list_turmas(self, semester: str | None = None) -> list[Turma]:
         """As turmas da lista do aluno, na ordem em que ela é exibida."""
@@ -185,6 +186,7 @@ def to_classroom(
     turma: Turma,
     grades: dict[tuple[str, str], Grade | None] | None = None,
     curriculum: dict[str, str] | None = None,
+    calendar: academic_calendar.AcademicCalendar | None = None,
 ) -> ParticipantClassroom:
     classroom = turma.row
     subject = classroom.subject
@@ -207,7 +209,7 @@ def to_classroom(
             else None,
         ),
         grade=None if turma.current else grade,
-        status=academic_calendar.member_status(classroom.semester),
+        status=academic_calendar.member_status(classroom.semester, calendar=calendar),
         professors=professor_refs(classroom.professors),
         vacancies=classroom.vacancies,
         occupied=classroom.occupied,

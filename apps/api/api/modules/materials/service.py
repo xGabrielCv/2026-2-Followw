@@ -427,7 +427,6 @@ class MaterialService:
                 if classroom is not None:
                     professors = [professor.name for professor in classroom.professors]
             hours = await hold_hours(session, "material", meta.title, filename)
-            await reject_personal_file(session, content_text)
             if hours:
                 return await hold(
                     session,
@@ -464,6 +463,10 @@ class MaterialService:
             await session.refresh(material)
             return _item(material, author)
 
+        async def check_personal_file(session: AsyncSession) -> None:
+            await reject_personal_file(session, content_text)
+
+        await self._db.read(check_personal_file)
         await self._storage.save(storage_key, clean)
         try:
             return await self._db.write(write)

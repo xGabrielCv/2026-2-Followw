@@ -104,6 +104,7 @@ async def _ranking(
         raise HTTPException(422, "Matriz curricular do aluno não identificada.")
     curriculum = await RecommendationRepository(session).components(found.curriculum_id)
     reference = semester or await ClassroomRepository(session).offer_semester()
+    cal = await academic_calendar.read_calendar(session)
     items = await _rank(
         session,
         curriculum,
@@ -111,6 +112,7 @@ async def _ranking(
         reference,
         _until(history, reference),
         completed,
+        calendar=cal,
     )
     return Ranking(reference, items, curriculum)
 
@@ -142,6 +144,8 @@ async def _rank(
     reference: str | None,
     history: list[HistoryItem],
     manual: frozenset[str] = frozenset(),
+    *,
+    calendar: academic_calendar.AcademicCalendar | None = None,
 ) -> list[Recommendation]:
     if not curriculum:
         return []
@@ -150,7 +154,8 @@ async def _rank(
     }
     # As que o aluno marcou como concluídas no fluxo (ex.: código antigo sem equivalência).
     completed |= {normalize(code) for code in manual}
-    enrolled = {normalize(item.code) for item in history if _in_progress(item)}
+    with academic_calendar.using(calendar):
+        enrolled = {normalize(item.code) for item in history if _in_progress(item)}
     # Fora da matriz é módulo livre: só os componentes dela importam.
     offered = curriculum.keys() & {
         normalize(code)

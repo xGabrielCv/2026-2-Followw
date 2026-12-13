@@ -368,8 +368,10 @@ async def save_official_channels(service: AdminServiceDep, body: Channels) -> No
 @api.put(
     "/menu-order", dependencies=[auth.require_permission("configure")], status_code=204
 )
-async def reorder_menu(service: AdminServiceDep, body: MenuOrderInput) -> None:
-    await service.reorder_menu(body.group, body.keys)
+async def reorder_menu(
+    request: Request, service: AdminServiceDep, body: MenuOrderInput
+) -> None:
+    await service.reorder_menu(body.group, body.keys, actor=request.state.admin)
 
 
 class TextInput(BaseModel):

@@ -24,6 +24,10 @@ function settingsPanel(settings, render) {
     const terms = el('textarea', { rows: 3, disabled: !canEdit, 'aria-label': 'Palavras que sempre pedem aprovação', placeholder: 'Uma por linha. Ex.: gabarito' }, settings.blocked_terms.join('\n'));
     const links = el('input', { type: 'checkbox', role: 'switch', checked: settings.hold_links, disabled: !canEdit, 'aria-label': 'Segurar envios com links' });
     const expire = el('input', { type: 'number', min: 0, max: 90, required: true, value: settings.expire_days, disabled: !canEdit, 'aria-label': 'Descartar envios parados (dias)' });
+    const maxPending = el('input', { type: 'number', min: 20, max: 1000, step: 1, required: true, value: settings.max_pending_per_kind ?? 500, disabled: !canEdit, 'aria-label': 'Máximo de envios pendentes por tipo' });
+    const syncReviewCap = () => { amount.max = Number(unit.value) === 24 ? 30 : 720; };
+    syncReviewCap();
+    unit.addEventListener('change', syncReviewCap);
     const all = (held) => { for (const input of switches) input.checked = held; };
     const rules = settings.personal_data;
     const toggle = (label, checked, data, help) => {
@@ -40,7 +44,21 @@ function settingsPanel(settings, render) {
         return el('fieldset', { class: 'rule-group', 'aria-label': title }, master, formats);
     });
     const options = el('div', { class: 'field-stack' }, groups);
+    const fileFormats = el('fieldset', { class: 'rule-group', 'aria-label': 'Formatos verificados nos materiais' },
+        el('strong', {}, 'Formatos verificados nos materiais'),
+        el('div', { class: 'switch-grid' }, (settings.personal_formats || []).filter((f) => f.code !== 'phone_landline').map((f) => toggle(f.label, f.in_file, { 'data-file-format': f.code, 'aria-label': `${f.label} (em arquivos)` }, f.example))));
+    const scanRow = rule('scan_files', 'Ler também o texto dentro dos materiais');
     const exceptions = el('textarea', { rows: 3, disabled: !canEdit, placeholder: 'Um por linha. Ex.: 23106.012345/2026-11', 'aria-label': 'Exceções que nunca são bloqueadas' }, rules.exceptions.join('\n'));
+    const syncPersonal = () => {
+        const masterOn = filter.querySelector('input').checked;
+        for (const box of [scanRow, fileFormats, options]) {
+            for (const input of box.querySelectorAll('input, textarea')) input.disabled = !canEdit || !masterOn;
+            box.style.opacity = masterOn ? '' : '0.55';
+        }
+        exceptions.disabled = !canEdit || !masterOn;
+    };
+    syncPersonal();
+    filter.querySelector('input').addEventListener('change', syncPersonal);
     const sync = () => {
         const on = filter.querySelector('input').checked;
         for (const group of groups) {
@@ -57,6 +75,7 @@ function settingsPanel(settings, render) {
         const body = {
             kinds: Object.fromEntries(switches.map((input) => [input.dataset.kind, input.checked])),
             review_hours: Number(amount.value) * Number(unit.value),
+            max_pending_per_kind: Number(maxPending.value),
             blocked_terms: terms.value.split('\n').map((term) => term.trim()).filter(Boolean),
             hold_links: links.checked,
             expire_days: Number(expire.value),
@@ -65,6 +84,7 @@ function settingsPanel(settings, render) {
                 // o telefone fixo é uma grafia na tela, mas uma chave própria na configuração
                 landline: event.target.querySelector('[data-format="phone_landline"]').checked,
                 formats: Object.fromEntries([...event.target.querySelectorAll('[data-format]')].filter((input) => input.dataset.format !== 'phone_landline').map((input) => [input.dataset.format, input.checked])),
+                file_formats: [...event.target.querySelectorAll('[data-file-format]:checked')].map((input) => input.dataset.fileFormat),
                 exceptions: exceptions.value.split('\n').map((line) => line.trim()).filter(Boolean),
             },
         };
@@ -80,12 +100,13 @@ function settingsPanel(settings, render) {
         canEdit ? el('div', { class: 'toolbar' }, el('button', { type: 'button', onclick: () => all(true) }, 'Ligar para todos'), el('button', { type: 'button', onclick: () => all(false) }, 'Desligar para todos')) : null,
         el('h3', {}, 'Dados pessoais'),
         el('p', { class: 'muted' }, 'O envio com um destes dados é recusado na hora e não é guardado. Vale em todo lugar onde o aluno escreve: fórum, avaliações, materiais, achados e perdidos, grupos, guias, denúncias e chamados. Achados e perdidos têm ainda uma regra própria, sempre ligada. Nomes de pessoas não são reconhecidos.'),
-        filter, rule('scan_files', 'Ler também o texto dentro dos materiais'),
-        el('p', { class: 'muted' }, 'Em PDF, DOCX, PPTX, XLSX e texto, procura só CPF com pontuação ou rotulado e matrícula escrita depois da palavra. Fotos e PDFs escaneados não são lidos.'),
+        filter, scanRow,
+        el('p', { class: 'muted' }, 'Por padrão, em PDF, DOCX, PPTX, XLSX e texto procura só CPF com pontuação ou rotulado e matrícula escrita depois da palavra. Fotos e PDFs escaneados não são lidos.'),
+        fileFormats,
         options,
         el('label', { class: 'form-field' }, 'Exceções que nunca são bloqueadas', exceptions),
         el('h3', {}, 'Regras de análise'),
-        el('div', { class: 'toolbar filters' }, el('label', {}, 'Tempo médio de análise', amount), el('label', {}, 'Unidade', unit), el('label', {}, 'Descartar envios parados (dias)', expire)),
+        el('div', { class: 'toolbar filters' }, el('label', {}, 'Tempo médio de análise', amount), el('label', {}, 'Unidade', unit), el('label', {}, 'Descartar envios parados (dias)', expire), el('label', {}, 'Máximo de envios pendentes por tipo', maxPending)),
         preview,
         el('label', { class: 'form-field' }, 'Palavras que sempre pedem aprovação', terms),
         el('label', { class: 'switch' }, el('span', {}, 'Segurar envios com links'), links),

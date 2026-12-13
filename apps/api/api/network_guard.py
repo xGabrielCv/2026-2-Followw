@@ -6,6 +6,7 @@ expira sozinho. Endereços do próprio computador e da rede interna nunca são b
 e a verificação de saúde ficam de fora para o administrador não se trancar do lado de fora.
 """
 
+import asyncio
 import hmac
 import logging
 import re
@@ -46,8 +47,12 @@ LISTS: dict[ListId, str] = {
 # Robôs de busca pedem estes sem que isso signifique ataque.
 _HARMLESS = ("/favicon.ico", "/robots.txt", "/sitemap.xml")
 _TTL = 15.0
-_EXEMPT = ("/admin", "/health")
 Address = IPv4Address | IPv6Address
+
+
+def _is_exempt(path: str) -> bool:
+    return path in {"/admin", "/health"} or path.startswith(("/admin/", "/health/"))
+
 
 # Só caminhos que nenhuma parte do Followw usa; varredores automáticos os testam o tempo todo.
 TRAPS = re.compile(
@@ -114,6 +119,7 @@ class Limit(BaseModel):
     amount: int = Field(ge=3, le=10_000)
     window_minutes: int = Field(ge=1, le=1440)
     ban_hours: int = Field(ge=1, le=720)
+    progressive: bool = False
 
 
 def _flood() -> Limit:
@@ -171,18 +177,30 @@ class NetworkSettings(BaseModel):
 
 
 class Ranges:
-    """Faixas de IP ordenadas, com busca por bisseção."""
+    """Faixas de IP ordenadas e mescladas, com busca por bisseção."""
 
     def __init__(self, text: str = "") -> None:
         spans: dict[int, list[tuple[int, int]]] = {4: [], 6: []}
+        total = 0
         for line in text.split():
             network = ip_network(line, strict=False)
             spans[network.version].append(
                 (int(network.network_address), int(network.broadcast_address))
             )
-        self._spans = {version: sorted(items) for version, items in spans.items()}
+            total += 1
+        merged: dict[int, list[tuple[int, int]]] = {}
+        for version, items in spans.items():
+            acc: list[tuple[int, int]] = []
+            for start, end in sorted(items):
+                if acc and start <= acc[-1][1] + 1:
+                    if end > acc[-1][1]:
+                        acc[-1] = (acc[-1][0], end)
+                else:
+                    acc.append((start, end))
+            merged[version] = acc
+        self._spans = merged
         self._starts = {v: [a for a, _ in items] for v, items in self._spans.items()}
-        self.size = sum(len(items) for items in self._spans.values())
+        self.size = total
 
     def __contains__(self, address: Address) -> bool:
         number = int(address)
@@ -252,7 +270,8 @@ async def _stored_ranges(session, key: str) -> Ranges:
         text = await session.scalar(
             select(SystemText.value).where(SystemText.key == key)
         )
-        cached = _ranges[key] = (changed, Ranges(text or ""))
+        parsed = await asyncio.to_thread(Ranges, text or "")
+        cached = _ranges[key] = (changed, parsed)
     return cached[1]
 
 
@@ -353,10 +372,21 @@ def is_trap(settings: NetworkSettings, path: str) -> bool:
     )
 
 
+def _is_progressive(state: State, reason: str) -> bool:
+    if reason == "armadilha":
+        return state.settings.honeypot.progressive
+    if reason == "excesso":
+        return state.settings.flood.progressive
+    if reason == "senha":
+        return state.settings.passwords.progressive
+    return False
+
+
 async def ban(state: State, address: Address, reason: str, hours: int) -> None:
     key = digest(address)
     now = datetime.now(UTC)
     strikes = 1
+    progressive = _is_progressive(state, reason)
     try:
         with use_context(scope="network_guard"):
             async with async_session.begin() as session:
@@ -367,10 +397,10 @@ async def ban(state: State, address: Address, reason: str, hours: int) -> None:
                         NetworkBan.expires_at <= now - timedelta(days=30)
                     )
                 )
-                previous = await session.get(NetworkBan, key)
+                previous = await session.get(NetworkBan, key, with_for_update=True)
                 if previous is not None:
                     strikes = previous.strikes + 1
-                if state.settings.honeypot.progressive:
+                if progressive:
                     hours = min(720, hours * 2 ** min(strikes - 1, 10))
                 expires = now + timedelta(hours=hours)
                 state.bans[key] = expires.timestamp()
@@ -404,11 +434,18 @@ async def _over(group: str, address: Address, limit: int, minutes: int) -> bool:
 def _flooding(limit: Limit, address: Address) -> bool:
     # Na memória do processo: contar no banco a cada pedido pesaria demais.
     now = time.monotonic()
+    window = limit.window_minutes * 60
     if len(_requests) > 20_000:
-        _requests.clear()
+        expired = [k for k, (started, _) in _requests.items() if now - started > window]
+        for k in expired:
+            del _requests[k]
+        if len(_requests) > 20_000:
+            oldest = sorted(_requests.items(), key=lambda item: item[1][0])[:5_000]
+            for k, _ in oldest:
+                del _requests[k]
     key = _bucket(str(address))
     started, count = _requests.get(key, (now, 0))
-    if now - started > limit.window_minutes * 60:
+    if now - started > window:
         started, count = now, 0
     _requests[key] = (started, count + 1)
     return count + 1 > limit.amount
@@ -437,7 +474,7 @@ class NetworkGuardMiddleware:
             await self.app(scope, receive, send)
             return
         path = get_route_path(scope)
-        if path.startswith(_EXEMPT):
+        if _is_exempt(path):
             await self.app(scope, receive, send)
             return
         request = Request(scope)

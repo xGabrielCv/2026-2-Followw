@@ -159,7 +159,7 @@ export function LostItemPhotos({
                     <div
                         onTouchStart={swipe.onTouchStart}
                         onTouchEnd={swipe.onTouchEnd}
-                        className="h-60 touch-pan-y sm:h-96"
+                        className="h-52 max-h-[55dvh] touch-pan-y sm:h-96"
                     >
                         {image}
                     </div>

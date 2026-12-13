@@ -223,13 +223,17 @@ class ForumService:
                 found = await search.find(session, candidates, q)
                 start = (page - 1) * page_size
                 wanted = found[start : start + page_size]
-                by_id = {
-                    post.id: post
-                    for post in await session.scalars(
-                        select(ForumPost).where(ForumPost.id.in_(wanted))
-                    )
-                }
-                posts, total = [by_id[i] for i in wanted if i in by_id], len(found)
+                if wanted:
+                    by_id = {
+                        post.id: post
+                        for post in await session.scalars(
+                            select(ForumPost).where(ForumPost.id.in_(wanted))
+                        )
+                    }
+                    posts = [by_id[i] for i in wanted if i in by_id]
+                else:
+                    posts = []
+                total = len(found)
             else:
                 posts, total = await paginate(session, query, page, page_size)
             courses, subjects = await _refs(session, posts)

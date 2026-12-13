@@ -92,7 +92,7 @@ for (const [width, height, theme] of [
     });
 }
 
-test('os 68 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
+test('os 72 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 460 });
     await page.goto('/mural-unb');
     await ready(page);
@@ -100,7 +100,7 @@ test('os 68 cartões abrem detalhes e mostram seus destinos sem sair do Mural', 
         .getByRole('main')
         .getByRole('button')
         .filter({ has: page.locator('svg') });
-    await expect(cards).toHaveCount(68);
+    await expect(cards).toHaveCount(72);
     await expect(cards.first()).toContainText('Boas-vindas aos calouros');
     const colors = await cards
         .locator('span > span:has(> svg)')

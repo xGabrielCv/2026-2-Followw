@@ -292,11 +292,21 @@ class ReviewService:
         async def write(session: AsyncSession) -> Review | Held:
             waiting = await _queued(session, review_id, token)
             if waiting is not None:
-                # Ainda em análise: a versão enviada agora substitui a anterior.
+                # Ainda em análise: valida duplicata, termos bloqueados e dados pessoais antes de atualizar.
+                target_uuid = UUID(waiting.target_id)
+                if waiting.action == "edit":
+                    orig = await session.get(ProfessorReview, target_uuid)
+                    if orig is not None:
+                        await self._check_duplicate(
+                            session, orig.professor_id, body, target_uuid
+                        )
+                else:
+                    await self._check_duplicate(session, target_uuid, body)
+                hours = await hold_hours(session, "review", body.comment)
                 data = json.loads(waiting.payload) | _content(body)
                 waiting.payload = json.dumps(data, ensure_ascii=False)
                 settings = await read_settings(session)
-                return Held(review_id, settings.review_hours)
+                return Held(review_id, hours or settings.review_hours)
             review = await _own(session, review_id, token)
             await self._check_duplicate(session, review.professor_id, body, review_id)
             hours = await hold_hours(session, "review", body.comment)

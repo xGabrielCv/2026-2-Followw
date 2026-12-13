@@ -13,7 +13,7 @@ _MAX_CHARS = 400_000
 _TAGS = re.compile(r"<[^>]+>")
 # Partes com o texto que a pessoa vê em DOCX, PPTX e XLSX.
 _OFFICE_PARTS = re.compile(
-    r"^(word/(document|header\d*|footer\d*|footnotes)|ppt/slides/slide\d+|xl/sharedStrings)\.xml$"
+    r"^(word/(document|header\d*|footer\d*|footnotes|endnotes)|ppt/(slides/slide\d+|notesSlides/notesSlide\d+)|xl/sharedStrings)\.xml$"
 )
 
 

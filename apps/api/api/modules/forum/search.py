@@ -27,14 +27,17 @@ async def find(session: AsyncSession, candidates: Select, q: str) -> list[uuid.U
         if (cached := _prepared.get(row.id)) is None or cached[0] != row.updated_at
     ]
     if missing:
-        if len(_prepared) + len(missing) > _MAX_ENTRIES:
-            _prepared.clear()
-            missing = [row.id for row in rows]
-        fetched = await session.execute(
-            select(
-                ForumPost.id, ForumPost.updated_at, ForumPost.title, ForumPost.body
-            ).where(ForumPost.id.in_(missing))
-        )
+        fetched = (
+            await session.execute(
+                select(
+                    ForumPost.id, ForumPost.updated_at, ForumPost.title, ForumPost.body
+                ).where(ForumPost.id.in_(missing))
+            )
+        ).all()
+        excess = len(_prepared) + len(fetched) - _MAX_ENTRIES
+        if excess > 0:
+            for key in list(_prepared)[:excess]:
+                _prepared.pop(key, None)
         for post in fetched:
             text = f"{lookup_key(post.title)} {lookup_key(post.body)}"
             _prepared[post.id] = (post.updated_at, text)

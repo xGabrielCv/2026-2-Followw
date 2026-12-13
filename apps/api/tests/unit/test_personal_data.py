@@ -105,3 +105,17 @@ def test_o_desenho_nunca_leva_o_dado():
 def test_fixo_e_email_oficial_seguem_a_escolha_do_painel():
     assert tipos(PersonalDataRules(landline=True), "3107-2676") == ["phone"]
     assert tipos(PersonalDataRules(allow_unb_email=False), "saa@unb.br") == ["email"]
+
+
+def test_cpf_solto_ignora_telefone_e_arquivos_respeitam_file_formats():
+    sem_fone = PersonalDataRules(phone=False)
+    assert tipos(sem_fone, "Contato 61999990000 na lista") == []
+    assert tipos(sem_fone, "CPF 12345678909 na lista") == ["cpf"]
+
+    apenas_fone = PersonalDataRules(cpf=False, registration=False, email=False)
+    assert tipos(apenas_fone, "Entre em https://t.me/+5561999990000") == ["phone"]
+
+    regras_arquivo = PersonalDataRules(file_formats=["cpf_formatted"]).for_files()
+    assert tipos(regras_arquivo, "CPF 123.456.789-09 e Matrícula: 19/0012345") == [
+        "cpf"
+    ]

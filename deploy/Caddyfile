@@ -18,7 +18,7 @@
 	respond @admin_blocked 404
 
 	# Endereços que só varredores pedem vão para a API, que pode bloquear a origem (aba "Rede").
-	@armadilhas path /.env /.env.* /.git/* /.aws/* /.ssh/* /wp-login.php /wp-admin* /wp-content/* /wp-includes/* /xmlrpc.php /phpmyadmin* /vendor/phpunit/* /cgi-bin/* /actuator* /server-status
+	@armadilhas path /.env /.env.* /.git/* /.aws/* /.ssh/* /.svn* /.htpasswd* /.DS_Store /wp-login.php /wp-admin* /wp-content/* /wp-includes/* /xmlrpc.php /phpmyadmin* /pma* /vendor/phpunit/* /cgi-bin/* /actuator* /server-status /boaform* /HNAP1*
 	handle @armadilhas {
 		reverse_proxy api:8000
 	}

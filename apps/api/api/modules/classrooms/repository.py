@@ -243,16 +243,26 @@ class LessonRepository:
         self._session = session
 
     async def plan(
-        self, classrooms: Collection[Classroom], created_at: datetime
+        self,
+        classrooms: Collection[Classroom],
+        created_at: datetime,
+        calendar: academic_calendar.AcademicCalendar | None = None,
     ) -> None:
         """Cria as aulas das turmas que ainda não as têm; as excluídas não voltam."""
-        plans = {
-            classroom.id: (classroom, planned)
+        candidates = [
+            classroom
             for classroom in classrooms
             if classroom.lessons_created_at is None
-            and (
+        ]
+        if not candidates:
+            return
+        cal = calendar or await academic_calendar.read_calendar(self._session)
+        plans = {
+            classroom.id: (classroom, planned)
+            for classroom in candidates
+            if (
                 planned := Timetable.parse(classroom.schedule).plan(
-                    academic_calendar.class_days(classroom.semester)
+                    academic_calendar.class_days(classroom.semester, calendar=cal)
                 )
             )
         }

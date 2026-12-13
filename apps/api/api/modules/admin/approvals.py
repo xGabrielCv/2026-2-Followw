@@ -2,13 +2,14 @@
 
 import json
 import uuid
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text, union_all
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.community_limits import read_limits
@@ -192,6 +193,29 @@ def _tutorial_view(row: Tutorial) -> Submission:
     )
 
 
+def _searchable_payload(row: PendingSubmission) -> str:
+    if row.kind != "lost_item":
+        return row.payload
+    data = json.loads(row.payload)
+    data.pop("photos", None)
+    return json.dumps(data, ensure_ascii=False)
+
+
+async def _has_expired(session: AsyncSession) -> bool:
+    days = (await read_settings(session)).expire_days
+    if not days:
+        return False
+    cutoff = datetime.now(UTC) - timedelta(days=days)
+    return (
+        await session.scalar(
+            select(PendingSubmission.id)
+            .where(PendingSubmission.created_at < cutoff)
+            .limit(1)
+        )
+        is not None
+    )
+
+
 @router.get("/approvals")
 async def list_submissions(
     db: DatabaseDep,
@@ -202,35 +226,165 @@ async def list_submissions(
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> SubmissionPage:
     async def read(session: AsyncSession) -> SubmissionPage:
-        rows = list(await session.scalars(select(PendingSubmission)))
-        tutorials = list(
-            await session.scalars(select(Tutorial).where(Tutorial.status == "pending"))
-        )
         counts = dict.fromkeys(KINDS, 0)
-        for row in rows:
-            counts[row.kind] += 1
-        counts["tutorial"] += len(tutorials)
-        chosen = [row for row in rows if kind in (None, row.kind)]
-        if kind in (None, "tutorial"):
-            chosen += tutorials
-        chosen.sort(key=lambda row: (row.created_at, row.id), reverse=order == "newest")
-        if q.strip():
-            # O conteúdo é cifrado no banco: a busca acontece depois de decifrar.
-            chosen = [
-                row
-                for row in chosen
-                if matches(
-                    q.strip(),
-                    row.payload
-                    if isinstance(row, PendingSubmission)
-                    else f"{row.title} {row.summary} {row.body}",
+        for row_kind, total_kind in (
+            await session.execute(
+                select(
+                    PendingSubmission.kind, func.count(PendingSubmission.id)
+                ).group_by(PendingSubmission.kind)
+            )
+        ).all():
+            if row_kind in counts:
+                counts[row_kind] = int(total_kind)
+        counts["tutorial"] = int(
+            (
+                await session.scalar(
+                    select(func.count(Tutorial.id)).where(Tutorial.status == "pending")
                 )
+            )
+            or 0
+        )
+
+        term = q.strip()
+        desc_order = order == "newest"
+        offset = (page - 1) * page_size
+        if not term:
+            total = counts[kind] if kind is not None else sum(counts.values())
+            page_rows: list[PendingSubmission | Tutorial] = []
+            if kind == "tutorial":
+                order_cols = (
+                    (Tutorial.created_at.desc(), Tutorial.id.desc())
+                    if desc_order
+                    else (Tutorial.created_at.asc(), Tutorial.id.asc())
+                )
+                page_rows = list(
+                    await session.scalars(
+                        select(Tutorial)
+                        .where(Tutorial.status == "pending")
+                        .order_by(*order_cols)
+                        .offset(offset)
+                        .limit(page_size)
+                    )
+                )
+            elif kind is not None:
+                order_cols = (
+                    (PendingSubmission.created_at.desc(), PendingSubmission.id.desc())
+                    if desc_order
+                    else (
+                        PendingSubmission.created_at.asc(),
+                        PendingSubmission.id.asc(),
+                    )
+                )
+                page_rows = list(
+                    await session.scalars(
+                        select(PendingSubmission)
+                        .where(PendingSubmission.kind == kind)
+                        .order_by(*order_cols)
+                        .offset(offset)
+                        .limit(page_size)
+                    )
+                )
+            else:
+                combined = union_all(
+                    select(
+                        PendingSubmission.id.label("id"),
+                        PendingSubmission.created_at.label("created_at"),
+                        literal("pending").label("source"),
+                    ),
+                    select(
+                        Tutorial.id.label("id"),
+                        Tutorial.created_at.label("created_at"),
+                        literal("tutorial").label("source"),
+                    ).where(Tutorial.status == "pending"),
+                ).subquery()
+                order_cols = (
+                    (combined.c.created_at.desc(), combined.c.id.desc())
+                    if desc_order
+                    else (combined.c.created_at.asc(), combined.c.id.asc())
+                )
+                refs = (
+                    await session.execute(
+                        select(combined.c.id, combined.c.source)
+                        .order_by(*order_cols)
+                        .offset(offset)
+                        .limit(page_size)
+                    )
+                ).all()
+                pending_ids = [r.id for r in refs if r.source == "pending"]
+                tutorial_ids = [r.id for r in refs if r.source == "tutorial"]
+                by_pending = (
+                    {
+                        row.id: row
+                        for row in await session.scalars(
+                            select(PendingSubmission).where(
+                                PendingSubmission.id.in_(pending_ids)
+                            )
+                        )
+                    }
+                    if pending_ids
+                    else {}
+                )
+                by_tutorial = (
+                    {
+                        row.id: row
+                        for row in await session.scalars(
+                            select(Tutorial).where(Tutorial.id.in_(tutorial_ids))
+                        )
+                    }
+                    if tutorial_ids
+                    else {}
+                )
+                for ref in refs:
+                    item = (
+                        by_tutorial.get(ref.id)
+                        if ref.source == "tutorial"
+                        else by_pending.get(ref.id)
+                    )
+                    if item is not None:
+                        page_rows.append(item)
+            items = [
+                _tutorial_view(row)
+                if isinstance(row, Tutorial)
+                else await _view(session, row)
+                for row in page_rows
             ]
+            return SubmissionPage(
+                items=items,
+                total=total,
+                page=page,
+                page_size=page_size,
+                counts=counts,
+            )
+
+        chosen: list[PendingSubmission | Tutorial] = []
+        if kind != "tutorial":
+            stmt = select(PendingSubmission)
+            if kind is not None:
+                stmt = stmt.where(PendingSubmission.kind == kind)
+            chosen.extend(await session.scalars(stmt))
+        if kind in (None, "tutorial"):
+            chosen.extend(
+                await session.scalars(
+                    select(Tutorial).where(Tutorial.status == "pending")
+                )
+            )
+        chosen.sort(key=lambda row: (row.created_at, row.id), reverse=desc_order)
+        # O conteúdo é cifrado no banco: a busca acontece depois de decifrar (ignorando fotos em base64).
+        chosen = [
+            row
+            for row in chosen
+            if matches(
+                term,
+                _searchable_payload(row)
+                if isinstance(row, PendingSubmission)
+                else f"{row.title} {row.summary} {row.body}",
+            )
+        ]
         items = [
             _tutorial_view(row)
             if isinstance(row, Tutorial)
             else await _view(session, row)
-            for row in chosen[(page - 1) * page_size : page * page_size]
+            for row in chosen[offset : offset + page_size]
         ]
         return SubmissionPage(
             items=items,
@@ -243,7 +397,8 @@ async def list_submissions(
     async def purge(session: AsyncSession) -> None:
         await purge_expired_submissions(session)
 
-    await db.write(purge)
+    if await db.read(_has_expired):
+        await db.write(purge)
     return await db.read(read)
 
 
@@ -317,6 +472,10 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
             )
         case "forum_reply":
             post_id = uuid.UUID(row.target_id)
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"),
+                {"key": post_id.int % (2**63 - 1)},
+            )
             post = await session.get(ForumPost, post_id)
             if post is None:
                 raise _gone()
@@ -352,9 +511,17 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                 review = await session.get(ProfessorReview, uuid.UUID(row.target_id))
                 if review is None:
                     raise _gone()
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtext(:scope))"),
+                    {"scope": f"reviews:{review.professor_id}"},
+                )
                 for key, value in values.items():
                     setattr(review, key, value)
             else:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtext(:scope))"),
+                    {"scope": f"reviews:{row.target_id}"},
+                )
                 if await session.get(Professor, uuid.UUID(row.target_id)) is None:
                     raise _gone()
                 session.add(
@@ -380,6 +547,11 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                 for key, value in values.items():
                     setattr(material, key, value)
             else:
+                from api.modules.materials.service import oldest_semester
+
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtext('materials:global'))")
+                )
                 if await session.get(Subject, row.target_id) is None:
                     raise _gone()
                 if await session.scalar(
@@ -389,6 +561,41 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                     )
                 ):
                     raise HTTPException(409, "Esse arquivo já está na matéria.")
+                oldest = oldest_semester()
+                limits = await read_limits(session)
+                subject_files, subject_bytes = (
+                    await session.execute(
+                        select(
+                            func.count(Material.id),
+                            func.coalesce(func.sum(Material.size), 0),
+                        ).where(
+                            Material.subject_code == row.target_id,
+                            Material.semester >= oldest,
+                        )
+                    )
+                ).one()
+                if int(subject_files) + 1 > limits.materials_per_subject or (
+                    int(subject_bytes) + row.size
+                    > limits.materials_subject_mb * 1024 * 1024
+                ):
+                    raise HTTPException(
+                        409, "O limite de arquivos desta matéria foi atingido."
+                    )
+                total_bytes = (
+                    await session.scalar(
+                        select(func.coalesce(func.sum(Material.size), 0)).where(
+                            Material.semester >= oldest
+                        )
+                    )
+                    or 0
+                )
+                if (
+                    int(total_bytes) + row.size
+                    > limits.materials_total_gb * 1024 * 1024 * 1024
+                ):
+                    raise HTTPException(
+                        409, "O limite global de arquivos do servidor foi atingido."
+                    )
                 session.add(
                     Material(
                         id=row.id,
@@ -460,7 +667,11 @@ async def decide_submissions(
         for item_id in body.ids:
             row = await session.get(PendingSubmission, item_id)
             if row is None:
-                tutorial = await session.get(Tutorial, item_id)
+                tutorial = (
+                    await session.scalars(
+                        select(Tutorial).where(Tutorial.id == item_id).with_for_update()
+                    )
+                ).first()
                 if tutorial is None or tutorial.status != "pending":
                     raise HTTPException(
                         409, "A fila mudou; atualize antes de decidir de novo."
@@ -474,8 +685,16 @@ async def decide_submissions(
                 )
                 continue
             if approve:
-                await _publish(session, row)
-                await session.flush()
+                try:
+                    await _publish(session, row)
+                    await session.flush()
+                except IntegrityError as error:
+                    cause = getattr(error.orig, "__cause__", None)
+                    if getattr(cause, "constraint_name", None) == "forum_reply_limit":
+                        raise HTTPException(
+                            409, "A conversa já chegou ao limite de respostas."
+                        ) from None
+                    raise
                 row.storage_key = None  # o arquivo agora pertence ao material publicado
                 await session.flush()
             await log(
@@ -497,6 +716,7 @@ class SettingsView(BaseModel):
     kinds: list[dict[str, object]]
     review_hours: int
     review_time: str
+    max_pending_per_kind: int
     blocked_terms: list[str]
     hold_links: bool
     expire_days: int
@@ -512,6 +732,7 @@ def _settings_view(settings: ModerationSettings) -> SettingsView:
         ],
         review_hours=settings.review_hours,
         review_time=review_time(settings.review_hours),
+        max_pending_per_kind=settings.max_pending_per_kind,
         blocked_terms=settings.blocked_terms,
         hold_links=settings.hold_links,
         expire_days=settings.expire_days,
@@ -526,6 +747,7 @@ def _settings_view(settings: ModerationSettings) -> SettingsView:
                 and settings.personal_data.landline
                 or code != "phone_landline"
                 and settings.personal_data.formats.get(code, True),
+                "in_file": code in settings.personal_data.file_formats,
             }
             for code, (kind, label, example) in FORMATS.items()
         ],

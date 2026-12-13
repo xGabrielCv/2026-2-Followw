@@ -310,3 +310,60 @@ def test_achado_e_perdido_tambem_avisa_o_que_encontrou(client):
     resposta = client.post(lost.PATH, json=corpo, headers=lost.headers())
     assert resposta.status_code == 422
     assert "personal_data" not in resposta.json()
+
+
+def test_limite_de_fila_paginacao_e_edicao_retida_validam_dados_pessoais(
+    aluno, database
+):
+    from api.db.models import Professor
+
+    with database.begin() as session:
+        session.add(Professor(siape=7654321, name="Docente Fila"))
+
+    configurar(aluno, "review", max_pending_per_kind=20)
+    assert (
+        aluno.get(SETTINGS, headers=admin.HEADERS).json()["max_pending_per_kind"] == 20
+    )
+
+    token = "d" * 64
+    criada = aluno.post(
+        "/reviews",
+        json={
+            "siape": 7654321,
+            "credential": token,
+            "rating": 75,
+            "comment": "Boa didatica",
+        },
+    )
+    assert criada.status_code == 202
+    review_id = criada.json()["id"]
+
+    # Editar envio retido nao pode burlar filtro de dados pessoais
+    burla = aluno.put(
+        f"/reviews/{review_id}",
+        json={"rating": 80, "comment": "Meu email eh teste@gmail.com"},
+        headers={"X-Review-Token": token},
+    )
+    assert burla.status_code == 422
+
+    # Paginacao SQL retorna fatias consistentes e preservando counts
+    for idx in range(3):
+        assert (
+            aluno.post(
+                "/reviews",
+                json={
+                    "siape": 7654321,
+                    "credential": f"{idx}" * 64,
+                    "rating": 60 + idx,
+                    "comment": f"Comentario diferente {idx}",
+                },
+            ).status_code
+            == 202
+        )
+    p1 = aluno.get(f"{QUEUE}?page=1&page_size=2", headers=admin.HEADERS).json()
+    p2 = aluno.get(f"{QUEUE}?page=2&page_size=2", headers=admin.HEADERS).json()
+    assert p1["total"] == 4 and p1["counts"]["review"] == 4
+    assert len(p1["items"]) == 2 and len(p2["items"]) == 2
+    assert {item["id"] for item in p1["items"]}.isdisjoint(
+        {item["id"] for item in p2["items"]}
+    )

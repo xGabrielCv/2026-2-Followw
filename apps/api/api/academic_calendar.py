@@ -4,6 +4,8 @@ import enum
 import json
 import re
 from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -55,6 +57,20 @@ def today() -> date:
     return now().date()
 
 
+_ACTIVE_CALENDAR: ContextVar[AcademicCalendar | None] = ContextVar(
+    "_ACTIVE_CALENDAR", default=None
+)
+
+
+@contextmanager
+def using(calendar: AcademicCalendar | None) -> Iterator[None]:
+    token = _ACTIVE_CALENDAR.set(calendar)
+    try:
+        yield
+    finally:
+        _ACTIVE_CALENDAR.reset(token)
+
+
 def ended(
     semester: str,
     event: Event,
@@ -62,7 +78,7 @@ def ended(
     on: date | None = None,
     calendar: AcademicCalendar | None = None,
 ) -> bool:
-    calendar = calendar or default_calendar()
+    calendar = calendar or _ACTIVE_CALENDAR.get() or default_calendar()
     semester_calendar = calendar.get_semester(semester)
     if semester_calendar is None:
         # Fora do calendário: o semestre anterior a ele já acabou, o posterior não.
@@ -81,37 +97,51 @@ def parse_semester(value: str) -> tuple[int, int] | None:
     return (int(match[1]), int(match[2])) if match else None
 
 
-def members_closed(semester: str) -> bool:
+def members_closed(semester: str, calendar: AcademicCalendar | None = None) -> bool:
     """A tolerância do fim do semestre já passou: falta só o último sync dos participantes."""
-    return ended(semester, Event.SEMESTER_END, MEMBERS_TOLERANCE)
+    return ended(semester, Event.SEMESTER_END, MEMBERS_TOLERANCE, calendar=calendar)
 
 
-def members_frozen(semester: str, synced_at: datetime) -> bool:
+def members_frozen(
+    semester: str, synced_at: datetime, calendar: AcademicCalendar | None = None
+) -> bool:
     """Os participantes sincronizados depois da tolerância não são ressincronizados."""
-    return ended(semester, Event.SEMESTER_END, MEMBERS_TOLERANCE, local_date(synced_at))
+    return ended(
+        semester,
+        Event.SEMESTER_END,
+        MEMBERS_TOLERANCE,
+        local_date(synced_at),
+        calendar=calendar,
+    )
 
 
-def grades_closed(semester: str) -> bool:
+def grades_closed(semester: str, calendar: AcademicCalendar | None = None) -> bool:
     """A tolerância da consolidação já passou: a menção já deveria estar lançada."""
-    return ended(semester, Event.GRADES_CONSOLIDATION, GRADES_TOLERANCE)
+    return ended(
+        semester, Event.GRADES_CONSOLIDATION, GRADES_TOLERANCE, calendar=calendar
+    )
 
 
-def member_status(semester: str) -> ClassroomStatus:
-    if ended(semester, Event.SEMESTER_END):
+def member_status(
+    semester: str, calendar: AcademicCalendar | None = None
+) -> ClassroomStatus:
+    if ended(semester, Event.SEMESTER_END, calendar=calendar):
         return ClassroomStatus.CONCLUIDO
     return ClassroomStatus.CURSANDO
 
 
-def class_days(semester: str) -> Iterator[date]:
+def class_days(
+    semester: str, calendar: AcademicCalendar | None = None
+) -> Iterator[date]:
     """Os dias letivos do semestre, sem feriados e semana universitária."""
-    official = default_calendar()
-    calendar = official.get_semester(semester)
-    if calendar is None:
+    official = calendar or _ACTIVE_CALENDAR.get() or default_calendar()
+    semester_entry = official.get_semester(semester)
+    if semester_entry is None:
         return
-    start, end = calendar.classes.start, calendar.classes.end
+    start, end = semester_entry.classes.start, semester_entry.classes.end
     no_class = {
         day
-        for event in (*official.holidays, *calendar.events)
+        for event in (*official.holidays, *semester_entry.events)
         if event.category in _NO_CLASS
         for day in _days(max(event.start_date, start), min(event.end_date, end))
     }

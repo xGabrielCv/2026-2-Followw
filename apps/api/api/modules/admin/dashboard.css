@@ -117,11 +117,11 @@ tr.click:hover td, tr.clickable:hover, tr.clickable:focus-visible { background: 
 .hbar .track { height: 12px; background: var(--grid); border-radius: 6px; overflow: hidden; min-width: 0; }
 .hbar .fill { height: 100%; background: var(--chart); border-radius: 6px; }
 .hbar .n { text-align: right; font-variant-numeric: tabular-nums; }
-dialog { color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 28px; width: min(460px, calc(100% - 24px)); max-width: calc(100vw - 16px); }
+dialog { color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 28px; width: min(460px, calc(100% - 24px)); max-width: calc(100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 dialog::backdrop { background: color-mix(in srgb, var(--fg) 30%, transparent); backdrop-filter: blur(3px); }
-#drawer { position: fixed; inset: 0 0 0 auto; width: min(720px, 100%); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 0; border: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+#drawer { position: fixed; inset: 0 0 0 auto; width: min(720px, 100%); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 0; border: 0; border-left: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .drawer-close { display: block; margin: 0 0 20px auto; }
-#notice { position: fixed; bottom: 24px; right: 24px; max-width: min(520px, calc(100% - 32px)); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px; box-shadow: 0 8px 28px color-mix(in srgb, var(--fg) 15%, transparent); z-index: 20; white-space: pre-wrap; overflow-wrap: anywhere; }
+#notice { position: fixed; bottom: 24px; right: 24px; max-width: min(520px, calc(100vw - 1.5rem)); background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px; box-shadow: 0 8px 28px color-mix(in srgb, var(--fg) 15%, transparent); z-index: 50; white-space: pre-wrap; overflow-wrap: anywhere; }
 #notice.error { color: var(--danger); }
 dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 14px; margin: 16px 0; }
 dt { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -165,7 +165,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; }
 .page-heading h1 { font-size: 28px; }
 .section-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: row; gap: 6px; flex-wrap: nowrap; overflow-x: auto; height: auto; padding: 10px 0; margin: -6px 0; border: 0; background: var(--bg); scrollbar-width: thin; }
 .section-nav button { flex-shrink: 0; border-radius: 999px; padding: 6px 14px; font-size: 13px; background: var(--panel); }
-main > section, main > .panel, main .grid > .panel, main > .grid { scroll-margin-top: 62px; }
+main section, main form, main [id], main > .panel, main .grid > .panel, main > .grid { scroll-margin-top: 4.5rem; }
 
 /* ---- Ícones do menu ---- */
 .icon { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -178,7 +178,7 @@ nav button .count { margin-left: auto; }
 .help::after { content: ""; position: absolute; inset: -6px; }
 .help:hover { color: var(--primary); background: var(--primary-soft); }
 .cap { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; }
-#help-bubble { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; line-height: 1.5; font-weight: 450; text-align: left; box-shadow: 0 10px 30px rgb(0 0 0 / .28); pointer-events: none; }
+#help-bubble { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(280px, calc(100vw - 1rem)); max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--fg); color: var(--bg); border: 0; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; line-height: 1.5; font-weight: 450; text-align: left; box-shadow: 0 10px 30px rgb(0 0 0 / .28); pointer-events: none; }
 
 /* ---- Números e fatos ---- */
 .g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }

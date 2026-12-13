@@ -31,6 +31,7 @@ from api.db.models import (
     LostPhoto,
     Material,
     MaterialRejection,
+    PendingSubmission,
     Professor,
     ProfessorReview,
     Report,
@@ -385,6 +386,7 @@ class AdminService:
             pending = {
                 "denúncias": await _count(session, Report, Report.status == "pending"),
                 "guias": await _count(session, Tutorial, Tutorial.status == "pending"),
+                "envios": await _count(session, PendingSubmission),
             }
             users = {
                 "hoje": await _count(session, ActiveUser, ActiveUser.period == day),
@@ -781,10 +783,12 @@ class AdminService:
 
         return await self._db.write(write)
 
-    async def reorder_menu(self, group: str, keys: list[str]) -> None:
+    async def reorder_menu(
+        self, group: str, keys: list[str], *, actor: AdminAccount | None = None
+    ) -> None:
         async def write(session: AsyncSession) -> None:
             await save_menu_order(session, group, keys)
-            await log(session, "menu.reorder", "menu", group)
+            await log(session, "menu.reorder", "menu", group, actor=actor)
 
         await self._db.write(write)
 

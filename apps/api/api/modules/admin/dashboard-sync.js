@@ -62,6 +62,7 @@ function settingsForm(settings, render) {
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
             catalog_times: String(data.get('catalog_times')).split(',').map((value) => value.trim()).filter(Boolean),
             restaurant_time: String(data.get('restaurant_time')).trim(),
+            transport_time: String(data.get('transport_time')).trim(),
             tamburetei_time: String(data.get('tamburetei_time')).trim(),
         };
         for (const [key] of NUMBERS) body[key] = Number(data.get(key));
@@ -76,7 +77,8 @@ function settingsForm(settings, render) {
         field('catalog_times', 'Horários do catálogo (HH:MM separados por vírgula, 1 a 6, 1 h de distância)', { value: settings.catalog_times.join(', '), pattern: '^\\s*([01]\\d|2[0-3]):[0-5]\\d(\\s*,\\s*([01]\\d|2[0-3]):[0-5]\\d)*\\s*$' }),
         toggle('restaurant_enabled', 'Verificação diária do RU ligada'),
         field('restaurant_time', 'Horário do RU (HH:MM)', { value: settings.restaurant_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
-        toggle('transport_enabled', 'Circular Darcy Ribeiro · diário às 06:00'),
+        toggle('transport_enabled', 'Circular Darcy Ribeiro'),
+        field('transport_time', 'Horário do Circular (HH:MM)', { value: settings.transport_time || '06:00', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         toggle('tamburetei_enabled', 'Dados públicos Tamburetei (PAS/DPO) ligados'),
         field('tamburetei_time', 'Horário do Tamburetei (HH:MM)', { value: settings.tamburetei_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,

@@ -68,10 +68,12 @@ function showHelp(mark) {
     const at = mark.getBoundingClientRect();
     const size = bubble.getBoundingClientRect();
     const beside = at.right + 10 + size.width <= innerWidth - 8;
-    const left = beside ? at.right + 10 : Math.max(8, Math.min(at.left - size.width / 2, innerWidth - size.width - 8));
-    const top = beside ? at.top - 8 : at.bottom + 8 + size.height <= innerHeight ? at.bottom + 8 : at.top - size.height - 8;
+    const rawLeft = beside ? at.right + 10 : at.left - size.width / 2;
+    const left = Math.max(8, Math.min(rawLeft, innerWidth - size.width - 8));
+    const fitsBelow = at.bottom + 8 + size.height <= innerHeight - 8;
+    const rawTop = beside ? at.top - 8 : fitsBelow ? at.bottom + 8 : at.top - size.height - 8;
     bubble.style.left = `${left}px`;
-    bubble.style.top = `${Math.max(8, Math.min(top, innerHeight - size.height - 8))}px`;
+    bubble.style.top = `${Math.max(8, Math.min(rawTop, innerHeight - size.height - 8))}px`;
 }
 
 const mark = (event) => event.target instanceof Element ? event.target.closest('.help') : null;

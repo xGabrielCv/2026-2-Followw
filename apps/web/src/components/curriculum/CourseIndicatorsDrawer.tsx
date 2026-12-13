@@ -163,7 +163,7 @@ function CoursePasDialog({
                             (PAS 3ª etapa).
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto pr-1 text-xs">
+                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 text-xs">
                         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                                 <div className="min-w-0">
@@ -452,7 +452,7 @@ function CourseStatisticsDialog({
                             login.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto pr-1 text-xs">
+                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 text-xs">
                         {currentMetrics && (
                             <section
                                 aria-label="Indicadores institucionais do curso"

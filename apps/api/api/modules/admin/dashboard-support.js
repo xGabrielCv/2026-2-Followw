@@ -45,7 +45,7 @@ async function open(id, render) {
             const rules = settings.personal_data;
             if (rule.code === 'phone_landline') rules.landline = false;
             else rules.formats = { ...rules.formats, [rule.code]: false };
-            const body = { kinds: Object.fromEntries(settings.kinds.map((k) => [k.kind, k.held])), review_hours: settings.review_hours, blocked_terms: settings.blocked_terms, hold_links: settings.hold_links, expire_days: settings.expire_days, personal_data: rules };
+            const body = { kinds: Object.fromEntries(settings.kinds.map((k) => [k.kind, k.held])), review_hours: settings.review_hours, max_pending_per_kind: settings.max_pending_per_kind ?? 500, blocked_terms: settings.blocked_terms, hold_links: settings.hold_links, expire_days: settings.expire_days, personal_data: rules };
             try { await call('/approvals/settings', { method: 'PUT', body: JSON.stringify(body) }); notice('Grafia liberada.'); closeDrawer(); render(); }
             catch (error) { notice(error.message, true); }
         };

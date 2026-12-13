@@ -79,8 +79,18 @@ class PersonalDataRules(BaseModel):
     formats: dict[Format, bool] = Field(default_factory=dict)
     # Lê também o texto de dentro dos materiais enviados.
     scan_files: bool = True
+    file_formats: list[Format] = Field(default_factory=lambda: sorted(_IN_FILES))
     # Trechos que nunca contam (um número de processo, um contato oficial).
     exceptions: list[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("file_formats")
+    @classmethod
+    def clean_file_formats(cls, value: list[Format]) -> list[Format]:
+        seen: list[Format] = []
+        for code in value:
+            if code in FORMATS and code not in seen:
+                seen.append(code)
+        return seen
 
     @field_validator("exceptions")
     @classmethod
@@ -92,12 +102,13 @@ class PersonalDataRules(BaseModel):
 
     def for_files(self) -> PersonalDataRules:
         """Dentro de arquivos, só o que quase nunca é coincidência: provas estão cheias de números."""
+        allowed = set(self.file_formats)
         return self.model_copy(
             update={
                 "enabled": self.enabled and self.scan_files,
                 "landline": False,
                 "formats": {
-                    code: code in _IN_FILES and self.formats.get(code, True)
+                    code: code in allowed and self.formats.get(code, True)
                     for code in FORMATS
                 },
             }
@@ -119,7 +130,7 @@ class Found(BaseModel):
     shapes: list[str]
 
 
-_LINKS = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_LINKS = re.compile(r"(?:https?://\S+|www\.[a-z][^\s]*)", re.IGNORECASE)
 
 # Um grupo de números inteiro: nem começa nem termina no meio de outro.
 _START = r"(?<!\d)(?<!\d[.\-/])"
@@ -153,7 +164,7 @@ _PHONE_LOCAL = re.compile(
     r"(?<!\d)(?<!\d[\s.\-])(?<!\))(?<!\)\s)9[\s.\-]?\d{4}[\s.\-]?\d{4}(?!\d)"
 )
 _WHATSAPP = re.compile(
-    r"(?:wa\.me/|whatsapp\.com/send\?phone=)\+?\d{8,}", re.IGNORECASE
+    r"(?:wa\.me/|whatsapp\.com/send\?phone=|t\.me/\+)\+?\d{8,}", re.IGNORECASE
 )
 _LANDLINE = re.compile(
     r"(?<!\d)(?:\(\s?0?[1-9]\d\s?\)\s?|0?[1-9]\d[\s.\-])?[2-5]\d{3}[\s.\-]\d{4}(?!\d)"
@@ -212,7 +223,11 @@ def _matches(
         case "cpf_formatted":
             yield from found((_CPF_FORMATTED,), without_links)
         case "cpf_bare":
-            yield from found((_CPF_BARE,), without_links)
+            yield from (
+                value
+                for value in found((_CPF_BARE,), without_links)
+                if _valid_cpf(value)
+            )
         case "cpf_spaced":
             for value in found((_CPF_LOOSE,), without_links):
                 # as outras duas grafias têm chave própria

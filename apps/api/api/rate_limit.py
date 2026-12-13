@@ -125,6 +125,8 @@ class _MemoryResult:
 # Sem Redis em produção (ex.: uma VPS só), a cota fica na memória do processo.
 _MEMORY: dict[tuple[str, str], _Window] = {}
 _MEMORY_MAX_KEYS = 200_000
+_LAST_MEMORY_PRUNE = 0.0
+_LAST_PG_PRUNE: dict[str, int] = {}
 
 
 def status() -> dict[str, object]:
@@ -137,13 +139,15 @@ def status() -> dict[str, object]:
 
 
 def _memory_limit(group: str, key: str, limit: int, window: int) -> _MemoryResult:
+    global _LAST_MEMORY_PRUNE
     now = time()
     cap = (
         _MEMORY_MAX_KEYS - (_MEMORY_MAX_KEYS // 10)
         if group == "api"
         else _MEMORY_MAX_KEYS
     )
-    if len(_MEMORY) >= cap:
+    if len(_MEMORY) >= cap and now - _LAST_MEMORY_PRUNE >= 5.0:
+        _LAST_MEMORY_PRUNE = now
         for stale in [k for k, w in _MEMORY.items() if now >= w.reset]:
             del _MEMORY[stale]
     current = _MEMORY.get((group, key))
@@ -175,8 +179,9 @@ async def _postgres_limit(
             ),
             {"b": f"{prefix}{identifier}", "w": start},
         )
-        # Só limpa o mesmo grupo e duração; outras cotas ainda podem estar válidas.
-        if now % 50 == 0:
+        # Só limpa o mesmo grupo e duração no máximo uma vez por janela.
+        if now % 50 == 0 and _LAST_PG_PRUNE.get(prefix) != start:
+            _LAST_PG_PRUNE[prefix] = start
             await session.execute(
                 text(
                     "DELETE FROM rate_windows "
@@ -241,7 +246,10 @@ def _require_shared_backend(shared: bool) -> None:
 
 def reset_memory() -> None:
     """Zera as cotas em memória (testes)."""
+    global _LAST_MEMORY_PRUNE
     _MEMORY.clear()
+    _LAST_MEMORY_PRUNE = 0.0
+    _LAST_PG_PRUNE.clear()
 
 
 def publish_quota(group: str, limit: int, window_seconds: int = 3600):
