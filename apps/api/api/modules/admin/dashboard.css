@@ -312,3 +312,7 @@ button.primary .help:hover { color: inherit; background: transparent; opacity: 1
 .pdf { width: 100%; height: 420px; border: 1px solid var(--line); border-radius: 8px; }
 .attachment { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .attachment .toolbar span { overflow-wrap: anywhere; }
+
+.rule-group { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 10px; margin: 0; min-width: 0; }
+.rule-group > .switch { font-weight: 650; }
+.rule-group .switch small { display: block; font-weight: 450; overflow-wrap: anywhere; }

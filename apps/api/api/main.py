@@ -44,6 +44,7 @@ from api.modules.reports.router import router as reports_router
 from api.modules.support.router import router as support_router
 from api.modules.sync.scheduler import get_scheduler
 from api.modules.tutorials.router import router as tutorials_router
+from api.network_guard import NetworkGuardMiddleware
 from api.rate_limit import RateLimitMiddleware
 from api.security import BodyTooLarge, SecurityMiddleware
 
@@ -293,6 +294,8 @@ if settings.environment == "production":
 
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(MaintenanceMiddleware)
+# Antes das cotas: quem está bloqueado não gasta cota nem chega às rotas.
+app.add_middleware(NetworkGuardMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

@@ -58,6 +58,14 @@ def apply_updates(connection: Connection) -> None:
         text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS appeal_outcome TEXT")
     )
     connection.execute(
+        text("ALTER TABLE tickets ADD COLUMN IF NOT EXISTS blocked_context TEXT")
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE network_bans ADD COLUMN IF NOT EXISTS strikes INTEGER NOT NULL DEFAULT 1"
+        )
+    )
+    connection.execute(
         text(
             "ALTER TABLE sync_state ADD COLUMN IF NOT EXISTS cancel_requested BOOLEAN NOT NULL DEFAULT false"
         )

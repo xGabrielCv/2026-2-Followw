@@ -27,6 +27,7 @@ APP_ROLE = "followw_app"
 _ADMIN = "current_setting('app.scope', true) = 'admin'"
 _MATERIAL_SEC = "current_setting('app.scope', true) IN ('admin', 'materials_security')"
 _SYNC = "current_setting('app.scope', true) IN ('admin', 'sync')"
+_NETWORK = "current_setting('app.scope', true) IN ('admin', 'network_guard')"
 _LOGS = "current_setting('app.scope', true) IN ('admin', 'logs')"
 _TICKET_PROOF = (
     "secret_hash = current_setting('app.ticket_hash', true)"
@@ -63,6 +64,11 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
         "current_setting('app.scope', true) = 'community_write'",
         "current_setting('app.scope', true) = 'community_write'",
     ),
+    # O middleware lê os bloqueios antes de qualquer contexto; só ele e o painel escrevem.
+    ("network_bans", "SELECT", "true", None),
+    ("network_bans", "INSERT", None, _NETWORK),
+    ("network_bans", "UPDATE", _NETWORK, _NETWORK),
+    ("network_bans", "DELETE", _NETWORK, None),
     ("app_events", "ALL", _LOGS, _LOGS),
     ("sync_state", "ALL", _SYNC, _SYNC),
     ("sync_runs", "ALL", _SYNC, _SYNC),

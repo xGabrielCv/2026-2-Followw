@@ -9,6 +9,7 @@ import { operationsView } from './dashboard-operations.js';
 import { auditView } from './dashboard-audit.js';
 import { limitsView } from './dashboard-limits.js';
 import { approvalsView } from './dashboard-approvals.js';
+import { networkView } from './dashboard-network.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { syncView } from './dashboard-sync.js';
@@ -67,7 +68,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -84,12 +85,15 @@ async function render() {
 async function updatePending() {
   try {
     const o = await call("/moderation/summary");
-    for (const [selector, total] of [["#pending-count", o.reports + o.tutorials], ["#approval-count", o.submissions]]) {
+    for (const [selector, total] of [["#pending-count", o.reports + o.tutorials], ["#approval-count", o.submissions + o.tutorials]]) {
       $(selector).hidden = !total;
       $(selector).textContent = total;
     }
   } catch {}
 }
+
+// Envios chegam com o painel aberto: ao voltar para a aba, a contagem do menu se atualiza.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && hasPermission('moderate')) void updatePending(); });
 
 function tableWrapped(headers, rows) {
   return tableWrap(el("table", {}, el("thead", {}, el("tr", {}, headers.map((label, index) => el("th", { class:index ? "num" : "" }, label)))),

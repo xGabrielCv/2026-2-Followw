@@ -110,6 +110,7 @@ async def dashboard_asset(
         "dashboard-calendar.js",
         "dashboard-approvals.js",
         "dashboard-files.js",
+        "dashboard-network.js",
     ],
 ) -> Response:
     return Response(
@@ -621,6 +622,7 @@ from api.modules.admin.demo import router as demo_router
 from api.modules.admin.limits import router as limits_router
 from api.modules.admin.logs import router as logs_router
 from api.modules.admin.moderation import router as moderation_router
+from api.modules.admin.network import router as network_router
 from api.modules.admin.operations import router as operations_router
 from api.modules.admin.statistics import router as statistics_router
 from api.modules.admin.sync import router as sync_router
@@ -632,6 +634,7 @@ api.include_router(operations_router, prefix="/operations")
 api.include_router(moderation_router)
 api.include_router(approvals_router)
 api.include_router(limits_router, prefix="/limits")
+api.include_router(network_router, prefix="/network")
 api.include_router(calendar_alert_router)
 api.include_router(sync_router, prefix="/sync")
 api.include_router(logs_router, prefix="/logs")

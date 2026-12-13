@@ -508,6 +508,17 @@ class ActiveUser(Base):
     key: Mapped[str] = mapped_column(primary_key=True)
 
 
+class NetworkBan(Base):
+    """Bloqueio temporário de um endereço, guardado só como HMAC."""
+
+    __tablename__ = "network_bans"
+
+    digest: Mapped[str] = mapped_column(primary_key=True)
+    reason: Mapped[str] = mapped_column()
+    strikes: Mapped[int] = mapped_column(default=1, server_default="1")
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class SystemFlag(Base, TimestampMixin):
     """Liga e desliga partes do sistema pelo painel do administrador."""
 
