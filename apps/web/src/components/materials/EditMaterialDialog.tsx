@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { MaterialItem, MaterialKind, SubjectMaterials } from '#/queries/community';
 
+import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -92,6 +93,7 @@ function EditMaterialForm({
                     maxLength={80}
                     onChange={(event) => setTitle(event.target.value)}
                 />
+                <MinHint value={title} min={3} />
             </div>
             <div className="flex flex-col gap-1">
                 <span className="text-sm font-medium">Tipo</span>

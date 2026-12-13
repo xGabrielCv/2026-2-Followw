@@ -8,6 +8,7 @@ import type { TutorialCategory } from '#/queries/community';
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
+import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -108,6 +109,7 @@ export function TutorialForm() {
                     placeholder="Ex.: Como pedir dispensa do estágio obrigatório"
                     onChange={(event) => setTitle(event.target.value)}
                 />
+                <MinHint value={title} min={5} />
             </div>
             <div className="flex flex-col gap-2">
                 <Label htmlFor="tutorial-summary">Resumo</Label>
@@ -118,6 +120,7 @@ export function TutorialForm() {
                     placeholder="Em uma frase, do que o guia trata"
                     onChange={(event) => setSummary(event.target.value)}
                 />
+                <MinHint value={summary} min={10} />
             </div>
             <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
@@ -148,9 +151,9 @@ export function TutorialForm() {
                     />
                 )}
                 <span className="text-xs text-muted-foreground">
-                    Aceita Markdown: ## título, **negrito**, listas com 1. ou -. Mínimo de 50
-                    caracteres.
+                    Aceita Markdown: ## título, **negrito**, listas com 1. ou -.
                 </span>
+                <MinHint value={body} min={50} />
             </div>
             {submit.isError && (
                 <p role="alert" className="text-xs text-destructive">

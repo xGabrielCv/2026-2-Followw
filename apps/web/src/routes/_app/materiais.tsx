@@ -7,6 +7,7 @@ import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuq
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
@@ -110,6 +111,7 @@ function Materials() {
                     className="h-11 bg-card pl-10 text-sm"
                 />
             </div>
+            <SearchHint value={q} />
             {all ? <AllSubjects text={text} /> : <WithMaterial text={text} />}
         </div>
     );

@@ -17,6 +17,7 @@ import { NewPostDialog, POST_KIND_LABELS } from '#/components/community/NewPostD
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -131,6 +132,7 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                         className="h-11 bg-card pl-10 text-sm"
                     />
                 </div>
+                <SearchHint value={search.q} />
                 {user && (
                     <Button className="h-11" onClick={() => setWriting(true)}>
                         <Plus aria-hidden="true" />

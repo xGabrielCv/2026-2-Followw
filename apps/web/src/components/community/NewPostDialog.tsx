@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { PostKind } from '#/queries/community';
 import type { Campus } from '#/queries/groups';
 
+import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -127,6 +128,7 @@ export function NewPostForm({
                     }
                     onChange={(event) => setTitle(event.target.value)}
                 />
+                <MinHint value={title} min={5} />
             </div>
             <div className="flex flex-col gap-2">
                 <Label htmlFor="post-body">Texto</Label>

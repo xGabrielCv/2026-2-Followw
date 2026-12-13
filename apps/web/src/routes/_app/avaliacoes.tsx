@@ -13,6 +13,7 @@ import type { ProfessorOrder } from '#/queries/reviews';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchHint } from '#/components/MinHint';
 import { ProfessorCard } from '#/components/search/ProfessorCard';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
@@ -72,6 +73,7 @@ function AvaliacoesPage() {
                     label="Filtrar professores pela matéria"
                     onChange={(value) => void setSearch({ subject: value || null })}
                 />
+                <SearchHint value={search.q || search.subject} />
             </div>
             <div className="-my-2 flex flex-col">
                 <TabFilter

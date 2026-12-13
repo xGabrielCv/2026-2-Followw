@@ -18,6 +18,7 @@ import { WhatsAppIcon } from '#/components/community/PlatformIcon';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -94,6 +95,7 @@ function Groups({ unitId }: { unitId?: number }) {
                     className="h-11 bg-card pl-10 text-sm"
                 />
             </div>
+            <SearchHint value={search.q} />
             <div className="-my-2 flex flex-col">
                 {semesters.length > 1 && (
                     <TabFilter

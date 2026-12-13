@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { MaterialKind, SubjectMaterials } from '#/queries/community';
 
 import { MaterialsPrivacyNote } from '#/components/materials/SubjectMaterialsPanel';
+import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -124,6 +125,7 @@ export function UploadForm({
                     placeholder={`Ex.: P1 de ${semesters[1] ?? semesters[0] ?? '20XX.1'} resolvida`}
                     onChange={(event) => setTitle(event.target.value)}
                 />
+                <MinHint value={title} min={3} />
             </div>
             <div className="flex flex-col gap-1">
                 <span className="text-sm font-medium">Tipo</span>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 
+import { MinHint } from '#/components/MinHint';
 import { Button } from '#/components/ui/button';
 import {
     Dialog,
@@ -571,8 +572,8 @@ export function CustomField({
 }) {
     const id = 'notice-' + label.split(' ').join('-');
     return (
-        <label htmlFor={id} className="flex min-w-0 flex-col gap-1 font-medium">
-            {label}
+        <div className="flex min-w-0 flex-col gap-1 font-medium">
+            <label htmlFor={id}>{label}</label>
             <Input
                 id={id}
                 value={value}
@@ -586,7 +587,8 @@ export function CustomField({
                 required={!optional}
                 onChange={(event) => change(event.target.value)}
             />
-        </label>
+            <MinHint value={value} min={2} className="font-normal" />
+        </div>
     );
 }
 function Preview({ file, remove }: { file: File; remove: () => void }) {

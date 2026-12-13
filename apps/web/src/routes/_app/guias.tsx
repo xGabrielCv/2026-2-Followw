@@ -7,6 +7,7 @@ import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuq
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
@@ -74,6 +75,7 @@ function GuiasPage() {
                     className="h-11 bg-card pl-10 text-sm"
                 />
             </div>
+            <SearchHint value={search.q} />
             <TabFilter
                 label="Categoria"
                 value={search.category}
