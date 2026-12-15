@@ -552,3 +552,63 @@ def test_so_quem_enviou_pode_editar_metadados_do_material(logado, materia, cooki
     assert corpo["professors"] == ["MAURICIO SERRANO"]
     # O arquivo original permanece intacto
     assert logado.get(f"{URL}/{enviado['id']}").content.startswith(b"\x89PNG")
+
+
+def test_pedido_de_material_so_aceita_escolhas_da_lista(logado, materia):
+    pedidos = f"{URL}/requests"
+    lista = logado.get(pedidos).json()
+    assert lista["items"] == [] and lista["professors"] == ["MAURICIO SERRANO"]
+    assert logado.post(pedidos, json={"kind": "texto livre"}).status_code == 422
+    # docente que não deu a matéria e semestre fora da janela são recusados
+    assert (
+        logado.post(pedidos, json={"kind": "prova1", "professor": "FULANO"}).status_code
+        == 422
+    )
+    assert (
+        logado.post(pedidos, json={"kind": "prova1", "semester": "1999.1"}).status_code
+        == 422
+    )
+    ok = logado.post(
+        pedidos,
+        json={"kind": "prova1", "semester": "2026.2", "professor": "MAURICIO SERRANO"},
+    )
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["mine"] and ok.json()["status"] == "open"
+    # repetir o mesmo pedido aberto não duplica
+    repetido = logado.post(
+        pedidos,
+        json={"kind": "prova1", "semester": "2026.2", "professor": "MAURICIO SERRANO"},
+    )
+    assert repetido.status_code == 409
+
+
+def test_pedido_vira_atendido_quando_alguem_envia_o_material(
+    logado, materia, cookies, database
+):
+    pedidos = f"{URL}/requests"
+    pedido = logado.post(pedidos, json={"kind": "lista"}).json()
+    # outra pessoa envia o material apontando para o pedido
+    logado.cookies.clear()
+    logado.cookies.update(cookies(refresh=BIA))
+    logado.headers["X-Followw-Author"] = "b" * 64
+    enviado = _enviar(logado, _png(), kind="lista", request_id=pedido["id"])
+    assert enviado.status_code == 201, enviado.text
+    item = logado.get(pedidos).json()["items"][0]
+    assert item["status"] == "fulfilled"
+    assert logado.get(f"{URL.rsplit('/', 1)[0]}/requests").json() == []
+    atendidos = logado.get(f"{URL.rsplit('/', 1)[0]}/requests?status=fulfilled").json()
+    assert [row["subject"]["code"] for row in atendidos] == ["FGA0030"]
+    assert item["material_id"] == enviado.json()["id"]
+    assert item["mine"] is False
+    # o pedido atendido some de quem pediu só quando passa o prazo; quem não pediu não fecha
+    assert logado.delete(f"{pedidos}/{pedido['id']}").status_code == 404
+
+
+def test_so_quem_pediu_fecha_o_pedido_e_ha_limite_por_pessoa(logado, materia, cookies):
+    pedidos = f"{URL}/requests"
+    primeiro = logado.post(pedidos, json={"kind": "prova1"}).json()
+    for tipo in ("prova2", "prova3", "lista", "resumo"):
+        assert logado.post(pedidos, json={"kind": tipo}).status_code == 201
+    assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 409
+    assert logado.delete(f"{pedidos}/{primeiro['id']}").status_code == 204
+    assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 201

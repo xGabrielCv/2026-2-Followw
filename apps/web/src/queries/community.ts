@@ -11,6 +11,9 @@ export type SubjectMaterials = components['schemas']['SubjectMaterials'];
 export type MaterialItem = components['schemas']['MaterialItem'];
 export type MaterialKind = MaterialItem['kind'];
 export type SubjectWithMaterials = components['schemas']['SubjectWithMaterials'];
+export type RequestItem = components['schemas']['RequestItem'];
+export type SubjectRequests = components['schemas']['SubjectRequests'];
+export type RequestInput = components['schemas']['RequestInput'];
 export type PostItem = components['schemas']['PostItem'];
 export type PostDetails = components['schemas']['PostDetails'];
 export type PostKind = PostItem['kind'];
@@ -58,6 +61,54 @@ export const subjectMaterialsQueryOptions = (code: string) =>
         { staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: true }
     );
 
+export const subjectRequestsQueryOptions = (code: string) =>
+    api.queryOptions(
+        'get',
+        '/materials/{code}/requests',
+        { params: { path: { code } } },
+        { staleTime: 0, refetchOnMount: 'always' }
+    );
+
+export const allRequestsQueryOptions = (status: 'open' | 'fulfilled', q?: string) =>
+    api.queryOptions(
+        'get',
+        '/materials/requests',
+        { params: { query: { status, q } } },
+        { staleTime: 0, refetchOnMount: 'always' }
+    );
+
+const invalidateRequests = (queryClient: ReturnType<typeof useQueryClient>) =>
+    Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['get', '/materials/{code}/requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['get', '/materials/requests'] })
+    ]);
+
+export function useCreateRequest(code: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (body: RequestInput) => {
+            const { data } = await apiClient.POST('/materials/{code}/requests', {
+                params: { path: { code } },
+                body
+            });
+            return data;
+        },
+        onSettled: () => invalidateRequests(queryClient)
+    });
+}
+
+export function useCloseRequest(code: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => {
+            await apiClient.DELETE('/materials/{code}/requests/{request_id}', {
+                params: { path: { code, request_id: id } }
+            });
+        },
+        onSettled: () => invalidateRequests(queryClient)
+    });
+}
+
 export const materialSubjectsQueryOptions = (q?: string) =>
     api.queryOptions('get', '/materials', { params: { query: { q } } });
 
@@ -67,6 +118,8 @@ export interface MaterialForm {
     kind: MaterialKind;
     semester: string;
     classroom_number?: string | null;
+    // pedido de material que este envio atende
+    request_id?: string | null;
 }
 
 export function useUploadMaterial(code: string) {
@@ -79,6 +132,7 @@ export function useUploadMaterial(code: string) {
             body.set('kind', form.kind);
             body.set('semester', form.semester);
             if (form.classroom_number) body.set('classroom_number', form.classroom_number);
+            if (form.request_id) body.set('request_id', form.request_id);
             const { data } = await apiClient.POST('/materials/{code}', {
                 params: { path: { code } },
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- multipart vai como FormData
@@ -87,7 +141,12 @@ export function useUploadMaterial(code: string) {
             });
             return data;
         },
-        onSettled: () => queryClient.invalidateQueries({ queryKey: ['get', '/materials/{code}'] })
+        onSettled: () =>
+            Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['get', '/materials/{code}'] }),
+                queryClient.invalidateQueries({ queryKey: ['get', '/materials/{code}/requests'] }),
+                queryClient.invalidateQueries({ queryKey: ['get', '/materials/requests'] })
+            ])
     });
 }
 

@@ -1,6 +1,44 @@
 import type { MaterialKind } from '#/queries/community';
+import type { components } from '#/queries/schema.gen';
 
 import { currentRegularSemester, nextRegularSemester } from '#/lib/offer';
+
+export type RequestKind = components['schemas']['RequestInput']['kind'];
+
+export const REQUEST_KINDS: RequestKind[] = [
+    'prova1',
+    'prova2',
+    'prova3',
+    'lista',
+    'resumo',
+    'anotacao',
+    'outro'
+];
+
+export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
+    prova1: 'Prova 1',
+    prova2: 'Prova 2',
+    prova3: 'Prova 3',
+    lista: 'Lista de exercícios',
+    resumo: 'Resumo',
+    anotacao: 'Anotações de aula',
+    outro: 'Outra atividade'
+};
+
+/** O tipo de material que atende cada tipo de pedido. */
+export const REQUEST_AS_MATERIAL: Record<RequestKind, MaterialKind> = {
+    prova1: 'prova',
+    prova2: 'prova',
+    prova3: 'prova',
+    lista: 'lista',
+    resumo: 'resumo',
+    anotacao: 'anotacao',
+    outro: 'outro'
+};
+
+/** Procura por código com espaço ("FGA 0030") sem exigir o formato exato. */
+export const normalizeSubjectQuery = (text: string) =>
+    /^[A-Za-z]{2,4}\s+\d{3,4}$/.test(text.trim()) ? text.replaceAll(/\s+/g, '') : text.trim();
 
 export const MATERIAL_KINDS: MaterialKind[] = ['prova', 'lista', 'resumo', 'anotacao', 'outro'];
 

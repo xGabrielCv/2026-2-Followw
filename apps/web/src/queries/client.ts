@@ -119,6 +119,11 @@ function authorKey({ method, parts }: ReturnType<typeof route>): string | undefi
     }
     if (method === 'POST' && (root === 'tutorials' || root === 'materials') && parts.length <= 2)
         return newKey();
+    // pedido de material: chave própria, só para o autor fechar o pedido
+    if (root === 'materials' && child === 'requests') {
+        if (method === 'POST' && childId === undefined) return newKey();
+        if (method === 'DELETE' && childId) return keyFor('request', childId);
+    }
     if (method === 'POST' && root === 'forum') {
         if (parts.length === 1 || (parts.length === 3 && child === 'replies')) return newKey();
     }
@@ -194,7 +199,11 @@ const authorMiddleware: Middleware = {
         if (method !== 'POST') return;
         // o id novo vem do servidor; a chave só existe aqui
         const kind =
-            parts[0] === 'forum' && parts[2] === 'replies' ? 'reply' : KIND_BY_ROOT[parts[0]];
+            parts[0] === 'forum' && parts[2] === 'replies'
+                ? 'reply'
+                : parts[0] === 'materials' && parts[2] === 'requests'
+                  ? 'request'
+                  : KIND_BY_ROOT[parts[0]];
         if (kind) {
             rememberKeyAt(account, kind, created, key);
             await flushLocalStorage();

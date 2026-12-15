@@ -35,6 +35,7 @@ from api.modules.community.review_queue import (
     reject_personal_file,
 )
 from api.modules.materials import av, scanner
+from api.modules.materials.requests import fulfill
 from api.modules.materials.sanitize import EXTENSIONS, InvalidFile, sanitize, sniff
 from api.modules.materials.text import extract
 from api.schemas import SubjectReference
@@ -99,6 +100,8 @@ class MaterialUpload(BaseModel):
     kind: MaterialKind
     semester: str
     classroom_number: str | None
+    # Pedido de material que este envio atende (opcional).
+    request_id: str | None = None
 
 
 def oldest_semester() -> str:
@@ -460,6 +463,7 @@ class MaterialService:
             )
             session.add(material)
             await session.flush()
+            await fulfill(session, meta.request_id, code, material.id)
             await session.refresh(material)
             return _item(material, author)
 

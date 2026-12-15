@@ -19,6 +19,7 @@ import { LoadingText } from '#/components/LoadingText';
 import { EditMaterialDialog } from '#/components/materials/EditMaterialDialog';
 import { FilteredMaterials } from '#/components/materials/FilteredMaterials';
 import { MaterialPreview } from '#/components/materials/MaterialPreview';
+import { SubjectRequestsSection } from '#/components/materials/RequestsPanel';
 import { UploadMaterialDialog } from '#/components/materials/UploadMaterialDialog';
 import { Button } from '#/components/ui/button';
 import { useIsOwn } from '#/lib/author';
@@ -133,6 +134,7 @@ export function MaterialsView({
                     </p>
                 )}
             </div>
+            <SubjectRequestsSection code={code} />
             {data.items.length === 0 ? (
                 <p className="rounded-2xl bg-card p-4 text-center text-sm text-muted-foreground">
                     Ninguém compartilhou material desta matéria ainda.

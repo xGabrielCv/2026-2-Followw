@@ -1,8 +1,17 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Form, HTTPException, Path, Query, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    HTTPException,
+    Path,
+    Query,
+    Response,
+    UploadFile,
+)
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from api.anonymous import AuthorDep, OptionalAuthorDep
@@ -11,6 +20,12 @@ from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.community.permissions import CommunityWriteDep
 from api.modules.community.review_queue import Held, held_response
+from api.modules.materials.requests import (
+    RequestInput,
+    RequestItem,
+    RequestService,
+    SubjectRequests,
+)
 from api.modules.materials.service import (
     MAX_FILE_BYTES,
     MaterialItem,
@@ -24,6 +39,7 @@ from api.rate_limit import publish_quota
 from api.schemas import SearchText
 
 router = APIRouter()
+RequestServiceDep = Annotated[RequestService, Depends()]
 
 Code = Annotated[str, Path(pattern=r"^[A-Za-z0-9]{3,16}$")]
 _NOT_FOUND = {
@@ -49,6 +65,22 @@ async def list_subjects(
 
 
 @router.get(
+    "/requests",
+    response_model=list[RequestItem],
+    summary="Pedidos de material de todas as matérias",
+    responses=SIGAA_ERRORS,
+    dependencies=[NoStore],
+)
+async def all_requests(
+    author: OptionalAuthorDep,
+    service: RequestServiceDep,
+    status: Annotated[Literal["open", "fulfilled"], Query()] = "open",
+    q: Annotated[SearchText | None, Query(description="Código ou nome.")] = None,
+) -> list[RequestItem]:
+    return await service.everyone(author, status, q)
+
+
+@router.get(
     "/{code}",
     response_model=SubjectMaterials,
     summary="Materiais de uma matéria, com os limites e o uso",
@@ -61,6 +93,60 @@ async def list_materials(
     code: Code,
 ) -> SubjectMaterials:
     return await service.list(code.upper(), author)
+
+
+@router.get(
+    "/{code}/requests",
+    response_model=SubjectRequests,
+    summary="Pedidos de material de uma matéria",
+    responses=_NOT_FOUND,
+    dependencies=[NoStore],
+)
+async def list_requests(
+    author: OptionalAuthorDep, service: RequestServiceDep, code: Code
+) -> SubjectRequests:
+    return await service.list(code.upper(), author)
+
+
+@router.post(
+    "/{code}/requests",
+    response_model=RequestItem,
+    status_code=201,
+    summary="Pedir um material da matéria, anonimamente",
+    description="Só escolhas de uma lista (tipo, semestre e docente): não há texto livre.",
+    responses={
+        **_NOT_FOUND,
+        409: {"description": "Limite de pedidos ou pedido repetido."},
+    },
+    dependencies=[require_enabled("materials"), publish_quota("material_requests", 20)],
+)
+async def create_request(
+    author: AuthorDep,
+    connection: CommunityWriteDep,
+    service: RequestServiceDep,
+    response: Response,
+    code: Code,
+    body: RequestInput,
+) -> RequestItem:
+    item = await service.create(code.upper(), author, body)
+    response.headers["X-Created-Id"] = str(item.id)
+    return item
+
+
+@router.delete(
+    "/{code}/requests/{request_id}",
+    status_code=204,
+    summary="Fechar um pedido que o próprio aluno abriu",
+    responses=_NOT_FOUND,
+)
+async def close_request(
+    author: AuthorDep,
+    connection: CommunityWriteDep,
+    service: RequestServiceDep,
+    code: Code,
+    request_id: UUID,
+) -> None:
+    await service.close(code.upper(), request_id, author)
 
 
 @router.post(
@@ -92,6 +178,7 @@ async def upload_material(
     kind: Annotated[MaterialKind, Form()],
     semester: Annotated[str, Form(pattern=r"^[0-9]{4}\.[0-9]$")],
     classroom_number: Annotated[str | None, Form(pattern=r"^[0-9A-Za-z]{1,4}$")] = None,
+    request_id: Annotated[UUID | None, Form()] = None,
 ) -> MaterialItem:
     # Lê aos poucos e para logo acima do limite, sem guardar um arquivo enorme na memória.
     data = bytearray()
@@ -103,7 +190,11 @@ async def upload_material(
         code.upper(),
         author,
         MaterialUpload(
-            title=title, kind=kind, semester=semester, classroom_number=classroom_number
+            title=title,
+            kind=kind,
+            semester=semester,
+            classroom_number=classroom_number,
+            request_id=str(request_id) if request_id else None,
         ),
         file.filename or "material",
         bytes(data),

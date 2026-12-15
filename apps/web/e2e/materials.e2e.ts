@@ -105,3 +105,41 @@ test('scanner ativo recusa payload suspeito e aceita PDF limpo sem vazar origem'
     expect((await accepted).status()).toBe(201);
     await expect(dialog).not.toBeVisible();
 });
+
+test('pedido de material: busca a matéria, escolhe opções e o envio atende o pedido', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await page.goto('/materiais?ver=pedidos');
+    await ready(page);
+    await page.getByRole('button', { name: 'Pedir', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Pedir material' });
+    // código com espaço também acha a matéria
+    await ask.getByLabel('Matéria (código ou nome)').fill('FGA 0146');
+    await ask
+        .getByRole('button', { name: /FGA0146/ })
+        .first()
+        .click();
+    await ask.getByLabel('O que você procura').selectOption('prova2');
+    await ask.getByRole('button', { name: 'Fazer o pedido' }).click();
+    await expect(ask).not.toBeVisible();
+    await expect(
+        page.getByRole('list', { name: 'Pedidos abertos' }).getByText(/Prova 2/)
+    ).toBeVisible();
+    await page.screenshot({ path: '../../.local/e2e-artifacts/pedidos.png', fullPage: true });
+
+    await page.goto('/materiais/FGA0146');
+    await ready(page);
+    await page.getByRole('button', { name: 'Enviar este material' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Atender pedido' });
+    await dialog.locator('input[type=file]').setInputFiles({
+        name: 'prova2.pdf',
+        mimeType: 'application/pdf',
+        buffer: syntheticPdf('Prova 2 para o pedido')
+    });
+    await dialog.getByRole('checkbox', { name: /O arquivo não tem meu nome/ }).check();
+    await dialog.getByRole('button', { name: 'Enviar material', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByText('pedido atendido').first()).toBeVisible();
+});

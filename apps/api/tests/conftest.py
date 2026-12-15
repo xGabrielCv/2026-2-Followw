@@ -367,7 +367,11 @@ class CommunityTestClient(TestClient):
                 pass
             else:
                 payload = {"method": method.upper(), "path": path}
-                if method.upper() == "POST" and path.startswith("/materials/"):
+                if (
+                    method.upper() == "POST"
+                    and path.startswith("/materials/")
+                    and not path.endswith("/requests")
+                ):
                     import secrets
 
                     budgets = getattr(self, "_upload_budgets", {})

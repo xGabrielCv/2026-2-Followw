@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { MaterialKind, SubjectMaterials } from '#/queries/community';
+import type { MaterialKind, RequestItem, SubjectMaterials } from '#/queries/community';
 
 import { MaterialsPrivacyNote } from '#/components/materials/SubjectMaterialsPanel';
 import { MinHint } from '#/components/MinHint';
@@ -22,7 +22,9 @@ import {
     formatBytes,
     MATERIAL_KIND_LABELS,
     MATERIAL_KINDS,
-    materialSemesters
+    materialSemesters,
+    REQUEST_AS_MATERIAL,
+    REQUEST_KIND_LABELS
 } from '#/lib/materials';
 import { useOnline } from '#/lib/online';
 import { titleCase } from '#/lib/profile';
@@ -35,6 +37,8 @@ interface UploadMaterialDialogProps {
     code: string;
     data: SubjectMaterials;
     classroom?: { semester: string; number: string; professors: string[] };
+    // pedido de material que o envio atende: já preenche tipo e semestre
+    request?: RequestItem;
 }
 
 export function UploadMaterialDialog({ open, onOpenChange, ...props }: UploadMaterialDialogProps) {
@@ -42,9 +46,13 @@ export function UploadMaterialDialog({ open, onOpenChange, ...props }: UploadMat
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="viewport-dialog overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Enviar material</DialogTitle>
+                    <DialogTitle>
+                        {props.request ? 'Atender pedido' : 'Enviar material'}
+                    </DialogTitle>
                     <DialogDescription>
-                        Fica disponível para todos os alunos de {props.code}, de qualquer turma.
+                        {props.request
+                            ? `Pedido: ${REQUEST_KIND_LABELS[props.request.kind]}${props.request.semester ? `, semestre ${props.request.semester}` : ''}. Depois da verificação, o arquivo entra no material de ${props.code} e o pedido fica atendido.`
+                            : `Fica disponível para todos os alunos de ${props.code}, de qualquer turma.`}
                     </DialogDescription>
                 </DialogHeader>
                 {open && <UploadForm {...props} onDone={() => onOpenChange(false)} />}
@@ -57,14 +65,21 @@ export function UploadForm({
     code,
     data,
     classroom,
+    request,
     onDone
 }: Omit<UploadMaterialDialogProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
     const semesters = materialSemesters(data.oldest_semester, nowInBrasilia().date);
     const [file, setFile] = useState<File | null>(null);
-    const [title, setTitle] = useState('');
-    const [kind, setKind] = useState<MaterialKind>('prova');
+    const [title, setTitle] = useState(request ? REQUEST_KIND_LABELS[request.kind] : '');
+    const [kind, setKind] = useState<MaterialKind>(
+        request ? REQUEST_AS_MATERIAL[request.kind] : 'prova'
+    );
     const [semester, setSemester] = useState(
-        classroom && semesters.includes(classroom.semester) ? classroom.semester : semesters[1]
+        request?.semester && semesters.includes(request.semester)
+            ? request.semester
+            : classroom && semesters.includes(classroom.semester)
+              ? classroom.semester
+              : semesters[1]
     );
     const [fromClassroom, setFromClassroom] = useState(Boolean(classroom));
     const [agreed, setAgreed] = useState(false);
@@ -87,7 +102,8 @@ export function UploadForm({
                         title: title.trim(),
                         kind,
                         semester,
-                        classroom_number: sameClassroom ? classroom?.number : null
+                        classroom_number: sameClassroom ? classroom?.number : null,
+                        request_id: request?.id
                     },
                     { onSuccess: onDone }
                 );

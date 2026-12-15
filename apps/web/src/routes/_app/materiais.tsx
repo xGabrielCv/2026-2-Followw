@@ -1,26 +1,30 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { BookOpen, ChevronRight, FolderOpen, Search } from 'lucide-react';
+import { BookOpen, ChevronRight, FolderOpen, Plus, Search } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuqs/server';
+import { useState } from 'react';
 
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
+import { RequestList, RequestMaterialDialog } from '#/components/materials/RequestsPanel';
 import { SearchHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
+import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
-import { materialSubjectsQueryOptions } from '#/queries/community';
+import { allRequestsQueryOptions, materialSubjectsQueryOptions } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 import { searchQueryOptions } from '#/queries/search';
 
-const VIEWS = ['com-material', 'todas'] as const;
+const VIEWS = ['com-material', 'todas', 'pedidos'] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = {
     'com-material': 'Com material',
-    todas: 'Outras disciplinas'
+    todas: 'Outras disciplinas',
+    pedidos: 'Pedidos'
 };
 
 const materiaisParsers = {
@@ -58,6 +62,7 @@ function Materials() {
         ).values()
     ];
     const all = ver === 'todas';
+    const requests = ver === 'pedidos';
 
     return (
         <div className="flex flex-col gap-4 pb-8">
@@ -112,8 +117,59 @@ function Materials() {
                 />
             </div>
             <SearchHint value={q} />
-            {all ? <AllSubjects text={text} /> : <WithMaterial text={text} />}
+            {requests ? (
+                <RequestsView text={text} canAct={Boolean(user)} />
+            ) : all ? (
+                <AllSubjects text={text} />
+            ) : (
+                <WithMaterial text={text} />
+            )}
         </div>
+    );
+}
+
+function RequestsView({ text, canAct }: { text: string; canAct: boolean }) {
+    const q = text.length >= 3 ? text : undefined;
+    const open = useQuery(allRequestsQueryOptions('open', q));
+    const done = useQuery(allRequestsQueryOptions('fulfilled', q));
+    const [asking, setAsking] = useState(false);
+    return (
+        <section className="flex flex-col gap-3" aria-label="Pedidos de material">
+            <div className="flex items-start justify-between gap-3 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
+                <p className="text-xs text-muted-foreground">
+                    Procura uma prova ou lista que ninguém enviou? Peça aqui, só com opções da
+                    lista. Se você tem o material, atenda um pedido: depois da verificação ele entra
+                    direto na matéria.
+                </p>
+                {canAct && (
+                    <Button size="sm" className="shrink-0" onClick={() => setAsking(true)}>
+                        <Plus aria-hidden="true" />
+                        Pedir
+                    </Button>
+                )}
+            </div>
+            {open.isPending && <LoadingText>Carregando pedidos...</LoadingText>}
+            {open.isLoadingError && (
+                <ErrorCard
+                    message="Não foi possível carregar os pedidos."
+                    onRetry={() => open.refetch()}
+                />
+            )}
+            {open.data && (
+                <RequestList
+                    open={open.data}
+                    done={done.data ?? []}
+                    canAct={canAct}
+                    showSubject
+                    emptyText={
+                        text
+                            ? 'Nenhum pedido encontrado para essa busca.'
+                            : 'Nenhum pedido aberto no momento.'
+                    }
+                />
+            )}
+            {canAct && <RequestMaterialDialog open={asking} onOpenChange={setAsking} />}
+        </section>
     );
 }
 

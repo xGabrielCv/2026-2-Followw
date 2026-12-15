@@ -33,3 +33,15 @@ didática, como estudar, livros e materiais, pré-requisitos, carga de trabalho)
 semestre em que cursou, sempre por opções prontas. Os guias também ganharam novas categorias (intercâmbio, pesquisa,
 extensão, bolsas, saúde e apoio, vida no campus) e a fase do curso a que se destinam. As mesmas regras de anonimato e
 de proteção de dados pessoais valem para tudo.
+
+
+## Pedidos de material
+
+Em **Mais → Material das matérias**, a aba **Pedidos** (e a seção de pedidos dentro de cada matéria) permite pedir
+uma prova, lista ou resumo que ninguém enviou. O pedido é **anônimo e só tem opções da lista**: você busca a matéria
+pelo código ou nome e escolhe o tipo (Prova 1, 2 ou 3, lista de exercícios, resumo, anotações ou outra atividade) e,
+se quiser, o semestre e o docente. Não há campo de texto livre.
+
+Quem tem o material toca em **Enviar este material** no pedido. O envio passa pela mesma verificação de qualquer
+material e, depois dela, entra direto no material da matéria e o pedido fica **atendido**. Quem pediu pode fechar o
+próprio pedido a qualquer momento; pedidos antigos saem sozinhos.

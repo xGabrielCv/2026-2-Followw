@@ -606,6 +606,10 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                         **values,
                     )
                 )
+                await session.flush()
+                from api.modules.materials.requests import fulfill
+
+                await fulfill(session, data.get("request_id"), row.target_id, row.id)
         case "lost_item":
             await lock_photos(session)
             if row.action == "edit":

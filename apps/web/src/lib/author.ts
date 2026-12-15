@@ -13,7 +13,14 @@ import { localAccount, STORAGE_KEYS, storedValue } from '#/lib/local-storage';
  */
 const SECRET = /^[0-9a-f]{64}$/;
 
-export type AuthorKind = 'post' | 'reply' | 'material' | 'tutorial' | 'notice' | 'share';
+export type AuthorKind =
+    | 'post'
+    | 'reply'
+    | 'material'
+    | 'request'
+    | 'tutorial'
+    | 'notice'
+    | 'share';
 
 interface Credentials {
     /** segredo antigo (um por conta), só até a migração */

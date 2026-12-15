@@ -367,6 +367,31 @@ class Material(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     uploader_key: Mapped[str | None] = mapped_column(index=True)
 
 
+class MaterialRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Pedido anônimo de material de uma matéria, só com escolhas de uma lista (sem texto livre).
+
+    Quando alguém envia o material pedido, o pedido fica atendido e aponta para ele.
+    """
+
+    __tablename__ = "material_requests"
+    __table_args__ = (Index("ix_material_requests_subject", "subject_code", "status"),)
+
+    subject_code: Mapped[str] = mapped_column(
+        ForeignKey("subjects.code", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column()
+    semester: Mapped[str | None] = mapped_column()
+    professor: Mapped[str | None] = mapped_column()
+    # open ou fulfilled
+    status: Mapped[str] = mapped_column(default="open")
+    # Verificador da credencial aleatória de quem pediu: só serve para ele fechar o próprio pedido.
+    requester_key: Mapped[str] = mapped_column(index=True)
+    material_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="SET NULL")
+    )
+    fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class MaterialRejection(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Registro anônimo de arquivo recusado na varredura de segurança (sem PII)."""
 

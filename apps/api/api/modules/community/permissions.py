@@ -41,6 +41,8 @@ _RULES = [
     ("DELETE", re.compile(rf"/forum/{_ID}(?:/replies/{_ID})?")),
     ("PATCH", re.compile(rf"/forum/{_ID}/resolved")),
     ("POST", re.compile(rf"/materials/{_CODE}")),
+    ("POST", re.compile(rf"/materials/{_CODE}/requests")),
+    ("DELETE", re.compile(rf"/materials/{_CODE}/requests/{_ID}")),
     ("PATCH", re.compile(rf"/materials/{_CODE}/{_ID}")),
     ("DELETE", re.compile(rf"/materials/{_CODE}/{_ID}")),
     ("PUT", re.compile(rf"/groups/{_CODE}/[0-9]{{4}}\.[0-9]/[0-9A-Za-z]{{1,4}}")),
@@ -180,7 +182,12 @@ async def require_community_write(request: Request, db: DatabaseDep) -> None:
             context["community_operation"] = f"reply_{request.method.lower()}"
     if root == "materials":
         context["material_subject"] = parts[1].upper()
-        if len(parts) > 2:
+        if len(parts) > 2 and parts[2] == "requests":
+            # Pedidos de material não tocam nos arquivos: operação própria, sem id de material.
+            context["community_operation"] = (
+                f"material_requests_{request.method.lower()}"
+            )
+        elif len(parts) > 2:
             context["material_id"] = str(UUID(parts[2]))
         if author:
             context["legacy_author_key"] = anonymous_key(
