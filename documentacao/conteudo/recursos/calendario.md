@@ -11,3 +11,9 @@ equipe do Followw pode ajustá-la manualmente até a fonte oficial ser atualizad
 
 !!! note "Agenda pessoal"
     Seus compromissos não são enviados ao servidor e não aparecem para ninguém.
+
+## Estatísticas do semestre
+
+No fim do calendário, em qualquer dia (mesmo sem aula ou evento), o app mostra a semana do semestre, quanto do
+período de aulas já passou, quantos dias faltam para o fim das aulas, quantos dias de aula restam e os próximos
+eventos do calendário da UnB.

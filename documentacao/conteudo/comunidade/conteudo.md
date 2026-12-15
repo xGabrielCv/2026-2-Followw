@@ -24,3 +24,12 @@ Compartilhe provas antigas, listas, resumos e anotações em cada matéria.
 !!! tip "Direitos autorais"
     Compartilhe apenas material seu ou que possa ser compartilhado. Conteúdo que viole direitos autorais pode ser
     removido.
+
+## Dicas de matéria, experiências e indicações
+
+Além de dúvidas e posts, você pode publicar **dicas de matéria** (obrigatoriamente ligadas a uma matéria),
+**experiências** e **indicações de material**. É possível classificar por assunto (provas, listas e trabalhos,
+didática, como estudar, livros e materiais, pré-requisitos, carga de trabalho), marcar a dificuldade da matéria e o
+semestre em que cursou, sempre por opções prontas. Os guias também ganharam novas categorias (intercâmbio, pesquisa,
+extensão, bolsas, saúde e apoio, vida no campus) e a fase do curso a que se destinam. As mesmas regras de anonimato e
+de proteção de dados pessoais valem para tudo.
