@@ -405,8 +405,25 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+    if args.output_dir == DEFAULT_OUTPUT_DIR:
+        _sync_anuario()
     print(json.dumps(result, ensure_ascii=False))
     return 0
+
+
+def _sync_anuario() -> None:
+    """Os números por curso vêm direto do Anuário do DPO; falha aqui não derruba o resto."""
+    import contextlib
+    import io
+
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import sync_dpo
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            sync_dpo.sync(sync_dpo.DEFAULT_OUTPUT_DIR)
+    except Exception as error:  # noqa: BLE001
+        print(f"Anuário do DPO indisponível: {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":

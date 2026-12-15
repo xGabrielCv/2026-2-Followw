@@ -47,11 +47,13 @@ export function paceVersusFlow(
 }
 
 /**
- * Alguns anos da fonte (DPO, via Tamburetei) trazem números que não fecham: 3 ingressantes e 944
+ * Alguns anos da fonte (Anuário do DPO) trazem números que não fecham: 3 ingressantes e 944
  * matriculados, ou mais formados que o dobro dos ingressantes, ou taxa de sucesso acima de 100%
  * (que a API descarta). Esses anos não entram nas somas e aparecem como inconsistentes.
  */
 export function inconsistent(row: CourseYearMetrics): boolean {
+    // a API já confere ingresso x formados (ingresso conjunto, como o ABI, deixa de fechar)
+    if (row.confiavel === false) return true;
     const entrants = row.ingressantes ?? 0;
     if (entrants <= 0) return false;
     const graduates = row.concluintes ?? 0;
@@ -90,7 +92,8 @@ export function cohortSummary(
     const entryYear = Number(entry?.split('.')[0]);
     if (!Number.isFinite(entryYear) || history.length === 0) return null;
     const rows = history.filter((item) => item.ano >= entryYear).toSorted((a, b) => a.ano - b.ano);
-    const trusted = rows.filter((item) => !inconsistent(item));
+    // o ano preliminar do Anuário ainda pode mudar: aparece, mas não entra nas somas
+    const trusted = rows.filter((item) => !inconsistent(item) && !item.preliminar);
     const entryRow = rows.find((item) => item.ano === entryYear) ?? null;
     return {
         entryYear,

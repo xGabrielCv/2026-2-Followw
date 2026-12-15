@@ -16,6 +16,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from api import dpo_anuario
+
 ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_SNAPSHOT_PATH = ROOT / ".local" / "data" / "tamburetei" / "snapshot.json"
 SNAPSHOT_PATH = _DEFAULT_SNAPSHOT_PATH
@@ -40,7 +42,12 @@ def snapshot_version() -> str:
         stat = path.stat()
     except OSError:
         return "missing"
-    return f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+    version = f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+    try:
+        dpo = dpo_anuario.resolve_path().stat()
+    except OSError:
+        return version
+    return f"{version}|dpo:{dpo.st_mtime_ns}:{dpo.st_size}"
 
 
 _ENGENHARIAS_FCTE = frozenset(
@@ -148,8 +155,14 @@ class CourseYearMetrics(BaseModel):
     concluintes: int | None = None
     trancados: int | None = None
     desvinculados: int | None = None
+    # Formados do ano por 100 ingressantes do mesmo ano (não é taxa de sucesso de turma).
     taxa_sucesso: float | None = None
+    # Desligados do ano por 100 registrados no início; vazio nos anos em que o DPO não publicou.
     taxa_evasao: float | None = None
+    # Edição do Anuário ainda preliminar: o 2º semestre pode estar incompleto.
+    preliminar: bool = False
+    # Os números do ano fecham entre si (ingresso e formados na mesma linha do curso).
+    confiavel: bool = True
 
 
 class CourseIndicatorSummary(BaseModel):
@@ -197,6 +210,7 @@ class UnbYearFlow(BaseModel):
     evadidos: int = 0
     taxa_formacao: float | None = None
     taxa_evasao: float | None = None
+    preliminar: bool = False
 
 
 class UnbDashboardSummary(BaseModel):
@@ -214,6 +228,9 @@ class UnbDashboardSummary(BaseModel):
     resumo_campi: list[CampusDashboardSummary] = []
     fluxo_estudantes: list[UnbYearFlow] = []
     updated_at: str | None = None
+    # Ano a que se referem os totais acima (o último fechado do Anuário).
+    ano_referencia: int | None = None
+    fonte: Literal["anuario-dpo", "tamburetei"] = "tamburetei"
 
 
 class CourseIndicatorsCatalog(BaseModel):
@@ -471,6 +488,35 @@ def _compute_pas_stats(
     return latest_score, average, latest_cycle
 
 
+_BRIDGE_CACHE: tuple[str, dict[str, str]] | None = None
+
+
+def _bridge(snapshot: dict[str, Any]) -> dict[str, str]:
+    global _BRIDGE_CACHE
+    version = snapshot_version()
+    if _BRIDGE_CACHE is not None and _BRIDGE_CACHE[0] == version:
+        return _BRIDGE_CACHE[1]
+    value = dpo_anuario.bridge(snapshot.get("courses") or [])
+    _BRIDGE_CACHE = (version, value)
+    return value
+
+
+def _anuario_series(
+    matched: dict[str, Any] | None, snapshot: dict[str, Any]
+) -> list[CourseYearMetrics]:
+    """Séries lidas direto do Anuário do DPO para o curso casado no catálogo, da mais nova."""
+    if not matched or not matched.get("slug") or not dpo_anuario.available():
+        return []
+    key = _bridge(snapshot).get(str(matched["slug"]))
+    if key is None:
+        return []
+    series = dpo_anuario.series_by_key().get(key) or {}
+    return [
+        CourseYearMetrics(ano=year, **numbers)
+        for year, numbers in sorted(series.items(), reverse=True)
+    ]
+
+
 def course_indicators(
     *,
     course_id: int,
@@ -563,6 +609,12 @@ def course_indicators(
         if matched_dpo
         else []
     )
+    anuario = _anuario_series(matched_dpo, snapshot)
+    if anuario:
+        historical_metrics = anuario
+        latest_metrics = next(
+            (item for item in anuario if not item.preliminar), anuario[0]
+        )
 
     return CourseIndicatorsDetail(
         course_id=course_id,
@@ -609,8 +661,83 @@ def course_indicator_summary(
     )
 
 
+def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
+    flow = dpo_anuario.national_flow()
+    closed = [item for item in flow if not item["preliminar"]]
+    if not closed:
+        return None
+    reference = closed[-1]
+    with_evasion = [item for item in closed if item["evasao_publicada"]]
+    # Por campus: cursos do catálogo casados com o Anuário, no último ano com evasão publicada.
+    campuses: dict[str, dict[str, int]] = {}
+    if with_evasion:
+        year = with_evasion[-1]["ano"]
+        series = dpo_anuario.series_by_key()
+        bridge = _bridge(snapshot)
+        for course in snapshot.get("courses") or []:
+            if not isinstance(course, dict):
+                continue
+            key = bridge.get(str(course.get("slug") or ""))
+            numbers = (series.get(key) or {}).get(year) if key else None
+            if numbers is None or numbers["desvinculados"] is None:
+                continue
+            name = str(course.get("campus") or "").strip() or "Outros"
+            bucket = campuses.setdefault(name, {"matriculados": 0, "desvinculados": 0})
+            bucket["matriculados"] += numbers["matriculados"]
+            bucket["desvinculados"] += numbers["desvinculados"]
+    return UnbDashboardSummary(
+        total_cursos=len(snapshot.get("courses") or []),
+        total_campi=len(
+            {
+                str(c.get("campus"))
+                for c in snapshot.get("courses") or []
+                if isinstance(c, dict)
+            }
+        ),
+        ingressantes=reference["ingressantes"],
+        matriculados=reference["matriculados"],
+        concluintes=reference["concluintes"],
+        trancados=reference["trancados"],
+        evadidos=with_evasion[-1]["evadidos"] if with_evasion else 0,
+        taxa_media_formacao=reference["taxa_formacao"],
+        taxa_media_evasao=with_evasion[-1]["taxa_evasao"] if with_evasion else None,
+        resumo_campi=[
+            CampusDashboardSummary(
+                campus=name,
+                matriculados=values["matriculados"],
+                desvinculados=values["desvinculados"],
+                taxa_evasao=round(
+                    values["desvinculados"] / values["matriculados"] * 100, 2
+                )
+                if values["matriculados"]
+                else 0.0,
+            )
+            for name, values in sorted(campuses.items())
+        ],
+        fluxo_estudantes=[
+            UnbYearFlow(
+                ano=item["ano"],
+                ingressantes=item["ingressantes"],
+                matriculados=item["matriculados"],
+                concluintes=item["concluintes"],
+                trancados=item["trancados"],
+                evadidos=item["evadidos"],
+                taxa_formacao=item["taxa_formacao"],
+                taxa_evasao=item["taxa_evasao"],
+                preliminar=item["preliminar"],
+            )
+            for item in flow
+        ],
+        updated_at=dpo_anuario.updated_at(),
+        ano_referencia=reference["ano"],
+        fonte="anuario-dpo",
+    )
+
+
 def dashboard_summary() -> UnbDashboardSummary | None:
     snapshot = _load_snapshot()
+    if dpo_anuario.available() and (direct := _anuario_dashboard(snapshot)) is not None:
+        return direct
     raw = snapshot.get("dashboard")
     if not isinstance(raw, dict) or not raw.get("total_cursos"):
         return None

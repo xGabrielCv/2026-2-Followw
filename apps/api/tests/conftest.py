@@ -26,6 +26,12 @@ QSTASH_SIGNING_KEY = "sig_atual_de_teste_com_32_bytes_ou_mais"
 
 
 @pytest.fixture(autouse=True)
+def isolate_dpo_data(tmp_path, monkeypatch):
+    """Os testes nunca leem o Anuário baixado na máquina de quem roda."""
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path / "dpo-vazio"))
+
+
+@pytest.fixture(autouse=True)
 def isola_cotas_locais():
     from api.rate_limit import _MEMORY
 

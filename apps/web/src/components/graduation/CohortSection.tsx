@@ -214,7 +214,7 @@ export function CohortSection({ data }: { data: Ready }) {
                                 hint="todas as turmas somadas"
                             />
                             <Stat
-                                label="Taxa de sucesso"
+                                label="Formados por 100 ingressantes"
                                 value={formatIndicatorPercent(cohort.latest?.taxa_sucesso)}
                                 hint={`em ${cohort.latest?.ano}`}
                                 tone="text-success"

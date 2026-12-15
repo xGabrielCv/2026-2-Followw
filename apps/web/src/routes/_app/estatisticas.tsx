@@ -240,7 +240,7 @@ function InstitutionalPanorama({
                         </dd>
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
-                        <dt className="text-muted-foreground">Taxa de formação</dt>
+                        <dt className="text-muted-foreground">Formados por 100 ingressantes</dt>
                         <dd className="text-base font-bold text-primary tabular-nums">
                             {formatIndicatorPercent(courseIndicators.taxa_sucesso)}
                         </dd>
@@ -262,31 +262,34 @@ function InstitutionalPanorama({
                 <div className="flex items-center gap-2">
                     <BarChart3 className="size-4 text-primary" aria-hidden="true" />
                     <h2 className="text-sm font-semibold text-foreground">
-                        Panorama institucional da UnB (DPO/Tamburetei · {dashboard.total_cursos}{' '}
-                        cursos)
+                        Panorama da UnB
+                        {dashboard.ano_referencia ? ` em ${dashboard.ano_referencia}` : ''} (Anuário
+                        do DPO · {dashboard.total_cursos} cursos)
                     </h2>
                 </div>
                 <dl className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg border border-border p-2.5">
-                        <dt className="text-muted-foreground">Matrículas acumuladas</dt>
+                        <dt className="text-muted-foreground">Alunos ativos no ano</dt>
                         <dd className="text-base font-bold tabular-nums">
                             {formatIndicatorNumber(dashboard.matriculados)}
                         </dd>
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
-                        <dt className="text-muted-foreground">Concluintes</dt>
+                        <dt className="text-muted-foreground">Formados no ano</dt>
                         <dd className="text-base font-bold tabular-nums">
                             {formatIndicatorNumber(dashboard.concluintes)}
                         </dd>
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
-                        <dt className="text-muted-foreground">Formação média</dt>
+                        <dt className="text-muted-foreground">Formados por 100 ingressantes</dt>
                         <dd className="text-base font-bold text-primary tabular-nums">
                             {formatIndicatorPercent(dashboard.taxa_media_formacao)}
                         </dd>
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
-                        <dt className="text-muted-foreground">Evasão média</dt>
+                        <dt className="text-muted-foreground">
+                            Desligados no ano (% dos registrados)
+                        </dt>
                         <dd className="text-base font-bold text-destructive tabular-nums">
                             {formatIndicatorPercent(dashboard.taxa_media_evasao)}
                         </dd>
@@ -309,8 +312,10 @@ function InstitutionalPanorama({
                 )}
                 {dashboard.fluxo_estudantes && dashboard.fluxo_estudantes.length > 0 && (
                     <div className="space-y-1.5 rounded-lg border border-border p-3">
-                        <p className="font-semibold text-foreground">
-                            Evolução anual da UnB (2020–2024)
+                        <p className="font-semibold text-foreground">Evolução anual da UnB</p>
+                        <p className="text-muted-foreground">
+                            Anos sem evasão não tiveram o desligamento publicado no Anuário; o ano
+                            preliminar ainda pode mudar.
                         </p>
                         <ul className="divide-y divide-border">
                             {dashboard.fluxo_estudantes.map((year) => (
@@ -320,12 +325,14 @@ function InstitutionalPanorama({
                                 >
                                     <span className="font-semibold text-foreground">
                                         {year.ano}
+                                        {year.preliminar ? ' (preliminar)' : ''}
                                     </span>
                                     <span className="text-muted-foreground">
-                                        {formatIndicatorNumber(year.matriculados)} matr. ·{' '}
-                                        {formatIndicatorNumber(year.concluintes)} concl. · formação{' '}
-                                        {formatIndicatorPercent(year.taxa_formacao)} · evasão{' '}
-                                        {formatIndicatorPercent(year.taxa_evasao)}
+                                        {formatIndicatorNumber(year.matriculados)} ativos ·{' '}
+                                        {formatIndicatorNumber(year.concluintes)} formados ·{' '}
+                                        {formatIndicatorNumber(year.ingressantes)} ingressantes ·
+                                        form./ingr. {formatIndicatorPercent(year.taxa_formacao)} ·
+                                        evasão {formatIndicatorPercent(year.taxa_evasao)}
                                     </span>
                                 </li>
                             ))}

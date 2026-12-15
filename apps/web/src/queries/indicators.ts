@@ -5,7 +5,11 @@ import { api } from '#/queries/api';
 export type CourseIndicatorsCatalog = components['schemas']['CourseIndicatorsCatalog'];
 export type CourseIndicatorSummary = components['schemas']['CourseIndicatorSummary'];
 export type CourseIndicatorsDetail = components['schemas']['CourseIndicatorsDetail'];
-export type CourseYearMetrics = components['schemas']['CourseYearMetrics'];
+/** `preliminar` e `confiavel` são opcionais aqui: respostas antigas e testes não trazem. */
+export type CourseYearMetrics = Omit<
+    components['schemas']['CourseYearMetrics'],
+    'preliminar' | 'confiavel'
+> & { preliminar?: boolean; confiavel?: boolean };
 export type PasCycleEntry = components['schemas']['PasCycleEntry'];
 export type UnbDashboardSummary = components['schemas']['UnbDashboardSummary'];
 

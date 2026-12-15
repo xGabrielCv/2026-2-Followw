@@ -989,7 +989,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
             />
         );
     const rows = query.data.historical_metrics.toSorted((a, b) => b.ano - a.ano);
-    const latest = rows.find((row) => !inconsistent(row)) ?? null;
+    const latest = rows.find((row) => !inconsistent(row) && !row.preliminar) ?? null;
     if (!latest)
         return (
             <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
@@ -1004,7 +1004,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
         { label: 'Formados', value: formatIndicatorNumber(latest.concluintes) },
         { label: 'Trancados', value: formatIndicatorNumber(latest.trancados) },
         {
-            label: 'Taxa de sucesso',
+            label: 'Formados por 100 ingressantes',
             value: formatIndicatorPercent(latest.taxa_sucesso),
             tone: 'text-success'
         },
@@ -1016,7 +1016,12 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
     ];
     return (
         <div className="flex flex-col gap-3">
-            <Note>Números públicos do DPO/UnB para o seu curso, mais recentes: {latest.ano}.</Note>
+            <Note>
+                Números públicos do Anuário Estatístico do DPO/UnB para o seu curso; o ano fechado
+                mais recente é {latest.ano}. Formados por 100 ingressantes compara os formados do
+                ano com os ingressantes do mesmo ano (turmas diferentes), então não é taxa de
+                sucesso de uma turma. Anos sem taxa de evasão não tiveram o desligamento publicado.
+            </Note>
             <div className="grid grid-cols-2 gap-2">
                 {tiles.map((tile) => (
                     <Card key={tile.label} size="sm" className="gap-0.5 p-3">
@@ -1027,7 +1032,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                     </Card>
                 ))}
             </div>
-            <CourseReading rows={rows.filter((row) => !inconsistent(row))} />
+            <CourseReading rows={rows.filter((row) => !inconsistent(row) && !row.preliminar)} />
             {rows.length > 0 && (
                 <Card size="sm" className="gap-1">
                     <h2 className="px-3 pt-1 text-sm font-semibold">Ano a ano</h2>
@@ -1039,7 +1044,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                                     <th className="py-1 pr-2 font-medium">Ano</th>
                                     <th className="py-1 pr-2 font-medium">Ingress.</th>
                                     <th className="py-1 pr-2 font-medium">Formados</th>
-                                    <th className="py-1 pr-2 font-medium">Sucesso</th>
+                                    <th className="py-1 pr-2 font-medium">Form./100 ingr.</th>
                                     <th className="py-1 font-medium">Evasão</th>
                                 </tr>
                             </thead>
@@ -1051,6 +1056,11 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                                             className="py-1.5 pr-2 text-left font-medium"
                                         >
                                             {row.ano}
+                                            {row.preliminar && (
+                                                <span className="block text-[10px] font-normal text-muted-foreground">
+                                                    preliminar
+                                                </span>
+                                            )}
                                         </th>
                                         {inconsistent(row) ? (
                                             <td
@@ -1122,7 +1132,7 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
     if (ordered.length < 2 && success.length === 0 && dropout.length === 0) return null;
     const lines = [
         {
-            label: 'Sucesso médio',
+            label: 'Formados por 100 ingressantes, em média',
             value: mean(success),
             trend: trend(success, true)
         },
@@ -1184,9 +1194,9 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
                 ))}
             </div>
             <p className="text-xs text-muted-foreground">
-                Barras: <span className="text-success">verde</span> é a taxa de sucesso e{' '}
-                <span className="text-destructive">vermelha</span> a de evasão. Só entram anos cujos
-                números fecham na fonte.
+                Barras: <span className="text-success">verde</span> são os formados por 100
+                ingressantes e <span className="text-destructive">vermelha</span> a de evasão. Só
+                entram anos cujos números fecham na fonte.
             </p>
         </Card>
     );

@@ -378,7 +378,7 @@ function CourseStatisticsDialog({
     const orderedYears = [...metricsHistory].toSorted((a, b) => a.ano - b.ano);
 
     const summarySubtitle = latestMetrics
-        ? `DPO ${latestMetrics.ano}: ${formatIndicatorNumber(latestMetrics.matriculados)} matriculados · Formação ${formatIndicatorPercent(latestMetrics.taxa_sucesso)} · Evasão ${formatIndicatorPercent(latestMetrics.taxa_evasao)}`
+        ? `DPO ${latestMetrics.ano}: ${formatIndicatorNumber(latestMetrics.matriculados)} matriculados · Formados por 100 ingressantes ${formatIndicatorPercent(latestMetrics.taxa_sucesso)} · Evasão ${formatIndicatorPercent(latestMetrics.taxa_evasao)}`
         : 'Ver índices públicos das matérias e evolução do curso';
 
     const exportRows = () => {
@@ -398,7 +398,7 @@ function CourseStatisticsDialog({
                 aprovacao_pct: null,
                 reprovacao_pct: null,
                 trancamento_pct: null,
-                fonte: 'DPO/UnB (via Tamburetei UnB)'
+                fonte: 'Anuário Estatístico do DPO/UnB'
             });
         }
         for (const subject of subjects) {
@@ -500,7 +500,7 @@ function CourseStatisticsDialog({
                                         value={formatIndicatorNumber(currentMetrics.trancados)}
                                     />
                                     <MetricTile
-                                        label="Taxa de formação"
+                                        label="Formados por 100 ingressantes"
                                         value={formatIndicatorPercent(currentMetrics.taxa_sucesso)}
                                         tone="text-primary"
                                     />

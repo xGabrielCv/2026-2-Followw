@@ -10,7 +10,10 @@ O Followw UnB é fruto do trabalho de estudantes da UnB. A lista de pessoas est�
 - [Followw UnB](https://github.com/unb-mds/2026-2-Followw), projeto original da disciplina de Métodos de
   Desenvolvimento de Software (MDS/UnB), do qual este repositório é um fork.
 - [Tamburetei UnB](https://github.com/unb-mds/2026-02-TambureteiUnB), de onde vêm dados abertos e referências, como
-  as notas de corte históricas do PAS.
+  as notas de corte históricas do PAS e as taxas de aprovação por matéria.
+- [Anuário Estatístico da UnB](https://repositoriodpo.unb.br/anuarios/), do Decanato de Planejamento, Orçamento e
+  Avaliação Institucional (DPO/UnB). Os números por curso (ingressantes, formados, trancados e desligamentos) são
+  lidos direto do Anuário, com as contas conferidas.
 
 ## Tecnologias
 
