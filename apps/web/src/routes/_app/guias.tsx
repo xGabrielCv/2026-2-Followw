@@ -13,14 +13,19 @@ import { buttonVariants } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
 import { cn } from '#/lib/shadcn';
-import { TUTORIAL_CATEGORIES, TUTORIAL_CATEGORY_LABELS } from '#/lib/tutorials';
+import {
+    TUTORIAL_CATEGORIES,
+    TUTORIAL_CATEGORY_LABELS,
+    TUTORIAL_LEVEL_LABELS
+} from '#/lib/tutorials';
 import { tutorialsQueryOptions } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
 const ALL = 'all';
 const guiasParsers = {
     q: parseAsString.withDefault(''),
-    category: parseAsStringLiteral([ALL, ...TUTORIAL_CATEGORIES]).withDefault(ALL)
+    category: parseAsStringLiteral([ALL, ...TUTORIAL_CATEGORIES]).withDefault(ALL),
+    level: parseAsStringLiteral([ALL, 'calouro', 'veterano', 'formando'] as const).withDefault(ALL)
 };
 
 export const Route = createFileRoute('/_app/guias')({
@@ -40,7 +45,8 @@ function GuiasPage() {
     const tutorials = useQuery(
         tutorialsQueryOptions(
             search.category === ALL ? undefined : search.category,
-            text.length >= 3 ? text : undefined
+            text.length >= 3 ? text : undefined,
+            search.level === ALL ? undefined : search.level
         )
     );
 
@@ -86,6 +92,19 @@ function GuiasPage() {
                 }
                 className="-my-2"
             />
+            <TabFilter
+                label="Fase do curso"
+                value={search.level}
+                options={[ALL, 'calouro', 'veterano', 'formando'] as const}
+                labels={{
+                    all: 'Todas as fases',
+                    calouro: TUTORIAL_LEVEL_LABELS.calouro,
+                    veterano: TUTORIAL_LEVEL_LABELS.veterano,
+                    formando: TUTORIAL_LEVEL_LABELS.formando
+                }}
+                onChange={(level) => void setSearch({ level: level === ALL ? null : level })}
+                className="-my-2"
+            />
             {tutorials.isPending ? (
                 <LoadingText>Carregando guias...</LoadingText>
             ) : tutorials.isLoadingError ? (
@@ -117,6 +136,9 @@ function GuiasPage() {
                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                         <span className="text-xs font-medium text-muted-foreground">
                                             {TUTORIAL_CATEGORY_LABELS[tutorial.category]}
+                                            {tutorial.level &&
+                                                tutorial.level !== 'todos' &&
+                                                ` · ${TUTORIAL_LEVEL_LABELS[tutorial.level]}`}
                                         </span>
                                         <span className="text-sm leading-snug font-semibold">
                                             {tutorial.title}

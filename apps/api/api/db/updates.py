@@ -38,6 +38,20 @@ def apply_updates(connection: Connection) -> None:
     )
     connection.execute(
         text(
+            "ALTER TABLE tutorials ADD COLUMN IF NOT EXISTS level text NOT NULL DEFAULT 'todos'"
+        )
+    )
+    # Dicas de matéria: assunto fixo, dificuldade e semestre (sem texto livre).
+    connection.execute(
+        text("""
+        ALTER TABLE forum_posts
+        ADD COLUMN IF NOT EXISTS topic text,
+        ADD COLUMN IF NOT EXISTS difficulty integer,
+        ADD COLUMN IF NOT EXISTS semester text
+    """)
+    )
+    connection.execute(
+        text(
             "ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS metrics JSONB NOT NULL DEFAULT '{}'::jsonb"
         )
     )

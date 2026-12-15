@@ -94,7 +94,12 @@ async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
         case "forum_post":
             title, detail = data["title"], data["body"]
             fields = _fields(
-                tipo="Dúvida" if data["kind"] == "duvida" else "Post",
+                tipo={
+                    "duvida": "Dúvida",
+                    "dica": "Dica de matéria",
+                    "experiencia": "Experiência",
+                    "recurso": "Indicação de material",
+                }.get(data["kind"], "Post"),
                 campus=data.get("campus"),
                 matéria=data.get("subject"),
             )
@@ -468,6 +473,9 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                     campus=data.get("campus"),
                     course_id=data.get("course_id"),
                     subject_code=data.get("subject"),
+                    topic=data.get("topic"),
+                    difficulty=data.get("difficulty"),
+                    semester=data.get("semester"),
                     author_key=row.owner_key,
                 )
             )

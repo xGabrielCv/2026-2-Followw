@@ -11,6 +11,7 @@ from api.modules.community.permissions import CommunityWriteDep
 from api.modules.community.review_queue import HELD_HEADER
 from api.modules.tutorials.service import (
     Category,
+    Level,
     TutorialDetails,
     TutorialInput,
     TutorialItem,
@@ -32,9 +33,10 @@ router = APIRouter()
 async def list_tutorials(
     service: TutorialServiceDep,
     category: Annotated[Category | None, Query()] = None,
+    level: Annotated[Level | None, Query()] = None,
     q: Annotated[SearchText | None, Query()] = None,
 ) -> list[TutorialItem]:
-    return await service.list(category, q)
+    return await service.list(category, q, level)
 
 
 @router.get(

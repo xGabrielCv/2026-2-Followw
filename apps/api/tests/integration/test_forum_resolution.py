@@ -104,3 +104,94 @@ def test_publicacoes_e_respostas_longas_duplicadas_sao_recusadas_sem_identificar
     assert client.post(path, json=reply).status_code == 409
     assert client.post(path, json={"body": "Obrigado"}).status_code == 201
     assert client.post(path, json={"body": "Obrigado"}).status_code == 201
+
+
+def _login(client, cookies):
+    client.cookies.update(
+        cookies(refresh=Credentials(registration="251000000", password="sintetica123"))
+    )
+
+
+def test_dica_de_materia_exige_materia_e_aceita_classificacao(
+    client, cookies, database
+):
+    from api.db.models import Subject
+
+    with database.begin() as session:
+        session.add(Subject(code="FGA0030", name="ESTRUTURAS DE DADOS 2"))
+    _login(client, cookies)
+    base = {
+        "kind": "dica",
+        "title": "Como estudar para as provas",
+        "body": "Resolva as listas antes de cada prova.",
+    }
+    assert client.post("/forum", json=base).status_code == 422
+    response = client.post(
+        "/forum",
+        json={
+            **base,
+            "subject": "fga0030",
+            "topic": "provas",
+            "difficulty": 4,
+            "semester": "2026.1",
+        },
+    )
+    assert response.status_code == 201, response.text
+    item = response.json()
+    assert (item["kind"], item["topic"], item["difficulty"], item["semester"]) == (
+        "dica",
+        "provas",
+        4,
+        "2026.1",
+    )
+    assert (
+        client.get("/forum", params={"kind": "dica", "topic": "provas"}).json()["total"]
+        == 1
+    )
+    assert client.get("/forum", params={"topic": "listas"}).json()["total"] == 0
+
+
+def test_classificacao_e_fixa_e_dificuldade_so_em_dicas(client, cookies):
+    _login(client, cookies)
+    base = {"title": "Um título válido", "body": "Texto sintético."}
+    for extra in (
+        {"kind": "duvida", "difficulty": 3},
+        {"kind": "post", "semester": "2026.1"},
+        {"kind": "experiencia", "difficulty": 9},
+        {"kind": "experiencia", "semester": "26.1"},
+        {"kind": "recurso", "topic": "qualquer coisa livre"},
+    ):
+        assert client.post("/forum", json={**base, **extra}).status_code == 422, extra
+    ok = client.post(
+        "/forum",
+        json={**base, "kind": "experiencia", "difficulty": 2, "topic": "carga"},
+    )
+    assert ok.status_code == 201, ok.text
+    assert (
+        client.post(
+            "/forum", json={**base, "kind": "recurso", "title": "Outro título aqui"}
+        ).status_code
+        == 201
+    )
+
+
+def test_guia_tem_fase_do_curso_e_novas_categorias(client, cookies):
+    _login(client, cookies)
+    base = {
+        "title": "Como pedir intercâmbio",
+        "summary": "Passo a passo para quem quer estudar fora.",
+        "body": "Primeiro procure o setor responsável. " * 3,
+    }
+    invalid = client.post("/tutorials", json={**base, "category": "x"})
+    assert invalid.status_code == 422
+    invalid = client.post(
+        "/tutorials", json={**base, "category": "vida", "level": "doutor"}
+    )
+    assert invalid.status_code == 422
+    ok = client.post(
+        "/tutorials", json={**base, "category": "bolsas", "level": "calouro"}
+    )
+    assert ok.status_code in (200, 201, 202), ok.text
+    listed = client.get("/tutorials", params={"level": "calouro"})
+    assert listed.status_code == 200
+    assert {item["category"] for item in listed.json()} <= {"bolsas"}

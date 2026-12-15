@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +22,20 @@ from api.modules.community.review_queue import Held, hold, hold_hours, pending
 from api.modules.forum import search
 from api.schemas import SubjectReference
 
-PostKind = Literal["duvida", "post"]
+PostKind = Literal["duvida", "post", "dica", "experiencia", "recurso"]
+# Classificação opcional: um assunto fixo, que nunca carrega texto livre nem dado pessoal.
+PostTopic = Literal[
+    "provas",
+    "listas",
+    "didatica",
+    "estudo",
+    "material",
+    "preparacao",
+    "carga",
+    "outros",
+]
+# Tipos que falam de uma matéria cursada: aceitam dificuldade e semestre.
+SUBJECT_KINDS = ("dica", "experiencia")
 PostOrder = Literal["recent", "active", "unanswered", "resolved", "unresolved"]
 FORUM_PAGE_SIZE = 20
 MAX_REPLIES = 500
@@ -56,6 +69,22 @@ class PostInput(BaseModel):
     ) = None
     # Curso público indicado voluntariamente; nunca valida identidade ou vínculo.
     course_id: int | None = Field(default=None, gt=0, le=2**31 - 1)
+    topic: PostTopic | None = None
+    # Dificuldade percebida da matéria, de 1 (leve) a 5 (pesada), só nas dicas e experiências.
+    difficulty: int | None = Field(default=None, ge=1, le=5)
+    semester: Annotated[str, StringConstraints(pattern=r"^20\d{2}\.[12]$")] | None = (
+        None
+    )
+
+    @model_validator(mode="after")
+    def _coerente(self) -> PostInput:
+        if self.kind == "dica" and not self.subject:
+            raise ValueError("A dica de matéria precisa indicar a matéria.")
+        if self.kind not in SUBJECT_KINDS and (self.difficulty or self.semester):
+            raise ValueError(
+                "Dificuldade e semestre valem só para dicas e experiências."
+            )
+        return self
 
 
 class ReplyInput(BaseModel):
@@ -78,6 +107,9 @@ class PostItem(BaseModel):
     campus: Campus | None
     course: CourseTag | None
     subject: SubjectReference | None
+    topic: PostTopic | None = None
+    difficulty: int | None = None
+    semester: str | None = None
     reply_count: int
     created_at: datetime
     last_activity_at: datetime
@@ -157,6 +189,9 @@ def _item(
         )
         if post.subject_code
         else None,
+        topic=post.topic,
+        difficulty=post.difficulty,
+        semester=post.semester,
         reply_count=post.reply_count,
         resolved=post.resolved,
         created_at=post.created_at,
@@ -179,6 +214,7 @@ class ForumService:
         subject: str | None,
         q: str | None,
         order: PostOrder,
+        topic: PostTopic | None = None,
         page: int,
         page_size: int,
         subjects: Collection[str] = (),
@@ -186,6 +222,8 @@ class ForumService:
         conditions = []
         if kind:
             conditions.append(ForumPost.kind == kind)
+        if topic:
+            conditions.append(ForumPost.topic == topic)
         if campus:
             # Quem não marcou campus aparece para todos.
             conditions.append(
@@ -344,6 +382,9 @@ class ForumService:
                     campus=body.campus,
                     course_id=course_id,
                     subject_code=body.subject,
+                    topic=body.topic,
+                    difficulty=body.difficulty,
+                    semester=body.semester,
                     author_key=resource_key(author),
                 )
             )

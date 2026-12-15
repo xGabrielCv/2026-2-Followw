@@ -2624,7 +2624,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "duvida" | "post";
+            kind: "duvida" | "post" | "dica" | "experiencia" | "recurso";
             /** Resolved */
             resolved: boolean;
             /** Title */
@@ -2635,6 +2635,12 @@ export interface components {
             campus: ("darcy" | "gama" | "ceilandia" | "planaltina") | null;
             course: components["schemas"]["CourseTag"] | null;
             subject: components["schemas"]["SubjectReference"] | null;
+            /** Topic */
+            topic?: ("provas" | "listas" | "didatica" | "estudo" | "material" | "preparacao" | "carga" | "outros") | null;
+            /** Difficulty */
+            difficulty?: number | null;
+            /** Semester */
+            semester?: string | null;
             /** Reply Count */
             reply_count: number;
             /**
@@ -2660,7 +2666,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "duvida" | "post";
+            kind: "duvida" | "post" | "dica" | "experiencia" | "recurso";
             /** Title */
             title: string;
             /** Body */
@@ -2671,6 +2677,12 @@ export interface components {
             subject?: string | null;
             /** Course Id */
             course_id?: number | null;
+            /** Topic */
+            topic?: ("provas" | "listas" | "didatica" | "estudo" | "material" | "preparacao" | "carga" | "outros") | null;
+            /** Difficulty */
+            difficulty?: number | null;
+            /** Semester */
+            semester?: string | null;
         };
         /** PostItem */
         PostItem: {
@@ -2683,7 +2695,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "duvida" | "post";
+            kind: "duvida" | "post" | "dica" | "experiencia" | "recurso";
             /** Resolved */
             resolved: boolean;
             /** Title */
@@ -2694,6 +2706,12 @@ export interface components {
             campus: ("darcy" | "gama" | "ceilandia" | "planaltina") | null;
             course: components["schemas"]["CourseTag"] | null;
             subject: components["schemas"]["SubjectReference"] | null;
+            /** Topic */
+            topic?: ("provas" | "listas" | "didatica" | "estudo" | "material" | "preparacao" | "carga" | "outros") | null;
+            /** Difficulty */
+            difficulty?: number | null;
+            /** Semester */
+            semester?: string | null;
             /** Reply Count */
             reply_count: number;
             /**
@@ -3826,7 +3844,9 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "outros";
+            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
+            /** Level */
+            level?: "todos" | "calouro" | "veterano" | "formando";
             /** Published At */
             published_at: string | null;
             /** Body */
@@ -3844,7 +3864,9 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "outros";
+            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
+            /** Level */
+            level?: "todos" | "calouro" | "veterano" | "formando";
         };
         /** TutorialItem */
         TutorialItem: {
@@ -3861,7 +3883,9 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "outros";
+            category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
+            /** Level */
+            level?: "todos" | "calouro" | "veterano" | "formando";
             /** Published At */
             published_at: string | null;
         };
@@ -6943,13 +6967,14 @@ export interface operations {
     list_posts_forum_get: {
         parameters: {
             query?: {
-                kind?: ("duvida" | "post") | null;
+                kind?: ("duvida" | "post" | "dica" | "experiencia" | "recurso") | null;
                 campus?: ("darcy" | "gama" | "ceilandia" | "planaltina") | null;
                 course?: number | null;
                 subject?: string | null;
                 /** @description Só destas matérias (ex.: as que o aluno cursa, que o navegador conhece). */
                 subjects?: string[];
                 q?: string | null;
+                topic?: ("provas" | "listas" | "didatica" | "estudo" | "material" | "preparacao" | "carga" | "outros") | null;
                 order?: "recent" | "active" | "unanswered" | "resolved" | "unresolved";
                 page?: number;
                 page_size?: number;
@@ -7258,7 +7283,8 @@ export interface operations {
     list_tutorials_tutorials_get: {
         parameters: {
             query?: {
-                category?: ("matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "outros") | null;
+                category?: ("matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros") | null;
+                level?: ("todos" | "calouro" | "veterano" | "formando") | null;
                 q?: string | null;
             };
             header?: never;

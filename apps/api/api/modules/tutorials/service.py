@@ -17,8 +17,22 @@ from api.db.models import Tutorial
 from api.modules.community.review_queue import hold_hours, review_time
 
 Category = Literal[
-    "matricula", "estagio", "documentos", "auxilios", "campus", "sigaa", "outros"
+    "matricula",
+    "estagio",
+    "documentos",
+    "auxilios",
+    "campus",
+    "sigaa",
+    "intercambio",
+    "pesquisa",
+    "extensao",
+    "bolsas",
+    "saude",
+    "vida",
+    "outros",
 ]
+# Para quem o guia serve; "todos" quando vale para qualquer fase do curso.
+Level = Literal["todos", "calouro", "veterano", "formando"]
 # Guias do mesmo aluno esperando aprovação ao mesmo tempo.
 # Sem identificar quem enviou, o teto é da fila inteira (a moderação decide); por origem de rede há
 # também uma cota por hora no roteador.
@@ -37,6 +51,7 @@ class TutorialInput(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=50, max_length=20_000)
     ]
     category: Category
+    level: Level = "todos"
 
 
 class TutorialItem(BaseModel):
@@ -44,6 +59,7 @@ class TutorialItem(BaseModel):
     title: str
     summary: str
     category: Category
+    level: Level = "todos"
     published_at: datetime | None
 
 
@@ -64,6 +80,7 @@ def _item(tutorial: Tutorial) -> TutorialItem:
         title=tutorial.title,
         summary=tutorial.summary,
         category=tutorial.category,
+        level=tutorial.level or "todos",
         published_at=tutorial.approved_at,
     )
 
@@ -73,12 +90,15 @@ class TutorialService:
         self._db = db
 
     async def list(
-        self, category: Category | None, q: str | None
+        self, category: Category | None, q: str | None, level: Level | None = None
     ) -> list[TutorialItem]:
         async def load(session: AsyncSession) -> list[TutorialItem]:
             query = select(Tutorial).where(Tutorial.status == "approved")
             if category:
                 query = query.where(Tutorial.category == category)
+            if level:
+                # Guia "para todos" serve a qualquer fase.
+                query = query.where(Tutorial.level.in_([level, "todos"]))
             rows = await session.scalars(query.order_by(Tutorial.approved_at.desc()))
             # Título e resumo são cifrados no banco: a busca é feita já decifrada.
             return [

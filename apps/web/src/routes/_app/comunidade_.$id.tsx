@@ -5,7 +5,6 @@ import { useState } from 'react';
 
 import type { PostDetails, ReplyItem } from '#/queries/community';
 
-import { POST_KIND_LABELS } from '#/components/community/NewPostDialog';
 import { ReportButton } from '#/components/community/ReportButton';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
@@ -14,6 +13,7 @@ import { Button } from '#/components/ui/button';
 import { Textarea } from '#/components/ui/textarea';
 import { useIsOwn } from '#/lib/author';
 import { CAMPUS_LABELS } from '#/lib/campus';
+import { POST_KIND_LABELS, TOPIC_LABELS } from '#/lib/forum-kinds';
 import { useOnline } from '#/lib/online';
 import { relativeTime } from '#/lib/relative-time';
 import { cn } from '#/lib/shadcn';
@@ -75,6 +75,21 @@ export function Conversation({ post, canEdit = false }: { post: PostDetails; can
                     >
                         {POST_KIND_LABELS[post.kind]}
                     </span>
+                    {post.topic && (
+                        <span className="rounded-full bg-muted px-2 py-0.5">
+                            {TOPIC_LABELS[post.topic]}
+                        </span>
+                    )}
+                    {post.difficulty && (
+                        <span className="rounded-full bg-muted px-2 py-0.5">
+                            Dificuldade {post.difficulty}/5
+                        </span>
+                    )}
+                    {post.semester && (
+                        <span className="rounded-full bg-muted px-2 py-0.5">
+                            Cursou em {post.semester}
+                        </span>
+                    )}
                     {post.subject && (
                         <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
                             {post.subject.code} · {post.subject.name}

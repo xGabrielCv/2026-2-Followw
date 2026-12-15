@@ -457,6 +457,7 @@ class Tutorial(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     summary: Mapped[str] = mapped_column(Encrypted("tutorials.summary"))
     body: Mapped[str] = mapped_column(Encrypted("tutorials.body"))
     category: Mapped[str] = mapped_column()
+    level: Mapped[str] = mapped_column(default="todos", server_default="todos")
     # Segredo do aparelho por escopo; limita quantos guias aguardam aprovação.
     author_key: Mapped[str | None] = mapped_column(index=True)
     # pending, approved ou rejected.
@@ -484,6 +485,9 @@ class ForumPost(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     campus: Mapped[str | None] = mapped_column()
     course_id: Mapped[int | None] = mapped_column()
     subject_code: Mapped[str | None] = mapped_column()
+    topic: Mapped[str | None] = mapped_column()
+    difficulty: Mapped[int | None] = mapped_column()
+    semester: Mapped[str | None] = mapped_column()
     author_key: Mapped[str | None] = mapped_column()
     reply_count: Mapped[int] = mapped_column(default=0)
     last_activity_at: Mapped[datetime] = mapped_column(

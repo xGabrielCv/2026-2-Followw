@@ -19,6 +19,7 @@ from api.modules.forum.service import (
     PostKind,
     PostOrder,
     PostPage,
+    PostTopic,
     ReplyInput,
 )
 from api.rate_limit import publish_quota
@@ -73,6 +74,7 @@ async def list_posts(
         ),
     ] = [],  # noqa: B006 — o FastAPI copia o padrão a cada requisição
     q: Annotated[SearchText | None, Query()] = None,
+    topic: Annotated[PostTopic | None, Query()] = None,
     order: Annotated[PostOrder, Query()] = "recent",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = FORUM_PAGE_SIZE,
@@ -84,6 +86,7 @@ async def list_posts(
         course=course,
         subject=subject.upper() if subject else None,
         q=q,
+        topic=topic,
         order=order,
         page=page,
         page_size=page_size,

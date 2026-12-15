@@ -6,7 +6,7 @@ import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState'
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { Markdown } from '#/lib/markdown';
-import { TUTORIAL_CATEGORY_LABELS } from '#/lib/tutorials';
+import { TUTORIAL_CATEGORY_LABELS, TUTORIAL_LEVEL_LABELS } from '#/lib/tutorials';
 import { tutorialQueryOptions } from '#/queries/community';
 
 export const Route = createFileRoute('/_app/guias_/$id')({
@@ -29,7 +29,7 @@ function GuiaPage() {
     if (tutorial.isPending) return <LoadingText>Carregando guia...</LoadingText>;
     if (tutorial.isLoadingError)
         return <ErrorCard message="Guia não encontrado." onRetry={() => tutorial.refetch()} />;
-    const { title, summary, body, category, published_at: at } = tutorial.data;
+    const { title, summary, body, category, level, published_at: at } = tutorial.data;
 
     return (
         <article className="flex flex-col gap-3 pb-8">
@@ -37,6 +37,7 @@ function GuiaPage() {
             <header className="flex flex-col gap-1">
                 <span className="text-xs font-semibold text-primary">
                     {TUTORIAL_CATEGORY_LABELS[category]}
+                    {level && level !== 'todos' && ` · ${TUTORIAL_LEVEL_LABELS[level]}`}
                 </span>
                 <h1 className="text-xl leading-tight font-semibold tracking-tight text-balance">
                     {title}

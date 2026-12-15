@@ -200,8 +200,11 @@ export function useDeleteReply(id: string) {
 
 // ------------------------------------------------------------------ guias
 
-export const tutorialsQueryOptions = (category?: TutorialCategory, q?: string) =>
-    api.queryOptions('get', '/tutorials', { params: { query: { category, q } } });
+export const tutorialsQueryOptions = (
+    category?: TutorialCategory,
+    q?: string,
+    level?: 'calouro' | 'veterano' | 'formando'
+) => api.queryOptions('get', '/tutorials', { params: { query: { category, q, level } } });
 
 export const tutorialQueryOptions = (id: string) =>
     api.queryOptions('get', '/tutorials/{tutorial_id}', {

@@ -10,10 +10,11 @@ import {
 } from 'nuqs/server';
 import { useState } from 'react';
 
+import type { PostKind, PostTopic } from '#/lib/forum-kinds';
 import type { ForumListQuery, PostItem } from '#/queries/community';
 import type { Campus } from '#/queries/groups';
 
-import { NewPostDialog, POST_KIND_LABELS } from '#/components/community/NewPostDialog';
+import { NewPostDialog } from '#/components/community/NewPostDialog';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
@@ -24,6 +25,7 @@ import { Input } from '#/components/ui/input';
 import { useIsOwn } from '#/lib/author';
 import { CAMPUS_LABELS, CAMPUSES, campusOfUnit } from '#/lib/campus';
 import { useDebounced } from '#/lib/debounce';
+import { POST_KIND_LABELS, TOPIC_LABELS, TOPICS } from '#/lib/forum-kinds';
 import { relativeTime } from '#/lib/relative-time';
 import { cn } from '#/lib/shadcn';
 import { classroomsQueryOptions } from '#/queries/classrooms';
@@ -32,13 +34,15 @@ import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
 const ALL = 'all';
-const KINDS = [ALL, 'duvida', 'post'] as const;
+const KINDS = [ALL, 'duvida', 'dica', 'experiencia', 'recurso', 'post'] as const;
+const TOPIC_OPTIONS = [ALL, ...TOPICS] as const;
 const ORDERS = ['recent', 'active', 'unanswered', 'unresolved', 'resolved'] as const;
 const CAMPUS_OPTIONS = [ALL, ...CAMPUSES] as const;
 
 const comunidadeParsers = {
     q: parseAsString.withDefault(''),
     kind: parseAsStringLiteral(KINDS).withDefault(ALL),
+    topic: parseAsStringLiteral(TOPIC_OPTIONS).withDefault(ALL),
     order: parseAsStringLiteral(ORDERS).withDefault('recent'),
     region: parseAsStringLiteral(CAMPUS_OPTIONS),
     course: parseAsBoolean.withDefault(false),
@@ -49,6 +53,7 @@ export const Route = createFileRoute('/_app/comunidade')({
     validateSearch: createStandardSchemaV1(comunidadeParsers, { partialOutput: true }),
     loaderDeps: ({ search }) => ({
         kind: search.kind,
+        topic: search.topic,
         order: search.order,
         region: search.region,
         course: search.course,
@@ -65,6 +70,7 @@ export const Route = createFileRoute('/_app/comunidade')({
                 forumListQueryOptions(
                     forumQuery({
                         kind: deps.kind ?? ALL,
+                        topic: deps.topic ?? ALL,
                         order: deps.order ?? 'recent',
                         campus: deps.region ?? campusOfUnit(user?.unit?.id) ?? ALL,
                         course: deps.course ? user?.course?.id : undefined,
@@ -84,6 +90,7 @@ export const Route = createFileRoute('/_app/comunidade')({
 
 function forumQuery(input: {
     kind: (typeof KINDS)[number];
+    topic: (typeof TOPIC_OPTIONS)[number];
     order: (typeof ORDERS)[number];
     campus: Campus | typeof ALL;
     course?: number;
@@ -92,6 +99,7 @@ function forumQuery(input: {
     return {
         ...input,
         kind: input.kind === ALL ? undefined : input.kind,
+        topic: input.topic === ALL ? undefined : input.topic,
         campus: input.campus === ALL ? undefined : input.campus
     };
 }
@@ -145,9 +153,27 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                     label="Tipo"
                     value={search.kind}
                     options={KINDS}
-                    labels={{ all: 'Tudo', duvida: 'Dúvidas', post: 'Posts' }}
+                    labels={{
+                        all: 'Tudo',
+                        duvida: 'Dúvidas',
+                        dica: 'Dicas de matéria',
+                        experiencia: 'Experiências',
+                        recurso: 'Materiais',
+                        post: 'Posts'
+                    }}
                     onChange={(kind) => void setSearch({ kind: kind === ALL ? null : kind })}
                 />
+                {search.kind !== 'duvida' && (
+                    <TabFilter
+                        label="Assunto"
+                        value={search.topic}
+                        options={TOPIC_OPTIONS}
+                        labels={{ all: 'Todos os assuntos', ...TOPIC_LABELS }}
+                        onChange={(topic) =>
+                            void setSearch({ topic: topic === ALL ? null : topic })
+                        }
+                    />
+                )}
                 <TabFilter
                     label="Ordem"
                     value={search.order}
@@ -199,6 +225,9 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                 <PostList
                     subjects={user && search.minhas ? mySubjects : undefined}
                     kind={search.kind === ALL ? undefined : search.kind}
+                    topic={
+                        search.topic === ALL || search.kind === 'duvida' ? undefined : search.topic
+                    }
                     order={search.order}
                     campus={campus === ALL ? undefined : campus}
                     course={search.course ? courseId : undefined}
@@ -222,7 +251,8 @@ function PostList({
     onWrite,
     ...query
 }: {
-    kind?: 'duvida' | 'post';
+    kind?: PostKind;
+    topic?: PostTopic;
     order: (typeof ORDERS)[number];
     campus?: Campus;
     course?: number;
@@ -295,6 +325,19 @@ export function PostCard({ post }: { post: PostItem }) {
                 >
                     {POST_KIND_LABELS[post.kind]}
                 </span>
+                {post.topic && (
+                    <span className="rounded-full bg-muted px-2 py-0.5">
+                        {TOPIC_LABELS[post.topic]}
+                    </span>
+                )}
+                {post.difficulty && (
+                    <span className="rounded-full bg-muted px-2 py-0.5">
+                        Dificuldade {post.difficulty}/5
+                    </span>
+                )}
+                {post.semester && (
+                    <span className="rounded-full bg-muted px-2 py-0.5">{post.semester}</span>
+                )}
                 {post.resolved && (
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
                         Resolvida

@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
-import type { PostKind } from '#/queries/community';
+import type { PostKind, PostTopic } from '#/lib/forum-kinds';
 import type { Campus } from '#/queries/groups';
 
 import { MinHint } from '#/components/MinHint';
@@ -21,13 +21,25 @@ import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { CAMPUS_LABELS, CAMPUSES } from '#/lib/campus';
+import {
+    DIFFICULTY_LABELS,
+    POST_KIND_HINTS,
+    POST_KIND_LABELS,
+    recentSemesters,
+    SUBJECT_KINDS,
+    TOPIC_LABELS,
+    TOPICS
+} from '#/lib/forum-kinds';
 import { isHeld } from '#/lib/held-submission';
 import { useOnline } from '#/lib/online';
+import { nowInBrasilia } from '#/lib/schedule';
+import { cn } from '#/lib/shadcn';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { apiMessage, useCreatePost } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
-export const POST_KIND_LABELS: Record<PostKind, string> = { duvida: 'Dúvida', post: 'Post' };
+export { POST_KIND_LABELS };
+const KIND_OPTIONS = ['duvida', 'dica', 'experiencia', 'recurso', 'post'] as const;
 const NONE = 'none';
 
 interface NewPostDialogProps {
@@ -43,7 +55,10 @@ export function NewPostDialog({ open, onOpenChange, ...props }: NewPostDialogPro
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Nova publicação</DialogTitle>
-                    <DialogDescription>Dúvida ou recado para outros alunos.</DialogDescription>
+                    <DialogDescription>
+                        Dúvida, dica de matéria, experiência, indicação de material ou recado para
+                        outros alunos.
+                    </DialogDescription>
                 </DialogHeader>
                 {open && <NewPostForm {...props} onDone={() => onOpenChange(false)} />}
             </DialogContent>
@@ -63,6 +78,10 @@ export function NewPostForm({
     const [campus, setCampus] = useState<Campus | typeof NONE>(defaultCampus ?? NONE);
     const [subject, setSubject] = useState('');
     const [tagCourse, setTagCourse] = useState(false);
+    const [topic, setTopic] = useState<PostTopic | typeof NONE>(NONE);
+    const [difficulty, setDifficulty] = useState(0);
+    const [semester, setSemester] = useState('');
+    const aboutSubject = SUBJECT_KINDS.includes(kind);
     const create = useCreatePost();
     const { data: user } = useQuery(meQueryOptions);
     const online = useOnline();
@@ -71,7 +90,8 @@ export function NewPostForm({
     const { data: current } = useQuery(classroomsQueryOptions);
     const mine = [...new Map((current ?? []).map((c) => [c.subject.code, c.subject])).values()];
     const validCode = !code || /^[A-Z0-9]{3,16}$/.test(code);
-    const valid = title.trim().length >= 5 && body.trim().length > 0 && validCode;
+    const needsSubject = kind === 'dica' && !code;
+    const valid = title.trim().length >= 5 && body.trim().length > 0 && validCode && !needsSubject;
 
     return (
         <form
@@ -87,7 +107,10 @@ export function NewPostForm({
                             body: body.trim(),
                             campus: campus === NONE ? null : campus,
                             subject: code || null,
-                            course_id: tagCourse ? (user?.course?.id ?? null) : null
+                            course_id: tagCourse ? (user?.course?.id ?? null) : null,
+                            topic: kind !== 'duvida' && topic !== NONE ? topic : null,
+                            difficulty: aboutSubject && difficulty > 0 ? difficulty : null,
+                            semester: aboutSubject && semester ? semester : null
                         }
                     },
                     {
@@ -111,7 +134,7 @@ export function NewPostForm({
             <TabFilter
                 label="Tipo"
                 value={kind}
-                options={['duvida', 'post'] as const}
+                options={KIND_OPTIONS}
                 labels={POST_KIND_LABELS}
                 onChange={setKind}
             />
@@ -121,11 +144,7 @@ export function NewPostForm({
                     id="post-title"
                     value={title}
                     maxLength={120}
-                    placeholder={
-                        kind === 'duvida'
-                            ? 'Ex.: Como funciona o trancamento?'
-                            : 'Ex.: Grupo de estudos de Cálculo'
-                    }
+                    placeholder={POST_KIND_HINTS[kind].title}
                     onChange={(event) => setTitle(event.target.value)}
                 />
                 <MinHint value={title} min={5} />
@@ -136,6 +155,7 @@ export function NewPostForm({
                     id="post-body"
                     value={body}
                     maxLength={4000}
+                    placeholder={POST_KIND_HINTS[kind].body}
                     className="min-h-28"
                     onChange={(event) => setBody(event.target.value)}
                 />
@@ -155,7 +175,11 @@ export function NewPostForm({
                 />
             </div>
             <div className="flex flex-col gap-2">
-                <Label htmlFor="post-subject">Matéria (código, opcional)</Label>
+                <Label htmlFor="post-subject">
+                    {kind === 'dica'
+                        ? 'Matéria (código, obrigatório)'
+                        : 'Matéria (código, opcional)'}
+                </Label>
                 <Input
                     id="post-subject"
                     value={subject}
@@ -185,6 +209,62 @@ export function NewPostForm({
                     </div>
                 )}
             </div>
+            {kind !== 'duvida' && (
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">Assunto (opcional)</span>
+                    <TabFilter
+                        label="Assunto da publicação"
+                        value={topic}
+                        options={[NONE, ...TOPICS]}
+                        labels={{ none: 'Nenhum', ...TOPIC_LABELS }}
+                        onChange={setTopic}
+                        className="flex-wrap"
+                    />
+                </div>
+            )}
+            {aboutSubject && (
+                <>
+                    <fieldset className="flex flex-col gap-1.5">
+                        <legend className="text-sm font-medium">
+                            Dificuldade da matéria (opcional)
+                        </legend>
+                        <div className="flex flex-wrap gap-1.5">
+                            {[1, 2, 3, 4, 5].map((value) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    aria-pressed={difficulty === value}
+                                    onClick={() => setDifficulty(difficulty === value ? 0 : value)}
+                                    className={cn(
+                                        'rounded-full px-2.5 py-1 text-xs font-medium',
+                                        difficulty === value
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-muted text-muted-foreground hover:text-foreground'
+                                    )}
+                                >
+                                    {value} · {DIFFICULTY_LABELS[value]}
+                                </button>
+                            ))}
+                        </div>
+                    </fieldset>
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="post-semester">Semestre em que cursou (opcional)</Label>
+                        <select
+                            id="post-semester"
+                            className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
+                            value={semester}
+                            onChange={(event) => setSemester(event.target.value)}
+                        >
+                            <option value="">Não informar</option>
+                            {recentSemesters(nowInBrasilia().date).map((value) => (
+                                <option key={value} value={value}>
+                                    {value}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                </>
+            )}
             {hasCourse && (
                 <label className="flex items-start gap-2 text-sm">
                     <input

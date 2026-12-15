@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
+import type { TutorialLevel } from '#/lib/tutorials';
 import type { TutorialCategory } from '#/queries/community';
 
 import { ErrorState } from '#/components/ErrorState';
@@ -16,7 +17,12 @@ import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { Markdown } from '#/lib/markdown';
 import { useOnline } from '#/lib/online';
-import { TUTORIAL_CATEGORIES, TUTORIAL_CATEGORY_LABELS } from '#/lib/tutorials';
+import {
+    TUTORIAL_CATEGORIES,
+    TUTORIAL_CATEGORY_LABELS,
+    TUTORIAL_LEVEL_LABELS,
+    TUTORIAL_LEVELS
+} from '#/lib/tutorials';
 import { apiMessage, useSubmitTutorial } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
@@ -39,6 +45,7 @@ export function TutorialForm() {
     const [summary, setSummary] = useState('');
     const [body, setBody] = useState('');
     const [category, setCategory] = useState<TutorialCategory>('matricula');
+    const [level, setLevel] = useState<TutorialLevel>('todos');
     const [preview, setPreview] = useState(false);
     const submit = useSubmitTutorial();
     const online = useOnline();
@@ -77,7 +84,8 @@ export function TutorialForm() {
                         title: title.trim(),
                         summary: summary.trim(),
                         body: body.trim(),
-                        category
+                        category,
+                        level
                     }
                 });
             }}
@@ -97,6 +105,17 @@ export function TutorialForm() {
                     options={TUTORIAL_CATEGORIES}
                     labels={TUTORIAL_CATEGORY_LABELS}
                     onChange={setCategory}
+                    className="flex-wrap"
+                />
+            </div>
+            <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium">Para quem é</span>
+                <TabFilter
+                    label="Fase do curso"
+                    value={level}
+                    options={TUTORIAL_LEVELS}
+                    labels={TUTORIAL_LEVEL_LABELS}
+                    onChange={setLevel}
                     className="flex-wrap"
                 />
             </div>

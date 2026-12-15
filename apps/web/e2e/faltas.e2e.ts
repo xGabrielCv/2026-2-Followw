@@ -52,3 +52,33 @@ test('meta de IRA: calcula a menção necessária e o semestre de ingresso vem d
     await page.screenshot({ path: `${artifacts}/meta-ira.png`, fullPage: true });
     expect(failures).toEqual([]);
 });
+
+test('dica de matéria: exige a matéria, aceita assunto, dificuldade e semestre e abre a conversa', async ({
+    browser
+}) => {
+    const failures: string[] = [];
+    const page = await (
+        await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
+    page.on('pageerror', (error) => failures.push(error.message));
+    await login(page);
+    await page.goto('/comunidade');
+    const dialog = page.getByRole('dialog', { name: 'Nova publicação' });
+    await expect(async () => {
+        await page.getByRole('button', { name: /Publicar/ }).first().click();
+        await expect(dialog).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 20000 });
+    await dialog.getByRole('button', { name: 'Dica de matéria' }).click();
+    await dialog.getByRole('textbox').first().fill('Como estudar para as provas de ED1');
+    await dialog.getByRole('textbox').nth(1).fill('Resolva as listas antes de cada prova.');
+    await expect(dialog.getByRole('button', { name: 'Publicar', exact: true })).toBeDisabled();
+    await dialog.getByLabel(/Matéria \(código/).fill('FGA0146');
+    await dialog.getByRole('button', { name: 'Provas', exact: true }).click();
+    await dialog.getByRole('button', { name: /^4 · Pesada/ }).click();
+    await page.screenshot({ path: `${artifacts}/dica-formulario.png` });
+    await dialog.getByRole('button', { name: 'Publicar', exact: true }).click();
+    await expect(page).toHaveURL(/\/comunidade\/[^/]+$/, { timeout: 20000 });
+    await expect(page.getByText('Dica de matéria').first()).toBeVisible();
+    await expect(page.getByText('Dificuldade 4/5')).toBeVisible();
+    expect(failures).toEqual([]);
+});
