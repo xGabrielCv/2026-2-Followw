@@ -39,18 +39,40 @@ function range(value: Range | null) {
 const fmt = (value: number) =>
     Math.abs(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Quanto o cenário fica acima ou abaixo de trancar, em linguagem direta. */
-function diffText(value: Range | null, locked: number | null) {
-    if (value === null || locked === null) return null;
+type Tone = 'good' | 'bad' | null;
+
+/** Cada ponta da faixa: verde se fica acima de trancar (ou igual), vermelho se fica abaixo. */
+const side = (value: number, locked: number | null): Tone =>
+    locked === null ? null : value >= locked - 0.005 ? 'good' : 'bad';
+
+/** Quanto o cenário fica acima ou abaixo de trancar, em partes que levam a própria cor. */
+function diffParts(
+    value: Range | null,
+    locked: number | null
+): Array<{ text: string; tone: Tone }> {
+    if (value === null || locked === null) return [];
     const low = value.min - locked;
     const high = value.max - locked;
-    if (low >= -0.005) return `até ${fmt(high)} acima de trancar`;
+    if (low >= -0.005) return [{ text: `até ${fmt(high)} acima de trancar`, tone: 'good' }];
     if (high <= 0.005)
-        return high === low || fmt(high) === fmt(low)
-            ? `${fmt(low)} abaixo de trancar`
-            : `de ${fmt(high)} a ${fmt(low)} abaixo de trancar`;
-    return `de ${fmt(low)} abaixo até ${fmt(high)} acima de trancar`;
+        return [
+            {
+                text:
+                    high === low || fmt(high) === fmt(low)
+                        ? `${fmt(low)} abaixo de trancar`
+                        : `de ${fmt(high)} a ${fmt(low)} abaixo de trancar`,
+                tone: 'bad'
+            }
+        ];
+    return [
+        { text: `de ${fmt(low)} abaixo`, tone: 'bad' },
+        { text: ' até ', tone: null },
+        { text: `${fmt(high)} acima de trancar`, tone: 'good' }
+    ];
 }
+
+const toneClass = (tone: Tone) =>
+    tone === 'bad' ? 'text-destructive' : tone === 'good' ? 'text-success' : undefined;
 
 function verdictText(verdict: ReturnType<typeof scenarios>['verdict'], breakEven: string | null) {
     if (verdict === 'sempre-tranca')
@@ -62,60 +84,56 @@ function verdictText(verdict: ReturnType<typeof scenarios>['verdict'], breakEven
     return 'Com qualquer menção, cursar até o fim deixa o IRA igual ou mais alto do que trancar. Quanto ao IRA, trancar não compensa.';
 }
 
-/** Acima de trancar em toda a faixa: verde. Se o pior caso fica abaixo, vermelho. */
-function outcome(value: Range | null, locked: number | null): 'good' | 'bad' | null {
-    if (value === null || locked === null) return null;
-    return value.min >= locked - 0.005 ? 'good' : 'bad';
-}
-
 function Scenario({
     title,
-    value,
     note,
-    diff,
-    tone,
-    result
+    value,
+    locked,
+    kind
 }: {
     title: string;
-    value: string;
     note: string;
-    diff?: string | null;
-    tone?: 'primary';
-    /** verde quando fica acima de trancar, vermelho quando alguma menção fica abaixo */
-    result?: 'good' | 'bad' | null;
+    /** a faixa do cenário; ausente no cartão "Se você trancar" */
+    value?: Range | null;
+    locked: number | null;
+    /** trancar (destaque), passar (neutro, só as pontas coloridas) ou reprovar (sempre vermelho) */
+    kind: 'lock' | 'pass' | 'fail';
 }) {
+    const single = value ? value.max - value.min < 0.005 : true;
+    const fail = kind === 'fail';
+    const minTone: Tone = fail ? 'bad' : value ? side(value.min, locked) : null;
+    const maxTone: Tone = fail ? 'bad' : value ? side(value.max, locked) : null;
     return (
         <div
             className={cn(
                 'flex flex-col gap-0.5 rounded-xl p-3 ring-1 ring-foreground/8',
-                tone === 'primary' && 'bg-primary/5 ring-primary/30',
-                result === 'good' && 'bg-success/5 ring-success/30',
-                result === 'bad' && 'bg-destructive/5 ring-destructive/30'
+                kind === 'lock' && 'bg-primary/5 ring-primary/30',
+                kind === 'pass' && 'bg-muted/50',
+                fail && 'bg-destructive/5 ring-destructive/30'
             )}
         >
             <span className="text-xs text-muted-foreground">{title}</span>
-            <span
-                className={cn(
-                    'text-xl font-semibold tabular-nums',
-                    result === 'bad'
-                        ? 'text-destructive'
-                        : result === 'good'
-                          ? 'text-success'
-                          : 'text-primary'
+            <span className="text-xl font-semibold tabular-nums">
+                {kind === 'lock' || !value ? (
+                    <span className="text-primary">{number(locked)}</span>
+                ) : single ? (
+                    <span className={toneClass(maxTone)}>{number(value.max)}</span>
+                ) : (
+                    <>
+                        <span className={toneClass(minTone)}>{number(value.min)}</span>
+                        <span className="text-muted-foreground"> a </span>
+                        <span className={toneClass(maxTone)}>{number(value.max)}</span>
+                    </>
                 )}
-            >
-                {value}
             </span>
             <span className="text-xs text-muted-foreground">{note}</span>
-            {diff && (
-                <span
-                    className={cn(
-                        'text-xs',
-                        result === 'bad' && 'text-destructive',
-                        result === 'good' && 'text-success'
-                    )}
-                >
-                    {diff}
+            {kind !== 'lock' && value && (
+                <span className="text-xs">
+                    {diffParts(value, locked).map((part) => (
+                        <span key={part.text} className={toneClass(fail ? 'bad' : part.tone)}>
+                            {part.text}
+                        </span>
+                    ))}
                 </span>
             )}
         </div>
@@ -224,24 +242,24 @@ export function TrancamentoSection({
                             <>
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                                     <Scenario
+                                        kind="lock"
                                         title="Se você trancar"
-                                        value={number(impact.locked.ira)}
+                                        locked={impact.locked.ira}
                                         note="a matéria sai da conta do IRA"
-                                        tone="primary"
                                     />
                                     <Scenario
+                                        kind="pass"
                                         title="Se continuar e passar"
-                                        value={range(iraScenarios.pass)}
+                                        value={iraScenarios.pass}
+                                        locked={impact.locked.ira}
                                         note="com MM, MS ou SS"
-                                        diff={diffText(iraScenarios.pass, impact.locked.ira)}
-                                        result={outcome(iraScenarios.pass, impact.locked.ira)}
                                     />
                                     <Scenario
+                                        kind="fail"
                                         title="Se continuar e reprovar"
-                                        value={range(iraScenarios.fail)}
+                                        value={iraScenarios.fail}
+                                        locked={impact.locked.ira}
                                         note="com MI, II ou SR"
-                                        diff={diffText(iraScenarios.fail, impact.locked.ira)}
-                                        result={outcome(iraScenarios.fail, impact.locked.ira)}
                                     />
                                 </div>
                                 <p className="rounded-xl bg-primary/10 p-3 text-sm">
