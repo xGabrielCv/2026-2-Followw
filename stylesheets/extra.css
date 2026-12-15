@@ -1,2 +1,9 @@
 .md-typeset .grid.cards > ul { gap: 0.8rem; }
 .md-typeset .grid.cards > ul > li { border-radius: 0.6rem; }
+
+.md-typeset .hero { text-align: center; padding: 2.2rem 1rem 1.6rem; margin-bottom: 1.5rem; border-radius: 1rem; background: linear-gradient(135deg, color-mix(in srgb, var(--md-primary-fg-color) 18%, transparent), transparent 70%); }
+.md-typeset .hero h1 { margin-top: 0; }
+.md-typeset .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; text-align: center; }
+.md-typeset .stats > div { padding: 1rem; border-radius: .7rem; border: .05rem solid var(--md-default-fg-color--lightest); }
+.md-typeset .stats strong { font-size: 1.6rem; color: var(--md-primary-fg-color); }
+.md-typeset .grid.cards > ul > li:hover { border-color: var(--md-primary-fg-color); transition: border-color .2s; }
