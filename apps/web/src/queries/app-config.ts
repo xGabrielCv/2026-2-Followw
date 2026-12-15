@@ -8,6 +8,7 @@ import { api } from '#/queries/api';
 
 export type AppConfig = components['schemas']['AppConfig'];
 export type PublicBanner = components['schemas']['PublicBanner'];
+export type PublicWhatsNew = components['schemas']['PublicWhatsNew'];
 export type SemesterAlertConfig = components['schemas']['SemesterAlertConfig'];
 export type MenuKey = keyof AppConfig['menu'];
 
@@ -31,7 +32,8 @@ export function useAppConfig() {
         calendar,
         allowCurrentSchedule: Boolean(query.data?.flags?.current_plan),
         alert: query.data?.alert,
-        banner: query.data?.banner ?? null
+        banner: query.data?.banner ?? null,
+        whatsNew: query.data?.whats_new ?? null
     };
 }
 

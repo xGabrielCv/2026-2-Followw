@@ -24,6 +24,7 @@ import { PersonPhoto } from '#/components/ui/person-photo';
 import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { previousRegularSemester } from '#/lib/materials';
 import { cn } from '#/lib/shadcn';
+import { whatsNewOpen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { meQueryOptions } from '#/queries/me';
@@ -410,7 +411,13 @@ function ProfessorCard({
 
 export function SemesterAlertPrompt() {
     const { data: user } = useQuery(meQueryOptions);
-    return user ? <AccountSemesterAlert key={user.registration} /> : null;
+    // o aviso de novidades vai primeiro; este convite espera ele fechar
+    const whatsNewShowing = useSyncExternalStore(
+        whatsNewOpen.subscribe,
+        whatsNewOpen.getSnapshot,
+        whatsNewOpen.getServerSnapshot
+    );
+    return user && !whatsNewShowing ? <AccountSemesterAlert key={user.registration} /> : null;
 }
 
 function AccountSemesterAlert() {

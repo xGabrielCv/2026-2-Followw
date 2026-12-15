@@ -38,6 +38,7 @@ from api.semester_alert import SemesterAlertConfig, read_alert
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
 from api.system_banner import PublicBanner, public_banner
 from api.unb_channels import OfficialChannel, read_channels
+from api.whats_new import PublicWhatsNew, public, read_config, refresh_in_background
 
 router = APIRouter()
 _VERSION_FLIGHT = SingleFlight()
@@ -92,10 +93,17 @@ class AppConfig(BaseModel):
         default_factory=StatisticsSharingPolicy
     )
     banner: PublicBanner | None = None
+    whats_new: PublicWhatsNew | None = None
     unb_links: dict[str, str] = Field(default_factory=dict)
     unb_link_options: dict[str, list[UnbLinkOption]] = Field(default_factory=dict)
     unb_channels: list[OfficialChannel] = Field(default_factory=list)
     campus_transport: CampusTransport | None = None
+
+
+async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
+    config = await read_config(session)
+    refresh_in_background(config)
+    return public(config)
 
 
 @router.get(
@@ -124,6 +132,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             alert=await read_alert(session),
             sharing_policy=await read_sharing_policy(session),
             banner=await public_banner(session),
+            whats_new=await _whats_new(session),
             unb_links={key: links[key] for key in UNB_LINKS},
             unb_link_options={
                 card_key: [

@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
     // credenciais aleatórias de cada publicação (e o segredo antigo, até migrar)
     AUTHOR: 'author',
     ALERT_DISMISSED: 'semester-alert-dismissed',
+    // a versão do "O que há de novo" que o aluno escolheu não ver de novo
+    WHATS_NEW: 'whats-new-seen',
     STUDENT_CARD: 'student-card',
     STATS_SOURCE: 'stats-source'
 } as const;

@@ -10,6 +10,7 @@ import { auditView } from './dashboard-audit.js';
 import { limitsView } from './dashboard-limits.js';
 import { approvalsView } from './dashboard-approvals.js';
 import { networkView } from './dashboard-network.js';
+import { whatsNewView } from './dashboard-whats-new.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { syncView } from './dashboard-sync.js';
@@ -68,7 +69,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;

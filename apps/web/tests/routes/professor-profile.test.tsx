@@ -157,7 +157,8 @@ describe('rota de perfil do professor (/professores/$siape)', () => {
                 await dom.testing.waitFor(() => {
                     expect(page.container.innerHTML).toContain('Essa página se perdeu.');
                 });
-                expect(requests).toEqual([]);
+                // o aviso de novidades lê só a configuração pública; nada do docente é pedido
+                expect(requests.filter((url) => !url.endsWith('/public/config'))).toEqual([]);
             }
         );
 

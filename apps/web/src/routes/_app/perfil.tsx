@@ -20,6 +20,7 @@ import {
 } from '#/components/profile/ProfileOverview';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { StatisticsSourceSetting } from '#/components/profile/StatisticsSourceSetting';
+import { WhatsNewLink } from '#/components/profile/WhatsNewLink';
 import { ThemeToggle } from '#/components/ThemeToggle';
 import {
     AlertDialog,
@@ -180,6 +181,7 @@ function AccountSection({
                         </span>
                     </Link>
                 </div>
+                <WhatsNewLink />
                 <LogoutButton />
             </ListCard>
         </ProfileSection>

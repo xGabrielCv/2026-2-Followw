@@ -32,6 +32,8 @@ export const HELP = {
     'Listas manuais': 'Endereços ou faixas que você bloqueia ou libera sempre.',
     'Endereços bloqueados': 'Ficam sempre de fora.',
     'Modo das regras': 'Observar apenas anota o que seria barrado; bloquear recusa de verdade.',
+    'Exibição do aviso': 'Desligado não mostra pop-up; ligado deixa o aluno escolher não ver de novo; forçado mostra em toda abertura.',
+    'De onde vem o texto': 'A última release publicada no GitHub, consultada no máximo uma vez por dia, ou um texto escrito aqui.',
     'Origem do acesso': 'De onde vem o pedido: país, VPN, Tor ou servidor de nuvem.',
     'Armadilhas': 'Endereços que ninguém legítimo pede.',
     'Abuso': 'Limites de comportamento: muitos pedidos ou muitas senhas erradas.',

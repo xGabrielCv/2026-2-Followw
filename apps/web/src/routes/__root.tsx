@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 
 import { ErrorPage } from '#/components/ErrorPage';
 import { NotFoundPage } from '#/components/NotFoundPage';
+import { WhatsNewDialog } from '#/components/WhatsNewDialog';
 import { initializeInstallSupport } from '#/integrations/offline/install';
 import { useOfflineSupport } from '#/integrations/offline/use-offline-support';
 import { reloadOnPreloadError } from '#/lib/chunk-reload';
@@ -88,6 +89,7 @@ function RootComponent() {
         <IsRestoringProvider value={restoring}>
             <NuqsAdapter>
                 <Outlet />
+                <WhatsNewDialog />
             </NuqsAdapter>
         </IsRestoringProvider>
     );
