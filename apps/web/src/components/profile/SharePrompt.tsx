@@ -1,9 +1,9 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ShareStatisticsDialog } from '#/components/profile/ShareStatisticsDialog';
 import { flushLocalStorage, localStorageRepository } from '#/lib/local-storage';
-import { popupSlot } from '#/lib/popup-slot';
+import { blocked, popupSlot } from '#/lib/popup-slot';
 import { nowInBrasilia } from '#/lib/schedule';
 import { evaluateAutoReshare } from '#/lib/statistics-sharing';
 import { appConfigQueryOptions } from '#/queries/app-config';
@@ -61,8 +61,18 @@ export function SharePrompt() {
         Boolean(user) &&
         settings.shareStatistics !== true &&
         settings.sharePromptDismissed !== true;
-    const open = undecided && !closed && shouldPrompt(chance.seen, chance.session, chance.roll);
+    const wants = undecided && !closed && shouldPrompt(chance.seen, chance.session, chance.roll);
+    const slot = useSyncExternalStore(
+        popupSlot.subscribe,
+        popupSlot.getSnapshot,
+        popupSlot.getServerSnapshot
+    );
+    const open = wants && !blocked(slot, 'share');
 
+    useEffect(() => {
+        popupSlot.want('share', wants);
+        return () => popupSlot.want('share', false);
+    }, [wants]);
     useEffect(() => {
         popupSlot.set('share', open);
         return () => popupSlot.set('share', false);

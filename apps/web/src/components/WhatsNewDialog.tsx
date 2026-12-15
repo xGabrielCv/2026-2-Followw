@@ -12,7 +12,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Markdown } from '#/lib/markdown';
-import { popupSlot } from '#/lib/popup-slot';
+import { blocked, popupSlot } from '#/lib/popup-slot';
 import { shouldAutoShow, whatsNewOpen, whatsNewRequest, whatsNewSeen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
 
@@ -32,7 +32,18 @@ export function WhatsNewDialog() {
     const [closed, setClosed] = useState(false);
     const [manual, setManual] = useState(false);
     useEffect(() => whatsNewRequest.subscribe(() => setManual(true)), []);
-    const open = hydrated && (manual || (!closed && shouldAutoShow(whatsNew, seenKey)));
+    const wants = hydrated && (manual || (!closed && shouldAutoShow(whatsNew, seenKey)));
+    const slot = useSyncExternalStore(
+        popupSlot.subscribe,
+        popupSlot.getSnapshot,
+        popupSlot.getServerSnapshot
+    );
+    // pedido pelo Perfil abre na hora; o automático espera a vez definida no painel
+    const open = wants && (manual || !blocked(slot, 'whatsnew'));
+    useEffect(() => {
+        popupSlot.want('whatsnew', wants);
+        return () => popupSlot.want('whatsnew', false);
+    }, [wants]);
     useEffect(() => {
         whatsNewOpen.set(open);
         popupSlot.set('whatsnew', open);

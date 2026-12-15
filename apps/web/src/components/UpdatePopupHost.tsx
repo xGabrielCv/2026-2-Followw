@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useHydrated } from '@tanstack/react-router';
-import { Bell } from 'lucide-react';
+import { Bell, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import type { PopupCandidate } from '#/lib/update-popups';
@@ -15,7 +15,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { whenLocalStorageReady } from '#/lib/local-storage';
-import { busyWith, popupSlot } from '#/lib/popup-slot';
+import { blocked, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
 import {
     afterSeen,
@@ -37,7 +37,7 @@ let remindersShown = false;
 // deixa os avisos mais importantes (novidades, convites) decidirem antes
 const SETTLE_MS = 3500;
 // lembretes sorteados esperam ainda mais: o aviso do semestre e os convites têm prioridade
-const REMINDER_SETTLE_MS = 9000;
+const REMINDER_SETTLE_MS = 6000;
 
 const updatesQueryOptions = api.queryOptions(
     'get',
@@ -178,13 +178,22 @@ export function UpdatePopupHost() {
     // o aviso que apareceu fica fixo até a pessoa responder: gravar o que já foi visto não pode fazê-lo sumir
     const [locked, setLocked] = useState<PopupCandidate | null>(null);
     const candidate = locked ?? computed;
-    const blocked = busyWith(slot, 'whatsnew', 'alert', 'share');
-    const open = candidate !== null && !blocked;
+    const slotId = candidate?.kind.startsWith('remind_') ? 'reminder' : 'event';
+    const open = candidate !== null && !blocked(slot, slotId);
     if (open && !locked && computed) setLocked(computed);
     useEffect(() => {
-        popupSlot.set('update', open);
-        return () => popupSlot.set('update', false);
-    }, [open]);
+        popupSlot.setOrder(popups?.priority);
+    }, [popups?.priority]);
+    useEffect(() => {
+        if (!candidate) return undefined;
+        popupSlot.want(slotId, true);
+        return () => popupSlot.want(slotId, false);
+    }, [candidate, slotId]);
+    useEffect(() => {
+        if (!open) return undefined;
+        popupSlot.set(slotId, true);
+        return () => popupSlot.set(slotId, false);
+    }, [open, slotId]);
     useEffect(() => {
         if (open && candidate?.kind.startsWith('remind_')) remindersShown = true;
     }, [open, candidate]);
@@ -214,9 +223,22 @@ export function UpdatePopupHost() {
                             </span>
                         </div>
                         <DialogTitle>{candidate.title}</DialogTitle>
-                        <DialogDescription className="text-xs/relaxed">
-                            {candidate.body}
-                        </DialogDescription>
+                        {candidate.kind === 'remind_share' ? (
+                            <DialogDescription
+                                render={<div />}
+                                className="flex gap-2 rounded-xl bg-warning/15 p-3 text-xs/relaxed text-foreground"
+                            >
+                                <ShieldCheck
+                                    className="mt-0.5 size-4 shrink-0 text-warning"
+                                    aria-hidden="true"
+                                />
+                                <span>{candidate.body}</span>
+                            </DialogDescription>
+                        ) : (
+                            <DialogDescription className="text-xs/relaxed">
+                                {candidate.body}
+                            </DialogDescription>
+                        )}
                     </DialogHeader>
                     {candidate.kind === 'remind_share' && (
                         <button

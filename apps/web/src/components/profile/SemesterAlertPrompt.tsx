@@ -23,9 +23,8 @@ import {
 import { PersonPhoto } from '#/components/ui/person-photo';
 import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { previousRegularSemester } from '#/lib/materials';
-import { busyWith, popupSlot } from '#/lib/popup-slot';
+import { blocked, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
-import { whatsNewOpen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { meQueryOptions } from '#/queries/me';
@@ -412,20 +411,8 @@ function ProfessorCard({
 
 export function SemesterAlertPrompt() {
     const { data: user } = useQuery(meQueryOptions);
-    // o aviso de novidades vai primeiro; este convite espera ele fechar
-    const whatsNewShowing = useSyncExternalStore(
-        whatsNewOpen.subscribe,
-        whatsNewOpen.getSnapshot,
-        whatsNewOpen.getServerSnapshot
-    );
-    const slot = useSyncExternalStore(
-        popupSlot.subscribe,
-        popupSlot.getSnapshot,
-        popupSlot.getServerSnapshot
-    );
-    return user && !whatsNewShowing && !busyWith(slot, 'update') ? (
-        <AccountSemesterAlert key={user.registration} />
-    ) : null;
+    // a vez de cada pop-up é decidida dentro de AccountSemesterAlert, pela prioridade do painel
+    return user ? <AccountSemesterAlert key={user.registration} /> : null;
 }
 
 function AccountSemesterAlert() {
@@ -554,7 +541,18 @@ function AccountSemesterAlert() {
         return () => clearTimeout(timer);
     }, [ready, cadenceReady, settling, stable]);
 
-    const alertShowing = Boolean(evaluation?.show) && !closedInSession;
+    const alertWants = Boolean(evaluation?.show) && !closedInSession && stable;
+    const slot = useSyncExternalStore(
+        popupSlot.subscribe,
+        popupSlot.getSnapshot,
+        popupSlot.getServerSnapshot
+    );
+    const waiting = blocked(slot, 'alert');
+    const alertShowing = alertWants && !waiting;
+    useEffect(() => {
+        popupSlot.want('alert', alertWants);
+        return () => popupSlot.want('alert', false);
+    }, [alertWants]);
     useEffect(() => {
         popupSlot.set('alert', alertShowing);
         return () => popupSlot.set('alert', false);
@@ -563,6 +561,8 @@ function AccountSemesterAlert() {
     if (!evaluation || !alert || !stable) {
         return null;
     }
+    // espera a vez: outro pop-up aberto ou de prioridade maior
+    if (evaluation.show && waiting) return null;
 
     const closeSession = (next = dismissed) => {
         dismissedStore.set({

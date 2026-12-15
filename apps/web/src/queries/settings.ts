@@ -63,22 +63,48 @@ export async function syncStatisticsSharing(shared: boolean, includeClosing = fa
     return data;
 }
 
+/**
+ * Ligar o compartilhamento responde na hora: o aparelho marca como ligado e a liberação das turmas
+ * (que pode demorar, pois busca índices no SIGAA) segue em segundo plano. Se falhar, desliga de novo.
+ */
+async function enableSharingFast(registration: string, body: UserSettingsPatch) {
+    const store = settingsStore(registration);
+    const next: UserSettings = { ...store.getSnapshot(), ...body };
+    store.set(next);
+    await flushLocalStorage();
+    void syncStatisticsSharing(true)
+        .then(async (sharing) => {
+            if (!sharing.pending && !body.lastStatisticsShareAt) {
+                store.set({
+                    ...store.getSnapshot(),
+                    lastStatisticsShareAt: new Date().toISOString()
+                });
+                await flushLocalStorage();
+            }
+            return sharing;
+        })
+        .catch(async () => {
+            const current = { ...store.getSnapshot(), shareStatistics: false };
+            delete current.lastStatisticsShareKey;
+            delete current.lastStatisticsShareAt;
+            store.set(current);
+            await flushLocalStorage();
+        });
+    return next;
+}
+
 export function useUpdateSettings() {
     const queryClient = useQueryClient();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     return useMutation({
         mutationFn: async ({ body }: { body: UserSettingsPatch }) => {
             if (!user) throw new Error('Entre na conta para salvar');
+            if (body.shareStatistics === true) return enableSharingFast(user.registration, body);
             // só o compartilhamento passa pela API; o resto nunca sai do navegador
-            const sharing =
-                body.shareStatistics !== undefined
-                    ? await syncStatisticsSharing(body.shareStatistics)
-                    : undefined;
+            if (body.shareStatistics === false) await syncStatisticsSharing(false);
             const store = settingsStore(user.registration);
             const next: UserSettings = { ...store.getSnapshot(), ...body };
-            if (body.shareStatistics === true && !sharing?.pending && !body.lastStatisticsShareAt) {
-                next.lastStatisticsShareAt = new Date().toISOString();
-            } else if (body.shareStatistics === false) {
+            if (body.shareStatistics === false) {
                 delete next.lastStatisticsShareKey;
                 delete next.lastStatisticsShareAt;
                 delete next.lastStatisticsShareTriggerId;

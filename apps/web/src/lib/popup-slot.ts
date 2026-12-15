@@ -1,15 +1,49 @@
-/** Só um pop-up por vez: cada aviso diz aqui quando está aberto e os outros esperam. */
+/** Só um pop-up por vez: cada aviso diz aqui quando quer abrir e quando está aberto; a prioridade decide quem vai primeiro. */
+export const POPUP_IDS = ['whatsnew', 'alert', 'share', 'event', 'reminder'] as const;
+export type PopupId = (typeof POPUP_IDS)[number];
+
+const DEFAULT_ORDER: readonly string[] = POPUP_IDS;
 const open = new Set<string>();
+const wanting = new Set<string>();
+let order: readonly string[] = DEFAULT_ORDER;
 const listeners = new Set<() => void>();
 let snapshot = '';
 
+const publish = () => {
+    snapshot = `${[...open].toSorted().join(',')}|${[...wanting].toSorted().join(',')}|${order.join(',')}`;
+    for (const listener of listeners) listener();
+};
+
+const split = (text: string) => (text ? text.split(',') : []);
+const parse = (state: string) => {
+    const [opened = '', wants = '', ranking = ''] = state.split('|');
+    return { opened: split(opened), wants: split(wants), ranking: split(ranking) };
+};
+
 export const popupSlot = {
+    /** O pop-up está aberto na tela. */
     set: (id: string, value: boolean) => {
         if (open.has(id) === value) return;
         if (value) open.add(id);
         else open.delete(id);
-        snapshot = [...open].toSorted().join(',');
-        for (const listener of listeners) listener();
+        publish();
+    },
+    /** O pop-up quer abrir (tem o que mostrar), mesmo que ainda espere a vez. */
+    want: (id: string, value: boolean) => {
+        if (wanting.has(id) === value) return;
+        if (value) wanting.add(id);
+        else wanting.delete(id);
+        publish();
+    },
+    /** Ordem de prioridade vinda do painel; ids que faltam vão para o fim, na ordem padrão. */
+    setOrder: (next: readonly string[] | undefined) => {
+        const known = (next ?? []).filter(
+            (id, index, all) => DEFAULT_ORDER.includes(id) && all.indexOf(id) === index
+        );
+        const merged = [...known, ...DEFAULT_ORDER.filter((id) => !known.includes(id))];
+        if (merged.join(',') === order.join(',')) return;
+        order = merged;
+        publish();
     },
     getSnapshot: () => snapshot,
     getServerSnapshot: () => '',
@@ -18,9 +52,25 @@ export const popupSlot = {
         return () => void listeners.delete(listener);
     }
 };
+snapshot = `||${order.join(',')}`;
 
 /** Algum dos pop-ups `ids` está aberto neste momento. */
 export const busyWith = (state: string, ...ids: string[]) => {
-    const current = state.split(',');
-    return ids.some((id) => current.includes(id));
+    const { opened } = parse(state);
+    return ids.some((id) => opened.includes(id));
+};
+
+/**
+ * `id` precisa esperar: há outro pop-up aberto ou um de prioridade maior que quer abrir.
+ * Quem já está aberto não é interrompido.
+ */
+export const blocked = (state: string, id: string) => {
+    const { opened, wants, ranking } = parse(state);
+    if (opened.includes(id)) return false;
+    if (opened.length > 0) return true;
+    const rank = (value: string) => {
+        const index = (ranking.length ? ranking : [...DEFAULT_ORDER]).indexOf(value);
+        return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return wants.some((other) => other !== id && rank(other) < rank(id));
 };

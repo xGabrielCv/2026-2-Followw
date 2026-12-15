@@ -8,7 +8,7 @@ identifica estudante. O painel liga, desliga e põe em modo de teste cada aviso 
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,11 @@ LIMIT = 150
 
 # off: nunca aparece; on: aparece quando há novidade; test: aparece em toda abertura (para testar).
 Mode = Literal["off", "on", "test"]
+
+
+PopupId = Literal["whatsnew", "alert", "share", "event", "reminder"]
+# o convite de avaliação do semestre já inclui o compartilhamento, por isso vai antes dos avisos e lembretes
+PRIORITY: tuple[PopupId, ...] = ("whatsnew", "alert", "share", "event", "reminder")
 
 
 class EventRule(BaseModel):
@@ -52,9 +57,17 @@ class UpdatePopupsConfig(BaseModel):
     remind_group: ReminderRule = Field(default_factory=ReminderRule)
     remind_material: ReminderRule = Field(default_factory=ReminderRule)
     remind_backup: ReminderRule = Field(default_factory=ReminderRule)
-    remind_share: ReminderRule = Field(default_factory=lambda: ReminderRule(chance=60))
+    remind_share: ReminderRule = Field(default_factory=lambda: ReminderRule(chance=40))
     # tempo mínimo entre dois lembretes aleatórios para a mesma pessoa
     reminder_interval_days: int = Field(default=7, ge=1, le=90)
+    # quem abre primeiro quando mais de um pop-up quer aparecer
+    priority: list[PopupId] = Field(default_factory=lambda: list(PRIORITY))
+
+    @field_validator("priority")
+    @classmethod
+    def _complete_priority(cls, value: list[PopupId]) -> list[PopupId]:
+        ordered = list(dict.fromkeys(value))
+        return ordered + [item for item in PRIORITY if item not in ordered]
 
 
 class UpdateItem(BaseModel):

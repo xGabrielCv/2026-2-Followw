@@ -18,6 +18,14 @@ const REMINDERS = [
     ['remind_backup', 'Lembrete de fazer backup', 'Lembra de exportar o backup em Perfil, para não perder planos e chaves de publicações.'],
 ];
 
+const PRIORITY = {
+    whatsnew: ['O que há de novo', 'Aviso da versão do app, que aparece ao abrir.'],
+    alert: ['Convite de avaliação do semestre', 'Avaliar professores no primeiro dia, no meio e no fim do semestre. Já inclui a opção de compartilhar os índices.'],
+    share: ['Convite de compartilhar (primeira abertura)', 'Pergunta uma vez se o aluno quer compartilhar os índices das turmas.'],
+    event: ['Avisos de novidade', 'Oferta, calendário, grupo, material, estágio e guia novos.'],
+    reminder: ['Lembretes aleatórios', 'Avaliar professores, cadastrar grupo, compartilhar material ou índices e fazer backup.'],
+};
+
 export async function updatePopupsView(render) {
     const cfg = await call('/update-popups');
     const checkbox = (checked) => el('input', { type: 'checkbox', checked });
@@ -40,9 +48,18 @@ export async function updatePopupsView(render) {
             el('label', { class: 'form-field' }, 'Título próprio (opcional)', title),
             el('label', { class: 'form-field' }, 'Mensagem própria (opcional)', message));
     };
+    let order = [...cfg.priority];
+    const list = el('ol', { class: 'steps' });
+    const draw = () => list.replaceChildren(...order.map((id, index) => el('li', {},
+        el('div', { class: 'toolbar' },
+            el('strong', { 'data-help': PRIORITY[id][1] }, PRIORITY[id][0]),
+            el('button', { type: 'button', disabled: index === 0, 'aria-label': `Subir ${PRIORITY[id][0]}`, onclick: () => { [order[index - 1], order[index]] = [order[index], order[index - 1]]; draw(); } }, '▲'),
+            el('button', { type: 'button', disabled: index === order.length - 1, 'aria-label': `Descer ${PRIORITY[id][0]}`, onclick: () => { [order[index + 1], order[index]] = [order[index], order[index + 1]]; draw(); } }, '▼')),
+        el('span', { class: 'muted' }, PRIORITY[id][1]))));
+    draw();
     const interval = el('input', { type: 'number', min: 1, max: 90, step: 1, value: cfg.reminder_interval_days, required: true });
     const payload = () => {
-        const body = { reminder_interval_days: Number(interval.value) };
+        const body = { reminder_interval_days: Number(interval.value), priority: order };
         for (const [key, r] of rows) {
             body[key] = { mode: !r.on.checked ? 'off' : r.test.checked ? 'test' : 'on', title: r.title.value.trim(), message: r.message.value.trim() };
             if (r.chance) body[key].chance = Number(r.chance.value);
@@ -64,6 +81,9 @@ export async function updatePopupsView(render) {
         el('p', { class: 'muted' }, 'Aparecem por sorteio a cada abertura do app, no máximo um por intervalo para a mesma pessoa.'),
         ...REMINDERS.map((item) => row(item, true)),
         el('label', { class: 'form-field' }, 'Dias mínimos entre dois lembretes', interval),
+        el('h4', {}, 'Prioridade dos pop-ups'),
+        el('p', { class: 'muted' }, 'Quando mais de um pop-up quer aparecer, o de cima abre primeiro e os outros esperam a vez. Nunca aparecem dois juntos.'),
+        list,
         el('div', { class: 'toolbar' },
             el('button', { class: 'primary', type: 'button', onclick: async () => {
                 if (!form.reportValidity()) return;

@@ -2865,6 +2865,7 @@ export interface components {
             remind_share?: components["schemas"]["ReminderRule"];
             /** Reminder Interval Days */
             reminder_interval_days?: number;
+            priority?: ("whatsnew" | "alert" | "share" | "event" | "reminder")[];
         };
         /** UpdateItem */
         UpdateItem: {
