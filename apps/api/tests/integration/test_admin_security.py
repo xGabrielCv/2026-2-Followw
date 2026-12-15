@@ -789,8 +789,8 @@ def test_botao_restaura_a_ordem_padrao_dos_cartoes(roles):
     assert client.delete("/admin/api/menu-order", headers=HEADERS).status_code == 204
     public = client.get("/public/config").json()
     assert public["menu_order"]["Planejamento"] == list(MENU_GROUPS["Planejamento"])
-    # Planejamento tem 7 cartões de propósito (decisão do usuário); o hub de formatura, 16
-    assert len(MENU_GROUPS["Planejamento"]) == 7
+    # Planejamento tem 8 cartões (inclui o mapa de equivalências); o hub de formatura, 16
+    assert len(MENU_GROUPS["Planejamento"]) == 8
 
 
 def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):

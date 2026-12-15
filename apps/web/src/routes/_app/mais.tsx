@@ -14,6 +14,7 @@ import {
     ChartColumn,
     FolderOpen,
     GitFork,
+    Network,
     Search,
     MessagesSquare,
     University,
@@ -142,6 +143,19 @@ function MaisPage() {
                     tone="bg-flow-5/15 text-flow-5"
                     title="Notas de corte e indicadores"
                     description="PAS, evasão e dados públicos dos cursos."
+                />
+            ),
+            equivalencias: show('equivalencias') && (
+                <MenuCard
+                    link={user ? { to: '/equivalencias' } : { to: '/login' }}
+                    icon={<Network className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Mapa de equivalências"
+                    description={
+                        user
+                            ? 'O que o seu histórico vale em outras matérias e cursos.'
+                            : 'Entre com o SIGAA para ver suas equivalências.'
+                    }
                 />
             )
         },

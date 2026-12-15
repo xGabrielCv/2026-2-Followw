@@ -19,6 +19,7 @@ import { Route as AppAvaliacoesRouteImport } from './routes/_app/avaliacoes'
 import { Route as AppBuscarRouteImport } from './routes/_app/buscar'
 import { Route as AppCalendarioRouteImport } from './routes/_app/calendario'
 import { Route as AppComunidadeRouteImport } from './routes/_app/comunidade'
+import { Route as AppEquivalenciasRouteImport } from './routes/_app/equivalencias'
 import { Route as AppEstagiosRouteImport } from './routes/_app/estagios'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppFaltasRouteImport } from './routes/_app/faltas'
@@ -96,6 +97,11 @@ const AppCalendarioRoute = AppCalendarioRouteImport.update({
 const AppComunidadeRoute = AppComunidadeRouteImport.update({
   id: '/comunidade',
   path: '/comunidade',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEquivalenciasRoute = AppEquivalenciasRouteImport.update({
+  id: '/equivalencias',
+  path: '/equivalencias',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEstagiosRoute = AppEstagiosRouteImport.update({
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
   '/comunidade': typeof AppComunidadeRoute
+  '/equivalencias': typeof AppEquivalenciasRoute
   '/estagios': typeof AppEstagiosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/faltas': typeof AppFaltasRoute
@@ -293,6 +300,7 @@ export interface FileRoutesByTo {
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
   '/comunidade': typeof AppComunidadeRoute
+  '/equivalencias': typeof AppEquivalenciasRoute
   '/estagios': typeof AppEstagiosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/faltas': typeof AppFaltasRoute
@@ -335,6 +343,7 @@ export interface FileRoutesById {
   '/_app/buscar': typeof AppBuscarRoute
   '/_app/calendario': typeof AppCalendarioRoute
   '/_app/comunidade': typeof AppComunidadeRoute
+  '/_app/equivalencias': typeof AppEquivalenciasRoute
   '/_app/estagios': typeof AppEstagiosRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
   '/_app/faltas': typeof AppFaltasRoute
@@ -378,6 +387,7 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/calendario'
     | '/comunidade'
+    | '/equivalencias'
     | '/estagios'
     | '/estatisticas'
     | '/faltas'
@@ -417,6 +427,7 @@ export interface FileRouteTypes {
     | '/buscar'
     | '/calendario'
     | '/comunidade'
+    | '/equivalencias'
     | '/estagios'
     | '/estatisticas'
     | '/faltas'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/_app/buscar'
     | '/_app/calendario'
     | '/_app/comunidade'
+    | '/_app/equivalencias'
     | '/_app/estagios'
     | '/_app/estatisticas'
     | '/_app/faltas'
@@ -569,6 +581,13 @@ declare module '@tanstack/react-router' {
       path: '/comunidade'
       fullPath: '/comunidade'
       preLoaderRoute: typeof AppComunidadeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/equivalencias': {
+      id: '/_app/equivalencias'
+      path: '/equivalencias'
+      fullPath: '/equivalencias'
+      preLoaderRoute: typeof AppEquivalenciasRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/estagios': {
@@ -783,6 +802,7 @@ interface AppRouteChildren {
   AppBuscarRoute: typeof AppBuscarRoute
   AppCalendarioRoute: typeof AppCalendarioRoute
   AppComunidadeRoute: typeof AppComunidadeRoute
+  AppEquivalenciasRoute: typeof AppEquivalenciasRoute
   AppEstagiosRoute: typeof AppEstagiosRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
   AppFaltasRoute: typeof AppFaltasRoute
@@ -819,6 +839,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBuscarRoute: AppBuscarRoute,
   AppCalendarioRoute: AppCalendarioRoute,
   AppComunidadeRoute: AppComunidadeRoute,
+  AppEquivalenciasRoute: AppEquivalenciasRoute,
   AppEstagiosRoute: AppEstagiosRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,
   AppFaltasRoute: AppFaltasRoute,

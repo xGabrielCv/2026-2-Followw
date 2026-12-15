@@ -236,6 +236,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/materials/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de material de todas as matérias */
+        get: operations["all_requests_materials_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{code}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de material de uma matéria */
+        get: operations["list_requests_materials__code__requests_get"];
+        put?: never;
+        /**
+         * Pedir um material da matéria, anonimamente
+         * @description Só escolhas de uma lista (tipo, semestre e docente): não há texto livre.
+         */
+        post: operations["create_request_materials__code__requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{code}/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Fechar um pedido que o próprio aluno abriu */
+        delete: operations["close_request_materials__code__requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/classrooms": {
         parameters: {
             query?: never;
@@ -581,6 +636,26 @@ export interface paths {
          * @description Médias das turmas com índices liberados pelos alunos (cada turma pesa igual). O app compara com o histórico que só ele guarda: nada do aluno é enviado.
          */
         get: operations["get_comparison_public_subjects_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/subjects/equivalences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grafo público de equivalências entre matérias
+         * @description Todas as equivalências do catálogo e os cursos que têm cada matéria na matriz. O app cruza isso com o histórico no próprio aparelho: nada do aluno é enviado.
+         */
+        get: operations["get_equivalences_public_subjects_equivalences_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1486,6 +1561,8 @@ export interface components {
             semester: string;
             /** Classroom Number */
             classroom_number?: string | null;
+            /** Request Id */
+            request_id?: string | null;
         };
         /** CalendarEvent */
         CalendarEvent: {
@@ -1997,6 +2074,37 @@ export interface components {
             starts_on?: string | null;
             /** Ends On */
             ends_on?: string | null;
+        };
+        /** EquivalenceCourse */
+        EquivalenceCourse: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Shift */
+            shift: string | null;
+            /** Unit */
+            unit: string | null;
+        };
+        /** EquivalenceMap */
+        EquivalenceMap: {
+            /** Courses */
+            courses: components["schemas"]["EquivalenceCourse"][];
+            /** Subjects */
+            subjects: components["schemas"]["EquivalenceSubject"][];
+        };
+        /** EquivalenceSubject */
+        EquivalenceSubject: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Hours */
+            hours: number | null;
+            /** Equivalences */
+            equivalences: string[][];
+            /** Courses */
+            courses: number[];
         };
         /**
          * ExternalOutcomeRates
@@ -2867,6 +2975,54 @@ export interface components {
             message?: string;
             /** Chance */
             chance?: number;
+        };
+        /** RequestInput */
+        RequestInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prova1" | "prova2" | "prova3" | "lista" | "resumo" | "anotacao" | "outro";
+            /** Semester */
+            semester?: string | null;
+            /** Professor */
+            professor?: string | null;
+        };
+        /** RequestItem */
+        RequestItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            subject: components["schemas"]["SubjectReference"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prova1" | "prova2" | "prova3" | "lista" | "resumo" | "anotacao" | "outro";
+            /** Semester */
+            semester: string | null;
+            /** Professor */
+            professor: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "fulfilled";
+            /** Month */
+            month: string;
+            /** Mine */
+            mine: boolean;
+            /** Material Id */
+            material_id: string | null;
+        };
+        /** SubjectRequests */
+        SubjectRequests: {
+            /** Professors */
+            professors: string[];
+            /** Items */
+            items: components["schemas"]["RequestItem"][];
         };
         /** UpdatePopupsConfig */
         UpdatePopupsConfig: {
@@ -4076,6 +4232,167 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    all_requests_materials_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "fulfilled";
+                /** @description Código ou nome. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestItem"][];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close_request_materials__code__requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_request_materials__code__requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestItem"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Limite de pedidos ou pedido repetido. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     issue_academic_permission_auth_community_permits_post: {
         parameters: {
             query?: never;
@@ -4106,6 +4423,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_requests_materials__code__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectRequests"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5386,6 +5755,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_equivalences_public_subjects_equivalences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquivalenceMap"];
                 };
             };
         };

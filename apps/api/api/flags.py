@@ -906,6 +906,7 @@ MENU: dict[str, tuple[str, bool]] = {
     "estatisticas": ("Estatísticas comparadas", True),
     "simulador_ira": ("Simular IRA e MP", True),
     "notas_pas": ("Notas de corte e indicadores", True),
+    "equivalencias": ("Mapa de equivalências", True),
     "formatura_previsao": ("Planejamento de formatura · Previsão de formatura", True),
     "formatura_meta_semestre": ("Planejamento de formatura · Quero formar em…", True),
     "formatura_minha_turma": (
@@ -972,6 +973,7 @@ MENU_GROUPS = {
         "estatisticas",
         "simulador_ira",
         "notas_pas",
+        "equivalencias",
     ),
     "Comunidade": (
         "grupos",

@@ -10,6 +10,7 @@ from api.cache import no_store
 from api.db.enums import ClassroomStatus
 from api.db.main import DatabaseDep
 from api.modules.public_classrooms.code import ClassroomCode
+from api.modules.public_subjects.equivalences import EquivalenceMap, equivalence_map
 from api.modules.public_subjects.outcomes import (
     Comparison,
     OutcomeServiceDep,
@@ -38,6 +39,9 @@ _OFFER_JSON = TypeAdapter(OfferPage)
 _OFFER_FLIGHT = SingleFlight()
 _COMPARISON_JSON = TypeAdapter(Comparison)
 _COMPARISON_FLIGHT = SingleFlight()
+_EQUIVALENCES_JSON = TypeAdapter(EquivalenceMap)
+_EQUIVALENCES_FLIGHT = SingleFlight()
+EQUIVALENCE_RESPONSES = TTLCache(ttl=3600, stale_ttl=86400, max_entries=2)
 SEARCH_RESPONSES = TTLCache(ttl=60, stale_ttl=600, max_entries=512)
 COMPARISON_RESPONSES = TTLCache(ttl=60, stale_ttl=600, max_entries=256)
 
@@ -79,6 +83,27 @@ async def get_comparison(
         body,
         media_type="application/json",
         headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.get(
+    "/equivalences",
+    response_model=EquivalenceMap,
+    summary="Grafo público de equivalências entre matérias",
+    description="Todas as equivalências do catálogo e os cursos que têm cada matéria na matriz. O app cruza isso com o histórico no próprio aparelho: nada do aluno é enviado.",
+)
+async def get_equivalences(db: DatabaseDep) -> Response:
+    async def render() -> bytes:
+        data = await db.read(equivalence_map)
+        return _EQUIVALENCES_JSON.dump_json(data)
+
+    body = await EQUIVALENCE_RESPONSES.get(
+        "equivalences", lambda: _EQUIVALENCES_FLIGHT.run("equivalences", render)
+    )
+    return Response(
+        body,
+        media_type="application/json",
+        headers={"Cache-Control": "public, max-age=3600"},
     )
 
 

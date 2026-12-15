@@ -1,6 +1,15 @@
 import pytest
 
-from api.db.models import Classroom, ClassroomProfessor, Professor, Subject, Unit
+from api.db.models import (
+    Classroom,
+    ClassroomProfessor,
+    Course,
+    Curriculum,
+    CurriculumComponent,
+    Professor,
+    Subject,
+    Unit,
+)
 from api.db.seed.subjects import read_subjects
 from api.db.seed.units import read_units
 from api.sigaa import get_sigaa_public_client
@@ -504,3 +513,43 @@ def test_busca_por_nome_encontra_oferta_mesmo_apos_mudanca_de_codigo(
     offered = [item for item in items if item["classrooms"]]
     assert [item["code"] for item in offered] == ["FGA0312"]
     assert offered[0]["classrooms"][0]["semester"] == "2026.2"
+
+
+def test_grafo_publico_de_equivalencias_traz_matriz_dos_cursos_sem_dado_de_aluno(
+    catalog, database
+):
+    with database.begin() as session:
+        session.add(Unit(id=999, code="UTS", name="UNIDADE DE TESTE"))
+        session.flush()
+        course = Course(name="ENGENHARIA TESTE", shift="DIURNO", unit_id=999)
+        session.add(course)
+        session.flush()
+        curriculum = Curriculum(
+            course_id=course.id,
+            sigaa_id=777,
+            code="M",
+            valid_from="2025.1",
+            created_year=2025,
+            active=True,
+            matrix="M",
+        )
+        session.add(curriculum)
+        session.flush()
+        session.add(
+            CurriculumComponent(
+                curriculum_id=curriculum.id,
+                subject_code="CIC0004",
+                kind="required",
+                period=1,
+            )
+        )
+        session.add(Subject(code="CIC0004", name="EQUIVALENTE"))
+    response = catalog.get("/public/subjects/equivalences")
+    assert response.status_code == 200
+    assert "max-age" in response.headers["cache-control"]
+    body = response.json()
+    by_code = {item["code"]: item for item in body["subjects"]}
+    assert by_code["FGA0003"]["equivalences"] == [["CIC0004"]]
+    assert by_code["CIC0004"]["courses"] == [body["courses"][0]["id"]]
+    assert body["courses"][0]["unit"] == "UTS"
+    assert set(body) == {"courses", "subjects"}

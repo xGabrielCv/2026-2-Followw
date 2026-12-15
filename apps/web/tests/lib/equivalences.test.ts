@@ -1,0 +1,62 @@
+import { expect, test } from 'bun:test';
+
+import { buildCredits, matchCourses, type EquivalenceMap } from '#/lib/equivalences';
+
+const subject = (code: string, equivalences: string[][], courses: number[], hours = 60) => ({
+    code,
+    name: code,
+    hours,
+    equivalences,
+    courses
+});
+
+const graph: EquivalenceMap = {
+    courses: [
+        { id: 1, name: 'Engenharia', shift: 'DIURNO', unit: 'FCTE' },
+        { id: 2, name: 'Computação', shift: 'DIURNO', unit: 'CIC' }
+    ],
+    subjects: [
+        subject('CALC1', [], [1, 2], 90),
+        subject('FGA1', [['CALC1']], [1], 90),
+        subject('CIC1', [['FGA1']], [2]),
+        subject('PAR', [['A', 'B']], [2]),
+        subject('A', [], [1]),
+        subject('B', [], [1]),
+        subject('OLD', [], [1]),
+        subject('NEW', [['OLD']], [2])
+    ]
+};
+
+test('a própria matéria, a equivalente direta e a de equivalência em cadeia', () => {
+    const credits = buildCredits(graph.subjects, ['CALC1']);
+    expect(credits.get('CALC1')?.kind).toBe('igual');
+    expect(credits.get('FGA1')).toMatchObject({ kind: 'direta', depth: 1, from: ['CALC1'] });
+    // CIC1 cita FGA1, que vale por causa de CALC1
+    expect(credits.get('CIC1')).toMatchObject({ kind: 'direta', depth: 2, from: ['CALC1'] });
+    expect(buildCredits(graph.subjects, ['CALC1'], 1).has('CIC1')).toBe(false);
+});
+
+test('equivalência com E exige todas as matérias do grupo', () => {
+    expect(buildCredits(graph.subjects, ['A']).has('PAR')).toBe(false);
+    expect(
+        buildCredits(graph.subjects, ['A', 'B'])
+            .get('PAR')
+            ?.from.toSorted((a, b) => a.localeCompare(b))
+    ).toEqual(['A', 'B']);
+});
+
+test('cadastro só de ida também aparece, marcado como inversa', () => {
+    // FGA1 cita CALC1, mas CALC1 não cita FGA1: quem fez FGA1 ganha CALC1 como inversa
+    const credits = buildCredits(graph.subjects, ['FGA1']);
+    expect(credits.get('CALC1')).toMatchObject({ kind: 'inversa', depth: 1, from: ['FGA1'] });
+    expect(buildCredits(graph.subjects, ['OLD']).get('NEW')?.kind).toBe('direta');
+});
+
+test('cursos ordenados pelas horas que o histórico cobre', () => {
+    const matches = matchCourses(graph, buildCredits(graph.subjects, ['CALC1']));
+    expect(matches.map((match) => match.course.id)).toEqual([1, 2]);
+    expect(matches[0]?.hours).toBe(180); // CALC1 (90) + FGA1 (90)
+    expect(
+        matches[1]?.credits.map((item) => item.subject.code).toSorted((a, b) => a.localeCompare(b))
+    ).toEqual(['CALC1', 'CIC1']);
+});
