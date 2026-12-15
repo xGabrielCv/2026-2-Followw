@@ -26,7 +26,35 @@ test('simulador de faltas: lista as turmas, abre o relatório e refaz as contas 
         timeout: 20000
     });
     await expect(page.getByText('Calendário de frequência').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Por dia de aula' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+    );
+    await expect(page.getByText(/dias? de falta|Ainda pode faltar/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Por hora-aula' }).click();
+    await expect(page.getByText(/horas-aula/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Por dia de aula' }).click();
+    await expect(page.getByText(/Sem marcações suas|Sem inconsistências/)).toBeVisible();
+    await page.getByRole('button', { name: 'Aulas e marcações' }).click();
+    await page.getByRole('button', { name: 'Calendário de frequência' }).click();
     await page.screenshot({ path: `${artifacts}/faltas-relatorio.png`, fullPage: true });
+    const previous = page.getByRole('button', { name: 'Mês anterior de frequência' });
+    await previous.click();
+    await previous.click();
+    await previous.click();
+    await previous.click();
+    await page.getByRole('button', { name: /^12\b/ }).first().click();
+    await page.getByRole('button', { name: 'Presença', exact: true }).first().click();
+    await expect(page.getByText('Simulação ainda não salva')).toBeVisible();
+    await expect(page.getByText(/1 inconsistência com o SIGAA/)).toBeVisible();
+    await page.getByText(/1 inconsistência com o SIGAA/).click();
+    const dialog = page.getByRole('dialog', { name: 'Inconsistência com o SIGAA' });
+    await expect(dialog).toContainText('o professor lançou falta');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${artifacts}/faltas-inconsistencia.png` });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Salvar simulação' }).click();
+    await expect(page.getByText('Simulação ainda não salva')).toHaveCount(0);
     expect(failures).toEqual([]);
 });
 
@@ -65,7 +93,10 @@ test('dica de matéria: exige a matéria, aceita assunto, dificuldade e semestre
     await page.goto('/comunidade');
     const dialog = page.getByRole('dialog', { name: 'Nova publicação' });
     await expect(async () => {
-        await page.getByRole('button', { name: /Publicar/ }).first().click();
+        await page
+            .getByRole('button', { name: /Publicar/ })
+            .first()
+            .click();
         await expect(dialog).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 20000 });
     await dialog.getByRole('button', { name: 'Dica de matéria' }).click();

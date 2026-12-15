@@ -56,11 +56,13 @@ const FREQUENCY_NOTICE: Partial<Record<ClassroomFrequency['frequency_status'], s
 export function FrequencyContent({
     data,
     onMark,
-    pending
+    pending,
+    lessonsOnly = false
 }: {
     data: ClassroomFrequency;
     onMark: MarkLessons;
     pending: boolean;
+    lessonsOnly?: boolean;
 }) {
     const { totals } = data;
     const [calendar, setCalendar] = useState(false);
@@ -93,20 +95,22 @@ export function FrequencyContent({
 
     return (
         <div className="flex flex-col gap-2">
-            <AbsenceAlert totals={totals} />
-            <FrequencySummary data={data} />
-            <Button
-                variant="outline"
-                size="sm"
-                aria-expanded={calendar}
-                onClick={() => {
-                    setCalendar(!calendar);
-                    setDay(null);
-                }}
-            >
-                Calendário de frequência
-            </Button>
-            {calendar && (
+            {!lessonsOnly && <AbsenceAlert totals={totals} />}
+            {!lessonsOnly && <FrequencySummary data={data} />}
+            {!lessonsOnly && (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={calendar}
+                    onClick={() => {
+                        setCalendar(!calendar);
+                        setDay(null);
+                    }}
+                >
+                    Calendário de frequência
+                </Button>
+            )}
+            {calendar && !lessonsOnly && (
                 <LessonCalendar
                     lessons={[...data.lessons, ...data.upcoming]}
                     selected={day}

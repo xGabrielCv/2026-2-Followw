@@ -8,6 +8,7 @@ import {
     BriefcaseBusiness,
     Calculator,
     CalendarX2,
+    GraduationCap,
     CircleHelp,
     CalendarRange,
     ChartColumn,
@@ -23,7 +24,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { WhatsAppIcon } from '#/components/community/PlatformIcon';
 import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
-import { CARD_CLASS, CardBody, MenuCard } from '#/components/MenuCard';
+import { CARD_CLASS, CardBody, MenuCard, useCardGrid } from '#/components/MenuCard';
 import { TOOLS, ToolDialog, type ToolInfo } from '#/components/tools/ToolDialog';
 import { buttonVariants } from '#/components/ui/button';
 import {
@@ -74,11 +75,24 @@ function MaisPage() {
                     link={user ? { to: '/faltas' } : { to: '/login' }}
                     icon={<CalendarX2 className="size-5" aria-hidden="true" />}
                     tone="bg-destructive/10 text-destructive"
-                    title="Simulador de faltas"
+                    title="Simulador de faltas e trancamento"
                     description={
                         user
-                            ? 'Quantas faltas ainda cabem em cada turma e o que acontece se faltar.'
-                            : 'Entre com o SIGAA para simular suas faltas.'
+                            ? 'Faltas por turma e o efeito de trancar no IRA.'
+                            : 'Entre com o SIGAA para simular suas faltas e trancamentos.'
+                    }
+                />
+            ),
+            formatura: show('formatura') && (
+                <MenuCard
+                    link={user ? { to: '/formatura' } : { to: '/login' }}
+                    icon={<GraduationCap className="size-5" aria-hidden="true" />}
+                    tone="bg-success/10 text-success"
+                    title="Planejamento de formatura"
+                    description={
+                        user
+                            ? 'Previsão, trajetória e tudo o que falta para formar.'
+                            : 'Entre com o SIGAA para planejar sua formatura.'
                     }
                 />
             ),
@@ -357,11 +371,12 @@ function MenuGroup({
     const visible = [...new Set([...(order ?? []), ...Object.keys(cards)])].filter(
         (key) => cards[key]
     );
+    const grid = useCardGrid();
     if (visible.length === 0) return null;
     return (
         <section className="flex flex-col gap-2">
             <h2 className="px-1 text-sm font-semibold text-muted-foreground">{title}</h2>
-            <nav aria-label={title} className="grid grid-cols-2 gap-3 desk:grid-cols-3">
+            <nav aria-label={title} {...grid}>
                 {visible.map((key) => (
                     <Fragment key={key}>{cards[key]}</Fragment>
                 ))}

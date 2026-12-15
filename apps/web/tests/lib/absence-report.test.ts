@@ -2,7 +2,14 @@ import { expect, test } from 'bun:test';
 
 import type { ClassroomFrequency, Lesson } from '#/queries/classrooms';
 
-import { absenceReport, maxAbsences, simulateExtra, stateOf, unbTable } from '#/lib/absence-report';
+import {
+    absenceReport,
+    inconsistencies,
+    maxAbsences,
+    simulateExtra,
+    stateOf,
+    unbTable
+} from '#/lib/absence-report';
 
 const lesson = (date: string, status: Lesson['status'], absences = 0): Lesson => ({
     id: `${date}-${status}`,
@@ -116,4 +123,33 @@ test('aulas canceladas não entram nas contas e sem carga horária nada é inven
     expect(report.left).toBeNull();
     expect(report.skippableLessons).toBeNull();
     expect(report.state).toBe('seguro');
+});
+
+test('inconsistência: o que o aluno marcou contra o que o professor lançou', () => {
+    const lessons = [
+        lesson('2027-03-01', 'falta', 2),
+        lesson('2027-03-03', 'presente', 0),
+        lesson('2027-03-08', 'presente', 0),
+        lesson('2027-03-10', 'nao_registrada')
+    ];
+    const totals = {
+        presences: 2,
+        absences: 2,
+        percentage: 50,
+        max_absences: 15,
+        estimated: false
+    };
+    const frequency = data(lessons, [], totals, 15);
+    const marks = {
+        [lessons[0].id]: 'presente' as const,
+        [lessons[1].id]: 'falta' as const,
+        [lessons[2].id]: 'presente' as const,
+        [lessons[3].id]: 'falta' as const
+    };
+    const found = inconsistencies(frequency, marks);
+    expect(found.map((item) => [item.date, item.mine, item.sigaa])).toEqual([
+        ['2027-03-01', 'presente', 'falta'],
+        ['2027-03-03', 'falta', 'presente']
+    ]);
+    expect(inconsistencies(frequency, {})).toEqual([]);
 });

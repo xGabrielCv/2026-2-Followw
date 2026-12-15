@@ -1,20 +1,40 @@
-import { CalendarDays, CircleCheck, CircleSlash, CircleX, Info, TriangleAlert } from 'lucide-react';
+import {
+    CalendarDays,
+    CircleCheck,
+    CircleSlash,
+    CircleX,
+    Info,
+    ListChecks,
+    Save,
+    ShieldCheck,
+    TriangleAlert
+} from 'lucide-react';
 import { useState } from 'react';
 
-import type { AbsenceState } from '#/lib/absence-report';
+import type { AbsenceState, AbsenceUnit, Inconsistency } from '#/lib/absence-report';
 import type { ClassroomFrequency, Lesson, LessonMarkStatus } from '#/queries/classrooms';
 
-import { FrequencySummary } from '#/components/classroom/FrequencyContent';
+import { FrequencyContent, FrequencySummary } from '#/components/classroom/FrequencyContent';
 import { LessonCalendar } from '#/components/classroom/LessonCalendar';
+import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle
+} from '#/components/ui/dialog';
+import {
     absenceReport,
+    inconsistencies,
     simulateExtra,
     unbTable,
     WEEKDAYS,
     type AbsenceReport
 } from '#/lib/absence-report';
+import { withMarks } from '#/lib/lesson-marks';
 import { cn } from '#/lib/shadcn';
 
 const TONE: Record<AbsenceState, { box: string; title: string }> = {
@@ -28,7 +48,17 @@ const TONE: Record<AbsenceState, { box: string; title: string }> = {
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const hoursLabel = (n: number) => plural(n, 'hora-aula', 'horas-aula');
+export type Format = (hours: number, round?: 'floor' | 'exact') => string;
+
+/** Faltas em dias (padrão da turma) ou em horas-aula (como o SIGAA lança). */
+export function makeFormat(unit: AbsenceUnit, dayLength: number): Format {
+    return (hours, round = 'exact') => {
+        if (unit === 'hora') return plural(hours, 'hora-aula', 'horas-aula');
+        const days = hours / dayLength;
+        const value = round === 'floor' ? Math.floor(days) : Math.round(days * 10) / 10;
+        return `${value.toLocaleString('pt-BR')} ${value === 1 ? 'dia' : 'dias'}`;
+    };
+}
 const dateLabel = (iso: string) => iso.slice(0, 10).split('-').toReversed().join('/');
 
 const MARKS: Array<{ status: LessonMarkStatus; label: string; icon: typeof CircleCheck }> = [
@@ -37,41 +67,104 @@ const MARKS: Array<{ status: LessonMarkStatus; label: string; icon: typeof Circl
     { status: 'cancelada', label: 'Aula cancelada', icon: CircleSlash }
 ];
 
-const selectable = (lesson: Lesson) => !lesson.marked && lesson.status === 'nao_registrada';
-
 /** O simulador de faltas de uma turma: andamento, calendário de marcações e o relatório completo. */
+type Marks = Record<string, LessonMarkStatus>;
+
+const sameMarks = (a: Marks, b: Marks) => {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    return [...keys].every((key) => a[key] === b[key]);
+};
+
+const MARK_NAME: Record<LessonMarkStatus, string> = {
+    presente: 'presença',
+    falta: 'falta',
+    cancelada: 'aula cancelada'
+};
+
+/** O simulador de faltas de uma turma: rascunho de marcações, relatório e aviso de inconsistência. */
 export function AbsenceReportView({
     data,
+    saved,
     workload,
-    onMark
+    defaultUnit = 'dia',
+    onSave
 }: {
+    /** Frequência do SIGAA, sem as marcações aplicadas. */
     data: ClassroomFrequency;
+    /** Marcações já salvas neste aparelho. */
+    saved: Marks | undefined;
     workload: number | null | undefined;
-    onMark: (lessons: Lesson[], status: LessonMarkStatus | null) => void;
+    defaultUnit?: AbsenceUnit;
+    onSave: (marks: Marks) => void;
 }) {
-    const report = absenceReport(data, workload);
+    const savedMarks = saved ?? {};
+    const [draft, setDraft] = useState<Marks | null>(null);
+    const current = draft ?? savedMarks;
+    const dirty = draft !== null && !sameMarks(draft, savedMarks);
+    const view = withMarks(data, current);
+    const report = absenceReport(view, workload);
+    const issues = inconsistencies(data, current);
+    const [unit, setUnit] = useState<AbsenceUnit>(defaultUnit);
+    const fmt = makeFormat(unit, report.lessonLength);
     const [calendar, setCalendar] = useState(false);
+    const [lessonsOpen, setLessonsOpen] = useState(false);
     const [day, setDay] = useState<string | null>(null);
+
+    const everyLesson = [...data.lessons, ...data.upcoming];
     const dayLessons = day
-        ? [...data.lessons, ...data.upcoming].filter(
-              (lesson) => lesson.occurred_on.slice(0, 10) === day
-          )
+        ? everyLesson.filter((lesson) => lesson.occurred_on.slice(0, 10) === day)
         : [];
-    const editable = dayLessons.filter(selectable);
-    const marked = [...data.lessons, ...data.upcoming].filter((lesson) => lesson.marked);
-    const unregistered = data.lessons.filter(selectable);
+    const unregistered = data.lessons.filter(
+        (lesson) => lesson.status === 'nao_registrada' && current[lesson.id] === undefined
+    );
+    const apply = (lessons: Lesson[], status: LessonMarkStatus | null) =>
+        setDraft((previous) => {
+            const next = { ...(previous ?? savedMarks) };
+            for (const lesson of lessons) {
+                if (status) next[lesson.id] = status;
+                else delete next[lesson.id];
+            }
+            return next;
+        });
 
     return (
         <div className="flex flex-col gap-3">
-            <Banner report={report} />
-            <FrequencySummary data={data} />
+            <Banner report={report} fmt={fmt} />
+            <UnitSwitch unit={unit} onChange={setUnit} />
+            <FrequencySummary data={view} />
+            <Consistency issues={issues} hasMarks={Object.keys(current).length > 0} />
+
+            {dirty && (
+                <div className="flex flex-col gap-2 rounded-xl bg-warning/10 p-3 text-sm">
+                    <p className="font-medium text-warning">Simulação ainda não salva</p>
+                    <p className="text-xs text-muted-foreground">
+                        As marcações abaixo só valem nesta tela. Salve para guardá-las neste
+                        aparelho, junto com as de Minhas turmas.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            size="sm"
+                            onClick={() => {
+                                onSave(draft ?? {});
+                                setDraft(null);
+                            }}
+                        >
+                            <Save />
+                            Salvar simulação
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                            Descartar
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             <p className="flex gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground">
                 <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>
                     Se o professor ainda não lançou a frequência no SIGAA, vá registrando aqui as
-                    suas presenças e faltas. O simulador soma tudo e refaz as contas na hora. As
-                    marcações ficam só neste aparelho.
+                    suas presenças e faltas. O simulador refaz as contas na hora, mas só guarda se
+                    você tocar em “Salvar simulação”.
                 </span>
             </p>
 
@@ -90,18 +183,18 @@ export function AbsenceReportView({
             {calendar && (
                 <>
                     <LessonCalendar
-                        lessons={[...data.lessons, ...data.upcoming]}
+                        lessons={[...view.lessons, ...view.upcoming]}
                         selected={day}
                         onSelect={setDay}
                     />
-                    {day && editable.length > 0 && (
+                    {day && dayLessons.length > 0 && (
                         <fieldset aria-label="Marcar aulas do dia" className="flex flex-wrap gap-2">
                             {MARKS.map((mark) => (
                                 <Button
                                     key={mark.status}
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => onMark(editable, mark.status)}
+                                    onClick={() => apply(dayLessons, mark.status)}
                                 >
                                     <mark.icon />
                                     {mark.label}
@@ -109,28 +202,25 @@ export function AbsenceReportView({
                             ))}
                         </fieldset>
                     )}
-                    {day && editable.length === 0 && (
-                        <p className="px-1 text-xs text-muted-foreground">
-                            Esse dia não tem aula para marcar (já registrada pelo SIGAA, já marcada
-                            ou sem aula).
-                        </p>
+                    {day && dayLessons.length === 0 && (
+                        <p className="px-1 text-xs text-muted-foreground">Esse dia não tem aula.</p>
                     )}
                     <div className="flex flex-wrap gap-2">
                         {unregistered.length > 0 && (
                             <Button
                                 variant="ghost"
                                 size="xs"
-                                onClick={() => onMark(unregistered, 'presente')}
+                                onClick={() => apply(unregistered, 'presente')}
                             >
                                 Marcar as {unregistered.length} aulas sem registro como presença
                             </Button>
                         )}
-                        {marked.length > 0 && (
+                        {Object.keys(current).length > 0 && (
                             <Button
                                 variant="ghost"
                                 size="xs"
                                 className="text-muted-foreground"
-                                onClick={() => onMark(marked, null)}
+                                onClick={() => setDraft({})}
                             >
                                 Limpar marcações
                             </Button>
@@ -139,15 +229,100 @@ export function AbsenceReportView({
                 </>
             )}
 
-            <ReportCard report={report} />
-            {report.limit !== null && <WhatIf report={report} />}
-            {report.weekdays.length > 0 && report.limit !== null && <Weekdays report={report} />}
+            <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={lessonsOpen}
+                onClick={() => setLessonsOpen(!lessonsOpen)}
+            >
+                <ListChecks />
+                Aulas e marcações
+            </Button>
+            {lessonsOpen && (
+                <FrequencyContent
+                    data={view}
+                    pending={false}
+                    lessonsOnly
+                    onMark={(lessons, status) => apply(lessons, status)}
+                />
+            )}
+
+            <ReportCard report={report} fmt={fmt} />
+            {report.limit !== null && <WhatIf report={report} fmt={fmt} />}
+            {report.weekdays.length > 0 && report.limit !== null && (
+                <Weekdays report={report} fmt={fmt} />
+            )}
             {report.workload !== null && <UnbTable report={report} />}
         </div>
     );
 }
 
-function Banner({ report }: { report: AbsenceReport }) {
+/** Mostra se o que o aluno marcou bate com o que o professor lançou; ao tocar, explica. */
+function Consistency({ issues, hasMarks }: { issues: Inconsistency[]; hasMarks: boolean }) {
+    const [open, setOpen] = useState(false);
+    const bad = issues.length > 0;
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className={cn(
+                    'flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium ring-1 ring-inset',
+                    bad
+                        ? 'bg-warning/10 text-warning ring-warning/30'
+                        : 'bg-primary/10 text-primary ring-primary/20'
+                )}
+            >
+                {bad ? (
+                    <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                ) : (
+                    <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+                )}
+                {bad
+                    ? `${issues.length} ${issues.length === 1 ? 'inconsistência' : 'inconsistências'} com o SIGAA`
+                    : hasMarks
+                      ? 'Sem inconsistências com o SIGAA'
+                      : 'Sem marcações suas para conferir com o SIGAA'}
+            </button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {bad ? 'Inconsistência com o SIGAA' : 'Marcações conferidas'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {bad
+                                ? 'O que você marcou aqui é diferente do que o professor lançou. As contas do simulador usam o que está no SIGAA.'
+                                : 'Nenhuma das suas marcações contradiz a chamada que o professor lançou no SIGAA.'}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {bad && (
+                        <ul className="flex flex-col divide-y divide-border text-sm">
+                            {issues.map((item) => (
+                                <li key={item.id} className="py-2">
+                                    <p className="font-medium tabular-nums">
+                                        {dateLabel(item.date)}
+                                    </p>
+                                    <p className="text-muted-foreground">
+                                        Você marcou {MARK_NAME[item.mine]}; o professor lançou{' '}
+                                        {item.sigaa === 'falta' ? 'falta' : 'presença'}.
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                        Se o lançamento do professor estiver errado, converse com ele ou com a
+                        coordenação: o app não altera nada no SIGAA. Para tirar o aviso, limpe a sua
+                        marcação nesses dias.
+                    </p>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+function Banner({ report, fmt }: { report: AbsenceReport; fmt: Format }) {
     const tone = TONE[report.state];
     if (report.limit === null)
         return (
@@ -164,14 +339,14 @@ function Banner({ report }: { report: AbsenceReport }) {
                 <p className="font-semibold">{tone.title}</p>
                 <p className="text-foreground/80">
                     {left < 0
-                        ? `Você passou ${hoursLabel(-left)} do limite de ${hoursLabel(report.limit)} (25% da carga horária).`
+                        ? `Você passou ${fmt(-left)} do limite de ${fmt(report.limit, 'floor')} (25% da carga horária).`
                         : left === 0
-                          ? `Você usou todas as ${hoursLabel(report.limit)} permitidas: qualquer falta nova reprova.`
-                          : `Você ainda pode faltar ${hoursLabel(left)}${
+                          ? `Você usou todas as ${fmt(report.limit, 'floor')} permitidas: qualquer falta nova reprova.`
+                          : `Você ainda pode faltar ${fmt(left, 'floor')}${
                                 report.skippableLessons !== null && report.upcomingLessons > 0
                                     ? `, o equivalente a ${plural(report.skippableLessons, 'aula inteira', 'aulas inteiras')}`
                                     : ''
-                            }. O limite é de ${hoursLabel(report.limit)} (25% da carga horária).`}
+                            }. O limite é de ${fmt(report.limit, 'floor')} (25% da carga horária).`}
                 </p>
             </div>
         </output>
@@ -187,7 +362,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
     );
 }
 
-function ReportCard({ report }: { report: AbsenceReport }) {
+function ReportCard({ report, fmt }: { report: AbsenceReport; fmt: Format }) {
     return (
         <Card size="sm" className="gap-1">
             <h2 className="px-3 pt-1 text-sm font-semibold">Relatório de faltas</h2>
@@ -196,16 +371,13 @@ function ReportCard({ report }: { report: AbsenceReport }) {
                     <Fact label="Carga horária" value={`${report.workload}h-aula`} />
                 )}
                 {report.limit !== null && (
-                    <Fact
-                        label="Limite de faltas (25%)"
-                        value={`${report.limit} ${report.limit === 1 ? 'hora-aula' : 'horas-aula'}`}
-                    />
+                    <Fact label="Limite de faltas (25%)" value={fmt(report.limit, 'floor')} />
                 )}
-                <Fact label="Faltas até agora" value={hoursLabel(report.used)} />
+                <Fact label="Faltas até agora" value={fmt(report.used)} />
                 {report.left !== null && (
                     <Fact
                         label="Ainda pode faltar"
-                        value={report.left > 0 ? hoursLabel(report.left) : 'nenhuma'}
+                        value={report.left > 0 ? fmt(report.left, 'floor') : 'nenhuma'}
                     />
                 )}
                 {report.percentOfWorkload !== null && (
@@ -222,7 +394,7 @@ function ReportCard({ report }: { report: AbsenceReport }) {
                 )}
                 <Fact
                     label="Aulas que faltam"
-                    value={`${report.upcomingLessons} (${hoursLabel(report.upcomingHours)})`}
+                    value={`${report.upcomingLessons} (${fmt(report.upcomingHours)})`}
                 />
                 {report.mustAttendLessons !== null && report.limit !== null && (
                     <Fact
@@ -238,7 +410,7 @@ function ReportCard({ report }: { report: AbsenceReport }) {
                     <>
                         <Fact
                             label="Se assistir a todas as que faltam"
-                            value={`${hoursLabel(report.best.absences)} de falta`}
+                            value={`${fmt(report.best.absences)} de falta`}
                         />
                         <Fact
                             label="Se faltar a todas as que faltam"
@@ -250,7 +422,7 @@ function ReportCard({ report }: { report: AbsenceReport }) {
                                             : undefined
                                     }
                                 >
-                                    {hoursLabel(report.worst.absences)}
+                                    {fmt(report.worst.absences)}
                                     {report.worst.state === 'reprovado' ? ' (reprova)' : ''}
                                 </span>
                             }
@@ -267,7 +439,7 @@ function ReportCard({ report }: { report: AbsenceReport }) {
     );
 }
 
-function WhatIf({ report }: { report: AbsenceReport }) {
+function WhatIf({ report, fmt }: { report: AbsenceReport; fmt: Format }) {
     const [extra, setExtra] = useState(1);
     const result = simulateExtra(report, extra);
     const tone = TONE[result.state];
@@ -285,7 +457,7 @@ function WhatIf({ report }: { report: AbsenceReport }) {
                     −
                 </Button>
                 <span className="text-sm font-medium tabular-nums">
-                    {plural(extra, 'aula', 'aulas')} ({hoursLabel(extra * report.lessonLength)})
+                    {plural(extra, 'aula', 'aulas')} ({fmt(extra * report.lessonLength)})
                 </span>
                 <Button
                     variant="outline"
@@ -299,10 +471,10 @@ function WhatIf({ report }: { report: AbsenceReport }) {
             </div>
             <p className={cn('mx-3 mb-1 rounded-lg p-2 text-sm', tone.box)}>
                 {result.left !== null && result.left < 0
-                    ? `Você reprovaria por falta: ${hoursLabel(result.absences)} de ${hoursLabel(report.limit ?? 0)} permitidas.`
-                    : `Ficaria com ${hoursLabel(result.absences)} de falta${
+                    ? `Você reprovaria por falta: ${fmt(result.absences)} de ${fmt(report.limit ?? 0, 'floor')} permitidas.`
+                    : `Ficaria com ${fmt(result.absences)} de falta${
                           result.left !== null
-                              ? ` e ainda poderia faltar ${hoursLabel(result.left)}`
+                              ? ` e ainda poderia faltar ${fmt(result.left, 'floor')}`
                               : ''
                       }.`}
                 {result.percentOfWorkload !== null &&
@@ -312,7 +484,7 @@ function WhatIf({ report }: { report: AbsenceReport }) {
     );
 }
 
-function Weekdays({ report }: { report: AbsenceReport }) {
+function Weekdays({ report, fmt }: { report: AbsenceReport; fmt: Format }) {
     return (
         <Card size="sm" className="gap-1">
             <h2 className="px-3 pt-1 text-sm font-semibold">Se eu faltar sempre no mesmo dia</h2>
@@ -329,8 +501,8 @@ function Weekdays({ report }: { report: AbsenceReport }) {
                             </p>
                             <p className={failing ? 'text-destructive' : 'text-muted-foreground'}>
                                 {failing && item.failsOn
-                                    ? `Reprova a partir de ${dateLabel(item.failsOn)}, ficando com ${hoursLabel(item.absences)}.`
-                                    : `Terminaria com ${hoursLabel(item.absences)} de falta e ainda dentro do limite.`}
+                                    ? `Reprova a partir de ${dateLabel(item.failsOn)}, ficando com ${fmt(item.absences)}.`
+                                    : `Terminaria com ${fmt(item.absences)} de falta e ainda dentro do limite.`}
                             </p>
                         </li>
                     );
@@ -361,6 +533,7 @@ function UnbTable({ report }: { report: AbsenceReport }) {
                         <thead className="text-left text-xs text-muted-foreground">
                             <tr>
                                 <th className="py-1 font-medium">Faltas (horas-aula)</th>
+                                <th className="py-1 font-medium">Dias</th>
                                 <th className="py-1 text-right font-medium">Do total</th>
                             </tr>
                         </thead>
@@ -383,6 +556,7 @@ function UnbTable({ report }: { report: AbsenceReport }) {
                                             {String(row.absences).padStart(2, '0')}
                                             {current ? ' · você está aqui' : ''}
                                         </td>
+                                        <td className="py-1">{row.absences / 2}</td>
                                         <td className="py-1 text-right">
                                             {row.percent}%{row.reproved ? ' · SR' : ''}
                                         </td>
@@ -394,5 +568,30 @@ function UnbTable({ report }: { report: AbsenceReport }) {
                 </div>
             )}
         </Card>
+    );
+}
+
+function UnitSwitch({
+    unit,
+    onChange
+}: {
+    unit: AbsenceUnit;
+    onChange: (unit: AbsenceUnit) => void;
+}) {
+    return (
+        <div className="flex flex-col gap-2 rounded-xl bg-card p-3 shadow-card ring-1 ring-foreground/8">
+            <TabFilter
+                label="Contar faltas"
+                value={unit}
+                options={['dia', 'hora'] as const}
+                labels={{ dia: 'Por dia de aula', hora: 'Por hora-aula' }}
+                onChange={onChange}
+            />
+            <p className="px-1 text-xs text-muted-foreground">
+                {unit === 'dia'
+                    ? 'Como a turma costuma contar: cada dia de aula perdido vale 2 horas-aula. Em 60h, 8 dias (16 horas-aula) reprovam, então dá para faltar até 7 dias.'
+                    : 'Como o SIGAA lança: cada horário de aula é uma hora-aula. Em 60h, 16 horas-aula de falta passam dos 25% e reprovam.'}
+            </p>
+        </div>
     );
 }

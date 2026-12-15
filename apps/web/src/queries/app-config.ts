@@ -31,6 +31,8 @@ export function useAppConfig() {
         refreshing: query.isFetching,
         calendar,
         allowCurrentSchedule: Boolean(query.data?.flags?.current_plan),
+        absenceUnit: query.data?.flags?.absence_hours ? ('hora' as const) : ('dia' as const),
+        compactCards: query.data?.flags?.compact_cards !== false,
         alert: query.data?.alert,
         banner: query.data?.banner ?? null,
         whatsNew: query.data?.whats_new ?? null

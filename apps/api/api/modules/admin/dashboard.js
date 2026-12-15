@@ -418,6 +418,8 @@ const FLAG_INFO = {
   reports:["Denúncias e pedidos de exclusão", "Desligado: o app não recebe denúncias."],
   lost_items:["Novos avisos de achados e perdidos", "Desligado: ninguém publica avisos novos; o mural continua visível."],
   telemetry:["Contagem opcional de uso (exige consentimento)", "Conta o uso de forma anônima, só de quem aceitou."],
+  compact_cards:["Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)", "Ligado: todos os cartões do menu Mais, do Mural UnB e do Planejamento de formatura ficam do mesmo tamanho, menores, com a descrição em até 2 linhas. Desligado: o cartão mostra a descrição inteira, ainda com o mesmo tamanho para todos."],
+  absence_hours:["Simulador de faltas abre contando por hora-aula (o padrão é por dia)", "Ligado: o simulador abre em horas-aula, como o SIGAA lança. Desligado: abre por dia de aula (2 horas-aula cada). O aluno pode trocar na tela."],
   current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
 };
 const UPLOAD_FLAGS = ["materials", "forum", "reviews", "groups", "tutorials", "lost_items"];
@@ -495,6 +497,19 @@ async function system() {
     el("p", { class:"muted" }, `${o.platform} · Python ${o.python} · ambiente ${o.environment}`));
   const cards = el("section", { class:"panel" }, el("h3", {}, "Cartões do menu Mais"),
     el("p", { class:"muted" }, "Vale para todos os alunos em até 1 minuto."),
+    el("div", { class:"toolbar" }, el("button", { type:"button", onclick: async (event) => {
+      const button = event.currentTarget;
+      if (!(await confirmation("Restaurar a ordem padrão?", "Todos os cartões do menu Mais voltam para a ordem que o Followw recomenda. Cartões escondidos continuam escondidos.", { label: "Restaurar" }))) return;
+      button.disabled = true;
+      try {
+        await call("/menu-order", { method:"DELETE" });
+        notice("Ordem padrão restaurada.");
+        void render();
+      } catch (error) {
+        notice(error.message, true);
+        button.disabled = false;
+      }
+    } }, "Restaurar a ordem padrão")),
     searchable("Procurar um cartão", [...new Set(o.menu.map((item) => item.group))].map((group) => menuOrderPanel(group, o.menu.filter((item) => item.group === group)))));
   const linkRow = (item) => {
     const input = el("input", { type:"url", "aria-label":item.label, value:item.value, placeholder:"https://", maxlength:"300", class:"grow" });

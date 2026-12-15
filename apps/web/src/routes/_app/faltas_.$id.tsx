@@ -12,7 +12,7 @@ import {
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
-import { withMarks } from '#/lib/lesson-marks';
+import { useAppConfig } from '#/queries/app-config';
 import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
@@ -22,7 +22,7 @@ import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/_app/faltas_/$id')({
-    head: () => ({ meta: [{ title: 'Simulador de faltas | Followw' }] }),
+    head: () => ({ meta: [{ title: 'Simulador de faltas e trancamento | Followw' }] }),
     staticData: { header: () => <BackHeader to="/faltas" title="Simulador de faltas" /> },
     loader: async ({ context: { queryClient }, params }) => {
         const user = await loadQuery(queryClient, meQueryOptions);
@@ -47,6 +47,7 @@ function AbsencePage() {
         enabled: Boolean(user)
     });
     const { marks, mark } = useLessonMarks(id);
+    const { absenceUnit } = useAppConfig();
     const classroom = classrooms.data?.find((item) => item.id === id);
 
     if (!user) return <LoginPromptCard />;
@@ -70,14 +71,21 @@ function AbsencePage() {
             <ClassroomSummary classroom={classroom} />
             {frequency.isError && <StaleDataNotice subject="a frequência" />}
             <AbsenceReportView
-                data={withMarks(frequency.data, marks)}
+                data={frequency.data}
+                saved={marks}
                 workload={classroom.subject.hours}
-                onMark={(lessons, status) =>
-                    mark(
-                        lessons.map((lesson) => lesson.id),
-                        status
-                    )
-                }
+                defaultUnit={absenceUnit}
+                onSave={(next) => {
+                    const before = marks ?? {};
+                    const cleared = Object.keys(before).filter((key) => next[key] === undefined);
+                    if (cleared.length) mark(cleared, null);
+                    for (const status of ['presente', 'falta', 'cancelada'] as const) {
+                        const ids = Object.keys(next).filter(
+                            (key) => next[key] === status && before[key] !== status
+                        );
+                        if (ids.length) mark(ids, status);
+                    }
+                }}
             />
         </div>
     );

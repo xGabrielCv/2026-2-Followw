@@ -377,6 +377,13 @@ async def reorder_menu(
     await service.reorder_menu(body.group, body.keys, actor=request.state.admin)
 
 
+@api.delete(
+    "/menu-order", dependencies=[auth.require_permission("configure")], status_code=204
+)
+async def reset_menu_order(request: Request, service: AdminServiceDep) -> None:
+    await service.reset_menu(actor=request.state.admin)
+
+
 class TextInput(BaseModel):
     # só link https (ou vazio, que esconde o botão de abrir)
     value: Annotated[

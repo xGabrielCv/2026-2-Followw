@@ -26,6 +26,8 @@ FLAGS: dict[str, str] = {
     "lost_items": "Novos avisos de achados e perdidos",
     "telemetry": "Contagem de uso com consentimento",
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
+    "absence_hours": "Simulador de faltas abre contando por hora-aula (o padrão é por dia)",
+    "compact_cards": "Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)",
 }
 
 UNB_LINKS = {
@@ -374,6 +376,21 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_mapas_campi",
                 "Conheça os campi",
                 "https://unb.br/institucional-rodape/campi",
+            ),
+        ),
+    ),
+    "unb_formularios": (
+        "Formulários acadêmicos (SAA)",
+        (
+            (
+                "unb_formularios_mais",
+                "Outros formulários (SAA)",
+                "https://saa.unb.br/formularios-2/",
+            ),
+            (
+                "unb_formularios_desligamento",
+                "Desligamento voluntário (SAA)",
+                "https://saa.unb.br/desligamento-voluntario/",
             ),
         ),
     ),
@@ -883,11 +900,52 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
 # Cartões do menu Mais: (rótulo, visível por padrão).
 MENU: dict[str, tuple[str, bool]] = {
     "simulador": ("Simulador de grades", True),
-    "faltas": ("Simulador de faltas", True),
+    "faltas": ("Simulador de faltas e trancamento", True),
+    "formatura": ("Planejamento de formatura", True),
     "fluxo": ("Fluxo acadêmico", True),
     "estatisticas": ("Estatísticas comparadas", True),
     "simulador_ira": ("Simular IRA e MP", True),
     "notas_pas": ("Notas de corte e indicadores", True),
+    "formatura_previsao": ("Planejamento de formatura · Previsão de formatura", True),
+    "formatura_meta_semestre": ("Planejamento de formatura · Quero formar em…", True),
+    "formatura_minha_turma": (
+        "Planejamento de formatura · Comparar com a minha turma",
+        True,
+    ),
+    "formatura_trajetoria_curta": (
+        "Planejamento de formatura · Trajetória mais curta",
+        True,
+    ),
+    "formatura_proxima_grade": (
+        "Planejamento de formatura · Grade ideal do próximo semestre",
+        True,
+    ),
+    "formatura_o_que_falta": (
+        "Planejamento de formatura · O que falta para formar",
+        True,
+    ),
+    "formatura_progresso": ("Planejamento de formatura · Meu progresso", True),
+    "formatura_meu_ritmo": ("Planejamento de formatura · Meu ritmo", True),
+    "formatura_gargalos": (
+        "Planejamento de formatura · Matérias que mais atrasam",
+        True,
+    ),
+    "formatura_libera": ("Planejamento de formatura · O que liberam as em curso", True),
+    "formatura_reprovar": ("Planejamento de formatura · E se eu reprovar?", True),
+    "formatura_assistente": ("Planejamento de formatura · Assistente do fluxo", True),
+    "formatura_optativas": (
+        "Planejamento de formatura · Optativas e complementares",
+        True,
+    ),
+    "formatura_horas_livres": (
+        "Planejamento de formatura · Plano das horas livres",
+        True,
+    ),
+    "formatura_curso_em_numeros": (
+        "Planejamento de formatura · Meu curso em números",
+        True,
+    ),
+    "formatura_checklist": ("Planejamento de formatura · Checklist de formatura", True),
     "grupos": ("Grupos das turmas", True),
     "avaliacoes": ("Avaliações de professores", True),
     "materiais": ("Material das matérias", True),
@@ -909,6 +967,7 @@ MENU_GROUPS = {
     "Planejamento": (
         "simulador",
         "faltas",
+        "formatura",
         "fluxo",
         "estatisticas",
         "simulador_ira",
@@ -929,6 +988,24 @@ MENU_GROUPS = {
         "unb_calendario",
         "unb_canais",
         *(key for key in UNB_LINKS if key not in {"unb_calouros", "unb_calendario"}),
+    ),
+    "Planejamento de formatura": (
+        "formatura_previsao",
+        "formatura_meta_semestre",
+        "formatura_minha_turma",
+        "formatura_trajetoria_curta",
+        "formatura_proxima_grade",
+        "formatura_o_que_falta",
+        "formatura_progresso",
+        "formatura_meu_ritmo",
+        "formatura_gargalos",
+        "formatura_libera",
+        "formatura_reprovar",
+        "formatura_assistente",
+        "formatura_optativas",
+        "formatura_horas_livres",
+        "formatura_curso_em_numeros",
+        "formatura_checklist",
     ),
     "Ferramentas": ("automatricula", "monitor"),
     "Ajuda": ("suporte", "contribua"),
@@ -971,6 +1048,13 @@ async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) ->
     row.value = json.dumps(groups, ensure_ascii=False)
 
 
+async def reset_menu_order(session: AsyncSession) -> None:
+    """Volta todas as seções para a ordem padrão do código (a ordem de `MENU_GROUPS`)."""
+    row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
+    if row is not None:
+        await session.delete(row)
+
+
 TEXTS: dict[str, tuple[str, str]] = {
     "automatricula_url": (
         "Link do Automatrícula UnB",
@@ -990,7 +1074,7 @@ TEXTS: dict[str, tuple[str, str]] = {
 }
 
 
-_DEFAULT_OFF = {"telemetry", "current_plan"}
+_DEFAULT_OFF = {"telemetry", "current_plan", "absence_hours"}
 
 
 async def menu_and_flags(

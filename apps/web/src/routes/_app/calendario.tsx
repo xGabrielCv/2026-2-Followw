@@ -133,7 +133,7 @@ function CalendarPage() {
                     onEdit={(entry) => setDialog({ open: true, entry })}
                 />
                 <Upcoming entries={entries} today={today} onSelect={select} />
-                <SemesterStats today={today} />
+                <SemesterStats date={selected} today={today} />
             </div>
             <EntryDialog
                 open={dialog.open}

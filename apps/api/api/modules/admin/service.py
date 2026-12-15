@@ -48,6 +48,7 @@ from api.flags import (
     flags,
     menu,
     menu_order,
+    reset_menu_order,
     save_menu_order,
     texts,
 )
@@ -789,6 +790,13 @@ class AdminService:
         async def write(session: AsyncSession) -> None:
             await save_menu_order(session, group, keys)
             await log(session, "menu.reorder", "menu", group, actor=actor)
+
+        await self._db.write(write)
+
+    async def reset_menu(self, *, actor: AdminAccount | None = None) -> None:
+        async def write(session: AsyncSession) -> None:
+            await reset_menu_order(session)
+            await log(session, "menu.reset", "menu", "ordem", actor=actor)
 
         await self._db.write(write)
 

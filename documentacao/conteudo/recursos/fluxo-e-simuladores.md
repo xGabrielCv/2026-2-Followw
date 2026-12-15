@@ -30,9 +30,46 @@ No simulador de IRA e MP você pode dizer **qual IRA quer alcançar**. O app mos
 nas matérias que faltam (e, se quiser, em alguns semestres futuros), o IRA final para cada menção e um botão para
 aplicar a menção sugerida na simulação. Nada disso é salvo: a meta vale só enquanto a tela está aberta.
 
-## Simulador de faltas
+## Simulador de faltas e trancamento
 
-Escolha uma das turmas do semestre e veja **quantas horas-aula de falta ainda cabem** (25% da carga horária, como na
-tabela de faltas da UnB), quantas aulas ainda precisa assistir, o que acontece se faltar sempre no mesmo dia da
-semana e o que muda se você faltar a mais algumas aulas. Se o professor ainda não lançou a frequência no SIGAA, vá
-marcando as suas presenças e faltas no calendário de frequência: as marcações ficam só no seu aparelho.
+O simulador tem duas abas: **Faltas** e **Trancamento**.
+
+### Faltas
+
+Escolha uma das turmas do semestre e veja **quantas faltas ainda cabem** (25% da carga horária, como na tabela de
+faltas da UnB), quantas aulas ainda precisa assistir, o que acontece se faltar sempre no mesmo dia da semana e o que
+muda se você faltar a mais algumas aulas.
+
+- **Por dia de aula ou por hora-aula.** A maioria das pessoas conta falta por dia, então o simulador abre **por
+  dia de aula** (cada dia tem duas horas-aula). Um botão troca para **por hora-aula**, que é como o SIGAA lança. Pela
+  tabela da UnB, o limite é de **3 dias** em matérias de 30 h, **7 dias** em 60 h e **11 dias** em 90 h: faltar mais
+  um dia já reprova.
+- **Simulação sem compromisso.** O que você marca no calendário de frequência é um rascunho. Só vira marcação de
+  verdade quando você toca em **Salvar simulação**; se preferir, descarte.
+- **Calendário e lista de aulas.** Duas seções recolhidas mostram o calendário de frequência (presença, falta ou aula
+  cancelada em cada dia) e a lista de todas as aulas, a mesma de Minhas turmas.
+- **Aviso de inconsistência.** Se você marcou presença num dia em que o professor lançou falta no SIGAA, aparece um
+  aviso amarelo; tocando nele, o app explica cada dia que não bate. Quando está tudo certo, um indicador verde confirma.
+
+As marcações ficam só no seu aparelho. O que vale oficialmente é sempre o que o professor lança no SIGAA.
+
+!!! note "Sobre a conversão de dias"
+    A relação de 1 dia = 2 horas-aula vem da tabela de faltas da UnB e da duração usual das aulas. Em turmas com aulas
+    de outro tamanho, o app usa a duração mais comum das aulas daquela turma.
+
+### Trancamento
+
+Marque uma ou mais matérias do semestre que você pensa em trancar e compare três cenários para o IRA:
+
+- **Se você trancar:** a matéria sai da conta do IRA, então ele fica como está.
+- **Se continuar e passar** (MM, MS ou SS): o IRA sobe, mas pode ficar abaixo do atual se a menção for baixa.
+- **Se continuar e reprovar** (MI, II ou SR): o IRA cai.
+
+Uma frase resume quando trancar compensa (em geral, só quando você teme reprovar) e há uma tabela, menção por
+menção, para quem quer o detalhe. Aparecem ainda a MP e o efeito na formatura: se a matéria é obrigatória do seu
+fluxo, ela volta para a lista de pendentes e o app mostra quanto a previsão recua.
+
+Um quadro resume as regras da Resolução CEPE 93/2018: o trancamento de disciplina deve ser pedido antes de 50% do
+semestre e não vale para todas as matérias ao mesmo tempo; o trancamento geral do semestre, antes de 75%, sem impacto
+no IRA, por até dois semestres; e o trancamento justificado exige comprovação. É uma estimativa: prazos exatos
+estão no calendário acadêmico, que você encontra no Mural UnB.

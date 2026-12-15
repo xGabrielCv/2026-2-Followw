@@ -1,0 +1,375 @@
+import { Link } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+
+import type { Classroom } from '#/queries/classrooms';
+import type { UserProfile } from '#/queries/me';
+
+import { useGraduationData } from '#/components/graduation/useGraduationData';
+import { Card } from '#/components/ui/card';
+import { simulationClassrooms, simulationKey } from '#/lib/academic-simulation';
+import { groupBySemester } from '#/lib/classroom-details';
+import { lockGraduation } from '#/lib/graduation-plan';
+import { currentRegularSemester } from '#/lib/offer';
+import { titleCase } from '#/lib/profile';
+import { nowInBrasilia } from '#/lib/schedule';
+import { cn } from '#/lib/shadcn';
+import { lockImpact, scenarios, type Range } from '#/lib/trancamento';
+
+const number = (value: number | null) =>
+    value === null
+        ? '—'
+        : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function signed(value: number | null, base: number | null) {
+    if (value === null || base === null) return null;
+    const diff = value - base;
+    if (Math.abs(diff) < 0.005) return 'igual';
+    return `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+const PASSING = new Set(['SS', 'MS', 'MM']);
+
+function range(value: Range | null) {
+    if (value === null) return '—';
+    return value.max - value.min < 0.005
+        ? number(value.max)
+        : `${number(value.min)} a ${number(value.max)}`;
+}
+
+const fmt = (value: number) =>
+    Math.abs(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Quanto o cenário fica acima ou abaixo de trancar, em linguagem direta. */
+function diffText(value: Range | null, locked: number | null) {
+    if (value === null || locked === null) return null;
+    const low = value.min - locked;
+    const high = value.max - locked;
+    if (low >= -0.005) return `até ${fmt(high)} acima de trancar`;
+    if (high <= 0.005)
+        return high === low || fmt(high) === fmt(low)
+            ? `${fmt(low)} abaixo de trancar`
+            : `de ${fmt(high)} a ${fmt(low)} abaixo de trancar`;
+    return `de ${fmt(low)} abaixo até ${fmt(high)} acima de trancar`;
+}
+
+function verdictText(verdict: ReturnType<typeof scenarios>['verdict'], breakEven: string | null) {
+    if (verdict === 'sempre-tranca')
+        return 'Trancar deixa o IRA mais alto do que qualquer menção: o IRA que você já tem é maior do que a matéria renderia.';
+    if (verdict === 'tranca-se-pouco')
+        return `Trancar protege o IRA se você achar que vai reprovar ou passar só raspando (até ${breakEven}). Se espera uma menção melhor, cursar até o fim rende mais.`;
+    if (verdict === 'tranca-se-reprovar')
+        return 'Se você acha que vai reprovar, trancar protege o IRA: a reprovação puxa a média para baixo e o trancamento não. Se acha que passa, cursar até o fim rende um IRA igual ou maior.';
+    return 'Com qualquer menção, cursar até o fim deixa o IRA igual ou mais alto do que trancar. Quanto ao IRA, trancar não compensa.';
+}
+
+function Scenario({
+    title,
+    value,
+    note,
+    diff,
+    tone
+}: {
+    title: string;
+    value: string;
+    note: string;
+    diff?: string | null;
+    tone?: 'primary';
+}) {
+    return (
+        <div
+            className={cn(
+                'flex flex-col gap-0.5 rounded-xl p-3 ring-1 ring-foreground/8',
+                tone === 'primary' && 'bg-primary/5 ring-primary/30'
+            )}
+        >
+            <span className="text-xs text-muted-foreground">{title}</span>
+            <span className="text-xl font-semibold text-primary tabular-nums">{value}</span>
+            <span className="text-xs text-muted-foreground">{note}</span>
+            {diff && <span className="text-xs">{diff}</span>}
+        </div>
+    );
+}
+
+export function TrancamentoSection({
+    classrooms,
+    user
+}: {
+    classrooms: Classroom[];
+    user: UserProfile;
+}) {
+    const current = currentRegularSemester(nowInBrasilia().date);
+    const entry = user.entry_semester ?? null;
+    const curriculum = useMemo(
+        () =>
+            user.curriculum_subject_codes?.length ? new Set(user.curriculum_subject_codes) : null,
+        [user.curriculum_subject_codes]
+    );
+    const groups = useMemo(
+        () => groupBySemester(simulationClassrooms(classrooms, entry, current)),
+        [classrooms, entry, current]
+    );
+    const options = useMemo(
+        () =>
+            (groups.find(([semester]) => semester === current)?.[1] ?? []).filter(
+                (item) => (item.subject.hours ?? 0) > 0
+            ),
+        [groups, current]
+    );
+    const [chosen, setChosen] = useState<string[]>([]);
+    const lockedKeys = useMemo(() => new Set(chosen), [chosen]);
+    const selected = options.filter((item) => lockedKeys.has(simulationKey(item)));
+    const impact = useMemo(
+        () => lockImpact(groups, entry, current, curriculum, lockedKeys),
+        [groups, entry, current, curriculum, lockedKeys]
+    );
+    const data = useGraduationData();
+    const graduation = useMemo(
+        () =>
+            data.planning && selected.length > 0
+                ? lockGraduation(
+                      data.planning.model,
+                      data.planning.state,
+                      selected.map((item) => item.subject.code),
+                      current
+                  )
+                : null,
+        [data.planning, selected, current]
+    );
+
+    const toggle = (key: string) =>
+        setChosen((list) =>
+            list.includes(key) ? list.filter((item) => item !== key) : [...list, key]
+        );
+    const iraScenarios = useMemo(() => scenarios(impact), [impact]);
+    const mpScenarios = useMemo(() => scenarios(impact, 'mp'), [impact]);
+    const hasIra = impact.locked.ira !== null || impact.byGrade.some((item) => item.ira !== null);
+
+    return (
+        <div className="flex flex-col gap-3">
+            <p className="px-1 text-sm text-muted-foreground">
+                Pensando em trancar uma matéria? Marque abaixo e compare: trancar tira a matéria da
+                conta do IRA, enquanto continuar e reprovar derruba a média. É só uma simulação,
+                calculada no seu aparelho.
+            </p>
+            {options.length === 0 ? (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                    Você não tem matérias no semestre atual para simular.
+                </p>
+            ) : (
+                <Card size="sm" className="gap-1">
+                    <h2 className="px-3 pt-1 text-sm font-semibold">Matérias para trancar</h2>
+                    <ul className="divide-y divide-border px-3">
+                        {options.map((item) => {
+                            const key = simulationKey(item);
+                            return (
+                                <li key={key}>
+                                    <label className="flex items-center gap-3 py-2.5 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            className="size-4 accent-primary"
+                                            checked={lockedKeys.has(key)}
+                                            onChange={() => toggle(key)}
+                                        />
+                                        <span className="min-w-0 flex-1 wrap-anywhere">
+                                            {titleCase(item.subject.name)}
+                                        </span>
+                                        <span className="shrink-0 text-xs text-muted-foreground">
+                                            {item.subject.code} · {item.subject.hours}h
+                                        </span>
+                                    </label>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </Card>
+            )}
+
+            {selected.length > 0 && (
+                <>
+                    <Card className="gap-3 px-4" aria-live="polite">
+                        <h2 className="text-sm font-semibold">O que acontece com o seu IRA</h2>
+                        {hasIra && iraScenarios ? (
+                            <>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                    <Scenario
+                                        title="Se você trancar"
+                                        value={number(impact.locked.ira)}
+                                        note="a matéria sai da conta do IRA"
+                                        tone="primary"
+                                    />
+                                    <Scenario
+                                        title="Se continuar e passar"
+                                        value={range(iraScenarios.pass)}
+                                        note="com MM, MS ou SS"
+                                        diff={diffText(iraScenarios.pass, impact.locked.ira)}
+                                    />
+                                    <Scenario
+                                        title="Se continuar e reprovar"
+                                        value={range(iraScenarios.fail)}
+                                        note="com MI, II ou SR"
+                                        diff={diffText(iraScenarios.fail, impact.locked.ira)}
+                                    />
+                                </div>
+                                <p className="rounded-xl bg-primary/10 p-3 text-sm">
+                                    {verdictText(iraScenarios.verdict, impact.iraBreakEven)}
+                                </p>
+                                {mpScenarios && impact.locked.mp !== null && (
+                                    <p className="text-sm text-muted-foreground">
+                                        <strong className="text-foreground">MP:</strong> trancando
+                                        fica em {number(impact.locked.mp)}; passando, entre{' '}
+                                        {range(mpScenarios.pass)}; reprovando, entre{' '}
+                                        {range(mpScenarios.fail)}.
+                                    </p>
+                                )}
+                                <details className="rounded-xl bg-muted/50 p-3">
+                                    <summary className="cursor-pointer text-sm font-medium">
+                                        Ver menção por menção
+                                    </summary>
+                                    <div className="mt-2 overflow-x-auto">
+                                        <table className="w-full text-sm tabular-nums">
+                                            <caption className="sr-only">
+                                                IRA final em cada menção, comparado ao trancamento
+                                            </caption>
+                                            <thead>
+                                                <tr className="text-left text-xs text-muted-foreground">
+                                                    <th className="py-1 pr-2 font-medium">
+                                                        Se a menção for
+                                                    </th>
+                                                    <th className="py-1 pr-2 font-medium">
+                                                        Seu IRA fica
+                                                    </th>
+                                                    <th className="py-1 font-medium">
+                                                        Comparado a trancar
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-border">
+                                                {impact.byGrade.map((row) => {
+                                                    const diff = signed(row.ira, impact.locked.ira);
+                                                    return (
+                                                        <tr key={row.grade}>
+                                                            <th
+                                                                scope="row"
+                                                                className="py-1.5 pr-2 text-left font-medium"
+                                                            >
+                                                                {row.grade}
+                                                                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                                                    {PASSING.has(row.grade)
+                                                                        ? 'aprova'
+                                                                        : 'reprova'}
+                                                                </span>
+                                                            </th>
+                                                            <td className="py-1.5 pr-2">
+                                                                {number(row.ira)}
+                                                            </td>
+                                                            <td
+                                                                className={cn(
+                                                                    'py-1.5',
+                                                                    row.lockBetterIra
+                                                                        ? 'font-medium text-success'
+                                                                        : 'text-muted-foreground'
+                                                                )}
+                                                            >
+                                                                {row.lockBetterIra
+                                                                    ? `trancar é melhor (${diff})`
+                                                                    : diff === 'igual'
+                                                                      ? 'dá no mesmo'
+                                                                      : 'cursar é melhor'}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </details>
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                Ainda não há menções anteriores para calcular o IRA. Trancar não
+                                entra no cálculo.
+                            </p>
+                        )}
+                    </Card>
+
+                    <Card className="gap-2 px-4" aria-live="polite">
+                        <h2 className="text-sm font-semibold">Impacto na formatura</h2>
+                        {graduation ? (
+                            <>
+                                {graduation.inFlow.length > 0 ? (
+                                    <p className="text-sm">
+                                        {graduation.inFlow
+                                            .map((item) => titleCase(item.name))
+                                            .join(', ')}{' '}
+                                        {graduation.inFlow.length === 1
+                                            ? 'é obrigatória'
+                                            : 'são obrigatórias'}{' '}
+                                        no seu fluxo e volta
+                                        {graduation.inFlow.length === 1 ? '' : 'm'} para a lista de
+                                        pendentes.
+                                        {graduation.extraSemesters > 0
+                                            ? ` A previsão sai de ${graduation.before.lastSemester ?? 'agora'} para ${graduation.after.lastSemester}, ${graduation.extraSemesters === 1 ? '1 semestre a mais' : `${graduation.extraSemesters} semestres a mais`}.`
+                                            : ' Pelo plano normal, a previsão de formatura não muda.'}{' '}
+                                        Faltam {graduation.extraHours.toLocaleString('pt-BR')}h a
+                                        mais.
+                                    </p>
+                                ) : (
+                                    <p className="text-sm">
+                                        As matérias escolhidas não fazem parte das obrigatórias do
+                                        fluxo, então a previsão de formatura não muda.
+                                    </p>
+                                )}
+                                {graduation.outside.length > 0 && (
+                                    <p className="text-xs text-muted-foreground">
+                                        As horas de {graduation.outside.join(', ')} deixam de contar
+                                        como optativa ou módulo livre neste semestre.
+                                    </p>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                {data.status === 'loading'
+                                    ? 'Carregando o fluxo do seu curso...'
+                                    : 'Não foi possível carregar o fluxo do curso para estimar a formatura.'}
+                            </p>
+                        )}
+                    </Card>
+                </>
+            )}
+
+            <details className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
+                <summary className="cursor-pointer text-sm font-semibold">
+                    Regras do trancamento na UnB
+                </summary>
+                <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
+                    <li>
+                        <strong className="text-foreground">Trancar uma disciplina:</strong> deve
+                        ser pedido antes de passar de 50% do semestre e é concedido automaticamente.
+                        Você não pode trancar todas as disciplinas ao mesmo tempo: uma precisa
+                        continuar.
+                    </li>
+                    <li>
+                        <strong className="text-foreground">Trancar o semestre inteiro:</strong>{' '}
+                        deve ser pedido antes de passar de 75% do semestre, sem impacto no IRA, por
+                        até dois semestres, seguidos ou não. Exige ao menos uma disciplina já
+                        aprovada no curso.
+                    </li>
+                    <li>
+                        <strong className="text-foreground">Trancamento justificado</strong> (saúde,
+                        luto, estudos no exterior, entre outros): precisa de comprovação e não tem
+                        impacto no IRA.
+                    </li>
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                    Fonte: Resolução CEPE 93/2018. Esta simulação considera que a disciplina
+                    trancada não entra na conta do IRA; confirme a conta no SIGAA. Prazos exatos
+                    estão no calendário acadêmico, no{' '}
+                    <Link to="/mural-unb" className="font-semibold text-primary">
+                        Mural UnB
+                    </Link>
+                    .
+                </p>
+            </details>
+        </div>
+    );
+}

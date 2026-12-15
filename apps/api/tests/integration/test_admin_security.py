@@ -733,6 +733,66 @@ def test_todos_os_cartoes_podem_ser_ocultados_e_reordenados_por_secao(roles):
     assert set().union(*public["menu_order"].values()) == set(MENU)
 
 
+def test_opcoes_do_planejamento_de_formatura_podem_ser_ocultadas_e_reordenadas(roles):
+    from api.flags import MENU, MENU_GROUPS
+
+    client, cookies, _ = roles
+    group = "Planejamento de formatura"
+    keys = list(MENU_GROUPS[group])
+    assert len(keys) == 16 and all(key in MENU for key in keys)
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    assert (
+        client.put(
+            "/admin/api/menu-order",
+            json={"group": group, "keys": list(reversed(keys))},
+            headers=HEADERS,
+        ).status_code
+        == 204
+    )
+    assert (
+        client.put(
+            f"/admin/api/menu/{keys[0]}", json={"visible": False}, headers=HEADERS
+        ).status_code
+        == 200
+    )
+    public = client.get("/public/config").json()
+    assert public["menu_order"][group] == list(reversed(keys))
+    assert public["menu"][keys[0]] is False
+    assert public["flags"]["compact_cards"] is True
+
+
+def test_botao_restaura_a_ordem_padrao_dos_cartoes(roles):
+    from api.flags import MENU_GROUPS
+
+    client, cookies, _ = roles
+    payload = {
+        "group": "Planejamento",
+        "keys": list(reversed(MENU_GROUPS["Planejamento"])),
+    }
+    client.cookies.clear()
+    client.cookies.update(cookies["moderator"])
+    assert client.delete("/admin/api/menu-order", headers=HEADERS).status_code == 403
+
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    assert (
+        client.put("/admin/api/menu-order", json=payload, headers=HEADERS).status_code
+        == 204
+    )
+    assert (
+        client.get("/public/config").json()["menu_order"]["Planejamento"]
+        == payload["keys"]
+    )
+    assert client.delete("/admin/api/menu-order", headers=HEADERS).status_code == 204
+    # sem nada salvo, vale a ordem do código; repetir não dá erro
+    assert client.delete("/admin/api/menu-order", headers=HEADERS).status_code == 204
+    public = client.get("/public/config").json()
+    assert public["menu_order"]["Planejamento"] == list(MENU_GROUPS["Planejamento"])
+    # Planejamento tem 7 cartões de propósito (decisão do usuário); o hub de formatura, 16
+    assert len(MENU_GROUPS["Planejamento"]) == 7
+
+
 def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     from api.flags import MENU_GROUPS
 

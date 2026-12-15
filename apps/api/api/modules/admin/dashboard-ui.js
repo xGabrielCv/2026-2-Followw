@@ -320,7 +320,7 @@ const ACTIONS = {
     'submission.approve': 'Envio aprovado', 'submission.reject': 'Envio recusado', 'moderation.settings': 'Regras de aprovação alteradas',
     'network.settings': 'Regras de rede alteradas', 'network.brazil': 'Lista do Brasil atualizada', 'network.unban': 'Bloqueio liberado',
     'demo.enable': 'Demonstração ligada', 'demo.load': 'Demonstração carregada', 'demo.reload': 'Demonstração recarregada', 'flag.off': 'Função desligada', 'flag.on': 'Função ligada',
-    'menu.hide': 'Cartão escondido', 'menu.reorder': 'Cartões reordenados', 'menu.show': 'Cartão mostrado', 'report.accept': 'Denúncia aceita', 'report.reject': 'Denúncia recusada',
+    'menu.hide': 'Cartão escondido', 'menu.reorder': 'Cartões reordenados', 'menu.reset': 'Ordem dos cartões restaurada', 'menu.show': 'Cartão mostrado', 'report.accept': 'Denúncia aceita', 'report.reject': 'Denúncia recusada',
     'support.message': 'Mensagem de aluno', 'support.note': 'Nota interna em chamado', 'support.reply': 'Chamado respondido', 'support.update': 'Chamado atualizado',
     'sync.cancel': 'Atualização cancelada', 'sync.finish': 'Atualização terminada', 'sync.run': 'Atualização pedida', 'sync.settings': 'Horários de atualização alterados',
     'sync.start': 'Atualização iniciada', 'text.set': 'Link alterado', 'tutorial.accept': 'Guia aprovado', 'tutorial.approve': 'Guia aprovado',

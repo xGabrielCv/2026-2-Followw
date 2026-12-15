@@ -4,7 +4,7 @@ import { CheckCircle2, ExternalLink, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { BackHeader } from '#/components/HeaderBar';
-import { CARD_CLASS, CardBody } from '#/components/MenuCard';
+import { CARD_CLASS, CardBody, useCardGrid } from '#/components/MenuCard';
 import { Button, buttonVariants } from '#/components/ui/button';
 import {
     Dialog,
@@ -75,6 +75,7 @@ export function resolveDestinations(
 }
 
 function MuralPage() {
+    const grid = useCardGrid();
     const { data: config, isPending, isLoadingError } = useQuery(appConfigQueryOptions);
     const [selected, setSelected] = useState<CardKey>();
     const [selectedDestinationUrl, setSelectedDestinationUrl] = useState<string | null>(null);
@@ -144,7 +145,7 @@ function MuralPage() {
                             Nenhum cartão corresponde à busca.
                         </output>
                     )}
-                    <div className="grid grid-cols-2 gap-3 desk:grid-cols-3">
+                    <div {...grid}>
                         {results.map((key) => {
                             const { title, description, icon: CardIcon, tone } = MURAL_CARDS[key];
                             return (

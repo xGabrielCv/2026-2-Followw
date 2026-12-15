@@ -1,9 +1,10 @@
-import type { ClassroomFrequency, Lesson } from '#/queries/classrooms';
+import type { ClassroomFrequency, Lesson, LessonMarkStatus } from '#/queries/classrooms';
 
 import { lessonHours } from '#/lib/lesson-marks';
 
 // Regra da UnB: reprova por falta (menção SR) quem passa de 25% da carga horária.
 // Tudo aqui conta em horas-aula, como o SIGAA lança a frequência.
+export type AbsenceUnit = 'dia' | 'hora';
 export type AbsenceState = 'seguro' | 'atencao' | 'limite' | 'reprovado';
 
 export interface WeekdayScenario {
@@ -199,3 +200,39 @@ export const WEEKDAYS = [
     'sexta-feira',
     'sábado'
 ] as const;
+
+export interface Inconsistency {
+    id: string;
+    date: string;
+    mine: LessonMarkStatus;
+    sigaa: 'presente' | 'falta';
+}
+
+/**
+ * Onde o que o aluno marcou não bate com a chamada que o professor já lançou no SIGAA.
+ * `data` é a frequência do SIGAA pura, sem as marcações aplicadas.
+ */
+export function inconsistencies(
+    data: ClassroomFrequency,
+    marks: Record<string, LessonMarkStatus>
+): Inconsistency[] {
+    const found: Inconsistency[] = [];
+    for (const lesson of data.lessons) {
+        if (lesson.status !== 'presente' && lesson.status !== 'falta') continue;
+        const mine = marks[lesson.id];
+        if (!mine) continue;
+        const absent = lesson.status === 'falta' || (lesson.absences ?? 0) > 0;
+        const clash =
+            mine === 'cancelada' ||
+            (mine === 'presente' && absent) ||
+            (mine === 'falta' && !absent);
+        if (clash)
+            found.push({
+                id: lesson.id,
+                date: lesson.occurred_on.slice(0, 10),
+                mine,
+                sigaa: absent ? 'falta' : 'presente'
+            });
+    }
+    return found.toSorted((a, b) => a.date.localeCompare(b.date));
+}

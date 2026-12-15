@@ -9,8 +9,8 @@ const dateLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Estatísticas do semestre, sempre no fim do calendário, mesmo em dia sem aula nem evento. */
-export function SemesterStats({ today }: { today: string }) {
-    const stats = semesterStats(today);
+export function SemesterStats({ date, today }: { date: string; today: string }) {
+    const stats = semesterStats(date);
     if (!stats) return null;
     return (
         <section aria-label="Estatísticas do semestre">
@@ -21,7 +21,15 @@ export function SemesterStats({ today }: { today: string }) {
                         <CalendarClock className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                        <p className="text-sm font-semibold">{stats.semester}</p>
+                        <p className="text-sm font-semibold">
+                            {stats.semester}
+                            {date !== today && (
+                                <span className="font-normal text-muted-foreground">
+                                    {' '}
+                                    · visto em {dateLabel(date)}
+                                </span>
+                            )}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                             {stats.upcoming
                                 ? `As aulas começam em ${dateLabel(stats.classesStart)}, ${relativeDays(stats.daysToStart).toLowerCase()}.`

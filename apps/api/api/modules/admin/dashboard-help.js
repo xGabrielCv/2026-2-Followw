@@ -152,6 +152,7 @@ export const HELP = {
     'CPU da máquina': 'Quanto do processador está ocupado agora.',
     'Memória': 'Quanto da memória RAM está em uso.',
     'Disco (pasta dos materiais)': 'Espaço ocupado no disco onde ficam os materiais.',
+    'Restaurar a ordem padrão': 'Desfaz as mudanças de posição dos cartões do menu Mais e volta à ordem que o Followw recomenda. Não mostra cartões escondidos.',
     'Cartões do menu Mais': 'Escolha quais cartões o aluno vê e em que ordem.',
     'Links das ferramentas e do Mural UnB': 'Endereços que abrem quando o aluno toca em cada botão.',
     'Canais oficiais da UnB': 'Lista de canais oficiais que aparece no Mural.',
