@@ -11,6 +11,7 @@ import type { CalendarEntry } from '#/queries/events';
 import { DayDetails } from '#/components/calendar/DayDetails';
 import { EntryDialog } from '#/components/calendar/EntryDialog';
 import { MonthGrid } from '#/components/calendar/MonthGrid';
+import { SemesterStats } from '#/components/calendar/SemesterStats';
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { ListCard } from '#/components/ListCard';
@@ -132,6 +133,7 @@ function CalendarPage() {
                     onEdit={(entry) => setDialog({ open: true, entry })}
                 />
                 <Upcoming entries={entries} today={today} onSelect={select} />
+                <SemesterStats today={today} />
             </div>
             <EntryDialog
                 open={dialog.open}
