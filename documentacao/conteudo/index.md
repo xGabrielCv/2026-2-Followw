@@ -1,6 +1,14 @@
+<div class="hero" markdown>
+
 # Followw UnB
 
-**O SIGAA e a vida na UnB num só app: rápido, funciona sem internet e não guarda seus dados pessoais.**
+**O SIGAA e a vida na UnB num só app.** Rápido, funciona sem internet e não guarda seus dados pessoais.
+
+[Começar agora](primeiros-passos.md){ .md-button .md-button--primary }
+[Ver os recursos](recursos/inicio.md){ .md-button }
+[Como a privacidade funciona](privacidade.md){ .md-button }
+
+</div>
 
 O Followw reúne em um lugar só o que o estudante da UnB usa todos os dias: a agenda do dia, as turmas, o cardápio do
 restaurante, o fluxo do curso, os simuladores e uma comunidade anônima de estudantes para trocar avaliações,
@@ -28,9 +36,17 @@ materiais e dúvidas.
 
     O que este projeto mantém do Followw original e o que decidiu fazer diferente.
 
-- :material-sparkles: **[O que há de novo](projeto/novidades.md)**
+- :material-bell-ring: **[Avisos e lembretes](avisos/avisos-e-lembretes.md)**
+
+    Pop-ups quando sai algo novo para você, e como silenciar o que não quiser.
+
+- :material-new-box: **[O que há de novo](projeto/novidades.md)**
 
     Como acompanhar cada versão.
+
+- :material-help-circle: **[Perguntas frequentes](faq.md)**
+
+    Respostas rápidas e um [glossário](glossario.md) dos termos usados.
 
 </div>
 
@@ -44,3 +60,28 @@ materiais e dúvidas.
   conteúdo da comunidade sem entrar em conta nenhuma.
 - **Estudantes de graduação** entram com a conta do SIGAA para ver suas turmas, notas, frequência, planejar o semestre
   e publicar na comunidade.
+
+## Em números
+
+<div class="stats" markdown>
+<div markdown>**0**<br>dados pessoais guardados</div>
+<div markdown>**100%**<br>das publicações anônimas</div>
+<div markdown>**Offline**<br>depois da primeira abertura</div>
+</div>
+
+## Escolha seu caminho
+
+=== "Quero só ver o cardápio"
+
+    Abra o app sem entrar: o [Restaurante Universitário](recursos/ru.md) e a [busca](recursos/buscar.md) funcionam para
+    qualquer visitante.
+
+=== "Sou estudante"
+
+    Entre com a conta do SIGAA e veja [suas turmas](recursos/turmas.md), o [calendário](recursos/calendario.md), o
+    [fluxo do curso](recursos/fluxo-e-simuladores.md) e a [comunidade](comunidade/visao-geral.md).
+
+=== "Quero ajudar"
+
+    [Avalie professores](comunidade/avaliacoes.md), compartilhe materiais, cadastre o grupo da sua turma ou
+    [contribua com o código](projeto/contribuir.md).

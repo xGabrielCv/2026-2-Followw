@@ -26,7 +26,15 @@ theme:
         icon: material/weather-sunny
         name: Tema claro
   features:
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
+    - navigation.indexes
+    - navigation.instant
+    - navigation.path
+    - search.suggest
+    - content.tabs.link
+    - content.action.edit
     - navigation.top
     - navigation.footer
     - search.highlight
@@ -46,6 +54,13 @@ markdown_extensions:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - tables
+  - def_list
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
   - toc:
       permalink: true
 nav:
@@ -66,6 +81,9 @@ nav:
       - Dúvidas, guias e materiais: comunidade/conteudo.md
       - Grupos e achados e perdidos: comunidade/grupos-achados.md
       - Suporte: comunidade/suporte.md
+  - Avisos do app:
+      - Avisos e lembretes: avisos/avisos-e-lembretes.md
+      - Como o app sabe o que é novo: avisos/como-funciona.md
   - Privacidade e termos:
       - Visão geral da privacidade: privacidade.md
       - Política de privacidade: politica-de-privacidade.md
@@ -77,4 +95,6 @@ nav:
       - Contribuir: projeto/contribuir.md
       - Contribuidores: projeto/contribuidores.md
       - Créditos e licença: projeto/creditos.md
-  - Perguntas frequentes: faq.md
+  - Ajuda:
+      - Perguntas frequentes: faq.md
+      - Glossário: glossario.md
