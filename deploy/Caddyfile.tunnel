@@ -1,0 +1,17 @@
+# Modo Cloudflare Tunnel: o Cloudflare termina o HTTPS e o cloudflared entrega os pedidos aqui, em
+# HTTP, pela rede interna. Nenhuma porta é publicada na VPS e o Caddy não pede certificado.
+{
+	auto_https off
+	servers {
+		# só o cloudflared (rede interna do Docker) pode dizer quem é o visitante
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+		strict_sni_host off
+	}
+}
+
+import /etc/caddy/snippets/followw.caddy
+
+:8080 {
+	import followw https
+}

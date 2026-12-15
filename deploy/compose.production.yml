@@ -2,6 +2,7 @@
 #   cp deploy/production.env.example deploy/production.env   # e preencha com segredos próprios
 #   docker compose -f deploy/compose.production.yml --env-file deploy/production.env up -d --build
 #
+# Para publicar sem abrir portas, junte o compose.tunnel.yml (Cloudflare Tunnel).
 # Redes: `internal` (sem saída para a internet) liga banco, API, front e proxy. A API também entra em
 # `egress` (só saída, para consultar SIGAA e UnB); o proxy entra em `edge` (portas 80/443).
 # O PostgreSQL não publica porta alguma e só existe em `internal`.
@@ -133,6 +134,7 @@ services:
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:?defina ADMIN_ALLOWED_IPS (IPs que podem abrir o painel)}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy:/etc/caddy/snippets:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:

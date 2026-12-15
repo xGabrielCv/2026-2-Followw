@@ -1,0 +1,41 @@
+# Cloudflare Tunnel (plano gratuito): a VPS não abre porta alguma para a internet.
+#   docker compose -f deploy/compose.production.yml -f deploy/compose.tunnel.yml \
+#     --env-file deploy/production.env up -d --build
+# Pelo painel Zero Trust da Cloudflare crie o túnel (Networks > Tunnels), copie o token para
+# TUNNEL_TOKEN e aponte o nome público para `http://proxy:8080`. Passo a passo em docs-interno e na
+# documentação pública ("Publicar em um servidor próprio").
+# Não testado em contêiner (não há Docker nesta máquina de desenvolvimento).
+services:
+  proxy:
+    # `!reset` zera as portas 80/443 do arquivo base
+    ports: !reset []
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.tunnel", "--adapter", "caddyfile"]
+    volumes:
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile.tunnel:ro
+    networks:
+      internal:
+        aliases: ["${PUBLIC_HOST}"]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    read_only: true
+    user: "65532"
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?defina TUNNEL_TOKEN (token do túnel na Cloudflare)}
+    # `internal` para falar com o proxy; `egress` só para sair até a Cloudflare
+    networks: [internal, egress]
+    depends_on: [proxy]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    mem_limit: 128m
+    cpus: 0.5
