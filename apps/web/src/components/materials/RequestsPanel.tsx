@@ -239,7 +239,7 @@ function RequestRow({
                             Enviar este material
                         </Button>
                     )}
-                    {!mine && !fulfilled && (
+                    {!mine && (
                         <ReportButton
                             target="material_request"
                             id={item.id}

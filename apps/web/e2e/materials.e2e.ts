@@ -168,3 +168,59 @@ test('pedido de outra atividade: campo manual com aviso, confirmação e barreir
     await expect(page.getByRole('dialog', { name: 'Dado pessoal identificado' })).toBeVisible();
     await page.screenshot({ path: '../../.local/e2e-artifacts/pedido-outro.png' });
 });
+
+test('pedido de outra pessoa tem botão Denunciar com motivo próprio, o seu não', async ({
+    page,
+    browser,
+    baseURL
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await page.goto('/materiais?ver=pedidos');
+    await ready(page);
+    await page.getByRole('button', { name: 'Pedir', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Pedir material' });
+    await ask.getByRole('button', { name: /FGA0146/ }).click();
+    await ask.getByRole('button', { name: 'Lista de exercícios', exact: true }).click();
+    await ask.getByRole('button', { name: 'Fazer o pedido' }).click();
+    await expect(ask).not.toBeVisible();
+    const open = page.getByRole('list', { name: 'Pedidos abertos' });
+    await expect(open.getByText(/Lista de exercícios/).first()).toBeVisible();
+    // quem pediu fecha o próprio pedido, mas não o denuncia
+    await expect(open.getByRole('button', { name: 'Denunciar', exact: false })).toHaveCount(0);
+
+    // outro aparelho (outro cofre local): o pedido não é dele
+    const other = await browser.newContext({ baseURL: baseURL ?? undefined });
+    try {
+        const second = await other.newPage();
+        await second.setViewportSize({ width: 390, height: 844 });
+        await login(second);
+        await second.goto('/materiais?ver=pedidos');
+        await ready(second);
+        const report = second
+            .getByRole('list', { name: 'Pedidos abertos' })
+            .getByRole('button', { name: /Denunciar ou pedir exclusão de este pedido de material/ })
+            .first();
+        await expect(report).toBeVisible();
+        await expect(report).toContainText('Denunciar');
+        await report.click();
+        const dialog = second.getByRole('dialog', { name: 'Denunciar ou pedir exclusão' });
+        // o motivo próprio dos pedidos vem primeiro; "Direitos autorais" não se aplica
+        await expect(
+            dialog.getByRole('button', { name: 'Pedido indevido', pressed: true })
+        ).toBeVisible();
+        await expect(dialog.getByRole('button', { name: 'Direitos autorais' })).toHaveCount(0);
+        await second.screenshot({
+            path: '../../.local/e2e-artifacts/pedido-denuncia.png',
+            fullPage: true
+        });
+        const sent = second.waitForResponse(
+            (response) => response.url().endsWith('/api/reports') && response.status() === 201
+        );
+        await dialog.getByRole('button', { name: 'Enviar pedido' }).click();
+        await sent;
+        await expect(dialog.getByText(/Pedido enviado/)).toBeVisible();
+    } finally {
+        await other.close();
+    }
+});

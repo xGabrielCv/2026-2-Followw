@@ -36,7 +36,14 @@ TargetType = Literal[
     "material_request",
 ]
 Reason = Literal[
-    "ofensivo", "dados_pessoais", "spam", "falso", "direitos_autorais", "outro"
+    "ofensivo",
+    "dados_pessoais",
+    "spam",
+    "falso",
+    "direitos_autorais",
+    "outro",
+    # só para pedidos de material: repetido, fora da matéria ou pedindo o que não se pode enviar
+    "pedido_indevido",
 ]
 
 TARGETS: dict[str, type] = {
@@ -75,6 +82,7 @@ async def delete_target(
     model = TARGETS[target_type]
     result = await session.execute(delete(model).where(model.id == target_id))
     if target_type == "material_request":
+        # o pedido some inteiro (aberto ou atendido); o material que o atendeu continua
         return bool(result.rowcount)
     if result.rowcount:
         from api.modules.community.activity import record_deletion
@@ -100,6 +108,8 @@ class ReportService:
     async def create(self, body: ReportInput) -> ReportCreated:
         if body.target_type == "notice" and body.message:
             raise HTTPException(422, "Selecione apenas o motivo, sem dados pessoais.")
+        if body.reason == "pedido_indevido" and body.target_type != "material_request":
+            raise HTTPException(422, "Esse motivo vale só para pedidos de material.")
         await self._db.read(lambda session: reject_personal_data(session, body.message))
         set_context(scope="report_submit", report_target=str(body.target_id))
 

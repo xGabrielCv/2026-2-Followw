@@ -27,13 +27,22 @@ export const REASONS: ReportReason[] = [
     'direitos_autorais',
     'outro'
 ];
+/** Pedidos de material têm um motivo só deles e não envolvem direitos autorais nem falsidade. */
+export const REQUEST_REASONS: ReportReason[] = [
+    'pedido_indevido',
+    'ofensivo',
+    'dados_pessoais',
+    'spam',
+    'outro'
+];
 export const REASON_LABELS: Record<ReportReason, string> = {
     ofensivo: 'Ofensivo',
     dados_pessoais: 'Expõe alguém',
     falso: 'Falso',
     spam: 'Spam',
     direitos_autorais: 'Direitos autorais',
-    outro: 'Outro'
+    outro: 'Outro',
+    pedido_indevido: 'Pedido indevido'
 };
 
 interface ReportButtonProps {
@@ -54,6 +63,9 @@ const categories = {
     material: 'material_problem',
     material_request: 'material_problem'
 } as const;
+
+/** Alvos em que o botão traz o texto "Denunciar", porque o ícone sozinho passava despercebido. */
+const LABELLED_TARGETS = new Set<ReportTarget>(['notice', 'material_request']);
 
 export function CommunitySupport({ target, id }: Pick<ReportButtonProps, 'target' | 'id'>) {
     const notice = target === 'notice';
@@ -98,7 +110,7 @@ export function ReportButton({ target, id, what, className }: ReportButtonProps)
                 title="Denunciar ou pedir exclusão"
             >
                 <Flag className="size-3.5" aria-hidden="true" />
-                {target === 'notice' && 'Denunciar'}
+                {LABELLED_TARGETS.has(target) && 'Denunciar'}
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent>
@@ -133,7 +145,8 @@ export function ReportForm({
     id: string;
     onDone: () => void;
 }) {
-    const [reason, setReason] = useState<ReportReason>('ofensivo');
+    const options = target === 'material_request' ? REQUEST_REASONS : REASONS;
+    const [reason, setReason] = useState<ReportReason>(options[0] ?? 'ofensivo');
     const [message, setMessage] = useState('');
     const report = useReport();
 
@@ -170,12 +183,18 @@ export function ReportForm({
                 <TabFilter
                     label="Motivo"
                     value={reason}
-                    options={REASONS}
+                    options={options}
                     labels={REASON_LABELS}
                     onChange={setReason}
                     className="flex-wrap"
                 />
             </div>
+            {target === 'material_request' && (
+                <p className="text-sm text-muted-foreground">
+                    &quot;Pedido indevido&quot; vale para pedido repetido, de outra matéria ou que
+                    pede o que não pode ser enviado. A moderação pode apagar o pedido.
+                </p>
+            )}
             {target === 'notice' ? (
                 <p className="text-sm text-muted-foreground">
                     A equipe poderá conferir o aviso e as fotos.

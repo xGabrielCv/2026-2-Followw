@@ -20,7 +20,7 @@ import { searchView } from './dashboard-search.js';
 import { demoView } from './dashboard-demo.js';
 
 const LABELS = { notice:"Achados e perdidos", review:"Avaliações", group:"Grupos", material:"Materiais", post:"Publicações", reply:"Respostas", tutorial:"Guias", report:"Denúncias" };
-const REASONS = { ofensivo:"Ofensivo", dados_pessoais:"Expõe alguém", spam:"Spam", falso:"Falso", direitos_autorais:"Direitos autorais", outro:"Outro" };
+const REASONS = { ofensivo:"Ofensivo", dados_pessoais:"Expõe alguém", spam:"Spam", falso:"Falso", direitos_autorais:"Direitos autorais", outro:"Outro", pedido_indevido:"Pedido indevido" };
 const STATUS = { pending:"Pendentes", accepted:"Aceitas", rejected:"Recusadas", approved:"Aprovados" };
 const state = { view:"overview", days:30, metric:"alunos ativos", data:{ kind:"review", page:1, q:"", status:"", subject:"", days:"" }, reports:"pending", tutorials:"pending" };
 

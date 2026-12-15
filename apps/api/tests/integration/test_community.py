@@ -864,3 +864,77 @@ def test_ip_local_mapeado_em_ipv6_permite_primeiro_cadastro(monkeypatch):
     assert auth.can_setup(request)
     monkeypatch.setattr(settings, "environment", "production")
     assert not auth.can_setup(request)
+
+
+def test_denuncia_de_pedido_de_material_tem_motivo_proprio_e_a_moderacao_apaga(
+    client, base, database, painel
+):
+    from api.db.models import MaterialRequest
+
+    with database.begin() as session:
+        pedido = MaterialRequest(
+            subject_code="FGA0030",
+            kind="outro",
+            detail="Todas as provas do professor",
+            requester_key="k" * 64,
+        )
+        session.add(pedido)
+        session.flush()
+        pedido_id = pedido.id
+
+    # o motivo novo só vale para pedido de material
+    assert (
+        client.post(
+            "/reports",
+            json={
+                "target_type": "material_request",
+                "target_id": str(pedido_id),
+                "reason": "pedido_indevido",
+            },
+        ).status_code
+        == 201
+    )
+    with database.begin() as session:
+        outro = MaterialRequest(
+            subject_code="FGA0030", kind="lista", requester_key="j" * 64
+        )
+        session.add(outro)
+        session.flush()
+        outro_id = outro.id
+    assert (
+        client.post(
+            "/reports",
+            json={
+                "target_type": "material_request",
+                "target_id": str(outro_id),
+                "reason": "ofensivo",
+            },
+        ).status_code
+        == 201
+    )
+    review_like = client.post(
+        "/reports",
+        json={
+            "target_type": "review",
+            "target_id": str(pedido_id),
+            "reason": "pedido_indevido",
+        },
+    )
+    assert review_like.status_code == 422
+
+    _entrar_admin(client)
+    fila = client.get("/admin/api/reports", headers=ADMIN).json()["items"]
+    denuncia = next(item for item in fila if item["target_id"] == str(pedido_id))
+    assert denuncia["reason"] == "pedido_indevido"
+    # a moderação enxerga qual pedido é antes de decidir
+    assert "FGA0030" in denuncia["preview"]
+    decide = client.post(
+        f"/admin/api/reports/{denuncia['id']}",
+        json={"action": "accept", "reason": "Decisão sintética para teste"},
+        headers=ADMIN,
+    )
+    assert decide.status_code == 204
+    with database() as session:
+        assert session.get(MaterialRequest, pedido_id) is None
+        # o outro pedido, com denúncia em aberto, segue lá
+        assert session.get(MaterialRequest, outro_id) is not None
