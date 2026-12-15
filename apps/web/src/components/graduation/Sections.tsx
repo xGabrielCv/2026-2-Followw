@@ -1,0 +1,906 @@
+import { Link } from '@tanstack/react-router';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import type { GraduationData } from '#/components/graduation/useGraduationData';
+import type { GraduationPlan } from '#/lib/curriculum/graduation';
+import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
+import type { UserProfile } from '#/queries/me';
+
+import { ListCard } from '#/components/ListCard';
+import { TabFilter } from '#/components/TabFilter';
+import { buttonVariants } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
+import { groupBy } from '#/lib/curriculum/graph';
+import { projectedSemester } from '#/lib/curriculum/statistics';
+import {
+    availableNow,
+    fastestScenario,
+    forecast,
+    missingChain,
+    termOf,
+    paceFor,
+    planFor,
+    progressOf,
+    requirements,
+    SCENARIOS,
+    subjectStatus,
+    unlockedByEnrolled
+} from '#/lib/graduation-plan';
+import { titleCase } from '#/lib/profile';
+import { cn } from '#/lib/shadcn';
+
+export type Ready = GraduationData & {
+    planning: NonNullable<GraduationData['planning']>;
+    user: UserProfile;
+};
+
+export const hours = (value: number) => `${value.toLocaleString('pt-BR')}h`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const name = (subject: FlowSubject) => titleCase(subject.name);
+export const fold = (text: string) =>
+    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export const PENDING = new Set<AcademicState>(['pending', 'overdue', 'unknown']);
+
+export const DISCLAIMER =
+    'Estimativa por regras com o fluxo obrigatório: respeita pré-requisitos e correquisitos, mas não confirma oferta, vagas, optativas nem complementares. Confira sempre no SIGAA.';
+
+export function IdealBanner({ children }: { children: React.ReactNode }) {
+    return <p className="rounded-xl bg-primary/10 p-3 text-sm">{children}</p>;
+}
+
+export function Note({ children }: { children: React.ReactNode }) {
+    return <p className="px-1 text-xs text-muted-foreground">{children}</p>;
+}
+
+export function FlowLink({
+    data,
+    to,
+    label
+}: {
+    data: Ready;
+    to: 'fluxo' | 'estatisticas';
+    label: string;
+}) {
+    const id = data.user.course?.id;
+    if (id == null) return null;
+    const className = 'self-start px-1 text-sm font-semibold text-primary hover:underline';
+    return to === 'fluxo' ? (
+        <Link to="/cursos/$id" params={{ id }} className={className}>
+            {label}
+        </Link>
+    ) : (
+        <Link to="/cursos/$id/estatisticas" params={{ id }} className={className}>
+            {label}
+        </Link>
+    );
+}
+
+export function TermList({ plan, current }: { plan: GraduationPlan; current: string }) {
+    if (plan.terms.length === 0)
+        return <Note>Não há matérias obrigatórias pendentes no plano.</Note>;
+    return (
+        <ol className="flex flex-col gap-2" aria-label="Semestres do plano">
+            {plan.terms.map((term) => (
+                <li key={term.index}>
+                    <Card size="sm" className="gap-1">
+                        <div className="flex items-baseline justify-between px-3 pt-1">
+                            <h3 className="text-sm font-semibold">
+                                {projectedSemester(current, term.index)}
+                            </h3>
+                            <span className="text-xs text-muted-foreground">
+                                {plural(term.subjects.length, 'matéria', 'matérias')} ·{' '}
+                                {hours(term.hours)}
+                            </span>
+                        </div>
+                        <ul className="divide-y divide-border px-3 text-sm">
+                            {term.subjects.map((subject) => (
+                                <li
+                                    key={subject.code}
+                                    className="flex justify-between gap-2 py-1.5"
+                                >
+                                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                                    <span className="shrink-0 text-xs text-muted-foreground">
+                                        {subject.code}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                </li>
+            ))}
+        </ol>
+    );
+}
+
+export function Headline({ plan, current }: { plan: GraduationPlan; current: string }) {
+    const result = forecast(plan, current);
+    return (
+        <Card className="gap-1 px-4">
+            <p className="text-xs text-muted-foreground">Previsão de formatura</p>
+            <p className="text-3xl font-semibold tracking-tight text-primary tabular-nums">
+                {result.lastSemester ?? 'Sem pendências'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+                {result.lastSemester
+                    ? `${plural(result.semesters, 'semestre', 'semestres')} a partir de ${projectedSemester(current, 1)} · ${plural(result.subjects, 'matéria', 'matérias')} · ${hours(result.hours)}`
+                    : 'Todas as obrigatórias já estão cumpridas ou em curso.'}
+            </p>
+        </Card>
+    );
+}
+
+export function ForecastSection({ data }: { data: Ready }) {
+    const [id, setId] = useState('normal');
+    const scenario = SCENARIOS.find((item) => item.id === id) ?? SCENARIOS[1];
+    const plan = useMemo(
+        () => planFor(data.planning.model, data.planning.state, scenario.scenario),
+        [data.planning, scenario]
+    );
+    const comparison = useMemo(
+        () =>
+            SCENARIOS.map((item) => ({
+                id: item.id,
+                label: item.label,
+                last: forecast(
+                    planFor(data.planning.model, data.planning.state, item.scenario),
+                    data.semester
+                ).lastSemester
+            })),
+        [data.planning, data.semester]
+    );
+    return (
+        <div className="flex flex-col gap-3">
+            <TabFilter
+                label="Ritmo"
+                value={id}
+                options={SCENARIOS.map((item) => item.id)}
+                labels={Object.fromEntries(SCENARIOS.map((item) => [item.id, item.label]))}
+                onChange={setId}
+            />
+            <Headline plan={plan} current={data.semester} />
+            <Card size="sm" className="gap-1">
+                <h2 className="px-3 pt-1 text-sm font-semibold">Comparando os ritmos</h2>
+                <ul className="divide-y divide-border px-3 text-sm">
+                    {comparison.map((item) => (
+                        <li key={item.id} className="flex justify-between gap-2 py-1.5">
+                            <span>{item.label}</span>
+                            <span className="text-muted-foreground tabular-nums">
+                                {item.last ?? 'sem pendências'}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </Card>
+            <TermList plan={plan} current={data.semester} />
+            <Note>{DISCLAIMER}</Note>
+            <FlowLink
+                data={data}
+                to="estatisticas"
+                label="Planejador completo, com reprovações e disciplinas extras"
+            />
+        </div>
+    );
+}
+
+export function FastestSection({ data }: { data: Ready }) {
+    const max = data.user.period_max_workload;
+    const fast = useMemo(
+        () => planFor(data.planning.model, data.planning.state, fastestScenario(max)),
+        [data.planning, max]
+    );
+    const normal = useMemo(
+        () => planFor(data.planning.model, data.planning.state, SCENARIOS[1].scenario),
+        [data.planning]
+    );
+    const saved = normal.remainingSemesters - fast.remainingSemesters;
+    return (
+        <div className="flex flex-col gap-3">
+            <IdealBanner>
+                Esta é a <strong>trajetória ideal</strong>: a mais curta que as regras do fluxo
+                permitem. Ela só é possível se as turmas, os horários e as vagas de cada semestre
+                deixarem você cursar tudo o que está planejado.
+            </IdealBanner>
+            <Headline plan={fast} current={data.semester} />
+            <p className="rounded-xl bg-primary/10 p-3 text-sm">
+                {saved > 0
+                    ? `Pegando sempre o máximo permitido${max ? ` (até ${hours(max)} por semestre)` : ''} e priorizando as matérias que destravam outras, você economiza ${plural(saved, 'semestre', 'semestres')} em relação ao ritmo normal.`
+                    : 'O ritmo normal já é o mais curto possível: as cadeias de pré-requisitos é que definem o prazo.'}
+            </p>
+            <TermList plan={fast} current={data.semester} />
+            <Note>
+                As matérias de cada semestre são ordenadas pela maior cadeia de pré-requisitos por
+                trás delas. {DISCLAIMER}
+            </Note>
+        </div>
+    );
+}
+
+export function NextTermSection({ data }: { data: Ready }) {
+    const plan = useMemo(
+        () => planFor(data.planning.model, data.planning.state, SCENARIOS[1].scenario),
+        [data.planning]
+    );
+    const next = plan.terms[0];
+    return (
+        <div className="flex flex-col gap-3">
+            <IdealBanner>
+                Esta é a <strong>grade ideal</strong> para o próximo semestre: o que o fluxo manda
+                cursar primeiro. Se é possível, depende da oferta de turmas, dos horários e das
+                vagas na hora da matrícula.
+            </IdealBanner>
+            {next ? (
+                <>
+                    <Card className="gap-1 px-4">
+                        <p className="text-xs text-muted-foreground">
+                            Sugestão para {projectedSemester(data.semester, 1)}
+                        </p>
+                        <p className="text-2xl font-semibold text-primary">
+                            {plural(next.subjects.length, 'matéria', 'matérias')} ·{' '}
+                            {hours(next.hours)}
+                        </p>
+                    </Card>
+                    <ListCard>
+                        {next.subjects.map((subject) => (
+                            <div
+                                key={subject.code}
+                                className="flex items-baseline justify-between gap-3 py-2.5 text-sm"
+                            >
+                                <span className="min-w-0 font-medium wrap-anywhere">
+                                    {name(subject)}
+                                </span>
+                                <span className="shrink-0 text-xs text-muted-foreground">
+                                    {subject.code}
+                                </span>
+                            </div>
+                        ))}
+                    </ListCard>
+                    {data.user.period_max_workload != null &&
+                        next.hours > data.user.period_max_workload && (
+                            <p className="rounded-xl bg-warning/10 p-3 text-sm">
+                                Essa sugestão passa do máximo de{' '}
+                                {hours(data.user.period_max_workload)} por semestre do seu curso.
+                                Tire algumas matérias ao montar a grade.
+                            </p>
+                        )}
+                    <Link
+                        to="/simulador"
+                        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+                    >
+                        Montar a grade no simulador
+                        <ChevronRight />
+                    </Link>
+                </>
+            ) : (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                    Não há obrigatórias pendentes para sugerir. Veja as optativas e complementares.
+                </p>
+            )}
+            <Note>
+                A sugestão prioriza as matérias que destravam mais outras. A oferta de turmas e os
+                horários você confere no simulador de grades. {DISCLAIMER}
+            </Note>
+        </div>
+    );
+}
+
+export function RemainingSection({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const rows = requirements(data.user.workload);
+    const open = model.subjects.filter((subject) => PENDING.has(state(subject)));
+    const byPeriod = groupBy(open.map((subject) => [subject.period, subject] as const));
+    return (
+        <div className="flex flex-col gap-3">
+            {rows.length > 0 && (
+                <Card size="sm" className="gap-1">
+                    <h2 className="px-3 pt-1 text-sm font-semibold">Horas que faltam</h2>
+                    <dl className="divide-y divide-border px-3">
+                        {rows.map((row) => (
+                            <div
+                                key={row.id}
+                                className="flex items-baseline justify-between gap-3 py-2"
+                            >
+                                <dt className="text-sm text-muted-foreground">{row.label}</dt>
+                                <dd className="text-sm font-medium tabular-nums">
+                                    {row.pending > 0 ? `faltam ${hours(row.pending)}` : 'completas'}
+                                    {row.done !== null && (
+                                        <span className="font-normal text-muted-foreground">
+                                            {' '}
+                                            · {hours(row.done)} feitas
+                                        </span>
+                                    )}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </Card>
+            )}
+            <h2 className="px-1 text-sm font-semibold">
+                Obrigatórias pendentes{' '}
+                <span className="font-normal text-muted-foreground">{open.length}</span>
+            </h2>
+            {open.length === 0 && <Note>Nenhuma obrigatória pendente.</Note>}
+            <FlowLink data={data} to="fluxo" label="Abrir o fluxograma do curso" />
+            {[...byPeriod.entries()]
+                .toSorted(([a], [b]) => a - b)
+                .map(([period, items]) => (
+                    <Card key={period} size="sm" className="gap-1">
+                        <h3 className="px-3 pt-1 text-xs font-semibold text-muted-foreground">
+                            {period}º período
+                        </h3>
+                        <ul className="divide-y divide-border px-3 text-sm">
+                            {items.map((subject) => (
+                                <li
+                                    key={subject.code}
+                                    className="flex justify-between gap-2 py-1.5"
+                                >
+                                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                                    <span
+                                        className={cn(
+                                            'shrink-0 text-xs',
+                                            state(subject) === 'overdue'
+                                                ? 'text-destructive'
+                                                : 'text-muted-foreground'
+                                        )}
+                                    >
+                                        {state(subject) === 'overdue'
+                                            ? 'atrasada'
+                                            : hours(subject.hours ?? 0)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                ))}
+        </div>
+    );
+}
+
+export function BottlenecksSection({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const rows = useMemo(
+        () =>
+            planFor(model, state, {
+                ...SCENARIOS[1].scenario,
+                bottleneckLimit: 10
+            }).bottlenecks.flatMap((entry) => {
+                const subject = model.byCode.get(entry.code);
+                return subject ? [{ subject, chain: entry.chain, unlocks: entry.unlocks }] : [];
+            }),
+        [model, state]
+    );
+    return (
+        <div className="flex flex-col gap-3">
+            <Note>
+                As matérias que mais atrasam a formatura se ficarem para depois: quanto maior a
+                cadeia de pré-requisitos atrás delas, antes você deve cursá-las.
+            </Note>
+            {rows.length === 0 ? (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                    Nenhuma matéria pendente trava outras. Bom sinal.
+                </p>
+            ) : (
+                <ListCard>
+                    {rows.map((row, index) => (
+                        <div
+                            key={row.subject.code}
+                            className="flex items-center gap-3 py-2.5 text-sm"
+                        >
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                                {index + 1}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block font-medium wrap-anywhere">
+                                    {name(row.subject)}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    libera {plural(row.unlocks, 'matéria', 'matérias')} · cadeia de{' '}
+                                    {plural(row.chain, 'semestre', 'semestres')}
+                                </span>
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                                {row.subject.code}
+                            </span>
+                        </div>
+                    ))}
+                </ListCard>
+            )}
+            <FlowLink data={data} to="estatisticas" label="Ver a previsão completa no fluxo" />
+        </div>
+    );
+}
+
+const QUESTIONS = [
+    { id: 'need', label: 'O que me falta para cursar uma matéria?', subject: true },
+    { id: 'unlocks', label: 'O que uma matéria libera?', subject: true },
+    { id: 'chain', label: 'O que preciso cursar antes de uma matéria?', subject: true },
+    { id: 'when', label: 'Quando posso cursar uma matéria?', subject: true },
+    { id: 'now', label: 'O que posso cursar agora?', subject: false },
+    { id: 'running', label: 'O que estou cursando agora?', subject: false },
+    { id: 'next', label: 'O que pegar no próximo semestre?', subject: false },
+    { id: 'free', label: 'Quais pendentes não têm pré-requisito?', subject: false },
+    { id: 'stuck', label: 'Quais estão travadas por pré-requisito?', subject: false },
+    { id: 'heavy', label: 'Quais pendentes têm mais horas?', subject: false },
+    { id: 'percent', label: 'Quanto do fluxo já concluí?', subject: false },
+    { id: 'hours', label: 'Quantas horas faltam em cada grupo?', subject: false },
+    { id: 'earliest', label: 'Qual o semestre mais cedo para formar?', subject: false },
+    { id: 'late', label: 'Quais matérias estão atrasadas?', subject: false },
+    { id: 'left', label: 'Quanto falta para eu me formar?', subject: false },
+    { id: 'delay', label: 'O que mais atrasa a minha formatura?', subject: false }
+] as const;
+type QuestionId = (typeof QUESTIONS)[number]['id'];
+
+const STATE_TEXT: Record<AcademicState, string> = {
+    completed: 'já concluída',
+    enrolled: 'em curso',
+    overdue: 'atrasada',
+    pending: 'pendente',
+    unknown: 'sem informação'
+};
+
+export function AssistantSection({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const [question, setQuestion] = useState<QuestionId>('need');
+    const [code, setCode] = useState('');
+    const asked = QUESTIONS.find((item) => item.id === question) ?? QUESTIONS[0];
+    const options = useMemo(
+        () => model.subjects.toSorted((a, b) => a.name.localeCompare(b.name)),
+        [model]
+    );
+    const status = asked.subject && code ? subjectStatus(model, state, code) : null;
+    const plan = useMemo(() => planFor(model, state, SCENARIOS[1].scenario), [model, state]);
+    const fastestPlan = useMemo(
+        () => planFor(model, state, fastestScenario(data.user.period_max_workload)),
+        [model, state, data.user.period_max_workload]
+    );
+    return (
+        <div className="flex flex-col gap-3">
+            <Note>
+                Perguntas prontas respondidas com o seu histórico e o fluxo do curso, direto no
+                aparelho, sem enviar nada para fora.
+            </Note>
+            <fieldset className="flex flex-wrap gap-1.5" aria-label="Perguntas">
+                {QUESTIONS.map((item) => (
+                    <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={item.id === question}
+                        onClick={() => setQuestion(item.id)}
+                        className={cn(
+                            'rounded-full px-3 py-1.5 text-left text-xs font-medium',
+                            item.id === question
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground hover:text-foreground'
+                        )}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </fieldset>
+            {asked.subject && (
+                <select
+                    aria-label="Matéria"
+                    className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
+                    value={code}
+                    onChange={(event) => setCode(event.currentTarget.value)}
+                >
+                    <option value="">Escolha a matéria</option>
+                    {options.map((subject) => (
+                        <option key={subject.code} value={subject.code}>
+                            {name(subject)} ({subject.code})
+                        </option>
+                    ))}
+                </select>
+            )}
+            <Card className="gap-2 px-4" aria-live="polite">
+                {asked.subject && !status && (
+                    <p className="text-sm text-muted-foreground">
+                        Escolha uma matéria do fluxo para ver a resposta.
+                    </p>
+                )}
+                {question === 'need' && status && <NeedAnswer status={status} />}
+                {question === 'unlocks' && status && (
+                    <>
+                        <p className="text-sm font-medium">{name(status.subject)}</p>
+                        {status.unlocks.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                Nenhuma matéria do fluxo exige esta como pré-requisito.
+                            </p>
+                        ) : (
+                            <>
+                                <p className="text-sm text-muted-foreground">
+                                    É pré-requisito de{' '}
+                                    {plural(status.unlocks.length, 'matéria', 'matérias')}:
+                                </p>
+                                <SubjectList subjects={status.unlocks} state={state} />
+                            </>
+                        )}
+                    </>
+                )}
+                {question === 'chain' && status && (
+                    <ChainAnswer data={data} code={status.subject.code} />
+                )}
+                {question === 'when' && status && (
+                    <WhenAnswer data={data} code={status.subject.code} />
+                )}
+                {question === 'running' && (
+                    <SubjectList
+                        subjects={model.subjects.filter((subject) => state(subject) === 'enrolled')}
+                        state={state}
+                        empty="Nenhuma matéria do fluxo obrigatório em curso."
+                    />
+                )}
+                {question === 'next' && (
+                    <>
+                        <p className="text-sm font-medium">
+                            Grade ideal para {projectedSemester(data.semester, 1)}:
+                        </p>
+                        <SubjectList
+                            subjects={plan.terms[0]?.subjects ?? []}
+                            state={state}
+                            empty="Não há obrigatórias pendentes para sugerir."
+                        />
+                    </>
+                )}
+                {question === 'free' && (
+                    <SubjectList
+                        subjects={model.subjects.filter(
+                            (subject) =>
+                                PENDING.has(state(subject)) &&
+                                !(subject.prerequisites ?? []).some((group) => group.length > 0)
+                        )}
+                        state={state}
+                        empty="Todas as pendentes têm algum pré-requisito."
+                    />
+                )}
+                {question === 'stuck' && (
+                    <SubjectList
+                        subjects={model.subjects.filter(
+                            (subject) =>
+                                PENDING.has(state(subject)) &&
+                                !subjectStatus(model, state, subject.code)?.canTake
+                        )}
+                        state={state}
+                        empty="Nenhuma pendente está travada: todas têm os pré-requisitos cumpridos."
+                    />
+                )}
+                {question === 'heavy' && (
+                    <ul className="divide-y divide-border text-sm">
+                        {model.subjects
+                            .filter((subject) => PENDING.has(state(subject)))
+                            .toSorted((a, b) => (b.hours ?? 0) - (a.hours ?? 0))
+                            .slice(0, 5)
+                            .map((subject) => (
+                                <li
+                                    key={subject.code}
+                                    className="flex justify-between gap-2 py-1.5"
+                                >
+                                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                                    <span className="shrink-0 text-xs text-muted-foreground">
+                                        {hours(subject.hours ?? 0)}
+                                    </span>
+                                </li>
+                            ))}
+                    </ul>
+                )}
+                {question === 'percent' && (
+                    <p className="text-sm">
+                        Você concluiu <strong>{progressOf(model, state).percent}%</strong> do fluxo
+                        obrigatório ({hours(progressOf(model, state).hoursDone)} de{' '}
+                        {hours(progressOf(model, state).hoursTotal)}).
+                    </p>
+                )}
+                {question === 'hours' && (
+                    <ul className="text-sm">
+                        {requirements(data.user.workload).map((row) => (
+                            <li key={row.id} className="flex justify-between gap-2 py-1">
+                                <span>{row.label}</span>
+                                <span className="text-muted-foreground">
+                                    {row.pending > 0 ? `faltam ${hours(row.pending)}` : 'completas'}
+                                </span>
+                            </li>
+                        ))}
+                        {requirements(data.user.workload).length === 0 && (
+                            <li className="text-muted-foreground">
+                                O SIGAA não informou as horas.
+                            </li>
+                        )}
+                    </ul>
+                )}
+                {question === 'earliest' && (
+                    <p className="text-sm">
+                        Pelas regras do fluxo, o mais cedo é{' '}
+                        <strong>
+                            {fastestPlan.remainingSemesters > 0
+                                ? projectedSemester(data.semester, fastestPlan.remainingSemesters)
+                                : 'agora: nada obrigatório pendente'}
+                        </strong>
+                        , pegando o máximo permitido por semestre. No ritmo normal, seria{' '}
+                        {plan.remainingSemesters > 0
+                            ? projectedSemester(data.semester, plan.remainingSemesters)
+                            : 'agora'}
+                        .
+                    </p>
+                )}
+                {question === 'now' && (
+                    <>
+                        <p className="text-sm font-medium">Você já cumpre os pré-requisitos de:</p>
+                        <SubjectList
+                            subjects={availableNow(model, state)}
+                            state={state}
+                            empty="Nenhuma matéria pendente com pré-requisitos cumpridos."
+                        />
+                    </>
+                )}
+                {question === 'late' && (
+                    <SubjectList
+                        subjects={model.subjects.filter((subject) => state(subject) === 'overdue')}
+                        state={state}
+                        empty="Nenhuma matéria atrasada em relação ao seu período."
+                    />
+                )}
+                {question === 'left' && (
+                    <p className="text-sm">
+                        Em ritmo normal faltam{' '}
+                        <strong>{plural(plan.remainingSemesters, 'semestre', 'semestres')}</strong>
+                        {plan.remainingSemesters > 0 && (
+                            <> (até {projectedSemester(data.semester, plan.remainingSemesters)})</>
+                        )}
+                        , com {plural(plan.remainingSubjects, 'obrigatória', 'obrigatórias')} e{' '}
+                        {hours(plan.remainingHours)}.
+                        {requirements(data.user.workload)
+                            .filter((row) => row.pending > 0 && row.id !== 'mandatory')
+                            .map(
+                                (row) =>
+                                    ` Ainda faltam ${hours(row.pending)} de ${row.label.toLowerCase()}.`
+                            )
+                            .join('')}
+                    </p>
+                )}
+                {question === 'delay' && (
+                    <>
+                        <p className="text-sm font-medium">Estas matérias travam mais outras:</p>
+                        <ul className="text-sm">
+                            {plan.bottlenecks.map((entry) => (
+                                <li key={entry.code} className="py-1">
+                                    {titleCase(entry.name)}{' '}
+                                    <span className="text-xs text-muted-foreground">
+                                        · libera {entry.unlocks}
+                                    </span>
+                                </li>
+                            ))}
+                            {plan.bottlenecks.length === 0 && (
+                                <li className="text-muted-foreground">
+                                    Nenhuma matéria pendente trava outras.
+                                </li>
+                            )}
+                        </ul>
+                    </>
+                )}
+            </Card>
+        </div>
+    );
+}
+
+function ChainAnswer({ data, code }: { data: Ready; code: string }) {
+    const { model, state } = data.planning;
+    const chain = missingChain(model, state, code);
+    const subject = model.byCode.get(code);
+    if (!subject) return null;
+    if (state(subject) === 'completed')
+        return <p className="text-sm">Você já concluiu {name(subject)}.</p>;
+    const before = chain.filter((item) => item.code !== code);
+    return before.length === 0 ? (
+        <p className="text-sm">
+            Não falta nada antes: você já pode cursar <strong>{name(subject)}</strong>.
+        </p>
+    ) : (
+        <>
+            <p className="text-sm font-medium">
+                Antes de {name(subject)}, cursar nesta ordem (pela opção mais curta):
+            </p>
+            <ol className="list-decimal pl-5 text-sm">
+                {before.map((item) => (
+                    <li key={item.code} className="py-0.5">
+                        {name(item)}{' '}
+                        <span className="text-xs text-muted-foreground">
+                            · {STATE_TEXT[state(item)]}
+                        </span>
+                    </li>
+                ))}
+            </ol>
+        </>
+    );
+}
+
+function WhenAnswer({ data, code }: { data: Ready; code: string }) {
+    const { model, state } = data.planning;
+    const plan = useMemo(() => planFor(model, state, SCENARIOS[1].scenario), [model, state]);
+    const subject = model.byCode.get(code);
+    if (!subject) return null;
+    if (state(subject) === 'completed')
+        return <p className="text-sm">Você já concluiu {name(subject)}.</p>;
+    if (state(subject) === 'enrolled')
+        return <p className="text-sm">{name(subject)} está em curso neste semestre.</p>;
+    const term = termOf(plan, code);
+    return term === null ? (
+        <p className="text-sm">
+            {name(subject)} não entrou no plano: confira os pré-requisitos no assistente.
+        </p>
+    ) : (
+        <p className="text-sm">
+            No ritmo normal, {name(subject)} entra em{' '}
+            <strong>{projectedSemester(data.semester, term)}</strong> (
+            {term === 1 ? 'já no próximo semestre' : `${term}º semestre do plano`}).
+        </p>
+    );
+}
+
+export function SubjectList({
+    subjects,
+    state,
+    empty
+}: {
+    subjects: FlowSubject[];
+    state: (subject: FlowSubject) => AcademicState;
+    empty?: string;
+}) {
+    if (subjects.length === 0)
+        return <p className="text-sm text-muted-foreground">{empty ?? 'Nenhuma.'}</p>;
+    return (
+        <ul className="divide-y divide-border text-sm">
+            {subjects.map((subject) => (
+                <li key={subject.code} className="flex justify-between gap-2 py-1.5">
+                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                        {STATE_TEXT[state(subject)]}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function NeedAnswer({ status }: { status: NonNullable<ReturnType<typeof subjectStatus>> }) {
+    if (status.state === 'completed')
+        return <p className="text-sm">Você já concluiu {name(status.subject)}.</p>;
+    return (
+        <>
+            <p className="text-sm font-medium">
+                {name(status.subject)}:{' '}
+                {status.canTake ? 'você já pode cursar' : 'ainda faltam pré-requisitos'}
+                {status.state === 'enrolled' && ' (em curso)'}.
+            </p>
+            {status.prerequisites.length === 0 && (
+                <p className="text-sm text-muted-foreground">Não tem pré-requisitos.</p>
+            )}
+            {status.prerequisites.map((group, index) => (
+                <div key={group.codes.map((item) => item.code).join('+')} className="text-sm">
+                    {status.prerequisites.length > 1 && (
+                        <p className="text-xs font-medium text-muted-foreground">
+                            Opção {index + 1}
+                            {group.met ? ' (cumprida)' : ''}
+                        </p>
+                    )}
+                    <ul>
+                        {group.codes.map((item) => (
+                            <li key={item.code} className="flex items-center gap-2 py-0.5">
+                                <CheckCircle2
+                                    className={cn(
+                                        'size-4 shrink-0',
+                                        item.done ? 'text-primary' : 'text-muted-foreground/40'
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                <span
+                                    className={
+                                        item.done ? 'text-muted-foreground line-through' : undefined
+                                    }
+                                >
+                                    {titleCase(item.name)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ))}
+            {status.corequisites.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                    Correquisito (cursar junto ou antes):{' '}
+                    {status.corequisites
+                        .flatMap((group) => group.codes.map((item) => titleCase(item.name)))
+                        .join(', ')}
+                    .
+                </p>
+            )}
+        </>
+    );
+}
+
+export function TargetSection({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const fastest = useMemo(() => planFor(model, state, fastestScenario(null)), [model, state]);
+    const minimum = Math.max(1, fastest.remainingSemesters);
+    const [extra, setExtra] = useState(1);
+    const semesters = minimum + extra - 1;
+    const pace = useMemo(() => paceFor(model, state, semesters), [model, state, semesters]);
+    const options = Array.from({ length: 8 }, (_, index) => minimum + index);
+    const target = projectedSemester(data.semester, semesters);
+    return (
+        <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 px-1 text-sm">
+                <span className="font-medium">Quero formar no fim de</span>
+                <select
+                    className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
+                    value={String(semesters)}
+                    onChange={(event) => setExtra(Number(event.currentTarget.value) - minimum + 1)}
+                >
+                    {options.map((count) => (
+                        <option key={count} value={count}>
+                            {projectedSemester(data.semester, count)} (
+                            {plural(count, 'semestre', 'semestres')})
+                            {count === minimum ? ' — o mais cedo possível' : ''}
+                        </option>
+                    ))}
+                </select>
+            </label>
+            {pace ? (
+                <>
+                    <Card className="gap-1 px-4" aria-live="polite">
+                        <p className="text-xs text-muted-foreground">Para formar em {target}</p>
+                        <p className="text-2xl font-semibold text-primary">
+                            até {plural(pace.maxSubjects, 'matéria', 'matérias')} por semestre
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            {plural(pace.plan.remainingSubjects, 'obrigatória', 'obrigatórias')} em{' '}
+                            {plural(pace.plan.remainingSemesters, 'semestre', 'semestres')} ·{' '}
+                            {hours(pace.plan.remainingHours)}
+                            {pace.plan.remainingSemesters > 0 &&
+                                ` · cerca de ${hours(Math.round(pace.plan.remainingHours / pace.plan.remainingSemesters))} por semestre`}
+                        </p>
+                    </Card>
+                    <TermList plan={pace.plan} current={data.semester} />
+                </>
+            ) : (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                    Em {target} não dá: as cadeias de pré-requisitos pedem pelo menos{' '}
+                    {plural(minimum, 'semestre', 'semestres')}.
+                </p>
+            )}
+            <Note>{DISCLAIMER}</Note>
+        </div>
+    );
+}
+
+export function UnlockSection({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const unlocks = useMemo(() => unlockedByEnrolled(model, state), [model, state]);
+    return (
+        <div className="flex flex-col gap-3">
+            <Note>
+                Supondo aprovação em tudo o que você cursa agora, estas são as matérias que passam a
+                ter os pré-requisitos cumpridos.
+            </Note>
+            {unlocks.length === 0 ? (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                    Você não tem matérias do fluxo obrigatório em curso neste semestre.
+                </p>
+            ) : (
+                unlocks.map((item) => (
+                    <Card key={item.subject.code} size="sm" className="gap-1">
+                        <h3 className="px-3 pt-1 text-sm font-semibold">{name(item.subject)}</h3>
+                        <div className="px-3 pb-1 text-sm">
+                            {item.opens.length === 0 ? (
+                                <p className="text-muted-foreground">
+                                    Não libera nenhuma matéria sozinha.
+                                </p>
+                            ) : (
+                                <SubjectList subjects={item.opens} state={state} />
+                            )}
+                        </div>
+                    </Card>
+                ))
+            )}
+        </div>
+    );
+}

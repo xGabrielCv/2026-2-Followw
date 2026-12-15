@@ -1,0 +1,37 @@
+# Planejamento de formatura
+
+No menu **Mais**, o cartão **Planejamento de formatura** abre um menu com dezesseis ferramentas. Todas usam o seu
+histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é enviado a lugar nenhum.
+
+| Opção | Para que serve |
+| --- | --- |
+| **Previsão de formatura** | Em que semestre você forma, em ritmo leve (4 matérias), normal (5) ou pesado (7), com as matérias de cada semestre. |
+| **Quero formar em…** | Escolha o semestre em que quer se formar e veja quantas matérias por semestre precisa pegar. |
+| **Comparar com a minha turma** | Seu ritmo frente ao que o fluxo espera de quem entrou no mesmo semestre, sua aprovação frente à média da galera nas mesmas matérias e os números públicos do curso desde o seu ano de entrada. |
+| **Trajetória mais curta** | A trajetória ideal e mais rápida, pegando o máximo permitido por semestre e priorizando o que destrava outras matérias. |
+| **Grade ideal do próximo semestre** | A grade ideal e possível para o semestre que vem (respeita pré-requisitos e o limite de horas), com atalho para montar no simulador. |
+| **O que falta para formar** | Horas que faltam (obrigatórias, optativas e complementares) e as obrigatórias pendentes, período por período. |
+| **Meu progresso** | Porcentagem concluída de obrigatórias, optativas, complementares e geral, e as matérias de cada período com filtro por situação. |
+| **Meu ritmo** | Quando você forma se mantiver a sua média de aprovação dos últimos semestres, e quanto precisa aprovar por semestre para formar no ritmo normal. |
+| **Matérias que mais atrasam** | As que travam as outras: quanto maior a cadeia de pré-requisitos atrás delas, antes você deve cursar. |
+| **O que liberam as em curso** | O que você destrava se passar nas matérias deste semestre. |
+| **E se eu reprovar?** | Marque matérias em que teme reprovar, escolha o ritmo dos próximos semestres (de 4 a 8 matérias) e veja quanto a formatura atrasa, além de quantas matérias pegar para compensar. |
+| **Assistente do fluxo** | Perguntas prontas, respondidas com os seus dados: o que falta para cursar uma matéria, o que ela libera, o que você pode cursar agora, o que está atrasado, quanto falta para formar, quanto do fluxo você já fez, o que pegar no próximo semestre. |
+| **Optativas e complementares** | As horas que faltam e a lista das optativas da sua matriz que você ainda não fez, com busca e filtros avançados (tipo, carga horária, unidade, só as que você já pode cursar, ordem). |
+| **Plano das horas livres** | Divide as horas de optativas e complementares que faltam pelos semestres até a formatura. |
+| **Meu curso em números** | Ingressantes, formados, trancados, sucesso e evasão do seu curso, ano a ano, com dados públicos do DPO/UnB. |
+| **Checklist de formatura** | Lembrete dos passos finais (horas, estágio, TCC, pendências, colação), com os itens de horas marcados sozinhos pelo SIGAA, e o resto marcado só neste aparelho. |
+
+Quem entrou no mesmo semestre também aparece em **Estatísticas comparadas**, na aba **Quem entrou comigo**.
+
+!!! note "Comparação com a turma"
+    Os dados públicos contam o curso ano a ano e não seguem cada aluno. Por isso o app compara você com o fluxo, com a
+    média da galera e com os números do curso, mas não diz quantos colegas estão à sua frente ou atrás: isso exigiria
+    enviar dados de cada aluno, o que o Followw não faz.
+
+!!! warning "É uma estimativa"
+    O plano respeita pré-requisitos e correquisitos do fluxo obrigatório, mas **não confirma a oferta de turmas, as
+    vagas, as optativas nem as complementares**. Confira sempre no SIGAA e com a coordenação do seu curso.
+
+O Planejamento de formatura precisa que o curso e o semestre de ingresso estejam no seu perfil, o que já acontece
+quando você entra com o SIGAA.

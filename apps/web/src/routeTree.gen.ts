@@ -22,6 +22,7 @@ import { Route as AppComunidadeRouteImport } from './routes/_app/comunidade'
 import { Route as AppEstagiosRouteImport } from './routes/_app/estagios'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppFaltasRouteImport } from './routes/_app/faltas'
+import { Route as AppFormaturaRouteImport } from './routes/_app/formatura'
 import { Route as AppGruposRouteImport } from './routes/_app/grupos'
 import { Route as AppGuiasRouteImport } from './routes/_app/guias'
 import { Route as AppMaisRouteImport } from './routes/_app/mais'
@@ -36,6 +37,7 @@ import { Route as ShareRuDotpngRouteImport } from './routes/share.ru[.]png'
 import { Route as AppComunidadeIdRouteImport } from './routes/_app/comunidade_.$id'
 import { Route as AppCursosIdRouteImport } from './routes/_app/cursos.$id'
 import { Route as AppFaltasIdRouteImport } from './routes/_app/faltas_.$id'
+import { Route as AppFormaturaSecaoRouteImport } from './routes/_app/formatura_.$secao'
 import { Route as AppGuiasIdRouteImport } from './routes/_app/guias_.$id'
 import { Route as AppGuiasNovoRouteImport } from './routes/_app/guias_.novo'
 import { Route as AppMateriaisCodeRouteImport } from './routes/_app/materiais_.$code'
@@ -111,6 +113,11 @@ const AppFaltasRoute = AppFaltasRouteImport.update({
   path: '/faltas',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFormaturaRoute = AppFormaturaRouteImport.update({
+  id: '/formatura',
+  path: '/formatura',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppGruposRoute = AppGruposRouteImport.update({
   id: '/grupos',
   path: '/grupos',
@@ -181,6 +188,11 @@ const AppFaltasIdRoute = AppFaltasIdRouteImport.update({
   path: '/faltas/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFormaturaSecaoRoute = AppFormaturaSecaoRouteImport.update({
+  id: '/formatura_/$secao',
+  path: '/formatura/$secao',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppGuiasIdRoute = AppGuiasIdRouteImport.update({
   id: '/guias_/$id',
   path: '/guias/$id',
@@ -245,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/estagios': typeof AppEstagiosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/faltas': typeof AppFaltasRoute
+  '/formatura': typeof AppFormaturaRoute
   '/grupos': typeof AppGruposRoute
   '/guias': typeof AppGuiasRoute
   '/mais': typeof AppMaisRoute
@@ -259,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/comunidade/$id': typeof AppComunidadeIdRoute
   '/cursos/$id': typeof AppCursosIdRoute
   '/faltas/$id': typeof AppFaltasIdRoute
+  '/formatura/$secao': typeof AppFormaturaSecaoRoute
   '/guias/$id': typeof AppGuiasIdRoute
   '/guias/novo': typeof AppGuiasNovoRoute
   '/materiais/$code': typeof AppMateriaisCodeRoute
@@ -282,6 +296,7 @@ export interface FileRoutesByTo {
   '/estagios': typeof AppEstagiosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/faltas': typeof AppFaltasRoute
+  '/formatura': typeof AppFormaturaRoute
   '/grupos': typeof AppGruposRoute
   '/guias': typeof AppGuiasRoute
   '/mais': typeof AppMaisRoute
@@ -297,6 +312,7 @@ export interface FileRoutesByTo {
   '/comunidade/$id': typeof AppComunidadeIdRoute
   '/cursos/$id': typeof AppCursosIdRoute
   '/faltas/$id': typeof AppFaltasIdRoute
+  '/formatura/$secao': typeof AppFormaturaSecaoRoute
   '/guias/$id': typeof AppGuiasIdRoute
   '/guias/novo': typeof AppGuiasNovoRoute
   '/materiais/$code': typeof AppMateriaisCodeRoute
@@ -322,6 +338,7 @@ export interface FileRoutesById {
   '/_app/estagios': typeof AppEstagiosRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
   '/_app/faltas': typeof AppFaltasRoute
+  '/_app/formatura': typeof AppFormaturaRoute
   '/_app/grupos': typeof AppGruposRoute
   '/_app/guias': typeof AppGuiasRoute
   '/_app/mais': typeof AppMaisRoute
@@ -337,6 +354,7 @@ export interface FileRoutesById {
   '/_app/comunidade_/$id': typeof AppComunidadeIdRoute
   '/_app/cursos/$id': typeof AppCursosIdRoute
   '/_app/faltas_/$id': typeof AppFaltasIdRoute
+  '/_app/formatura_/$secao': typeof AppFormaturaSecaoRoute
   '/_app/guias_/$id': typeof AppGuiasIdRoute
   '/_app/guias_/novo': typeof AppGuiasNovoRoute
   '/_app/materiais_/$code': typeof AppMateriaisCodeRoute
@@ -363,6 +381,7 @@ export interface FileRouteTypes {
     | '/estagios'
     | '/estatisticas'
     | '/faltas'
+    | '/formatura'
     | '/grupos'
     | '/guias'
     | '/mais'
@@ -377,6 +396,7 @@ export interface FileRouteTypes {
     | '/comunidade/$id'
     | '/cursos/$id'
     | '/faltas/$id'
+    | '/formatura/$secao'
     | '/guias/$id'
     | '/guias/novo'
     | '/materiais/$code'
@@ -400,6 +420,7 @@ export interface FileRouteTypes {
     | '/estagios'
     | '/estatisticas'
     | '/faltas'
+    | '/formatura'
     | '/grupos'
     | '/guias'
     | '/mais'
@@ -415,6 +436,7 @@ export interface FileRouteTypes {
     | '/comunidade/$id'
     | '/cursos/$id'
     | '/faltas/$id'
+    | '/formatura/$secao'
     | '/guias/$id'
     | '/guias/novo'
     | '/materiais/$code'
@@ -439,6 +461,7 @@ export interface FileRouteTypes {
     | '/_app/estagios'
     | '/_app/estatisticas'
     | '/_app/faltas'
+    | '/_app/formatura'
     | '/_app/grupos'
     | '/_app/guias'
     | '/_app/mais'
@@ -454,6 +477,7 @@ export interface FileRouteTypes {
     | '/_app/comunidade_/$id'
     | '/_app/cursos/$id'
     | '/_app/faltas_/$id'
+    | '/_app/formatura_/$secao'
     | '/_app/guias_/$id'
     | '/_app/guias_/novo'
     | '/_app/materiais_/$code'
@@ -568,6 +592,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFaltasRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/formatura': {
+      id: '/_app/formatura'
+      path: '/formatura'
+      fullPath: '/formatura'
+      preLoaderRoute: typeof AppFormaturaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/grupos': {
       id: '/_app/grupos'
       path: '/grupos'
@@ -666,6 +697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFaltasIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/formatura_/$secao': {
+      id: '/_app/formatura_/$secao'
+      path: '/formatura/$secao'
+      fullPath: '/formatura/$secao'
+      preLoaderRoute: typeof AppFormaturaSecaoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/guias_/$id': {
       id: '/_app/guias_/$id'
       path: '/guias/$id'
@@ -748,6 +786,7 @@ interface AppRouteChildren {
   AppEstagiosRoute: typeof AppEstagiosRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
   AppFaltasRoute: typeof AppFaltasRoute
+  AppFormaturaRoute: typeof AppFormaturaRoute
   AppGruposRoute: typeof AppGruposRoute
   AppGuiasRoute: typeof AppGuiasRoute
   AppMaisRoute: typeof AppMaisRoute
@@ -762,6 +801,7 @@ interface AppRouteChildren {
   AppComunidadeIdRoute: typeof AppComunidadeIdRoute
   AppCursosIdRoute: typeof AppCursosIdRoute
   AppFaltasIdRoute: typeof AppFaltasIdRoute
+  AppFormaturaSecaoRoute: typeof AppFormaturaSecaoRoute
   AppGuiasIdRoute: typeof AppGuiasIdRoute
   AppGuiasNovoRoute: typeof AppGuiasNovoRoute
   AppMateriaisCodeRoute: typeof AppMateriaisCodeRoute
@@ -782,6 +822,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEstagiosRoute: AppEstagiosRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,
   AppFaltasRoute: AppFaltasRoute,
+  AppFormaturaRoute: AppFormaturaRoute,
   AppGruposRoute: AppGruposRoute,
   AppGuiasRoute: AppGuiasRoute,
   AppMaisRoute: AppMaisRoute,
@@ -796,6 +837,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppComunidadeIdRoute: AppComunidadeIdRoute,
   AppCursosIdRoute: AppCursosIdRoute,
   AppFaltasIdRoute: AppFaltasIdRoute,
+  AppFormaturaSecaoRoute: AppFormaturaSecaoRoute,
   AppGuiasIdRoute: AppGuiasIdRoute,
   AppGuiasNovoRoute: AppGuiasNovoRoute,
   AppMateriaisCodeRoute: AppMateriaisCodeRoute,

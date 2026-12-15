@@ -41,6 +41,8 @@ export interface Scenario {
     /** as matérias "em curso" terminam aprovadas? (padrão: sim) */
     enrolledPass?: boolean;
     completedCodes?: readonly string[];
+    /** quantas matérias de gargalo listar (padrão 5) */
+    bottleneckLimit?: number;
 }
 
 export interface Term {
@@ -234,7 +236,7 @@ export function planGraduation(
         .toSorted(
             (a, b) => b.chain - a.chain || b.unlocks - a.unlocks || a.code.localeCompare(b.code)
         )
-        .slice(0, 5);
+        .slice(0, scenario.bottleneckLimit ?? 5);
 
     return {
         terms,

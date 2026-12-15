@@ -12,6 +12,7 @@ import {
     SIGAA_DOWN_MESSAGE,
     StaleDataNotice
 } from '#/components/ErrorState';
+import { CohortStandalone } from '#/components/graduation/CohortSection';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
@@ -39,7 +40,7 @@ import {
 import { meQueryOptions } from '#/queries/me';
 import { useUserSettings } from '#/queries/settings';
 
-const SCOPES = ['course', 'unb'] as const;
+const SCOPES = ['course', 'unb', 'turma'] as const;
 const parsers = { escopo: parseAsStringLiteral(SCOPES).withDefault('course') };
 
 export const Route = createFileRoute('/_app/estatisticas')({
@@ -62,7 +63,8 @@ const pct = (value: number | null | undefined) =>
 
 function Compare({ courseId }: { courseId?: number }) {
     const [{ escopo }, setSearch] = useQueryStates(parsers, { history: 'replace', scroll: false });
-    const scope = courseId ? escopo : 'unb';
+    const view = courseId ? escopo : 'unb';
+    const scope = view === 'unb' ? 'unb' : 'course';
     const history = useQuery(allClassroomsQueryOptions);
     const data = useQuery(comparisonQueryOptions(scope === 'course' ? courseId : undefined));
     const settings = useUserSettings();
@@ -110,60 +112,74 @@ function Compare({ courseId }: { courseId?: number }) {
             {courseId && (
                 <TabFilter
                     label="Comparar com"
-                    value={scope}
+                    value={view}
                     options={SCOPES}
-                    labels={{ course: 'Meu curso', unb: 'UnB inteira' }}
+                    labels={{
+                        course: 'Meu curso',
+                        unb: 'UnB inteira',
+                        turma: 'Quem entrou comigo'
+                    }}
                     onChange={(value) =>
                         void setSearch({ escopo: value === 'course' ? null : value })
                     }
                 />
             )}
-            <div className="grid grid-cols-2 gap-3">
-                <Tile label="Sua aprovação" value={pct(result.myRate)} tone="text-primary" />
-                <Tile
-                    label={`Aprovação média ${label}`}
-                    value={pct(reference?.approved)}
-                    hint={
-                        reference
-                            ? reference.classrooms > 0
-                                ? `${reference.classrooms} ${reference.classrooms === 1 ? 'turma' : 'turmas'} no Followw`
-                                : 'Histórico Tamburetei / DPO'
-                            : 'Sem dados ainda'
-                    }
-                />
-                <Tile
-                    label="Média nas mesmas matérias"
-                    value={pct(result.sameSubjectsRate)}
-                    hint={`${result.covered} matérias suas com dados`}
-                />
-                <Tile
-                    label={`Reprovação média ${label}`}
-                    value={pct(reference?.failed)}
-                    tone="text-destructive"
-                />
-            </div>
-            <Summary result={result} label={label} />
-            <InstitutionalPanorama
-                scope={scope}
-                courseIndicators={data.data.course_indicators}
-                dashboard={data.data.dashboard}
-            />
-            <SubjectList
-                title="Mais difíceis que você já passou"
-                empty="Nenhuma matéria aprovada com índices ainda."
-                items={result.hardestPassed}
-            />
-            <SubjectList
-                title={`Mais reprovam entre as que faltam (${label})`}
-                empty="Sem índices das matérias que faltam."
-                items={result.hardestAhead}
-            />
-            {effective.subjects.length > 0 && (
-                <OpenDataCard
-                    scope={scope}
-                    subjects={effective.subjects}
-                    originByCode={originByCode}
-                />
+            {view === 'turma' ? (
+                <CohortStandalone />
+            ) : (
+                <>
+                    <div className="grid grid-cols-2 gap-3">
+                        <Tile
+                            label="Sua aprovação"
+                            value={pct(result.myRate)}
+                            tone="text-primary"
+                        />
+                        <Tile
+                            label={`Aprovação média ${label}`}
+                            value={pct(reference?.approved)}
+                            hint={
+                                reference
+                                    ? reference.classrooms > 0
+                                        ? `${reference.classrooms} ${reference.classrooms === 1 ? 'turma' : 'turmas'} no Followw`
+                                        : 'Histórico Tamburetei / DPO'
+                                    : 'Sem dados ainda'
+                            }
+                        />
+                        <Tile
+                            label="Média nas mesmas matérias"
+                            value={pct(result.sameSubjectsRate)}
+                            hint={`${result.covered} matérias suas com dados`}
+                        />
+                        <Tile
+                            label={`Reprovação média ${label}`}
+                            value={pct(reference?.failed)}
+                            tone="text-destructive"
+                        />
+                    </div>
+                    <Summary result={result} label={label} />
+                    <InstitutionalPanorama
+                        scope={scope}
+                        courseIndicators={data.data.course_indicators}
+                        dashboard={data.data.dashboard}
+                    />
+                    <SubjectList
+                        title="Mais difíceis que você já passou"
+                        empty="Nenhuma matéria aprovada com índices ainda."
+                        items={result.hardestPassed}
+                    />
+                    <SubjectList
+                        title={`Mais reprovam entre as que faltam (${label})`}
+                        empty="Sem índices das matérias que faltam."
+                        items={result.hardestAhead}
+                    />
+                    {effective.subjects.length > 0 && (
+                        <OpenDataCard
+                            scope={scope}
+                            subjects={effective.subjects}
+                            originByCode={originByCode}
+                        />
+                    )}
+                </>
             )}
             <p className="flex gap-2 px-1 text-xs text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />

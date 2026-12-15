@@ -1,0 +1,449 @@
+import type { AcademicState, CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
+import type { UserProfile } from '#/queries/me';
+
+import {
+    planGraduation,
+    SCENARIOS,
+    type GraduationPlan,
+    type Scenario
+} from '#/lib/curriculum/graduation';
+import { projectedSemester } from '#/lib/curriculum/statistics';
+
+export { SCENARIOS };
+
+export interface Forecast {
+    semesters: number;
+    /** Último semestre letivo, contando a partir do semestre em andamento. */
+    lastSemester: string | null;
+    subjects: number;
+    hours: number;
+}
+
+/** Previsão de formatura: o semestre em que o plano termina (o semestre atual conta como já cursado). */
+export function forecast(plan: GraduationPlan, current: string): Forecast {
+    return {
+        semesters: plan.remainingSemesters,
+        lastSemester:
+            plan.remainingSemesters > 0
+                ? projectedSemester(current, plan.remainingSemesters)
+                : null,
+        subjects: plan.remainingSubjects,
+        hours: plan.remainingHours
+    };
+}
+
+/** O cenário mais rápido: o máximo de matérias permitido, limitado à carga máxima do semestre. */
+export function fastestScenario(maxHours: number | null | undefined): Scenario {
+    return { maxSubjects: 10, maxHours: maxHours && maxHours > 0 ? maxHours : null, failures: [] };
+}
+
+export function planFor(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    scenario: Scenario
+) {
+    return planGraduation(model, state, scenario);
+}
+
+export interface RequirementGroup {
+    codes: Array<{ code: string; name: string; done: boolean }>;
+    met: boolean;
+}
+
+export interface SubjectStatus {
+    subject: FlowSubject;
+    state: AcademicState;
+    prerequisites: RequirementGroup[];
+    corequisites: RequirementGroup[];
+    /** Algum grupo de pré-requisitos inteiro cumprido, ou nenhum exigido. */
+    canTake: boolean;
+    unlocks: FlowSubject[];
+}
+
+const isDone = (state: (subject: FlowSubject) => AcademicState, subject: FlowSubject | undefined) =>
+    subject ? state(subject) === 'completed' : false;
+
+/** Tudo o que o assistente precisa saber sobre uma matéria do fluxo. */
+export function subjectStatus(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    code: string
+): SubjectStatus | null {
+    const subject = model.byCode.get(code);
+    if (!subject) return null;
+    const groups = (list: FlowSubject['prerequisites']): RequirementGroup[] =>
+        (list ?? [])
+            .filter((group) => group.length > 0)
+            .map((group) => {
+                const codes = group.map((requirement) => {
+                    const target = model.byCode.get(requirement.code);
+                    return {
+                        code: requirement.code,
+                        name: target?.name ?? requirement.subject?.name ?? requirement.code,
+                        done: isDone(state, target)
+                    };
+                });
+                return { codes, met: codes.every((item) => item.done) };
+            });
+    const prerequisites = groups(subject.prerequisites);
+    return {
+        subject,
+        state: state(subject),
+        prerequisites,
+        corequisites: groups(subject.corequisites),
+        canTake: prerequisites.length === 0 || prerequisites.some((group) => group.met),
+        unlocks: model.unlocks.get(code) ?? []
+    };
+}
+
+/** Matérias ainda não feitas cujo pré-requisito já está cumprido. */
+export function availableNow(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState
+): FlowSubject[] {
+    return model.subjects
+        .filter((subject) => {
+            const current = state(subject);
+            return current !== 'completed' && current !== 'enrolled';
+        })
+        .filter((subject) => subjectStatus(model, state, subject.code)?.canTake)
+        .toSorted((a, b) => a.period - b.period || a.name.localeCompare(b.name));
+}
+
+export interface Requirement {
+    id: 'mandatory' | 'optional' | 'complementary';
+    label: string;
+    done: number | null;
+    pending: number;
+}
+
+/** Horas que faltam por grupo (obrigatórias, optativas, complementares), do que o SIGAA informa. */
+export function requirements(workload: UserProfile['workload']): Requirement[] {
+    if (!workload) return [];
+    return [
+        {
+            id: 'mandatory',
+            label: 'Obrigatórias',
+            done: workload.mandatory ?? null,
+            pending: workload.pending_mandatory
+        },
+        {
+            id: 'optional',
+            label: 'Optativas',
+            done: workload.optional ?? null,
+            pending: workload.pending_optional
+        },
+        {
+            id: 'complementary',
+            label: 'Complementares',
+            done: workload.complementary ?? null,
+            pending: workload.pending_complementary
+        }
+    ];
+}
+
+export type ChecklistAuto = 'mandatory' | 'optional' | 'complementary';
+
+export interface ChecklistItem {
+    id: string;
+    label: string;
+    /** preenchido sozinho pelas horas do SIGAA, sem marcar à mão */
+    auto?: ChecklistAuto;
+}
+
+export interface ChecklistGroup {
+    id: string;
+    title: string;
+    hint?: string;
+    items: ChecklistItem[];
+}
+
+/** Lembretes gerais; cada curso tem as suas exigências, por isso nada aqui afirma uma regra. */
+export const CHECKLIST: ChecklistGroup[] = [
+    {
+        id: 'horas',
+        title: 'Horas e disciplinas',
+        items: [
+            { id: 'obrigatorias', label: 'Todas as obrigatórias concluídas', auto: 'mandatory' },
+            { id: 'optativas', label: 'Horas de optativas completas', auto: 'optional' },
+            {
+                id: 'complementares',
+                label: 'Horas de atividades complementares completas',
+                auto: 'complementary'
+            },
+            { id: 'historico', label: 'Histórico conferido no SIGAA, sem pendências a corrigir' },
+            { id: 'validacao', label: 'Atividades complementares enviadas para validação' }
+        ]
+    },
+    {
+        id: 'curso',
+        title: 'Estágio e trabalho final',
+        hint: 'Só vale se o seu curso exigir.',
+        items: [
+            { id: 'estagio', label: 'Estágio obrigatório cumprido' },
+            { id: 'relatorio', label: 'Relatório de estágio entregue e aprovado' },
+            { id: 'tcc', label: 'Trabalho de conclusão de curso defendido e aprovado' },
+            { id: 'tcc-final', label: 'Versão final do trabalho entregue, como o curso pedir' }
+        ]
+    },
+    {
+        id: 'pendencias',
+        title: 'Pendências',
+        items: [
+            { id: 'biblioteca', label: 'Sem pendências na biblioteca (livros devolvidos)' },
+            { id: 'enade', label: 'Situação regular no ENADE, se você foi convocado' },
+            { id: 'dados', label: 'Dados pessoais e documentos atualizados na secretaria' }
+        ]
+    },
+    {
+        id: 'colacao',
+        title: 'Colação de grau e diploma',
+        items: [
+            { id: 'prazo', label: 'Prazo da solicitação de colação de grau anotado no calendário' },
+            { id: 'solicitacao', label: 'Colação de grau solicitada' },
+            { id: 'diploma', label: 'Nome e dados para o diploma conferidos' },
+            { id: 'retirada', label: 'Diploma ou certificado de conclusão retirado' }
+        ]
+    }
+];
+
+export interface LockGraduation {
+    before: Forecast;
+    after: Forecast;
+    extraSemesters: number;
+    extraHours: number;
+    /** trancadas que fazem parte do fluxo obrigatório (refazer atrasa o plano) */
+    inFlow: FlowSubject[];
+    /** trancadas fora do fluxo obrigatório (optativas e módulo livre) */
+    outside: string[];
+}
+
+/**
+ * O que trancar muda na formatura: a obrigatória trancada volta para a lista de pendentes e entra de
+ * novo no plano; o que não é do fluxo só deixa de contar horas.
+ */
+export function lockGraduation(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    codes: readonly string[],
+    current: string,
+    scenario: Scenario = SCENARIOS[1].scenario
+): LockGraduation {
+    const inFlow = codes.flatMap((code) => model.byCode.get(code) ?? []);
+    const base = planGraduation(model, state, scenario);
+    // a obrigatória trancada não conta como cursada: sai do "em curso" e volta ao plano
+    const afterState = (subject: FlowSubject) =>
+        inFlow.includes(subject) && state(subject) === 'enrolled'
+            ? ('pending' as const)
+            : state(subject);
+    const after = planGraduation(model, afterState, scenario);
+    return {
+        before: forecast(base, current),
+        after: forecast(after, current),
+        extraSemesters: after.remainingSemesters - base.remainingSemesters,
+        extraHours: after.remainingHours - base.remainingHours,
+        inFlow,
+        outside: codes.filter((code) => !model.byCode.has(code))
+    };
+}
+
+/** Terminar em até `semesters` semestres: o menor número de matérias por semestre que dá conta. */
+export function paceFor(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    semesters: number
+): { maxSubjects: number; plan: GraduationPlan } | null {
+    for (let maxSubjects = 1; maxSubjects <= 12; maxSubjects++) {
+        const plan = planGraduation(model, state, { maxSubjects, maxHours: null, failures: [] });
+        if (plan.remainingSubjects === 0 || plan.remainingSemesters <= semesters)
+            return { maxSubjects, plan };
+    }
+    return null;
+}
+
+export interface FailureImpact {
+    before: Forecast;
+    after: Forecast;
+    extraSemesters: number;
+}
+
+/** Reprovar nas matérias escolhidas: elas gastam o semestre e voltam ao plano. */
+export function failureImpact(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    codes: readonly string[],
+    current: string,
+    scenario: Scenario = SCENARIOS[1].scenario
+): FailureImpact {
+    const base = planGraduation(model, state, scenario);
+    const failed = planGraduation(model, state, {
+        ...scenario,
+        failures: [...scenario.failures, ...codes]
+    });
+    return {
+        before: forecast(base, current),
+        after: forecast(failed, current),
+        extraSemesters: failed.remainingSemesters - base.remainingSemesters
+    };
+}
+
+export interface Unlock {
+    subject: FlowSubject;
+    /** matérias que passam a ter os pré-requisitos cumpridos ao ser aprovado nela */
+    opens: FlowSubject[];
+}
+
+/** O que cada matéria em curso libera, supondo aprovação em todas as que estão em curso. */
+export function unlockedByEnrolled(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState
+): Unlock[] {
+    const passing = (subject: FlowSubject) =>
+        state(subject) === 'enrolled' ? ('completed' as const) : state(subject);
+    const before = new Set(availableNow(model, state).map((subject) => subject.code));
+    const opened = availableNow(model, passing).filter((subject) => !before.has(subject.code));
+    return model.subjects
+        .filter((subject) => state(subject) === 'enrolled')
+        .map((subject) => ({
+            subject,
+            opens: opened.filter((item) =>
+                model.edges.some(
+                    (edge) =>
+                        edge.kind === 'prerequisite' &&
+                        edge.source === subject.code &&
+                        edge.target === item.code
+                )
+            )
+        }));
+}
+
+export interface Progress {
+    percent: number;
+    hoursDone: number;
+    hoursTotal: number;
+    inProgress: number;
+}
+
+/** Quanto do fluxo obrigatório já está concluído, em horas. */
+export function progressOf(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState
+): Progress {
+    const total = model.subjects.reduce((sum, subject) => sum + (subject.hours ?? 0), 0);
+    const done = model.subjects
+        .filter((subject) => state(subject) === 'completed')
+        .reduce((sum, subject) => sum + (subject.hours ?? 0), 0);
+    const inProgress = model.subjects
+        .filter((subject) => state(subject) === 'enrolled')
+        .reduce((sum, subject) => sum + (subject.hours ?? 0), 0);
+    return {
+        percent: total > 0 ? Math.floor((done * 100) / total) : 0,
+        hoursDone: done,
+        hoursTotal: total,
+        inProgress
+    };
+}
+
+/** Pré-requisitos que ainda faltam até chegar na matéria, na ordem de cursar (a opção alternativa mais curta). */
+export function missingChain(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    code: string
+): FlowSubject[] {
+    const memo = new Map<string, FlowSubject[]>();
+    const visiting = new Set<string>();
+    const visit = (current: string): FlowSubject[] => {
+        const subject = model.byCode.get(current);
+        if (!subject || state(subject) === 'completed') return [];
+        const known = memo.get(current);
+        if (known) return known;
+        if (visiting.has(current)) return [];
+        visiting.add(current);
+        const groups = (subject.prerequisites ?? []).filter((group) => group.length > 0);
+        let best: FlowSubject[] | undefined;
+        for (const group of groups) {
+            const unique = new Map<string, FlowSubject>();
+            for (const { code: item } of group)
+                for (const needed of visit(item)) unique.set(needed.code, needed);
+            if (!best || unique.size < best.length) best = [...unique.values()];
+        }
+        best ??= [];
+        const result = [...best, subject];
+        visiting.delete(current);
+        memo.set(current, result);
+        return result;
+    };
+    return visit(code);
+}
+
+/** Em qual semestre do plano a matéria entra (1 = próximo semestre), ou `null` se não entra. */
+export function termOf(plan: GraduationPlan, code: string): number | null {
+    const term = plan.terms.find((item) => item.subjects.some((subject) => subject.code === code));
+    return term?.index ?? null;
+}
+
+export interface Recovery {
+    /** matérias por semestre para terminar no mesmo semestre de antes de reprovar; `null` se nem assim */
+    maxSubjects: number | null;
+    /** o plano normal, sem reprovar, como referência */
+    base: Forecast;
+}
+
+/** Quantas matérias por semestre compensam as reprovações, sem atrasar a formatura. */
+export function recoveryPace(
+    model: CurriculumModel,
+    state: (subject: FlowSubject) => AcademicState,
+    codes: readonly string[],
+    current: string
+): Recovery {
+    const reference = planGraduation(model, state, SCENARIOS[1].scenario);
+    for (let maxSubjects = SCENARIOS[1].scenario.maxSubjects; maxSubjects <= 12; maxSubjects++) {
+        const plan = planGraduation(model, state, {
+            maxSubjects,
+            maxHours: null,
+            failures: [...codes]
+        });
+        if (plan.remainingSemesters <= reference.remainingSemesters)
+            return { maxSubjects, base: forecast(reference, current) };
+    }
+    return { maxSubjects: null, base: forecast(reference, current) };
+}
+
+/** Média de horas aprovadas por semestre nos últimos semestres com aprovação; `null` sem histórico. */
+export function ownPace(
+    hoursBySemester: readonly { semester: string; hours: number }[],
+    count = 4
+): number | null {
+    const recent = hoursBySemester.filter((item) => item.hours > 0).slice(-count);
+    if (recent.length === 0) return null;
+    return Math.round(recent.reduce((sum, item) => sum + item.hours, 0) / recent.length);
+}
+
+export interface FreeHoursRow {
+    id: 'optional' | 'complementary';
+    label: string;
+    pending: number;
+    perSemester: number;
+    /** quantas matérias de 60h isso dá, por semestre */
+    subjectsPerSemester: number;
+}
+
+/** Horas de optativas e complementares que faltam, divididas pelos semestres que sobram até a formatura. */
+export function freeHoursPlan(
+    workload: UserProfile['workload'],
+    semesters: number
+): FreeHoursRow[] {
+    const count = Math.max(1, semesters);
+    return requirements(workload)
+        .filter((row) => row.id !== 'mandatory' && row.pending > 0)
+        .map((row) => {
+            const perSemester = Math.ceil(row.pending / count);
+            return {
+                id: row.id === 'optional' ? ('optional' as const) : ('complementary' as const),
+                label: row.label,
+                pending: row.pending,
+                perSemester,
+                subjectsPerSemester: Math.ceil(perSemester / 60)
+            };
+        });
+}

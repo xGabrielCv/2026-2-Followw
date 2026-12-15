@@ -56,15 +56,17 @@ export function flowStatistics(
     const remaining = new Set(open.map((subject) => subject.code));
     const depth = new Map<string, number>();
     for (const subject of open.toSorted((a, b) => a.period - b.period)) {
-        const before = model.edges
-            .filter(
-                (edge) =>
-                    edge.kind === 'prerequisite' &&
-                    edge.target === subject.code &&
-                    remaining.has(edge.source)
+        // com grupos alternativos de pré-requisitos, basta o grupo mais curto
+        const groups = (subject.prerequisites ?? []).filter((group) => group.length > 0);
+        const before = groups.map((group) =>
+            Math.max(
+                0,
+                ...group
+                    .filter(({ code }) => remaining.has(code))
+                    .map(({ code }) => depth.get(code) ?? 1)
             )
-            .map((edge) => depth.get(edge.source) ?? 1);
-        depth.set(subject.code, 1 + Math.max(0, ...before));
+        );
+        depth.set(subject.code, 1 + (before.length > 0 ? Math.min(...before) : 0));
     }
 
     return {
