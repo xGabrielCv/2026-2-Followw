@@ -56,6 +56,12 @@ test('cursos ordenados pelas horas que o histórico cobre', () => {
     const matches = matchCourses(graph, buildCredits(graph.subjects, ['CALC1']));
     expect(matches.map((match) => match.course.id)).toEqual([1, 2]);
     expect(matches[0]?.hours).toBe(180); // CALC1 (90) + FGA1 (90)
+    // o aproveitamento nunca passa de 100% e usa as horas da matriz inteira do curso
+    for (const match of matches) {
+        expect(match.share).toBeGreaterThan(0);
+        expect(match.share).toBeLessThanOrEqual(1);
+        expect(match.total.hours).toBeGreaterThanOrEqual(match.hours);
+    }
     expect(
         matches[1]?.credits.map((item) => item.subject.code).toSorted((a, b) => a.localeCompare(b))
     ).toEqual(['CALC1', 'CIC1']);

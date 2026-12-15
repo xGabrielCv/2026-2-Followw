@@ -61,6 +61,10 @@ export interface CourseMatch {
     course: EquivalenceCourse;
     credits: Array<{ subject: EquivalenceSubject; credit: Credit }>;
     hours: number;
+    /** matérias e horas da matriz inteira do curso, para saber quanto do curso o histórico cobre */
+    total: { subjects: number; hours: number };
+    /** fração das horas da matriz que o histórico cobre (0 a 1) */
+    share: number;
 }
 
 /** Para cada curso, as matérias da matriz que o seu histórico já cobre. */
@@ -69,6 +73,14 @@ export function matchCourses(
     credits: ReadonlyMap<string, Credit>
 ): CourseMatch[] {
     const courses = new Map(graph.courses.map((course) => [course.id, course]));
+    const totals = new Map<number, { subjects: number; hours: number }>();
+    for (const subject of graph.subjects)
+        for (const id of subject.courses) {
+            const total = totals.get(id) ?? { subjects: 0, hours: 0 };
+            total.subjects += 1;
+            total.hours += subject.hours ?? 0;
+            totals.set(id, total);
+        }
     const matches = new Map<number, CourseMatch>();
     for (const subject of graph.subjects) {
         const credit = credits.get(subject.code);
@@ -76,12 +88,20 @@ export function matchCourses(
         for (const id of subject.courses) {
             const course = courses.get(id);
             if (!course) continue;
-            const entry = matches.get(id) ?? { course, credits: [], hours: 0 };
+            const entry = matches.get(id) ?? {
+                course,
+                credits: [],
+                hours: 0,
+                total: totals.get(id) ?? { subjects: 0, hours: 0 },
+                share: 0
+            };
             entry.credits.push({ subject, credit });
             entry.hours += subject.hours ?? 0;
             matches.set(id, entry);
         }
     }
+    for (const entry of matches.values())
+        entry.share = entry.total.hours > 0 ? Math.min(1, entry.hours / entry.total.hours) : 0;
     return [...matches.values()].toSorted(
         (a, b) => b.hours - a.hours || a.course.name.localeCompare(b.course.name)
     );

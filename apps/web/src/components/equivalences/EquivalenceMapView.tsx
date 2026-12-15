@@ -26,8 +26,9 @@ import { equivalencesQueryOptions } from '#/queries/equivalences';
 
 type View = 'curso' | 'materia' | 'meu';
 const VIEWS: View[] = ['curso', 'materia', 'meu'];
-type Sort = 'horas' | 'materias' | 'nome';
-const SORTS: Sort[] = ['horas', 'materias', 'nome'];
+type Sort = 'horas' | 'materias' | 'nome' | 'percentual';
+const SORTS: Sort[] = ['horas', 'percentual', 'materias', 'nome'];
+type SubjectSort = 'cursos' | 'equivalentes' | 'nome';
 const field = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
 const PAGE = 25;
 
@@ -46,6 +47,9 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
     const [unit, setUnit] = useState('');
     const [sort, setSort] = useState<Sort>('horas');
     const [hideOwn, setHideOwn] = useState(true);
+    const [minShare, setMinShare] = useState('0');
+    const [confirmedOnly, setConfirmedOnly] = useState(false);
+    const [subjectSort, setSubjectSort] = useState<SubjectSort>('cursos');
     const [shown, setShown] = useState(PAGE);
     const ownCourse = data.user.course?.id ?? null;
     const completed = useMemo(() => [...data.completedCodes], [data.completedCodes]);
@@ -53,10 +57,13 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
         () => new Map(graph.subjects.map((subject) => [subject.code, subject.name])),
         [graph]
     );
-    const credits = useMemo(
-        () => buildCredits(graph.subjects, completed, Number(chain)),
-        [graph, completed, chain]
-    );
+    const credits = useMemo(() => {
+        const all = buildCredits(graph.subjects, completed, Number(chain));
+        // "só as confirmadas": tira as que o cadastro cita num sentido só
+        return confirmedOnly
+            ? new Map([...all].filter(([, credit]) => credit.kind !== 'inversa'))
+            : all;
+    }, [graph, completed, chain, confirmedOnly]);
     const matches = useMemo(() => matchCourses(graph, credits), [graph, credits]);
     const text = fold(query);
     const units = useMemo(
@@ -73,15 +80,18 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
             matches
                 .filter((match) => !hideOwn || match.course.id !== ownCourse)
                 .filter((match) => !unit || match.course.unit === unit)
+                .filter((match) => match.share >= Number(minShare))
                 .filter((match) => !text || fold(match.course.name).includes(text))
                 .toSorted((a, b) =>
-                    sort === 'materias'
-                        ? b.credits.length - a.credits.length || b.hours - a.hours
-                        : sort === 'nome'
-                          ? a.course.name.localeCompare(b.course.name)
-                          : b.hours - a.hours
+                    sort === 'percentual'
+                        ? b.share - a.share || b.hours - a.hours
+                        : sort === 'materias'
+                          ? b.credits.length - a.credits.length || b.hours - a.hours
+                          : sort === 'nome'
+                            ? a.course.name.localeCompare(b.course.name)
+                            : b.hours - a.hours
                 ),
-        [matches, hideOwn, ownCourse, unit, text, sort]
+        [matches, hideOwn, ownCourse, unit, text, sort, minShare]
     );
     const equivalent = useMemo(
         () => [...credits.values()].filter((credit) => credit.kind !== 'igual').length,
@@ -93,13 +103,25 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
             .filter(
                 (row) => !text || fold(`${row.subject.name} ${row.subject.code}`).includes(text)
             )
-            .toSorted(
-                (a, b) =>
-                    b.courses.length - a.courses.length ||
-                    a.subject.name.localeCompare(b.subject.name)
+            .toSorted((a, b) =>
+                subjectSort === 'nome'
+                    ? a.subject.name.localeCompare(b.subject.name)
+                    : subjectSort === 'equivalentes'
+                      ? b.rendered.length - a.rendered.length || b.courses.length - a.courses.length
+                      : b.courses.length - a.courses.length ||
+                        a.subject.name.localeCompare(b.subject.name)
             );
         return rows;
-    }, [graph, credits, completed, text]);
+    }, [graph, credits, completed, text, subjectSort]);
+    const withEquivalent = useMemo(
+        () => bySubject(graph, credits, completed).filter((row) => row.rendered.length > 0).length,
+        [graph, credits, completed]
+    );
+    const chained = useMemo(
+        () => [...credits.values()].filter((credit) => credit.depth >= 2).length,
+        [credits]
+    );
+    const best = matches.find((match) => match.course.id !== ownCourse) ?? matches[0] ?? null;
     const covered = useMemo(() => {
         const { model, state } = data.planning;
         return model.subjects
@@ -109,6 +131,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                 return credit && credit.kind !== 'igual' ? [{ subject, credit }] : [];
             });
     }, [data.planning, credits]);
+    const savedHours = covered.reduce((sum, { subject }) => sum + (subject.hours ?? 0), 0);
     const courseName = new Map(graph.courses.map((course) => [course.id, course]));
 
     return (
@@ -120,20 +143,79 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     público de equivalências e comparamos com o seu histórico. Nada seu é enviado.
                 </p>
             </Card>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
                 {[
-                    { label: 'Matérias feitas', value: String(completed.length) },
-                    { label: 'Com equivalentes', value: String(equivalent) },
-                    { label: 'Cursos que aproveitam', value: String(matches.length) }
+                    {
+                        label: 'Matérias no histórico',
+                        value: String(completed.length),
+                        hint: 'concluídas e consideradas no cruzamento'
+                    },
+                    {
+                        label: 'Suas com equivalente',
+                        value: String(withEquivalent),
+                        hint: `de ${completed.length}, quantas têm outra matéria equivalente`
+                    },
+                    {
+                        label: 'Outras que valem',
+                        value: String(equivalent),
+                        hint: 'matérias diferentes que o seu histórico também cobre'
+                    },
+                    {
+                        label: 'Cursos que aproveitam',
+                        value: String(matches.length),
+                        hint: 'com ao menos uma matéria coberta'
+                    },
+                    {
+                        label: 'Melhor outro curso',
+                        value: best ? `${Math.round(best.share * 100)}%` : '—',
+                        hint: best
+                            ? `${titleCase(best.course.name)}: ${hours(best.hours)} de ${hours(best.total.hours)}`
+                            : 'nenhum curso encontrado'
+                    },
+                    {
+                        label: 'Pendentes do seu fluxo',
+                        value: String(covered.length),
+                        hint:
+                            covered.length > 0
+                                ? `já cobertas por equivalência (${hours(savedHours)})`
+                                : 'nenhuma coberta por equivalência'
+                    }
                 ].map((item) => (
                     <Card key={item.label} size="sm" className="gap-0 p-2">
                         <span className="text-xs text-muted-foreground">{item.label}</span>
                         <span className="text-xl font-semibold text-primary tabular-nums">
                             {item.value}
                         </span>
+                        <span className="text-[11px] leading-tight text-muted-foreground">
+                            {item.hint}
+                        </span>
                     </Card>
                 ))}
             </div>
+            <details className="rounded-2xl bg-card p-3 text-sm ring-1 ring-foreground/8">
+                <summary className="cursor-pointer font-medium">Como ler estes números</summary>
+                <div className="mt-2 flex flex-col gap-1.5 text-xs text-muted-foreground">
+                    <p>
+                        Uma <strong>equivalência</strong> diz que cursar a matéria A vale como
+                        cursar a matéria B. Exemplo: você fez 40 matérias; destas, 25 têm ao menos
+                        uma equivalente cadastrada (&quot;Suas com equivalente&quot;), e juntas
+                        rendem 70 matérias diferentes que o seu histórico também cobre (&quot;Outras
+                        que valem&quot;). Por isso o segundo número pode passar do primeiro.
+                    </p>
+                    <p>
+                        O percentual de cada curso é a parte das horas da matriz dele que o seu
+                        histórico cobre. Em cadeia, a equivalência de uma equivalência também conta;
+                        as marcadas como &quot;a confirmar&quot; só aparecem num sentido do
+                        cadastro.
+                    </p>
+                    {chained > 0 && (
+                        <p>
+                            {plural(chained, 'matéria vale', 'matérias valem')} só por cadeia (duas
+                            ou mais equivalências seguidas).
+                        </p>
+                    )}
+                </div>
+            </details>
             <TabFilter
                 label="Ver"
                 value={view}
@@ -155,6 +237,15 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     <option value="2">Diretas e uma em cadeia</option>
                     <option value="3">Todas, inclusive equivalência de equivalência</option>
                 </select>
+            </label>
+            <label className="flex items-center gap-2 px-1 text-sm">
+                <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={confirmedOnly}
+                    onChange={(event) => setConfirmedOnly(event.currentTarget.checked)}
+                />
+                Só as que o cadastro confirma nos dois sentidos
             </label>
 
             {view !== 'meu' && (
@@ -200,8 +291,24 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                 }
                             >
                                 <option value="horas">Mais horas aproveitadas</option>
+                                <option value="percentual">Maior parte da matriz</option>
                                 <option value="materias">Mais matérias</option>
                                 <option value="nome">Nome do curso</option>
+                            </select>
+                        </label>
+                        <label className="col-span-2 flex flex-col gap-1">
+                            <span className="text-xs text-muted-foreground">
+                                Aproveitamento mínimo da matriz
+                            </span>
+                            <select
+                                className={field}
+                                value={minShare}
+                                onChange={(event) => setMinShare(event.currentTarget.value)}
+                            >
+                                <option value="0">Qualquer</option>
+                                <option value="0.1">Pelo menos 10%</option>
+                                <option value="0.25">Pelo menos 25%</option>
+                                <option value="0.5">Pelo menos 50%</option>
                             </select>
                         </label>
                         <label className="col-span-2 flex items-center gap-2">
@@ -233,6 +340,21 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                         .join(' · ')}{' '}
                                     · {plural(match.credits.length, 'matéria', 'matérias')} ·{' '}
                                     {hours(match.hours)}
+                                </span>
+                                <span
+                                    className="mt-1.5 flex items-center gap-2 text-xs tabular-nums"
+                                    aria-label={`${Math.round(match.share * 100)}% da matriz`}
+                                >
+                                    <span
+                                        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+                                        aria-hidden="true"
+                                    >
+                                        <span
+                                            className="block h-full rounded-full bg-primary"
+                                            style={{ width: `${Math.round(match.share * 100)}%` }}
+                                        />
+                                    </span>
+                                    {Math.round(match.share * 100)}% de {hours(match.total.hours)}
                                 </span>
                             </summary>
                             <ListCard>
@@ -281,6 +403,22 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
 
             {view === 'materia' && (
                 <>
+                    <label className="flex flex-col gap-1 px-1 text-sm">
+                        <span className="text-xs text-muted-foreground">Ordenar por</span>
+                        <select
+                            className={field}
+                            value={subjectSort}
+                            onChange={(event) => {
+                                const next = event.currentTarget.value;
+                                if (next === 'cursos' || next === 'equivalentes' || next === 'nome')
+                                    setSubjectSort(next);
+                            }}
+                        >
+                            <option value="cursos">Vale em mais cursos</option>
+                            <option value="equivalentes">Mais equivalentes</option>
+                            <option value="nome">Nome da matéria</option>
+                        </select>
+                    </label>
                     <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
                         {plural(subjects.length, 'matéria sua', 'matérias suas')} com equivalente ou
                         em mais de um curso
@@ -348,6 +486,14 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         Matérias pendentes do seu fluxo que o seu histórico já cobre por
                         equivalência cadastrada. Vale confirmar com a coordenação.
                     </Note>
+                    {covered.length > 0 && (
+                        <p className="rounded-xl bg-primary/10 p-3 text-sm">
+                            {plural(covered.length, 'matéria pendente', 'matérias pendentes')} do
+                            seu fluxo já {covered.length === 1 ? 'está coberta' : 'estão cobertas'}{' '}
+                            por equivalência, somando <strong>{hours(savedHours)}</strong> que você
+                            não precisaria cursar.
+                        </p>
+                    )}
                     {covered.length === 0 ? (
                         <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                             Nenhuma pendente do seu fluxo tem equivalente no seu histórico.
