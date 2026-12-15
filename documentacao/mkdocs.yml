@@ -1,0 +1,73 @@
+site_name: Followw UnB
+site_description: Documentação do Followw UnB, o SIGAA e a vida na UnB num só app.
+site_url: https://xgabrielcv.github.io/2026-2-Followw/
+repo_url: https://github.com/xGabrielCv/2026-2-Followw
+repo_name: xGabrielCv/2026-2-Followw
+docs_dir: conteudo
+site_dir: site
+use_directory_urls: true
+copyright: O Followw é independente e não tem vínculo oficial com a UnB, o STI, o Cebraspe ou o SIGAA.
+theme:
+  name: material
+  language: pt-BR
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: green
+      toggle:
+        icon: material/weather-night
+        name: Tema escuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: green
+      toggle:
+        icon: material/weather-sunny
+        name: Tema claro
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+extra:
+  generator: false
+extra_css:
+  - stylesheets/extra.css
+plugins:
+  - search
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+nav:
+  - Início: index.md
+  - Primeiros passos: primeiros-passos.md
+  - Recursos:
+      - Início e agenda: recursos/inicio.md
+      - Minhas turmas: recursos/turmas.md
+      - Buscar: recursos/buscar.md
+      - Calendário: recursos/calendario.md
+      - Restaurante Universitário: recursos/ru.md
+      - Fluxo e simuladores: recursos/fluxo-e-simuladores.md
+      - Estágios: recursos/estagios.md
+      - Sem internet: recursos/offline.md
+  - Comunidade:
+      - Como funciona: comunidade/visao-geral.md
+      - Avaliações de professores: comunidade/avaliacoes.md
+      - Dúvidas, guias e materiais: comunidade/conteudo.md
+      - Grupos e achados e perdidos: comunidade/grupos-achados.md
+      - Suporte: comunidade/suporte.md
+  - Privacidade: privacidade.md
+  - O projeto:
+      - Diferenças em relação ao original: projeto/diferencas.md
+      - O que há de novo: projeto/novidades.md
+      - Contribuir: projeto/contribuir.md
+      - Contribuidores: projeto/contribuidores.md
+      - Créditos e licença: projeto/creditos.md
+  - Perguntas frequentes: faq.md

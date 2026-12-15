@@ -51,3 +51,7 @@ apps/web/dist/
 
 # Documentação interna (MkDocs) e dados de agentes: só nesta máquina
 docs-interno/
+
+# Documentação pública (vai para o GitHub Pages); o site gerado não é versionado
+!/documentacao/**/*.md
+/documentacao/site/

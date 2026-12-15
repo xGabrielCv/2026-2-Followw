@@ -6,6 +6,8 @@
 
 Agenda do dia • Turmas e frequência • Cardápio e carteirinha do RU • Fluxo e notas do PAS • Comunidade anônima • Estágios
 
+### 📖 [Documentação do Followw](https://xgabrielcv.github.io/2026-2-Followw/)
+
 <br>
 
 [![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
@@ -128,6 +130,8 @@ packages/
 ---
 
 ## 👥 Créditos
+
+A lista completa de quem contribuiu, com o número de commits, está em [Contribuidores](https://xgabrielcv.github.io/2026-2-Followw/projeto/contribuidores/) na documentação e no [gráfico do GitHub](https://github.com/xGabrielCv/2026-2-Followw/graphs/contributors).
 
 **Projeto original — [unb-mds/2026-2-Followw](https://github.com/unb-mds/2026-2-Followw):**
 

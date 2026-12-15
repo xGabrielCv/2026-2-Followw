@@ -133,3 +133,40 @@ def test_todo_cartao_da_aba_mais_esta_registrado_no_painel_admin():
     assert faltando == set(), (
         f"Chaves em mais.tsx ausentes de api.flags.MENU: {faltando}"
     )
+
+
+# R-DOC-01: a documentação pública é lida por qualquer pessoa.
+_PROIBIDO_NA_DOC_PUBLICA = re.compile(
+    r"\b(claude|anthropic|codex|openai|chatgpt|copilot|gemini|llm|inteligência artificial)\b"
+    r"|docs-interno|handoff|regras-inegociaveis|agents\.md|\.local/|\bR-[A-Z]{3}-\d{2}\b"
+    r"|honeypot|armadilha|rate.?limit|limite de requisi|\bhmac\b|cloudflare|túnel|\bvps\b|caddy|docker"
+    r"|admin_allowed|data_encryption|jwt_|followw_app|row.level|\brls\b|mfa|totp"
+    r"|BEGIN [A-Z ]*KEY|api[_-]?key|\bsecret|password_hash|\btoken\b",
+    re.IGNORECASE,
+)
+_IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def test_r_doc_01_documentacao_publica_so_tem_o_que_qualquer_pessoa_pode_ler():
+    pasta = RAIZ / "documentacao"
+    if not pasta.exists():
+        pytest.skip("sem documentação pública neste checkout")
+    arquivos = [*pasta.glob("conteudo/**/*.md"), pasta / "mkdocs.yml"]
+    assert len(arquivos) > 10
+    achados = []
+    for arquivo in arquivos:
+        for numero, linha in enumerate(
+            arquivo.read_text(encoding="utf-8").splitlines(), 1
+        ):
+            for padrao in (_PROIBIDO_NA_DOC_PUBLICA, _IPV4, _EMAIL):
+                if achado := padrao.search(linha):
+                    achados.append(f"{arquivo.name}:{numero}: {achado.group(0)}")
+    assert achados == []
+
+
+def test_r_doc_01_a_pagina_publicada_so_sai_da_pasta_da_documentacao_publica():
+    mkdocs = RAIZ / "documentacao/mkdocs.yml"
+    if not mkdocs.exists():
+        pytest.skip("sem documentação pública neste checkout")
+    assert "docs_dir: conteudo" in mkdocs.read_text(encoding="utf-8")
