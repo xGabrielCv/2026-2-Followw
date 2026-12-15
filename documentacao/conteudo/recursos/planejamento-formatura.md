@@ -5,15 +5,15 @@ histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é env
 
 | Opção | Para que serve |
 | --- | --- |
-| **Previsão de formatura** | Em que semestre você forma, em ritmo leve (4 matérias), normal (5) ou pesado (7), com as matérias de cada semestre. |
+| **Previsão de formatura** | Em que semestre você forma, em ritmo leve (4 matérias), normal (5), pesado (7) ou **personalizado** (de 2 a 10 matérias e limite de horas), com resumo e as matérias de cada semestre. |
 | **Quero formar em…** | Escolha o semestre em que quer se formar e veja quantas matérias por semestre precisa pegar. |
 | **Comparar com a minha turma** | Seu ritmo frente ao que o fluxo espera de quem entrou no mesmo semestre, sua aprovação frente à média da galera nas mesmas matérias e os números públicos do curso desde o seu ano de entrada. |
-| **Trajetória mais curta** | A trajetória ideal e mais rápida, pegando o máximo permitido por semestre e priorizando o que destrava outras matérias. |
-| **Grade ideal do próximo semestre** | A grade ideal e possível para o semestre que vem (respeita pré-requisitos e o limite de horas), com atalho para montar no simulador. |
-| **O que falta para formar** | Horas que faltam (obrigatórias, optativas e complementares) e as obrigatórias pendentes, período por período. |
+| **Trajetória mais curta** | A trajetória ideal e mais rápida, pegando o máximo permitido por semestre e priorizando o que destrava outras matérias. Você pode trocar o máximo de horas por semestre. |
+| **Grade ideal do próximo semestre** | A grade ideal e possível para o semestre que vem (respeita pré-requisitos e o limite de horas), com atalho para montar no simulador. Escolha quantas matérias quer pegar e veja outras que você já pode cursar. |
+| **O que falta para formar** | Horas que faltam (obrigatórias, optativas e complementares) e as obrigatórias pendentes, período por período, com filtro (todas, atrasadas, que você pode cursar agora) e busca. |
 | **Meu progresso** | Porcentagem concluída de obrigatórias, optativas, complementares e geral, e as matérias de cada período com filtro por situação. |
 | **Meu ritmo** | Quando você forma se mantiver a sua média de aprovação dos últimos semestres, e quanto precisa aprovar por semestre para formar no ritmo normal. |
-| **Matérias que mais atrasam** | As que travam as outras: quanto maior a cadeia de pré-requisitos atrás delas, antes você deve cursar. |
+| **Matérias que mais atrasam** | As que travam as outras: quanto maior a cadeia de pré-requisitos atrás delas, antes você deve cursar. Ordene por cadeia ou por matérias liberadas, escolha quantas mostrar e filtre as que já pode cursar. |
 | **O que liberam as em curso** | O que você destrava se passar nas matérias deste semestre. |
 | **E se eu reprovar?** | Marque matérias em que teme reprovar, escolha o ritmo dos próximos semestres (de 4 a 8 matérias) e veja quanto a formatura atrasa, além de quantas matérias pegar para compensar. |
 | **Assistente do fluxo** | Perguntas prontas, respondidas com os seus dados: o que falta para cursar uma matéria, o que ela libera, o que você pode cursar agora, o que está atrasado, quanto falta para formar, quanto do fluxo você já fez, o que pegar no próximo semestre. |

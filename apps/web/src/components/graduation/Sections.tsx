@@ -11,6 +11,7 @@ import { ListCard } from '#/components/ListCard';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { Input } from '#/components/ui/input';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import {
@@ -130,9 +131,36 @@ export function Headline({ plan, current }: { plan: GraduationPlan; current: str
     );
 }
 
+const HOUR_LIMITS = [
+    { value: '', label: 'Sem limite de horas' },
+    { value: '300', label: 'Até 300h' },
+    { value: '360', label: 'Até 360h' },
+    { value: '420', label: 'Até 420h' },
+    { value: '480', label: 'Até 480h' }
+];
+
+const field = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
+
 export function ForecastSection({ data }: { data: Ready }) {
     const [id, setId] = useState('normal');
-    const scenario = SCENARIOS.find((item) => item.id === id) ?? SCENARIOS[1];
+    const [custom, setCustom] = useState('6');
+    const [customHours, setCustomHours] = useState('');
+    const isCustom = id === 'custom';
+    const scenario = useMemo(
+        () =>
+            isCustom
+                ? {
+                      id: 'custom',
+                      label: 'Personalizado',
+                      scenario: {
+                          maxSubjects: Number(custom),
+                          maxHours: customHours ? Number(customHours) : null,
+                          failures: []
+                      }
+                  }
+                : (SCENARIOS.find((item) => item.id === id) ?? SCENARIOS[1]),
+        [isCustom, custom, customHours, id]
+    );
     const plan = useMemo(
         () => planFor(data.planning.model, data.planning.state, scenario.scenario),
         [data.planning, scenario]
@@ -154,11 +182,64 @@ export function ForecastSection({ data }: { data: Ready }) {
             <TabFilter
                 label="Ritmo"
                 value={id}
-                options={SCENARIOS.map((item) => item.id)}
-                labels={Object.fromEntries(SCENARIOS.map((item) => [item.id, item.label]))}
+                options={[...SCENARIOS.map((item) => item.id), 'custom']}
+                labels={{
+                    ...Object.fromEntries(SCENARIOS.map((item) => [item.id, item.label])),
+                    custom: 'Personalizado'
+                }}
                 onChange={setId}
             />
+            {isCustom && (
+                <div className="grid grid-cols-2 gap-3 px-1 text-sm">
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-muted-foreground">Matérias por semestre</span>
+                        <select
+                            className={field}
+                            value={custom}
+                            onChange={(event) => setCustom(event.currentTarget.value)}
+                        >
+                            {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => (
+                                <option key={count} value={count}>
+                                    {count} matérias
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-xs text-muted-foreground">Limite de horas</span>
+                        <select
+                            className={field}
+                            value={customHours}
+                            onChange={(event) => setCustomHours(event.currentTarget.value)}
+                        >
+                            {HOUR_LIMITS.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                </div>
+            )}
             <Headline plan={plan} current={data.semester} />
+            <div className="grid grid-cols-3 gap-2 text-center">
+                {[
+                    { label: 'Matérias', value: String(plan.remainingSubjects) },
+                    { label: 'Horas', value: hours(plan.remainingHours) },
+                    {
+                        label: 'Por semestre',
+                        value:
+                            plan.remainingSemesters > 0
+                                ? hours(Math.round(plan.remainingHours / plan.remainingSemesters))
+                                : '—'
+                    }
+                ].map((item) => (
+                    <Card key={item.label} size="sm" className="gap-0 p-2">
+                        <span className="text-xs text-muted-foreground">{item.label}</span>
+                        <span className="text-base font-semibold tabular-nums">{item.value}</span>
+                    </Card>
+                ))}
+            </div>
             <Card size="sm" className="gap-1">
                 <h2 className="px-3 pt-1 text-sm font-semibold">Comparando os ritmos</h2>
                 <ul className="divide-y divide-border px-3 text-sm">
@@ -184,7 +265,9 @@ export function ForecastSection({ data }: { data: Ready }) {
 }
 
 export function FastestSection({ data }: { data: Ready }) {
-    const max = data.user.period_max_workload;
+    const [limit, setLimit] = useState('curso');
+    const courseMax = data.user.period_max_workload;
+    const max = limit === 'curso' ? courseMax : limit === '' ? null : Number(limit);
     const fast = useMemo(
         () => planFor(data.planning.model, data.planning.state, fastestScenario(max)),
         [data.planning, max]
@@ -201,6 +284,23 @@ export function FastestSection({ data }: { data: Ready }) {
                 permitem. Ela só é possível se as turmas, os horários e as vagas de cada semestre
                 deixarem você cursar tudo o que está planejado.
             </IdealBanner>
+            <label className="flex flex-col gap-1 px-1 text-sm">
+                <span className="text-xs text-muted-foreground">Máximo por semestre</span>
+                <select
+                    className={field}
+                    value={limit}
+                    onChange={(event) => setLimit(event.currentTarget.value)}
+                >
+                    <option value="curso">
+                        {courseMax ? `Limite do curso (${hours(courseMax)})` : 'Limite do curso'}
+                    </option>
+                    {HOUR_LIMITS.map((item) => (
+                        <option key={item.value} value={item.value}>
+                            {item.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
             <Headline plan={fast} current={data.semester} />
             <p className="rounded-xl bg-primary/10 p-3 text-sm">
                 {saved > 0
@@ -217,11 +317,23 @@ export function FastestSection({ data }: { data: Ready }) {
 }
 
 export function NextTermSection({ data }: { data: Ready }) {
+    const [count, setCount] = useState('5');
     const plan = useMemo(
-        () => planFor(data.planning.model, data.planning.state, SCENARIOS[1].scenario),
-        [data.planning]
+        () =>
+            planFor(data.planning.model, data.planning.state, {
+                maxSubjects: Number(count),
+                maxHours: data.user.period_max_workload ?? null,
+                failures: []
+            }),
+        [data.planning, count, data.user.period_max_workload]
     );
     const next = plan.terms[0];
+    const others = useMemo(() => {
+        const chosen = new Set((next?.subjects ?? []).map((subject) => subject.code));
+        return availableNow(data.planning.model, data.planning.state).filter(
+            (subject) => !chosen.has(subject.code)
+        );
+    }, [data.planning, next]);
     return (
         <div className="flex flex-col gap-3">
             <IdealBanner>
@@ -229,6 +341,20 @@ export function NextTermSection({ data }: { data: Ready }) {
                 cursar primeiro. Se é possível, depende da oferta de turmas, dos horários e das
                 vagas na hora da matrícula.
             </IdealBanner>
+            <label className="flex flex-col gap-1 px-1 text-sm">
+                <span className="text-xs text-muted-foreground">Quantas matérias quer pegar</span>
+                <select
+                    className={field}
+                    value={count}
+                    onChange={(event) => setCount(event.currentTarget.value)}
+                >
+                    {[2, 3, 4, 5, 6, 7, 8].map((value) => (
+                        <option key={value} value={value}>
+                            {value} matérias{value === 5 ? ' (normal)' : ''}
+                        </option>
+                    ))}
+                </select>
+            </label>
             {next ? (
                 <>
                     <Card className="gap-1 px-4">
@@ -263,6 +389,19 @@ export function NextTermSection({ data }: { data: Ready }) {
                                 Tire algumas matérias ao montar a grade.
                             </p>
                         )}
+                    {others.length > 0 && (
+                        <details className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
+                            <summary className="cursor-pointer text-sm font-semibold">
+                                Outras matérias que você já pode cursar ({others.length})
+                            </summary>
+                            <div className="mt-2">
+                                <SubjectList
+                                    subjects={others.slice(0, 20)}
+                                    state={data.planning.state}
+                                />
+                            </div>
+                        </details>
+                    )}
                     <Link
                         to="/simulador"
                         className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
@@ -284,10 +423,29 @@ export function NextTermSection({ data }: { data: Ready }) {
     );
 }
 
+type RemainingView = 'todas' | 'atrasadas' | 'agora';
+const REMAINING_VIEWS: RemainingView[] = ['todas', 'atrasadas', 'agora'];
+
 export function RemainingSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
     const rows = requirements(data.user.workload);
-    const open = model.subjects.filter((subject) => PENDING.has(state(subject)));
+    const [view, setView] = useState<RemainingView>('todas');
+    const [query, setQuery] = useState('');
+    const now = useMemo(
+        () => new Set(availableNow(model, state).map((subject) => subject.code)),
+        [model, state]
+    );
+    const pending = model.subjects.filter((subject) => PENDING.has(state(subject)));
+    const open = pending
+        .filter(
+            (subject) =>
+                view === 'todas' ||
+                (view === 'atrasadas' ? state(subject) === 'overdue' : now.has(subject.code))
+        )
+        .filter(
+            (subject) =>
+                !query.trim() || fold(`${subject.name} ${subject.code}`).includes(fold(query))
+        );
     const byPeriod = groupBy(open.map((subject) => [subject.period, subject] as const));
     return (
         <div className="flex flex-col gap-3">
@@ -317,9 +475,26 @@ export function RemainingSection({ data }: { data: Ready }) {
             )}
             <h2 className="px-1 text-sm font-semibold">
                 Obrigatórias pendentes{' '}
-                <span className="font-normal text-muted-foreground">{open.length}</span>
+                <span className="font-normal text-muted-foreground">
+                    {open.length === pending.length
+                        ? `${open.length} · ${hours(open.reduce((sum, subject) => sum + (subject.hours ?? 0), 0))}`
+                        : `${open.length} de ${pending.length}`}
+                </span>
             </h2>
-            {open.length === 0 && <Note>Nenhuma obrigatória pendente.</Note>}
+            <TabFilter
+                label="Mostrar"
+                value={view}
+                options={REMAINING_VIEWS}
+                labels={{ todas: 'Todas', atrasadas: 'Atrasadas', agora: 'Posso cursar agora' }}
+                onChange={setView}
+            />
+            <Input
+                value={query}
+                placeholder="Buscar matéria pendente"
+                aria-label="Buscar matéria pendente"
+                onChange={(event) => setQuery(event.currentTarget.value)}
+            />
+            {open.length === 0 && <Note>Nenhuma obrigatória encontrada com esse filtro.</Note>}
             <FlowLink data={data} to="fluxo" label="Abrir o fluxograma do curso" />
             {[...byPeriod.entries()]
                 .toSorted(([a], [b]) => a - b)
@@ -358,26 +533,79 @@ export function RemainingSection({ data }: { data: Ready }) {
 
 export function BottlenecksSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
-    const rows = useMemo(
+    const [limit, setLimit] = useState('10');
+    const [sort, setSort] = useState<'cadeia' | 'libera'>('cadeia');
+    const [onlyNow, setOnlyNow] = useState(false);
+    const now = useMemo(
+        () => new Set(availableNow(model, state).map((subject) => subject.code)),
+        [model, state]
+    );
+    const all = useMemo(
         () =>
             planFor(model, state, {
                 ...SCENARIOS[1].scenario,
-                bottleneckLimit: 10
+                bottleneckLimit: 40
             }).bottlenecks.flatMap((entry) => {
                 const subject = model.byCode.get(entry.code);
                 return subject ? [{ subject, chain: entry.chain, unlocks: entry.unlocks }] : [];
             }),
         [model, state]
     );
+    const rows = all
+        .filter((row) => !onlyNow || now.has(row.subject.code))
+        .toSorted((a, b) =>
+            sort === 'libera'
+                ? b.unlocks - a.unlocks || b.chain - a.chain
+                : b.chain - a.chain || b.unlocks - a.unlocks
+        )
+        .slice(0, Number(limit));
     return (
         <div className="flex flex-col gap-3">
             <Note>
                 As matérias que mais atrasam a formatura se ficarem para depois: quanto maior a
                 cadeia de pré-requisitos atrás delas, antes você deve cursá-las.
             </Note>
+            <div className="grid grid-cols-2 gap-3 px-1 text-sm">
+                <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Ordenar por</span>
+                    <select
+                        className={field}
+                        value={sort}
+                        onChange={(event) =>
+                            setSort(event.currentTarget.value === 'libera' ? 'libera' : 'cadeia')
+                        }
+                    >
+                        <option value="cadeia">Maior cadeia de pré-requisitos</option>
+                        <option value="libera">Mais matérias liberadas</option>
+                    </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                    <span className="text-xs text-muted-foreground">Quantas mostrar</span>
+                    <select
+                        className={field}
+                        value={limit}
+                        onChange={(event) => setLimit(event.currentTarget.value)}
+                    >
+                        {[5, 10, 20, 40].map((count) => (
+                            <option key={count} value={count}>
+                                {count} matérias
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="col-span-2 flex items-center gap-2">
+                    <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={onlyNow}
+                        onChange={(event) => setOnlyNow(event.currentTarget.checked)}
+                    />
+                    Só as que já posso cursar agora
+                </label>
+            </div>
             {rows.length === 0 ? (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                    Nenhuma matéria pendente trava outras. Bom sinal.
+                    Nenhuma matéria pendente trava outras com esse filtro.
                 </p>
             ) : (
                 <ListCard>
@@ -859,6 +1087,16 @@ export function TargetSection({ data }: { data: Ready }) {
                                 ` · cerca de ${hours(Math.round(pace.plan.remainingHours / pace.plan.remainingSemesters))} por semestre`}
                         </p>
                     </Card>
+                    {data.user.period_max_workload != null &&
+                        pace.plan.terms.some(
+                            (term) => term.hours > (data.user.period_max_workload ?? 0)
+                        ) && (
+                            <p className="rounded-xl bg-warning/10 p-3 text-sm">
+                                Algum semestre desse plano passa do máximo de{' '}
+                                {hours(data.user.period_max_workload)} do seu curso. Escolha um
+                                prazo mais longo ou peça autorização à coordenação.
+                            </p>
+                        )}
                     <TermList plan={pace.plan} current={data.semester} />
                 </>
             ) : (

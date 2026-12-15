@@ -49,15 +49,26 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
         );
     }).toPass();
     await expect(page.getByRole('list', { name: 'Semestres do plano' })).toBeVisible();
+    await expect(async () => {
+        await page.getByRole('button', { name: 'Personalizado' }).click();
+        await expect(page.getByLabel('Matérias por semestre')).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await page.getByLabel('Matérias por semestre').selectOption('3');
+    await expect(page.getByText('Por semestre', { exact: true })).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-previsao.png`, fullPage: true });
 
     await page.goBack();
     await page.getByRole('link', { name: /Trajetória mais curta/ }).click();
     await expect(page.getByText('Previsão de formatura').first()).toBeVisible({ timeout: 20000 });
+    await page.getByLabel('Máximo por semestre').selectOption('300');
+    await expect(page.getByText('Previsão de formatura').first()).toBeVisible();
 
     await page.goBack();
     await page.getByRole('link', { name: /O que falta para formar/ }).click();
     await expect(page.getByText(/Obrigatórias pendentes/)).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Atrasadas' }).click();
+    await page.getByLabel('Buscar matéria pendente').fill('zzzz');
+    await expect(page.getByText('Nenhuma obrigatória encontrada com esse filtro.')).toBeVisible();
 
     await page.goBack();
     await page.getByRole('link', { name: /Matérias que mais atrasam/ }).click();
@@ -66,6 +77,8 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
     ).toBeVisible({
         timeout: 20000
     });
+    await page.getByLabel('Ordenar por').selectOption('libera');
+    await page.getByLabel('Só as que já posso cursar agora').check();
 
     await page.goBack();
     await page.getByRole('link', { name: /Assistente do fluxo/ }).click();
