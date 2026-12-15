@@ -883,6 +883,7 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
 # Cartões do menu Mais: (rótulo, visível por padrão).
 MENU: dict[str, tuple[str, bool]] = {
     "simulador": ("Simulador de grades", True),
+    "faltas": ("Simulador de faltas", True),
     "fluxo": ("Fluxo acadêmico", True),
     "estatisticas": ("Estatísticas comparadas", True),
     "simulador_ira": ("Simular IRA e MP", True),
@@ -907,6 +908,7 @@ MENU: dict[str, tuple[str, bool]] = {
 MENU_GROUPS = {
     "Planejamento": (
         "simulador",
+        "faltas",
         "fluxo",
         "estatisticas",
         "simulador_ira",

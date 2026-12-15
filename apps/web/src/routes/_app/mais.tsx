@@ -7,6 +7,7 @@ import {
     Bot,
     BriefcaseBusiness,
     Calculator,
+    CalendarX2,
     CircleHelp,
     CalendarRange,
     ChartColumn,
@@ -66,6 +67,19 @@ function MaisPage() {
                     tone="bg-primary/10 text-primary"
                     title="Simulador de grades"
                     description="Monte várias grades do próximo semestre e compare."
+                />
+            ),
+            faltas: show('faltas') && (
+                <MenuCard
+                    link={user ? { to: '/faltas' } : { to: '/login' }}
+                    icon={<CalendarX2 className="size-5" aria-hidden="true" />}
+                    tone="bg-destructive/10 text-destructive"
+                    title="Simulador de faltas"
+                    description={
+                        user
+                            ? 'Quantas faltas ainda cabem em cada turma e o que acontece se faltar.'
+                            : 'Entre com o SIGAA para simular suas faltas.'
+                    }
                 />
             ),
             fluxo: show('fluxo') && (
