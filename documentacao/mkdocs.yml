@@ -26,9 +26,8 @@ theme:
         icon: material/weather-sunny
         name: Tema claro
   features:
-    - navigation.tabs
-    - navigation.tabs.sticky
     - navigation.sections
+    - navigation.expand
     - navigation.indexes
     - navigation.instant
     - navigation.path

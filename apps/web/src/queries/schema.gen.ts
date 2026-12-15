@@ -2862,6 +2862,7 @@ export interface components {
             remind_group?: components["schemas"]["ReminderRule"];
             remind_material?: components["schemas"]["ReminderRule"];
             remind_backup?: components["schemas"]["ReminderRule"];
+            remind_share?: components["schemas"]["ReminderRule"];
             /** Reminder Interval Days */
             reminder_interval_days?: number;
         };

@@ -4,7 +4,21 @@ export async function ready(page: Page) {
     await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true');
 }
 
-export async function login(page: Page, registration = '251000000') {
+export async function login(
+    page: Page,
+    registration = '251000000',
+    options: { reminders?: boolean } = {}
+) {
+    // lembretes sorteados atrapalhariam as jornadas: começam silenciados, salvo quando a jornada os testa
+    if (!options.reminders)
+        await page.addInitScript(() => {
+            try {
+                if (localStorage.getItem('followw:update-popups') !== null) return;
+                const kinds = ['review', 'group', 'material', 'backup', 'share'];
+                const muted = Object.fromEntries(kinds.map((kind) => [`remind_${kind}`, true]));
+                localStorage.setItem('followw:update-popups', JSON.stringify({ seen: {}, muted }));
+            } catch {}
+        });
     await page.goto('/login');
     await ready(page);
     await page.getByRole('textbox', { name: 'Matrícula', exact: true }).fill(registration);

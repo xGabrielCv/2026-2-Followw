@@ -24,6 +24,10 @@ De vez em quando, e por sorteio, o app lembra de ajudar a comunidade:
   recomendado: a avaliação, anônima, ajuda quem vai escolher turmas.
 - **Cadastrar o grupo das suas turmas**, para os colegas encontrarem.
 - **Compartilhar um material** importante das matérias.
+- **Compartilhar os índices das suas turmas**: as aprovações e reprovações das suas turmas ajudam os outros. Nenhum
+  nome ou dado pessoal vai junto, nem seu nome, matrícula e frequência: só as estatísticas gerais das turmas que você
+  cursou. O pop-up tem um seletor para ligar ou desligar e o botão **Compartilhar**. Quem já compartilha nunca vê esse
+  lembrete.
 - **Fazer um backup** dos seus dados, para não perder planos e chaves das suas publicações.
 
 Depois de um lembrete, o app espera alguns dias antes de sortear outro.

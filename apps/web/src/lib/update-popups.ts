@@ -14,7 +14,8 @@ export type PopupKind =
     | 'remind_review'
     | 'remind_group'
     | 'remind_material'
-    | 'remind_backup';
+    | 'remind_backup'
+    | 'remind_share';
 
 /** O que o aparelho lembra: o último aviso visto de cada tipo e os tipos silenciados. */
 export interface PopupState {
@@ -45,7 +46,8 @@ const ALL_KINDS: PopupKind[] = [
     'remind_review',
     'remind_group',
     'remind_material',
-    'remind_backup'
+    'remind_backup',
+    'remind_share'
 ];
 
 export interface PopupCandidate {
@@ -81,6 +83,8 @@ export interface CandidateInput {
     now: number;
     roll: number;
     remindersShown: boolean;
+    /** Já compartilha os índices das turmas: o lembrete de compartilhar não aparece. */
+    sharing?: boolean;
 }
 
 const SAMPLE_SUBJECT = 'FGA0163';
@@ -237,6 +241,13 @@ const REMINDERS = [
         '/materiais'
     ],
     [
+        'remind_share',
+        'Compartilhar índices das minhas turmas',
+        'As aprovações e reprovações das suas turmas ajudam os outros. Nenhum nome ou dado pessoal vai junto, nem seu nome, matrícula e frequência: só as estatísticas gerais das turmas que você cursou.',
+        'Compartilhar',
+        '/perfil'
+    ],
+    [
         'remind_backup',
         'Já fez o backup dos seus dados?',
         'Seus planos, marcações e as chaves das suas publicações ficam só neste aparelho. Um backup em Perfil protege tudo se você limpar o navegador ou trocar de celular.',
@@ -249,16 +260,23 @@ const REMINDERS = [
 export function reminderCandidate(input: CandidateInput): PopupCandidate | null {
     const { config, state } = input;
     if (!config || !input.loggedIn || input.remindersShown) return null;
-    const active = REMINDERS.filter(([kind]) => mode(config, kind) !== 'off' && !state.muted[kind]);
+    // quem já compartilha os índices nunca recebe o lembrete de compartilhar
+    const active = REMINDERS.filter(
+        ([kind]) =>
+            mode(config, kind) !== 'off' &&
+            !state.muted[kind] &&
+            !(kind === 'remind_share' && input.sharing)
+    );
     const testing = active.filter(([kind]) => mode(config, kind) === 'test');
-    const pool = testing.length ? testing : active;
-    if (!pool.length) return null;
     if (!testing.length) {
         const interval = (config.reminder_interval_days ?? 7) * DAY;
         if (state.lastReminder && input.now - state.lastReminder < interval) return null;
-        const chance = Math.max(...pool.map(([kind]) => chanceOf(config, kind))) / 100;
-        if (input.roll >= chance) return null;
     }
+    // cada lembrete tem a própria chance: só entram no sorteio os que passaram nela
+    const pool = testing.length
+        ? testing
+        : active.filter(([kind]) => input.roll < chanceOf(config, kind) / 100);
+    if (!pool.length) return null;
     const pick = pool[Math.floor(input.roll * 997) % pool.length];
     if (!pick) return null;
     const [kind, title, body, action, to] = pick;

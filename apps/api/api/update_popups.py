@@ -52,6 +52,7 @@ class UpdatePopupsConfig(BaseModel):
     remind_group: ReminderRule = Field(default_factory=ReminderRule)
     remind_material: ReminderRule = Field(default_factory=ReminderRule)
     remind_backup: ReminderRule = Field(default_factory=ReminderRule)
+    remind_share: ReminderRule = Field(default_factory=lambda: ReminderRule(chance=60))
     # tempo mínimo entre dois lembretes aleatórios para a mesma pessoa
     reminder_interval_days: int = Field(default=7, ge=1, le=90)
 

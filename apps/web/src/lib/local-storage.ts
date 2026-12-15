@@ -253,6 +253,12 @@ export function clearAccountStorage() {
     selectLocalAccount();
 }
 
+/** Resolve quando as preferências guardadas no aparelho já foram lidas. */
+export async function whenLocalStorageReady() {
+    const storage = getStorage();
+    if (storage) await localVault(storage).initialize();
+}
+
 export async function flushLocalStorage() {
     const storage = getStorage();
     if (storage) await localVault(storage).flush();

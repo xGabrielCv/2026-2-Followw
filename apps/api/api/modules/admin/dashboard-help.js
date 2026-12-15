@@ -104,6 +104,7 @@ export const HELP = {
     'Lembrete de avaliar professores': 'Convida a avaliar os professores, inclusive os de semestres passados.',
     'Lembrete de cadastrar o grupo da turma': 'Convida a cadastrar o grupo das turmas para ajudar os novatos.',
     'Lembrete de compartilhar material': 'Convida a compartilhar materiais importantes das matérias.',
+    'Lembrete de compartilhar índices das turmas': 'Convida a compartilhar as aprovações e reprovações das turmas, sem dado pessoal. Nunca aparece para quem já compartilha. A chance padrão é alta.',
     'Lembrete de fazer backup': 'Lembra de exportar o backup em Perfil, para não perder planos e chaves de publicações.',
     'Release do GitHub': 'O app busca sozinho a última release publicada no repositório, no máximo uma vez por dia.',
     'Texto escrito aqui': 'Texto do aviso escrito manualmente aqui, em Markdown. Vale quando a fonte é "Texto escrito aqui".',

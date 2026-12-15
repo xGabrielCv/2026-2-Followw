@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
+import { whenLocalStorageReady } from '#/lib/local-storage';
 import { busyWith, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
 import {
@@ -29,11 +30,14 @@ import { useAppConfig } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { internshipsQueryOptions } from '#/queries/internships';
 import { meQueryOptions } from '#/queries/me';
+import { useUpdateSettings, useUserSettings } from '#/queries/settings';
 
 // o lembrete sorteado vale uma vez por abertura do app
 let remindersShown = false;
 // deixa os avisos mais importantes (novidades, convites) decidirem antes
 const SETTLE_MS = 3500;
+// lembretes sorteados esperam ainda mais: o aviso do semestre e os convites têm prioridade
+const REMINDER_SETTLE_MS = 9000;
 
 const updatesQueryOptions = api.queryOptions(
     'get',
@@ -48,6 +52,9 @@ export function UpdatePopupHost() {
     const { config } = useAppConfig();
     const popups = config?.update_popups;
     const { data: user } = useQuery(meQueryOptions);
+    const settings = useUserSettings();
+    const update = useUpdateSettings();
+    const sharing = settings.shareStatistics === true;
     const enabled = hydrated && Boolean(popups);
     const updates = useQuery({ ...updatesQueryOptions, enabled });
     const classrooms = useQuery({ ...classroomsQueryOptions, enabled: enabled && Boolean(user) });
@@ -64,12 +71,24 @@ export function UpdatePopupHost() {
         popupSlot.getServerSnapshot
     );
     const [settled, setSettled] = useState(false);
+    const [reminderSettled, setReminderSettled] = useState(false);
+    // as preferências (inclusive se já compartilha) são lidas de forma assíncrona
+    const [prefsReady, setPrefsReady] = useState(false);
+    useEffect(() => {
+        void whenLocalStorageReady()
+            .catch(() => {})
+            .then(() => setPrefsReady(true));
+    }, []);
     const [dismissed, setDismissed] = useState<string[]>([]);
     const [asking, setAsking] = useState(false);
     useEffect(() => {
         if (!enabled) return undefined;
         const timer = setTimeout(() => setSettled(true), SETTLE_MS);
-        return () => clearTimeout(timer);
+        const reminderTimer = setTimeout(() => setReminderSettled(true), REMINDER_SETTLE_MS);
+        return () => {
+            clearTimeout(timer);
+            clearTimeout(reminderTimer);
+        };
     }, [enabled]);
 
     const subjects = useMemo(
@@ -84,11 +103,11 @@ export function UpdatePopupHost() {
             : undefined;
     }, [internships.data]);
     // se as turmas não chegarem, os avisos que dependem delas simplesmente não aparecem
-    const ready = Boolean(updates.data) && (!user || !classrooms.isPending);
+    const ready = Boolean(updates.data) && prefsReady && (!user || !classrooms.isPending);
     const [roll] = useState(() => Math.random());
     const [now] = useState(() => Date.now());
 
-    const candidate = useMemo<PopupCandidate | null>(() => {
+    const computed = useMemo<PopupCandidate | null>(() => {
         if (!popups || !settled || !ready) return null;
         const input = {
             config: popups,
@@ -100,12 +119,14 @@ export function UpdatePopupHost() {
             state,
             now,
             roll,
-            remindersShown
+            remindersShown,
+            sharing
         };
         const events = eventCandidates(input).find(
             (item) => !dismissed.includes(`${item.kind}:${item.marker}`)
         );
-        return events ?? reminderCandidate({ ...input, remindersShown: remindersShown });
+        if (events) return events;
+        return reminderSettled ? reminderCandidate({ ...input, remindersShown }) : null;
         // o sorteio e a hora valem para esta abertura do app
     }, [
         popups,
@@ -119,7 +140,9 @@ export function UpdatePopupHost() {
         state,
         roll,
         now,
-        dismissed
+        dismissed,
+        sharing,
+        reminderSettled
     ]);
 
     // primeira vez neste aparelho: anota o que já existe e só avisa do que vier depois
@@ -152,8 +175,12 @@ export function UpdatePopupHost() {
         now
     ]);
 
+    // o aviso que apareceu fica fixo até a pessoa responder: gravar o que já foi visto não pode fazê-lo sumir
+    const [locked, setLocked] = useState<PopupCandidate | null>(null);
+    const candidate = locked ?? computed;
     const blocked = busyWith(slot, 'whatsnew', 'alert', 'share');
     const open = candidate !== null && !blocked;
+    if (open && !locked && computed) setLocked(computed);
     useEffect(() => {
         popupSlot.set('update', open);
         return () => popupSlot.set('update', false);
@@ -166,6 +193,7 @@ export function UpdatePopupHost() {
     const finish = (mute = false) => {
         popupState.set(afterSeen(readPopupState(), candidate, { mute, now: Date.now() }));
         setDismissed((list) => [...list, `${candidate.kind}:${candidate.marker}`]);
+        setLocked(null);
         setAsking(false);
     };
     const target =
@@ -190,6 +218,32 @@ export function UpdatePopupHost() {
                             {candidate.body}
                         </DialogDescription>
                     </DialogHeader>
+                    {candidate.kind === 'remind_share' && (
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={sharing}
+                            disabled={update.isPending}
+                            onClick={() => update.mutate({ body: { shareStatistics: !sharing } })}
+                            className="flex items-center justify-between gap-3 rounded-xl border p-3 text-left text-sm disabled:opacity-60"
+                        >
+                            <span className="font-medium">Compartilhar os índices</span>
+                            <span
+                                aria-hidden="true"
+                                className={cn(
+                                    'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+                                    sharing ? 'bg-primary' : 'bg-muted-foreground/30'
+                                )}
+                            >
+                                <span
+                                    className={cn(
+                                        'absolute top-0.5 left-0.5 size-5 rounded-full bg-background shadow transition-transform',
+                                        sharing && 'translate-x-5'
+                                    )}
+                                />
+                            </span>
+                        </button>
+                    )}
                     <DialogFooter className="flex-col gap-1.5 sm:flex-col sm:justify-stretch">
                         <div className="flex gap-2">
                             <Button
@@ -200,13 +254,29 @@ export function UpdatePopupHost() {
                             >
                                 Continuar
                             </Button>
-                            <Link
-                                {...target}
-                                className={cn(buttonVariants({ size: 'sm' }), 'flex-1')}
-                                onClick={() => finish()}
-                            >
-                                {candidate.action}
-                            </Link>
+                            {candidate.kind === 'remind_share' ? (
+                                <Button
+                                    size="sm"
+                                    className="flex-1"
+                                    disabled={update.isPending}
+                                    onClick={() =>
+                                        update.mutate(
+                                            { body: { shareStatistics: true } },
+                                            { onSuccess: () => finish() }
+                                        )
+                                    }
+                                >
+                                    {sharing ? 'Pronto' : candidate.action}
+                                </Button>
+                            ) : (
+                                <Link
+                                    {...target}
+                                    className={cn(buttonVariants({ size: 'sm' }), 'flex-1')}
+                                    onClick={() => finish()}
+                                >
+                                    {candidate.action}
+                                </Link>
+                            )}
                         </div>
                         <Button
                             size="sm"

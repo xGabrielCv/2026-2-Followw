@@ -16,6 +16,7 @@ const config = {
     remind_group: reminder,
     remind_material: reminder,
     remind_backup: reminder,
+    remind_share: { ...reminder, chance: 60 },
     guide: rule,
     reminder_interval_days: 7
 };
@@ -135,9 +136,25 @@ test('lembrete de avaliação cita os semestres passados', () => {
         ...config,
         remind_group: { mode: 'off' as const, chance: 0 },
         remind_material: { mode: 'off' as const, chance: 0 },
-        remind_backup: { mode: 'off' as const, chance: 0 }
+        remind_backup: { mode: 'off' as const, chance: 0 },
+        remind_share: { mode: 'off' as const, chance: 0 }
     };
     const item = reminderCandidate(input({ config: only }));
     expect(item?.kind).toBe('remind_review');
     expect(item?.body).toContain('semestres anteriores');
+});
+
+test('lembrete de compartilhar usa a própria chance e nunca aparece para quem já compartilha', () => {
+    const only = {
+        ...config,
+        remind_review: { mode: 'off' as const, chance: 0 },
+        remind_group: { mode: 'off' as const, chance: 0 },
+        remind_material: { mode: 'off' as const, chance: 0 },
+        remind_backup: { mode: 'off' as const, chance: 0 }
+    };
+    const item = reminderCandidate(input({ config: only, roll: 0.5 }));
+    expect(item?.kind).toBe('remind_share');
+    expect(item?.body).toContain('Nenhum nome ou dado pessoal');
+    expect(reminderCandidate(input({ config: only, roll: 0.5, sharing: true }))).toBeNull();
+    expect(reminderCandidate(input({ config: only, roll: 0.7 }))).toBeNull();
 });
