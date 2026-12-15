@@ -52,9 +52,7 @@ export const CRITERIA_GROUPS: {
         items: [
             ['clarity', 'Clareza das explicações'],
             ['organization', 'Organização das aulas'],
-            ['engagement', 'Estímulo à participação'],
-            ['punctuality', 'Pontualidade e cumprimento do plano'],
-            ['material', 'Qualidade do material']
+            ['punctuality', 'Pontualidade e cumprimento do plano']
         ]
     },
     {
@@ -86,6 +84,16 @@ export const CRITERIA_GROUPS: {
 export const CRITERIA_LABELS: Record<string, string> = Object.fromEntries(
     CRITERIA_GROUPS.flatMap((group) => group.items)
 );
+
+/** Semestre da experiência: só o formato 2026.2 (ano, ponto e 1 ou 2). */
+export const SEMESTER_PATTERN = /^20\d{2}\.[12]$/;
+
+/** Deixa digitar só números e o ponto, no máximo 6 caracteres (2026.2). */
+export const maskSemester = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 5);
+    if (digits.length > 4) return `${digits.slice(0, 4)}.${digits.slice(4)}`;
+    return digits.length === 4 && value.includes('.') ? `${digits}.` : digits;
+};
 
 export const SCALE_HINT = {
     quality: '1 = fraco · 5 = excelente',

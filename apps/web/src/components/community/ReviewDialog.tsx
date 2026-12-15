@@ -2,7 +2,8 @@ import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import type { AssessmentKind, Modality, Retake, ReviewTag } from '#/lib/reviews';
-import type { Attendance, OwnReview } from '#/queries/reviews';
+import type { Attendance } from '#/queries/reviews';
+import type { components } from '#/queries/schema.gen';
 
 import { ChipPicker, ScaleField } from '#/components/community/ReviewScale';
 import { TabFilter } from '#/components/TabFilter';
@@ -33,6 +34,7 @@ import {
     ATTENDANCE_LABELS,
     ATTENDANCE_OPTIONS,
     CRITERIA_GROUPS,
+    maskSemester,
     MAX_TAGS,
     MAX_TIPS,
     MODALITY_LABELS,
@@ -42,6 +44,7 @@ import {
     RETAKE_LABELS,
     RETAKE_OPTIONS,
     SCALE_HINT,
+    SEMESTER_PATTERN,
     TAG_LABELS,
     TAG_OPTIONS
 } from '#/lib/reviews';
@@ -150,15 +153,31 @@ export function ReviewPanel({
     );
 }
 
+type ReviewValues = components['schemas']['ReviewInput'];
+
+/** A avaliação de outra pessoa, aberta no mesmo formulário, só para ler. */
+export function ReviewReadOnly({ review, name }: { review: ReviewValues; name: string }) {
+    return (
+        <ReviewFields
+            own={review}
+            professor={{ siape: 0, name }}
+            readOnly
+            onDone={() => undefined}
+        />
+    );
+}
+
 function ReviewFields({
     own,
     professor,
     subject,
+    readOnly = false,
     onDone
 }: {
-    own?: OwnReview;
+    own?: ReviewValues;
     professor: ReviewedProfessor;
     subject?: string;
+    readOnly?: boolean;
     onDone: () => void;
 }) {
     const [rating, setRating] = useState(own?.rating ?? 70);
@@ -167,6 +186,7 @@ function ReviewFields({
     const [attendance, setAttendance] = useState<Attendance | null>(own?.attendance ?? null);
     const [comment, setComment] = useState(own?.comment ?? '');
     const [tips, setTips] = useState(own?.tips ?? '');
+    const [assessmentNotes, setAssessmentNotes] = useState(own?.assessment_notes ?? '');
     const [retake, setRetake] = useState<Retake | null>(own?.would_retake ?? null);
     const [modality, setModality] = useState<Modality | null>(own?.modality ?? null);
     const [kinds, setKinds] = useState<AssessmentKind[]>(own?.assessment_types ?? []);
@@ -174,13 +194,15 @@ function ReviewFields({
     const save = useSaveReview();
     const remove = useDeleteReview();
     const pending = save.isPending || remove.isPending;
+    const semesterInvalid = semester !== '' && !SEMESTER_PATTERN.test(semester);
+    const filled = Object.keys(criteria).length;
 
     return (
         <form
             className="flex flex-col gap-4"
             onSubmit={(event) => {
                 event.preventDefault();
-                if (pending) return;
+                if (pending || readOnly || semesterInvalid) return;
                 save.mutate(
                     {
                         siape: professor.siape,
@@ -191,6 +213,7 @@ function ReviewFields({
                             attendance,
                             comment: comment.trim() || null,
                             tips: tips.trim() || null,
+                            assessment_notes: assessmentNotes.trim() || null,
                             would_retake: retake,
                             modality,
                             assessment_types: kinds,
@@ -202,149 +225,197 @@ function ReviewFields({
                 );
             }}
         >
-            {own && (
-                <p className="text-xs text-muted-foreground">
-                    Você já avaliou {titleCase(professor.name)} neste aparelho: salvar troca a
-                    avaliação anterior.
-                </p>
-            )}
-            <div className="flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-2">
-                    <Label htmlFor="review-rating">Nota{professorLabel(professor)}</Label>
-                    <span className="text-sm text-muted-foreground">
-                        <span className="text-2xl font-bold text-foreground tabular-nums">
-                            {rating}
+            <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
+                {own && !readOnly && (
+                    <p className="text-xs text-muted-foreground">
+                        Você já avaliou {titleCase(professor.name)} neste aparelho: salvar troca a
+                        avaliação anterior.
+                    </p>
+                )}
+                <div className="flex flex-col gap-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                        <Label htmlFor="review-rating">Nota{professorLabel(professor)}</Label>
+                        <span className="text-sm text-muted-foreground">
+                            <span className="text-2xl font-bold text-foreground tabular-nums">
+                                {rating}
+                            </span>
+                            /100 · {ratingLabel(rating)}
                         </span>
-                        /100 · {ratingLabel(rating)}
-                    </span>
+                    </div>
+                    <input
+                        id="review-rating"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={rating}
+                        onChange={(event) => setRating(Number(event.target.value))}
+                        className="h-6 w-full cursor-pointer accent-primary"
+                    />
                 </div>
-                <input
-                    id="review-rating"
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={rating}
-                    onChange={(event) => setRating(Number(event.target.value))}
-                    className="h-6 w-full cursor-pointer accent-primary"
+                <section className="flex flex-col gap-3" aria-label="Como foi a experiência">
+                    <h3 className="text-sm font-semibold">Como foi a experiência</h3>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm font-medium">Cobra chamada?</span>
+                        <TabFilter<Attendance>
+                            label="Cobra chamada"
+                            value={attendance ?? undefined}
+                            options={ATTENDANCE_OPTIONS}
+                            labels={ATTENDANCE_LABELS}
+                            onChange={(value) => setAttendance(value === attendance ? null : value)}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm font-medium">
+                            Faria outra matéria com este docente?
+                        </span>
+                        <TabFilter<Retake>
+                            label="Faria outra matéria com este docente"
+                            value={retake ?? undefined}
+                            options={RETAKE_OPTIONS}
+                            labels={RETAKE_LABELS}
+                            onChange={(value) => setRetake(value === retake ? null : value)}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-sm font-medium">Formato das aulas</span>
+                        <TabFilter<Modality>
+                            label="Formato das aulas"
+                            value={modality ?? undefined}
+                            options={MODALITY_OPTIONS}
+                            labels={MODALITY_LABELS}
+                            onChange={(value) => setModality(value === modality ? null : value)}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor="review-semester">Semestre da experiência (opcional)</Label>
+                        <Input
+                            id="review-semester"
+                            value={semester}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder={currentRegularSemester(nowInBrasilia().date)}
+                            maxLength={6}
+                            aria-invalid={semesterInvalid}
+                            aria-describedby="review-semester-help"
+                            onChange={(event) => setSemester(maskSemester(event.target.value))}
+                        />
+                        <p
+                            id="review-semester-help"
+                            className={cn(
+                                'text-xs',
+                                semesterInvalid ? 'text-destructive' : 'text-muted-foreground'
+                            )}
+                        >
+                            Só neste formato: ano, ponto e 1 ou 2 (por exemplo, 2026.2).
+                        </p>
+                    </div>
+                </section>
+                <ChipPicker<AssessmentKind>
+                    label="Como o docente avalia"
+                    options={ASSESSMENT_OPTIONS}
+                    labels={ASSESSMENT_LABELS}
+                    value={kinds}
+                    onChange={setKinds}
                 />
-            </div>
-            <section className="flex flex-col gap-3" aria-label="Como foi a experiência">
-                <h3 className="text-sm font-semibold">Como foi a experiência</h3>
-                <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium">Cobra chamada?</span>
-                    <TabFilter<Attendance>
-                        label="Cobra chamada"
-                        value={attendance ?? undefined}
-                        options={ATTENDANCE_OPTIONS}
-                        labels={ATTENDANCE_LABELS}
-                        onChange={(value) => setAttendance(value === attendance ? null : value)}
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="review-assessment-notes">
+                        Como o docente avalia, em suas palavras (opcional)
+                    </Label>
+                    <Textarea
+                        id="review-assessment-notes"
+                        value={assessmentNotes}
+                        maxLength={MAX_TIPS}
+                        rows={2}
+                        placeholder="Provas objetivas ou discursivas, peso dos trabalhos, se há recuperação..."
+                        onChange={(event) => setAssessmentNotes(event.target.value)}
                     />
                 </div>
-                <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium">
-                        Faria outra matéria com este docente?
-                    </span>
-                    <TabFilter<Retake>
-                        label="Faria outra matéria com este docente"
-                        value={retake ?? undefined}
-                        options={RETAKE_OPTIONS}
-                        labels={RETAKE_LABELS}
-                        onChange={(value) => setRetake(value === retake ? null : value)}
-                    />
-                </div>
-                <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium">Formato das aulas</span>
-                    <TabFilter<Modality>
-                        label="Formato das aulas"
-                        value={modality ?? undefined}
-                        options={MODALITY_OPTIONS}
-                        labels={MODALITY_LABELS}
-                        onChange={(value) => setModality(value === modality ? null : value)}
+                <details
+                    className="group rounded-xl border bg-muted/30"
+                    open={readOnly ? filled > 0 : undefined}
+                >
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold">
+                        <span>
+                            Critérios opcionais · de 1 a 5
+                            {filled > 0 && (
+                                <span className="font-normal text-muted-foreground">
+                                    {' '}
+                                    · {filled} preenchido{filled === 1 ? '' : 's'}
+                                </span>
+                            )}
+                        </span>
+                        <span
+                            aria-hidden="true"
+                            className="text-muted-foreground transition-transform group-open:rotate-180"
+                        >
+                            ▾
+                        </span>
+                    </summary>
+                    <div className="flex flex-col gap-3 border-t px-3 py-3">
+                        <p className="text-xs text-muted-foreground">
+                            {SCALE_HINT.quality}. Em dificuldade e carga: {SCALE_HINT.load}.
+                        </p>
+                        {CRITERIA_GROUPS.map((group) => (
+                            <div key={group.title} className="flex flex-col gap-2">
+                                <p className="text-xs font-semibold tracking-wide text-foreground uppercase">
+                                    {group.title}
+                                </p>
+                                {group.items.map(([key, label]) => (
+                                    <ScaleField
+                                        key={key}
+                                        label={label}
+                                        value={criteria[key]}
+                                        onChange={(value) => {
+                                            const next = { ...criteria };
+                                            if (value === null) delete next[key];
+                                            else next[key] = value;
+                                            setCriteria(next);
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        ))}
+                    </div>
+                </details>
+                <ChipPicker<ReviewTag>
+                    label="O que mais marcou"
+                    options={TAG_OPTIONS}
+                    labels={TAG_LABELS}
+                    value={tags}
+                    max={MAX_TAGS}
+                    onChange={setTags}
+                    isNegative={(tag) => NEGATIVE_TAGS.has(tag)}
+                />
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="review-comment">Comentário (opcional)</Label>
+                    <Textarea
+                        id="review-comment"
+                        value={comment}
+                        maxLength={1000}
+                        placeholder="Didática, provas, trabalhos, como é a aula..."
+                        onChange={(event) => setComment(event.target.value)}
                     />
                 </div>
                 <div className="flex flex-col gap-2">
-                    <Label htmlFor="review-semester">Semestre da experiência (opcional)</Label>
-                    <Input
-                        id="review-semester"
-                        value={semester}
-                        placeholder={currentRegularSemester(nowInBrasilia().date)}
-                        pattern="20[0-9]{2}\.[12]"
-                        maxLength={6}
-                        onChange={(event) => setSemester(event.target.value)}
+                    <Label htmlFor="review-tips">Dica para quem vai cursar (opcional)</Label>
+                    <Textarea
+                        id="review-tips"
+                        value={tips}
+                        maxLength={MAX_TIPS}
+                        placeholder="Como se preparar, o que estudar antes, o que evitar..."
+                        onChange={(event) => setTips(event.target.value)}
                     />
+                    <p className="flex gap-1.5 text-xs text-warning">
+                        <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                            Seu nome não vai junto, mas o que você escreve pode te identificar. Não
+                            cite sua nota, datas, conversas ou situações que só você viveu. Se
+                            aparecer CPF, matrícula, e-mail ou telefone, o envio é barrado.
+                        </span>
+                    </p>
                 </div>
-            </section>
-            <ChipPicker<AssessmentKind>
-                label="Como o docente avalia"
-                options={ASSESSMENT_OPTIONS}
-                labels={ASSESSMENT_LABELS}
-                value={kinds}
-                onChange={setKinds}
-            />
-            <section className="flex flex-col gap-4" aria-label="Critérios opcionais">
-                <h3 className="text-sm font-semibold">Critérios opcionais · de 1 a 5</h3>
-                {CRITERIA_GROUPS.map((group) => (
-                    <div key={group.title} className="flex flex-col gap-3">
-                        <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                            <span className="font-semibold tracking-wide text-foreground uppercase">
-                                {group.title}
-                            </span>
-                            {SCALE_HINT[group.scale]}
-                        </p>
-                        {group.items.map(([key, label]) => (
-                            <ScaleField
-                                key={key}
-                                label={label}
-                                value={criteria[key]}
-                                onChange={(value) => {
-                                    const next = { ...criteria };
-                                    if (value === null) delete next[key];
-                                    else next[key] = value;
-                                    setCriteria(next);
-                                }}
-                            />
-                        ))}
-                    </div>
-                ))}
-            </section>
-            <ChipPicker<ReviewTag>
-                label="O que mais marcou"
-                options={TAG_OPTIONS}
-                labels={TAG_LABELS}
-                value={tags}
-                max={MAX_TAGS}
-                onChange={setTags}
-                isNegative={(tag) => NEGATIVE_TAGS.has(tag)}
-            />
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="review-comment">Comentário (opcional)</Label>
-                <Textarea
-                    id="review-comment"
-                    value={comment}
-                    maxLength={1000}
-                    placeholder="Didática, provas, trabalhos, como é a aula..."
-                    onChange={(event) => setComment(event.target.value)}
-                />
-            </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="review-tips">Dica para quem vai cursar (opcional)</Label>
-                <Textarea
-                    id="review-tips"
-                    value={tips}
-                    maxLength={MAX_TIPS}
-                    placeholder="Como se preparar, o que estudar antes, o que evitar..."
-                    onChange={(event) => setTips(event.target.value)}
-                />
-                <p className="flex gap-1.5 text-xs text-warning">
-                    <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                        Seu nome não vai junto, mas o que você escreve pode te identificar. Não cite
-                        sua nota, datas, conversas ou situações que só você viveu. Se aparecer CPF,
-                        matrícula, e-mail ou telefone, o envio é barrado.
-                    </span>
-                </p>
-            </div>
+            </fieldset>
             {(save.isError || remove.isError) && (
                 <p role="alert" className="text-xs text-destructive">
                     {apiMessage(
@@ -353,31 +424,33 @@ function ReviewFields({
                     )}
                 </p>
             )}
-            <DialogFooter>
-                {own && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className={cn('text-destructive')}
-                        disabled={pending}
-                        onClick={() =>
-                            remove.mutate(
-                                { siape: professor.siape, subject },
-                                { onSuccess: onDone }
-                            )
-                        }
-                    >
-                        Apagar avaliação
+            {!readOnly && (
+                <DialogFooter>
+                    {own && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={cn('text-destructive')}
+                            disabled={pending}
+                            onClick={() =>
+                                remove.mutate(
+                                    { siape: professor.siape, subject },
+                                    { onSuccess: onDone }
+                                )
+                            }
+                        >
+                            Apagar avaliação
+                        </Button>
+                    )}
+                    <Button type="submit" disabled={pending || semesterInvalid}>
+                        {save.isPending
+                            ? 'Enviando...'
+                            : own
+                              ? 'Atualizar avaliação'
+                              : 'Enviar avaliação'}
                     </Button>
-                )}
-                <Button type="submit" disabled={pending}>
-                    {save.isPending
-                        ? 'Enviando...'
-                        : own
-                          ? 'Atualizar avaliação'
-                          : 'Enviar avaliação'}
-                </Button>
-            </DialogFooter>
+                </DialogFooter>
+            )}
         </form>
     );
 }

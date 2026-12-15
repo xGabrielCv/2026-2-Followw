@@ -75,6 +75,7 @@ test('envia a avaliação com credencial gerada no navegador e guarda o segredo 
                     attendance: 'cobra',
                     comment: 'Boa didática.',
                     tips: null,
+                    assessment_notes: null,
                     would_retake: null,
                     modality: null,
                     assessment_types: [],
@@ -185,4 +186,14 @@ test('limita as marcas a oito e avisa do filtro de dados pessoais', () => {
     expect(page.container.textContent).toContain('8/8');
     expect(page.getByRole('button', { name: 'Prova difícil' }).hasAttribute('disabled')).toBe(true);
     expect(page.container.textContent).toContain('o envio é barrado');
+});
+
+test('semestre da experiência só aceita o formato 2026.2', () => {
+    const page = render();
+    const input = page.getByLabelText(/Semestre da experiência/);
+    dom.testing.fireEvent.change(input, { target: { value: 'ab2026x2' } });
+    expect(input).toHaveProperty('value', '2026.2');
+    dom.testing.fireEvent.change(input, { target: { value: '2026.3' } });
+    expect(page.container.textContent).toContain('Só neste formato');
+    expect(page.getByRole('button', { name: 'Enviar avaliação' })).toHaveProperty('disabled', true);
 });

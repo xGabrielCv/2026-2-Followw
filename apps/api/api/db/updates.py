@@ -117,6 +117,11 @@ def apply_updates(connection: Connection) -> None:
     )
     connection.execute(
         text(
+            "ALTER TABLE professor_reviews ADD COLUMN IF NOT EXISTS assessment_notes TEXT"
+        )
+    )
+    connection.execute(
+        text(
             "ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS resolved BOOLEAN NOT NULL DEFAULT false"
         )
     )

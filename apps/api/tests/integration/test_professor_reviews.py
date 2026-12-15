@@ -211,6 +211,7 @@ def test_avaliacao_anonima_aparece_no_perfil_com_media_e_chamada(logado, docente
         "criteria",
         "details",
         "tips",
+        "assessment_notes",
         "comment",
         "attendance",
         "token_hash",
@@ -421,3 +422,26 @@ def test_dica_tambem_passa_pelo_filtro_de_dados_pessoais(logado, docentes):
     resposta = logado.post("/reviews", json=corpo)
     assert resposta.status_code == 422, resposta.text
     assert resposta.json()["personal_data"]["types"] == ["email"]
+
+
+def test_como_o_docente_avalia_passa_pelo_filtro_e_volta_na_leitura(logado, docentes):
+    corpo = {
+        "siape": 111,
+        "rating": 70,
+        "credential": "b" * 64,
+        "assessment_notes": "Meu CPF é 123.456.789-09",
+    }
+    resposta = logado.post("/reviews", json=corpo)
+    assert resposta.status_code == 422, resposta.text
+    assert resposta.json()["personal_data"]["types"] == ["cpf"]
+    corpo["assessment_notes"] = "Duas provas discursivas e um trabalho em grupo."
+    criada = logado.post("/reviews", json=corpo)
+    assert criada.status_code == 201, criada.text
+    assert criada.json()["review"]["assessment_notes"] == corpo["assessment_notes"]
+
+
+def test_criterios_removidos_nao_sao_mais_aceitos(logado, docentes):
+    corpo = {"siape": 111, "rating": 70, "credential": "c" * 64}
+    for chave in ("engagement", "material"):
+        resposta = logado.post("/reviews", json={**corpo, "criteria": {chave: 3}})
+        assert resposta.status_code == 422

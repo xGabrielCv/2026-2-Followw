@@ -11,9 +11,12 @@ export function ScaleField({
     onChange: (value: number | null) => void;
 }) {
     return (
-        <fieldset className="flex min-w-0 flex-col gap-1.5">
-            <legend className="text-sm">{label}</legend>
-            <div className="flex gap-1.5">
+        <fieldset className="flex min-w-0 items-center justify-between gap-2">
+            <legend className="sr-only">{label}</legend>
+            <span aria-hidden="true" className="min-w-0 flex-1 text-xs leading-tight">
+                {label}
+            </span>
+            <div className="flex shrink-0 gap-1">
                 {[1, 2, 3, 4, 5].map((step) => (
                     <button
                         key={step}
@@ -22,7 +25,7 @@ export function ScaleField({
                         aria-pressed={value === step}
                         onClick={() => onChange(value === step ? null : step)}
                         className={cn(
-                            'h-10 flex-1 rounded-lg border text-sm font-semibold tabular-nums transition-colors',
+                            'size-8 rounded-md border text-xs font-semibold tabular-nums transition-colors',
                             value === step
                                 ? 'border-primary bg-primary text-primary-foreground'
                                 : 'bg-background hover:bg-muted'

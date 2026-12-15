@@ -334,6 +334,9 @@ class ProfessorReview(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     # Escolhas de uma lista fechada (voltaria a cursar, tipos de avaliação, marcas): nada digitado.
     details: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     tips: Mapped[str | None] = mapped_column(Encrypted("reviews.tips"))
+    assessment_notes: Mapped[str | None] = mapped_column(
+        Encrypted("reviews.assessment_notes")
+    )
     token_hash: Mapped[str] = mapped_column()
 
 

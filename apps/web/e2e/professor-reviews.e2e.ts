@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 import { login, ready } from './helpers/student';
+
+const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
 // Docente já semeado por apps/api/loadtest/fixtures.py na instância E2E descartável.
 const professorPath = '/professores/1000001';
@@ -62,9 +65,12 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         await dialog
             .getByLabel('Semestre da experiência (opcional)', { exact: true })
             .fill('2026.2');
+        await dialog.getByText('Critérios opcionais').click();
+        await dialog.getByLabel('Semestre da experiência (opcional)').fill('2026.2');
         await dialog
             .getByRole('button', { name: 'Clareza das explicações: 5', exact: true })
             .click();
+        await page.screenshot({ path: `${artifacts}/review-form.png` });
         const created = page.waitForResponse(
             (response) =>
                 new URL(response.url()).pathname === '/api/reviews' &&
@@ -83,6 +89,12 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         const review = reading.getByRole('listitem').filter({ hasText: original });
         await expect(review.getByText('Chamada: Cobra', { exact: true })).toBeVisible();
         await expect(review.getByText('Clareza das explicações: 5/5')).toBeVisible();
+        await review.getByRole('button', { name: 'Ver avaliação completa' }).click();
+        const full = page.getByRole('dialog', { name: 'Avaliação completa' });
+        await expect(full.getByLabel('Comentário (opcional)')).toHaveValue(original);
+        await expect(full.getByLabel('Comentário (opcional)')).toBeDisabled();
+        await page.screenshot({ path: `${artifacts}/review-full.png` });
+        await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         await expect(reading).not.toBeVisible();
     });

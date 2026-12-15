@@ -72,9 +72,7 @@ class ReviewCriteria(BaseModel):
     availability: int | None = Field(default=None, ge=1, le=5)
     respect: int | None = Field(default=None, ge=1, le=5)
     punctuality: int | None = Field(default=None, ge=1, le=5)
-    engagement: int | None = Field(default=None, ge=1, le=5)
     feedback: int | None = Field(default=None, ge=1, le=5)
-    material: int | None = Field(default=None, ge=1, le=5)
     difficulty: int | None = Field(default=None, ge=1, le=5)
     workload: int | None = Field(default=None, ge=1, le=5)
 
@@ -100,6 +98,9 @@ class ReviewInput(BaseModel):
     tips: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)] | None
     ) = Field(default=None, description="Dica para quem vai cursar.")
+    assessment_notes: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)] | None
+    ) = Field(default=None, description="Como o docente avalia, em texto livre.")
 
 
 class NewReview(ReviewInput):
@@ -129,6 +130,7 @@ class Review(BaseModel):
     assessment_types: list[AssessmentKind] = Field(default_factory=list)
     tags: list[Tag] = Field(default_factory=list)
     tips: str | None = None
+    assessment_notes: str | None = None
     # Só mês e ano: o dia ajudaria a descobrir quem avaliou.
     month: str
 
@@ -181,6 +183,7 @@ def stored_fields(data: dict) -> dict:
         "criteria": criteria or None,
         "details": details or None,
         "tips": data.get("tips") or None,
+        "assessment_notes": data.get("assessment_notes") or None,
         "subject_code": data.get("subject"),
         "rating": data["rating"],
         "comment": data.get("comment") or None,
@@ -231,10 +234,17 @@ def _review(review: ProfessorReview, names: dict[str, str]) -> Review:
         assessment_types=details.get("assessment_types") or [],
         tags=details.get("tags") or [],
         tips=review.tips or None,
+        assessment_notes=review.assessment_notes or None,
         id=review.id,
         rating=review.rating,
         semester=review.semester,
-        criteria=ReviewCriteria.model_validate(review.criteria)
+        criteria=ReviewCriteria.model_validate(
+            {
+                key: value
+                for key, value in review.criteria.items()
+                if key in ReviewCriteria.model_fields
+            }
+        )
         if review.criteria
         else None,
         comment=review.comment or None,
@@ -369,7 +379,9 @@ class ReviewService:
         async def write(session: AsyncSession) -> Review | Held:
             professor_id = await _professor_id(session, body.siape)
             await self._check_duplicate(session, professor_id, body)
-            hours = await hold_hours(session, "review", body.comment, body.tips)
+            hours = await hold_hours(
+                session, "review", body.comment, body.tips, body.assessment_notes
+            )
             if hours:
                 queued = await pending(session, "review", str(professor_id))
                 if body.comment and any(
@@ -417,14 +429,18 @@ class ReviewService:
                         )
                 else:
                     await self._check_duplicate(session, target_uuid, body)
-                hours = await hold_hours(session, "review", body.comment, body.tips)
+                hours = await hold_hours(
+                    session, "review", body.comment, body.tips, body.assessment_notes
+                )
                 data = json.loads(waiting.payload) | _content(body)
                 waiting.payload = json.dumps(data, ensure_ascii=False)
                 settings = await read_settings(session)
                 return Held(review_id, hours or settings.review_hours)
             review = await _own(session, review_id, token)
             await self._check_duplicate(session, review.professor_id, body, review_id)
-            hours = await hold_hours(session, "review", body.comment, body.tips)
+            hours = await hold_hours(
+                session, "review", body.comment, body.tips, body.assessment_notes
+            )
             if hours:
                 for row, _ in await pending(session, "review", str(review_id)):
                     await discard(session, row)

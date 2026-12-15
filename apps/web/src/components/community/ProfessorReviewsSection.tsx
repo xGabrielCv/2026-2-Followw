@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useHydrated } from '@tanstack/react-router';
-import { MessageSquareText, Star } from 'lucide-react';
+import { FileText, MessageSquareText, Star } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Review, ReviewSearch } from '#/queries/reviews';
@@ -8,7 +8,7 @@ import type { Review, ReviewSearch } from '#/queries/reviews';
 import { AttendanceSummary } from '#/components/community/AttendanceSummary';
 import { ReportButton } from '#/components/community/ReportButton';
 import { ReviewBreakdown } from '#/components/community/ReviewBreakdown';
-import { ReviewDialog } from '#/components/community/ReviewDialog';
+import { ReviewDialog, ReviewReadOnly } from '#/components/community/ReviewDialog';
 import { StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { Button } from '#/components/ui/button';
@@ -124,7 +124,7 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
                         <DialogTitle>Avaliações de {titleCase(name)}</DialogTitle>
                         <DialogDescription>Anônimas: nenhuma traz quem avaliou.</DialogDescription>
                     </DialogHeader>
-                    <ReviewsBrowser siape={siape} />
+                    <ReviewsBrowser siape={siape} name={name} />
                 </DialogContent>
             </Dialog>
             {user && (
@@ -139,103 +139,138 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
 }
 
 /** Cada avaliação com a nota, a matéria, a chamada e o texto, quando houver. */
-export function ReviewList({ reviews }: { reviews: Review[] }) {
-    // as com comentário primeiro: são as que mais ajudam
+export function ReviewList({ reviews, name = '' }: { reviews: Review[]; name?: string }) {
+    const [opened, setOpened] = useState<Review | null>(null);
     return (
-        <ul className="flex flex-col divide-y" aria-label="Avaliações">
-            {reviews.map((review) => (
-                <li key={review.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span
-                            className={cn(
-                                'rounded-full bg-muted px-2 py-0.5 font-semibold tabular-nums',
-                                ratingTone(review.rating)
+        <>
+            <ul className="flex flex-col divide-y" aria-label="Avaliações">
+                {reviews.map((review) => (
+                    <li key={review.id} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                            <span
+                                className={cn(
+                                    'rounded-full bg-muted px-2 py-0.5 font-semibold tabular-nums',
+                                    ratingTone(review.rating)
+                                )}
+                            >
+                                Nota {review.rating}
+                            </span>
+                            {review.subject && (
+                                <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                                    {review.subject.code}
+                                </span>
                             )}
+                            {review.semester && (
+                                <span className="rounded-full bg-muted px-2 py-0.5">
+                                    Experiência: {review.semester}
+                                </span>
+                            )}
+                            {review.attendance && (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
+                                    Chamada: {ATTENDANCE_LABELS[review.attendance]}
+                                </span>
+                            )}
+                            <span className="ml-auto text-muted-foreground">
+                                {reviewMonth(review.month)}
+                            </span>
+                            <ReportButton target="review" id={review.id} what="esta avaliação" />
+                        </div>
+                        {review.criteria && (
+                            <p className="text-xs text-muted-foreground">
+                                {Object.entries(review.criteria)
+                                    .filter(([, value]) => value != null)
+                                    .map(
+                                        ([key, value]) =>
+                                            `${CRITERIA_LABELS[key] ?? key}: ${value}/5`
+                                    )
+                                    .join(' · ')}
+                            </p>
+                        )}
+                        {!!(
+                            review.would_retake ||
+                            review.modality ||
+                            review.assessment_types?.length
+                        ) && (
+                            <p className="text-xs text-muted-foreground">
+                                {[
+                                    review.would_retake &&
+                                        `Faria outra matéria: ${RETAKE_LABELS[review.would_retake]}`,
+                                    review.modality && MODALITY_LABELS[review.modality],
+                                    review.assessment_types?.length &&
+                                        `Avalia por ${review.assessment_types
+                                            .map((kind) => ASSESSMENT_LABELS[kind])
+                                            .join(', ')}`
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </p>
+                        )}
+                        {!!review.tags?.length && (
+                            <ul className="flex flex-wrap gap-1" aria-label="Marcas">
+                                {review.tags.map((tag) => (
+                                    <li
+                                        key={tag}
+                                        className={cn(
+                                            'rounded-full px-2 py-0.5 text-xs',
+                                            NEGATIVE_TAGS.has(tag)
+                                                ? 'bg-warning/15 text-warning'
+                                                : 'bg-primary/10 text-primary'
+                                        )}
+                                    >
+                                        {TAG_LABELS[tag]}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {review.comment ? (
+                            <p className="text-sm wrap-anywhere whitespace-pre-line">
+                                {review.comment}
+                            </p>
+                        ) : (
+                            <p className="text-xs text-muted-foreground italic">Sem comentário.</p>
+                        )}
+                        {review.tips && (
+                            <p className="rounded-lg bg-muted/60 p-2 text-xs wrap-anywhere whitespace-pre-line">
+                                <strong className="font-semibold">Dica: </strong>
+                                {review.tips}
+                            </p>
+                        )}
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="self-start"
+                            onClick={() => setOpened(review)}
                         >
-                            Nota {review.rating}
-                        </span>
-                        {review.subject && (
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                                {review.subject.code}
-                            </span>
-                        )}
-                        {review.semester && (
-                            <span className="rounded-full bg-muted px-2 py-0.5">
-                                Experiência: {review.semester}
-                            </span>
-                        )}
-                        {review.attendance && (
-                            <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                                Chamada: {ATTENDANCE_LABELS[review.attendance]}
-                            </span>
-                        )}
-                        <span className="ml-auto text-muted-foreground">
-                            {reviewMonth(review.month)}
-                        </span>
-                        <ReportButton target="review" id={review.id} what="esta avaliação" />
-                    </div>
-                    {review.criteria && (
-                        <p className="text-xs text-muted-foreground">
-                            {Object.entries(review.criteria)
-                                .filter(([, value]) => value != null)
-                                .map(([key, value]) => `${CRITERIA_LABELS[key] ?? key}: ${value}/5`)
-                                .join(' · ')}
-                        </p>
+                            <FileText aria-hidden="true" />
+                            Ver avaliação completa
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            <Dialog open={opened !== null} onOpenChange={(next) => !next && setOpened(null)}>
+                <DialogContent className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-lg forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
+                    <DialogHeader>
+                        <DialogTitle>Avaliação completa</DialogTitle>
+                        <DialogDescription>
+                            Anônima, só para ler{opened ? ` · ${reviewMonth(opened.month)}` : ''}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {opened && (
+                        <ReviewReadOnly
+                            name={name}
+                            review={{
+                                ...opened,
+                                subject: opened.subject?.code ?? null
+                            }}
+                        />
                     )}
-                    {(review.would_retake ||
-                        review.modality ||
-                        review.assessment_types?.length) && (
-                        <p className="text-xs text-muted-foreground">
-                            {[
-                                review.would_retake &&
-                                    `Faria outra matéria: ${RETAKE_LABELS[review.would_retake]}`,
-                                review.modality && MODALITY_LABELS[review.modality],
-                                review.assessment_types?.length &&
-                                    `Avalia por ${review.assessment_types
-                                        .map((kind) => ASSESSMENT_LABELS[kind])
-                                        .join(', ')}`
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                        </p>
-                    )}
-                    {!!review.tags?.length && (
-                        <ul className="flex flex-wrap gap-1" aria-label="Marcas">
-                            {review.tags.map((tag) => (
-                                <li
-                                    key={tag}
-                                    className={cn(
-                                        'rounded-full px-2 py-0.5 text-xs',
-                                        NEGATIVE_TAGS.has(tag)
-                                            ? 'bg-warning/15 text-warning'
-                                            : 'bg-primary/10 text-primary'
-                                    )}
-                                >
-                                    {TAG_LABELS[tag]}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {review.comment ? (
-                        <p className="text-sm wrap-anywhere whitespace-pre-line">
-                            {review.comment}
-                        </p>
-                    ) : (
-                        <p className="text-xs text-muted-foreground italic">Sem comentário.</p>
-                    )}
-                    {review.tips && (
-                        <p className="rounded-lg bg-muted/60 p-2 text-xs wrap-anywhere whitespace-pre-line">
-                            <strong className="font-semibold">Dica: </strong>
-                            {review.tips}
-                        </p>
-                    )}
-                </li>
-            ))}
-        </ul>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
 
-export function ReviewsBrowser({ siape }: { siape: number }) {
+export function ReviewsBrowser({ siape, name = '' }: { siape: number; name?: string }) {
     const [filters, setFilters] = useState<ReviewSearch>({ page: 1 });
     const query = useQuery(professorReviewsQueryOptions(siape, filters));
     const page = filters.page ?? 1;
@@ -322,7 +357,7 @@ export function ReviewsBrowser({ siape }: { siape: number }) {
                 <>
                     {query.isError && <StaleDataNotice subject="as avaliações" />}
                     {query.data.reviews.length ? (
-                        <ReviewList reviews={query.data.reviews} />
+                        <ReviewList reviews={query.data.reviews} name={name} />
                     ) : (
                         <output className="text-sm text-muted-foreground">
                             Nenhuma avaliação corresponde aos filtros.
