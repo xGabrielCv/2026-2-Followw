@@ -7,3 +7,22 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   texto fica sempre disponível em **Perfil → O que há de novo**.
 - **No GitHub:** na página de [versões (releases)](https://github.com/xGabrielCv/2026-2-Followw/releases).
 - **Nesta documentação:** as mudanças que afetam o uso dos recursos.
+
+## Avisos de atualização e lembretes
+
+Além do aviso de versão, o app pode mostrar um **pop-up quando sai algo novo** que interessa a você:
+
+- a **oferta de turmas do próximo semestre** foi divulgada;
+- há um **calendário acadêmico novo**;
+- alguém cadastrou o **grupo de uma turma** em que você está;
+- um **material novo** entrou numa matéria que você cursa;
+- apareceu um **estágio novo** no mural.
+
+Cada aviso tem três opções: **ver agora** (leva direto à tela), **continuar** (dispensa só este aviso) e **não mostrar
+novamente**, que pergunta se você quer silenciar só este aviso ou **todos os avisos daquele tipo**.
+
+De vez em quando, e de forma rara, o app também faz um **lembrete**: avaliar seus professores, cadastrar o grupo das suas
+turmas ou compartilhar um material importante. Você escolhe silenciar o tipo de lembrete que não quiser.
+
+!!! info "Um de cada vez"
+    O app nunca mostra dois pop-ups ao mesmo tempo: um espera o outro fechar.

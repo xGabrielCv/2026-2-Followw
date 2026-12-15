@@ -42,6 +42,9 @@ markdown_extensions:
   - admonition
   - attr_list
   - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - tables
   - toc:
       permalink: true
@@ -63,7 +66,11 @@ nav:
       - Dúvidas, guias e materiais: comunidade/conteudo.md
       - Grupos e achados e perdidos: comunidade/grupos-achados.md
       - Suporte: comunidade/suporte.md
-  - Privacidade: privacidade.md
+  - Privacidade e termos:
+      - Visão geral da privacidade: privacidade.md
+      - Política de privacidade: politica-de-privacidade.md
+      - Uso de dados e controle: uso-de-dados.md
+      - Termos de serviço: termos-de-servico.md
   - O projeto:
       - Diferenças em relação ao original: projeto/diferencas.md
       - O que há de novo: projeto/novidades.md
