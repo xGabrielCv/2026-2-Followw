@@ -15,7 +15,9 @@ import {
     Route as RouteIcon,
     ShieldAlert,
     Sparkles,
-    Target
+    Target,
+    Timer,
+    Grid3x3
 } from 'lucide-react';
 
 import { ErrorState } from '#/components/ErrorState';
@@ -40,6 +42,8 @@ const ICONS = {
     gargalos: Target,
     assistente: CircleHelp,
     optativas: Hourglass,
+    prazo: Timer,
+    'mapa-do-fluxo': Grid3x3,
     checklist: ClipboardCheck
 } as const;
 

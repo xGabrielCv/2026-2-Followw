@@ -90,6 +90,18 @@ export const GRADUATION_PAGES = [
         tone: 'bg-info/10 text-info'
     },
     {
+        slug: 'prazo',
+        title: 'Prazo máximo do curso',
+        description: 'Quanto sobra até o prazo da matriz, em cada ritmo.',
+        tone: 'bg-destructive/10 text-destructive'
+    },
+    {
+        slug: 'mapa-do-fluxo',
+        title: 'Mapa de calor do fluxo',
+        description: 'Cada período do fluxo, do feito ao que falta.',
+        tone: 'bg-warning/10 text-warning'
+    },
+    {
         slug: 'checklist',
         title: 'Checklist de formatura',
         description: 'Passos finais, marcados neste aparelho.',

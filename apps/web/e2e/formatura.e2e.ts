@@ -5,7 +5,7 @@ import { login } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
-test('planejamento de formatura: menu com dezesseis opções e cada uma abre com dados do curso', async ({
+test('planejamento de formatura: menu com dezoito opções e cada uma abre com dados do curso', async ({
     browser
 }) => {
     const failures: string[] = [];
@@ -26,7 +26,7 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
     await page.screenshot({ path: `${artifacts}/mais-cartoes.png`, fullPage: true });
     await page.getByRole('link', { name: /Planejamento de formatura/ }).click();
     await expect(page).toHaveURL(/\/formatura$/);
-    await expect(page.locator('a[href^="/formatura/"]')).toHaveCount(16);
+    await expect(page.locator('a[href^="/formatura/"]')).toHaveCount(18);
     const hubHeights = await page
         .locator('a[href^="/formatura/"]')
         .evaluateAll((links) =>
@@ -160,9 +160,30 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
 
     await page.goBack();
     await page.getByRole('link', { name: /Meu curso em números/ }).click();
-    await expect(page.getByText(/Números públicos do DPO|ainda não publicou|não fecham/)).toBeVisible({
+    await expect(
+        page.getByText(/Números públicos do Anuário|ainda não publicou|não fecham/)
+    ).toBeVisible({
         timeout: 20000
     });
+
+    await page.goBack();
+    await page.getByRole('link', { name: /Prazo máximo do curso/ }).click();
+    await expect(
+        page.getByText('Semestres desde a entrada').or(page.getByText(/não traz prazo máximo/))
+    ).toBeVisible({ timeout: 20000 });
+    await expect(
+        page.getByText(/Tudo é calculado neste aparelho|não traz prazo máximo/)
+    ).toBeVisible();
+
+    await page.goBack();
+    await page.getByRole('link', { name: /Mapa de calor do fluxo/ }).click();
+    await expect(page.getByText(/Toque num período/)).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Horas' }).click();
+    await page.getByRole('button', { name: 'Só com pendências' }).click();
+    await page.locator('details > summary').first().click();
+    await expect(
+        page.getByText(/pode cursar agora|falta pré-requisito|feita|cursando/).first()
+    ).toBeVisible();
 
     await page.goBack();
     await page.getByRole('link', { name: /Checklist de formatura/ }).click();

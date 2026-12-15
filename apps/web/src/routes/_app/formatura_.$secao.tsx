@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound, rootRouteId } from '@tanstack/react-ro
 
 import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { CohortSection } from '#/components/graduation/CohortSection';
+import { DeadlineSection, FlowHeatSection } from '#/components/graduation/DeadlineSections';
 import {
     ChecklistSection,
     ElectivesSection,
@@ -84,6 +85,8 @@ function GraduationPage() {
             {secao === 'gargalos' && <BottlenecksSection data={ready} />}
             {secao === 'assistente' && <AssistantSection data={ready} />}
             {secao === 'optativas' && <ElectivesSection data={ready} />}
+            {secao === 'prazo' && <DeadlineSection data={ready} />}
+            {secao === 'mapa-do-fluxo' && <FlowHeatSection data={ready} />}
             {secao === 'checklist' && <ChecklistSection data={ready} />}
         </div>
     );

@@ -92,6 +92,8 @@ def test_login_seguido_de_me_responde_do_cookie_do_navegador(client, sigaa):
             "complementary": None,
         },
         "period_max_workload": None,
+        "min_semesters": None,
+        "max_semesters": None,
         "ira": 3.9524,
         "mp": 4.1724,
         "level": "Graduação",
@@ -167,6 +169,8 @@ def test_me_traz_carga_maxima_por_periodo_da_matriz(client, sigaa, database):
                 active=True,
                 matrix="ENGENHARIA DE SOFTWARE",
                 period_max_workload=420,
+                min_semesters=8,
+                max_semesters=14,
                 required_workload=2400,
                 optional_min_workload=900,
                 complementary_min_workload=225,
@@ -175,6 +179,8 @@ def test_me_traz_carga_maxima_por_periodo_da_matriz(client, sigaa, database):
 
     # A matriz é inferida do perfil a cada pedido, pelo catálogo público.
     assert client.get("/me").json()["period_max_workload"] == 420
+    prazo = client.get("/me").json()
+    assert (prazo["min_semesters"], prazo["max_semesters"]) == (8, 14)
     workload = client.get("/me").json()["workload"]
     assert (workload["mandatory"], workload["optional"], workload["complementary"]) == (
         2400,

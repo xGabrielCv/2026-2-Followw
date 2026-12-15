@@ -44,6 +44,9 @@ class UserProfile(BaseModel):
     workload: Workload | None
     # Carga horária máxima por período da matriz do aluno, em horas.
     period_max_workload: int | None
+    # Prazo da matriz, em semestres (catálogo público do SIGAA): padrão e máximo.
+    min_semesters: int | None = None
+    max_semesters: int | None = None
     ira: float | None
     mp: float | None
     level: UserLevel
@@ -148,6 +151,8 @@ async def _to_profile(
         period_max_workload=found.curriculum.period_max_workload
         if found.curriculum
         else None,
+        min_semesters=found.curriculum.min_semesters if found.curriculum else None,
+        max_semesters=found.curriculum.max_semesters if found.curriculum else None,
         ira=profile.ira,
         mp=profile.mp,
         level=profile.level,

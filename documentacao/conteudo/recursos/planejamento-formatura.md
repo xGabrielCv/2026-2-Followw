@@ -1,6 +1,6 @@
 # Planejamento de formatura
 
-No menu **Mais**, o cartão **Planejamento de formatura** abre um menu com dezesseis ferramentas. Todas usam o seu
+No menu **Mais**, o cartão **Planejamento de formatura** abre um menu com dezoito ferramentas. Todas usam o seu
 histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é enviado a lugar nenhum.
 
 | Opção | Para que serve |
@@ -19,7 +19,9 @@ histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é env
 | **Assistente do fluxo** | Perguntas prontas, respondidas com os seus dados: o que falta para cursar uma matéria, o que ela libera, o que você pode cursar agora, o que está atrasado, quanto falta para formar, quanto do fluxo você já fez, o que pegar no próximo semestre. |
 | **Optativas e complementares** | As horas que faltam e a lista das optativas da sua matriz que você ainda não fez, com busca e filtros avançados (tipo, carga horária, unidade, só as que você já pode cursar, ordem). |
 | **Plano das horas livres** | Divide as horas de optativas e complementares que faltam pelos semestres até a formatura. |
-| **Meu curso em números** | Ingressantes, formados, trancados, sucesso e evasão do seu curso, ano a ano, com dados públicos do DPO/UnB. |
+| **Meu curso em números** | Ingressantes, formados, trancados, formados por 100 ingressantes e evasão do seu curso, ano a ano, lidos direto do Anuário Estatístico do DPO/UnB (anos sem evasão são os que o DPO não publicou os desligamentos; o ano preliminar aparece marcado). |
+| **Prazo máximo do curso** | Quantos semestres você já usou, o prazo padrão e o máximo da matriz (do cadastro público do SIGAA), a folga de cada ritmo e o mínimo de matérias por semestre para caber no prazo. Semestres trancados, prorrogações e reintegração seguem regras da UnB que não entram na conta. |
+| **Mapa de calor do fluxo** | Cada período do fluxo como uma célula colorida (do feito ao que ainda não começou), contando por matérias ou por horas, com filtro de períodos pendentes ou com atrasadas e a lista de cada período, dizendo o que você já pode cursar. |
 | **Checklist de formatura** | Lembrete dos passos finais (horas, estágio, TCC, pendências, colação), com os itens de horas marcados sozinhos pelo SIGAA, e o resto marcado só neste aparelho. |
 
 Quem entrou no mesmo semestre também aparece em **Estatísticas comparadas**, na aba **Quem entrou comigo**.

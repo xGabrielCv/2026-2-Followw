@@ -739,7 +739,7 @@ def test_opcoes_do_planejamento_de_formatura_podem_ser_ocultadas_e_reordenadas(r
     client, cookies, _ = roles
     group = "Planejamento de formatura"
     keys = list(MENU_GROUPS[group])
-    assert len(keys) == 16 and all(key in MENU for key in keys)
+    assert len(keys) == 18 and all(key in MENU for key in keys)
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     assert (
