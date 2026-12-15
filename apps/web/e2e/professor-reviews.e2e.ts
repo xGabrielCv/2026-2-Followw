@@ -63,8 +63,8 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
             .getByLabel('Semestre da experiência (opcional)', { exact: true })
             .fill('2026.2');
         await dialog
-            .getByRole('spinbutton', { name: 'Clareza das explicações', exact: true })
-            .fill('5');
+            .getByRole('button', { name: 'Clareza das explicações: 5', exact: true })
+            .click();
         const created = page.waitForResponse(
             (response) =>
                 new URL(response.url()).pathname === '/api/reviews' &&
@@ -82,7 +82,7 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         const reading = await readReviews(page, original, 100);
         const review = reading.getByRole('listitem').filter({ hasText: original });
         await expect(review.getByText('Chamada: Cobra', { exact: true })).toBeVisible();
-        await expect(review.getByText('Clareza: 5/5', { exact: true })).toBeVisible();
+        await expect(review.getByText('Clareza das explicações: 5/5')).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(reading).not.toBeVisible();
     });

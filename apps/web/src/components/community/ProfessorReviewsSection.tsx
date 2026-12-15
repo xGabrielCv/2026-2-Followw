@@ -7,6 +7,7 @@ import type { Review, ReviewSearch } from '#/queries/reviews';
 
 import { AttendanceSummary } from '#/components/community/AttendanceSummary';
 import { ReportButton } from '#/components/community/ReportButton';
+import { ReviewBreakdown } from '#/components/community/ReviewBreakdown';
 import { ReviewDialog } from '#/components/community/ReviewDialog';
 import { StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
@@ -22,8 +23,14 @@ import { Input } from '#/components/ui/input';
 import { currentRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
 import {
+    ASSESSMENT_LABELS,
     ATTENDANCE_LABELS,
+    CRITERIA_LABELS,
     formatRating,
+    MODALITY_LABELS,
+    NEGATIVE_TAGS,
+    RETAKE_LABELS,
+    TAG_LABELS,
     ratingLabel,
     ratingTone,
     reviewMonth
@@ -101,6 +108,9 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
                             </div>
                         </div>
                         <AttendanceSummary attendance={summary.attendance} />
+                        {reviews.data?.breakdown && (
+                            <ReviewBreakdown breakdown={reviews.data.breakdown} />
+                        )}
                         <Button variant="outline" onClick={() => setReading(true)}>
                             <MessageSquareText aria-hidden="true" />
                             Ver avaliações completas
@@ -166,15 +176,45 @@ export function ReviewList({ reviews }: { reviews: Review[] }) {
                     </div>
                     {review.criteria && (
                         <p className="text-xs text-muted-foreground">
-                            {[
-                                ['Clareza', review.criteria.clarity],
-                                ['Organização', review.criteria.organization],
-                                ['Avaliação', review.criteria.assessment]
-                            ]
+                            {Object.entries(review.criteria)
                                 .filter(([, value]) => value != null)
-                                .map(([label, value]) => `${label}: ${value}/5`)
+                                .map(([key, value]) => `${CRITERIA_LABELS[key] ?? key}: ${value}/5`)
                                 .join(' · ')}
                         </p>
+                    )}
+                    {(review.would_retake ||
+                        review.modality ||
+                        review.assessment_types?.length) && (
+                        <p className="text-xs text-muted-foreground">
+                            {[
+                                review.would_retake &&
+                                    `Faria outra matéria: ${RETAKE_LABELS[review.would_retake]}`,
+                                review.modality && MODALITY_LABELS[review.modality],
+                                review.assessment_types?.length &&
+                                    `Avalia por ${review.assessment_types
+                                        .map((kind) => ASSESSMENT_LABELS[kind])
+                                        .join(', ')}`
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </p>
+                    )}
+                    {!!review.tags?.length && (
+                        <ul className="flex flex-wrap gap-1" aria-label="Marcas">
+                            {review.tags.map((tag) => (
+                                <li
+                                    key={tag}
+                                    className={cn(
+                                        'rounded-full px-2 py-0.5 text-xs',
+                                        NEGATIVE_TAGS.has(tag)
+                                            ? 'bg-warning/15 text-warning'
+                                            : 'bg-primary/10 text-primary'
+                                    )}
+                                >
+                                    {TAG_LABELS[tag]}
+                                </li>
+                            ))}
+                        </ul>
                     )}
                     {review.comment ? (
                         <p className="text-sm wrap-anywhere whitespace-pre-line">
@@ -182,6 +222,12 @@ export function ReviewList({ reviews }: { reviews: Review[] }) {
                         </p>
                     ) : (
                         <p className="text-xs text-muted-foreground italic">Sem comentário.</p>
+                    )}
+                    {review.tips && (
+                        <p className="rounded-lg bg-muted/60 p-2 text-xs wrap-anywhere whitespace-pre-line">
+                            <strong className="font-semibold">Dica: </strong>
+                            {review.tips}
+                        </p>
                     )}
                 </li>
             ))}

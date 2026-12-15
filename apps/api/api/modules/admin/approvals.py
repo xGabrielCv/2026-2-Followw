@@ -46,6 +46,7 @@ from api.modules.community.review_queue import (
 )
 from api.modules.lost_items.router import Details, Notice, publish
 from api.modules.lost_items.storage import lock_photos
+from api.modules.professor_reviews.service import stored_fields
 from api.storage import material_storage
 
 router = APIRouter(dependencies=[auth.require_permission("moderate")])
@@ -494,19 +495,7 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                 )
             )
         case "review":
-            values = {
-                "semester": data.get("semester"),
-                "criteria": {
-                    key: value
-                    for key, value in (data.get("criteria") or {}).items()
-                    if value is not None
-                }
-                or None,
-                "subject_code": data.get("subject"),
-                "rating": data["rating"],
-                "comment": data.get("comment") or None,
-                "attendance": data.get("attendance"),
-            }
+            values = stored_fields(data)
             if row.action == "edit":
                 review = await session.get(ProfessorReview, uuid.UUID(row.target_id))
                 if review is None:

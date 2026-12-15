@@ -39,11 +39,44 @@ SubjectCode = Annotated[
 MAX_LISTED = 200
 
 
+Retake = Literal["sim", "talvez", "nao"]
+Modality = Literal["presencial", "remoto", "hibrido"]
+# Listas fechadas: ninguém digita nada que possa identificar alguém.
+AssessmentKind = Literal[
+    "prova", "lista", "trabalho", "projeto", "seminario", "participacao", "quiz"
+]
+Tag = Literal[
+    "aulas_dinamicas",
+    "didatica_excelente",
+    "explica_com_exemplos",
+    "material_completo",
+    "boa_com_duvidas",
+    "respeita_os_alunos",
+    "flexivel_com_prazos",
+    "prova_justa",
+    "prova_dificil",
+    "cobra_muita_leitura",
+    "muitos_trabalhos",
+    "exige_presenca",
+    "corrige_rapido",
+    "atrasa_conteudo",
+    "aula_cansativa",
+]
+
+
 class ReviewCriteria(BaseModel):
     model_config = ConfigDict(extra="forbid")
     clarity: int | None = Field(default=None, ge=1, le=5)
     organization: int | None = Field(default=None, ge=1, le=5)
     assessment: int | None = Field(default=None, ge=1, le=5)
+    availability: int | None = Field(default=None, ge=1, le=5)
+    respect: int | None = Field(default=None, ge=1, le=5)
+    punctuality: int | None = Field(default=None, ge=1, le=5)
+    engagement: int | None = Field(default=None, ge=1, le=5)
+    feedback: int | None = Field(default=None, ge=1, le=5)
+    material: int | None = Field(default=None, ge=1, le=5)
+    difficulty: int | None = Field(default=None, ge=1, le=5)
+    workload: int | None = Field(default=None, ge=1, le=5)
 
 
 class ReviewInput(BaseModel):
@@ -58,6 +91,15 @@ class ReviewInput(BaseModel):
     subject: SubjectCode | None = Field(
         default=None, description="Matéria em que o aluno teve aula com o docente."
     )
+    would_retake: Retake | None = Field(
+        default=None, description="Faria outra matéria com este docente."
+    )
+    modality: Modality | None = None
+    assessment_types: list[AssessmentKind] = Field(default_factory=list, max_length=7)
+    tags: list[Tag] = Field(default_factory=list, max_length=8)
+    tips: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)] | None
+    ) = Field(default=None, description="Dica para quem vai cursar.")
 
 
 class NewReview(ReviewInput):
@@ -82,6 +124,11 @@ class Review(BaseModel):
     comment: str | None
     attendance: Attendance | None
     subject: SubjectReference | None
+    would_retake: Retake | None = None
+    modality: Modality | None = None
+    assessment_types: list[AssessmentKind] = Field(default_factory=list)
+    tags: list[Tag] = Field(default_factory=list)
+    tips: str | None = None
     # Só mês e ano: o dia ajudaria a descobrir quem avaliou.
     month: str
 
@@ -91,8 +138,19 @@ class CreatedReview(BaseModel):
     token: str = Field(description="Guarde no navegador para editar ou apagar depois.")
 
 
+class Breakdown(BaseModel):
+    """O que os alunos disseram em conjunto, sem ligar nada a uma avaliação só."""
+
+    criteria: dict[str, float] = Field(description="Média de 1 a 5 de cada critério.")
+    would_retake: dict[Retake, int]
+    modality: dict[Modality, int]
+    assessment_types: dict[AssessmentKind, int]
+    tags: dict[Tag, int]
+
+
 class ProfessorReviews(BaseModel):
     summary: RatingSummary | None
+    breakdown: Breakdown | None = None
     reviews: list[Review]
     total: int
     page: int
@@ -106,9 +164,73 @@ def _hash(token: str) -> str:
     return hmac.digest(derive_key("followw:review"), token.encode(), "sha256").hex()
 
 
+def stored_fields(data: dict) -> dict:
+    """As colunas de uma avaliação a partir do que o aluno enviou (também na aprovação)."""
+    details = {
+        key: value
+        for key in ("would_retake", "modality", "assessment_types", "tags")
+        if (value := data.get(key))
+    }
+    criteria = {
+        key: value
+        for key, value in (data.get("criteria") or {}).items()
+        if value is not None
+    }
+    return {
+        "semester": data.get("semester"),
+        "criteria": criteria or None,
+        "details": details or None,
+        "tips": data.get("tips") or None,
+        "subject_code": data.get("subject"),
+        "rating": data["rating"],
+        "comment": data.get("comment") or None,
+        "attendance": data.get("attendance"),
+    }
+
+
+def _breakdown(rows: list[tuple[dict | None, dict | None]]) -> Breakdown | None:
+    if not rows:
+        return None
+    sums: dict[str, list[int]] = {}
+    counts: dict[str, dict[str, int]] = {
+        key: {} for key in ("would_retake", "modality", "assessment_types", "tags")
+    }
+    for criteria, details in rows:
+        for key, value in (criteria or {}).items():
+            if isinstance(value, int):
+                sums.setdefault(key, []).append(value)
+        for key, bucket in counts.items():
+            value = (details or {}).get(key)
+            for item in value if isinstance(value, list) else [value]:
+                if item:
+                    bucket[item] = bucket.get(item, 0) + 1
+    by_count = lambda bucket: dict(
+        sorted(bucket.items(), key=lambda pair: (-pair[1], pair[0]))
+    )
+    return Breakdown.model_validate(
+        {
+            "criteria": {
+                key: round(sum(values) / len(values), 1)
+                for key, values in sums.items()
+                if len(values) >= 1
+            },
+            "would_retake": counts["would_retake"],
+            "modality": counts["modality"],
+            "assessment_types": by_count(counts["assessment_types"]),
+            "tags": dict(list(by_count(counts["tags"]).items())[:10]),
+        }
+    )
+
+
 def _review(review: ProfessorReview, names: dict[str, str]) -> Review:
     code = review.subject_code
+    details = review.details or {}
     return Review(
+        would_retake=details.get("would_retake"),
+        modality=details.get("modality"),
+        assessment_types=details.get("assessment_types") or [],
+        tags=details.get("tags") or [],
+        tips=review.tips or None,
         id=review.id,
         rating=review.rating,
         semester=review.semester,
@@ -247,7 +369,7 @@ class ReviewService:
         async def write(session: AsyncSession) -> Review | Held:
             professor_id = await _professor_id(session, body.siape)
             await self._check_duplicate(session, professor_id, body)
-            hours = await hold_hours(session, "review", body.comment)
+            hours = await hold_hours(session, "review", body.comment, body.tips)
             if hours:
                 queued = await pending(session, "review", str(professor_id))
                 if body.comment and any(
@@ -264,15 +386,8 @@ class ReviewService:
                 )
             review = ProfessorReview(
                 professor_id=professor_id,
-                semester=body.semester,
-                criteria=body.criteria.model_dump(exclude_none=True)
-                if body.criteria
-                else None,
-                subject_code=body.subject,
-                rating=body.rating,
-                comment=body.comment or None,
-                attendance=body.attendance,
                 token_hash=_hash(token),
+                **stored_fields(_content(body)),
             )
             session.add(review)
             await session.flush()
@@ -302,14 +417,14 @@ class ReviewService:
                         )
                 else:
                     await self._check_duplicate(session, target_uuid, body)
-                hours = await hold_hours(session, "review", body.comment)
+                hours = await hold_hours(session, "review", body.comment, body.tips)
                 data = json.loads(waiting.payload) | _content(body)
                 waiting.payload = json.dumps(data, ensure_ascii=False)
                 settings = await read_settings(session)
                 return Held(review_id, hours or settings.review_hours)
             review = await _own(session, review_id, token)
             await self._check_duplicate(session, review.professor_id, body, review_id)
-            hours = await hold_hours(session, "review", body.comment)
+            hours = await hold_hours(session, "review", body.comment, body.tips)
             if hours:
                 for row, _ in await pending(session, "review", str(review_id)):
                     await discard(session, row)
@@ -322,14 +437,8 @@ class ReviewService:
                     target_id=str(review_id),
                     owner_key=_hash(token),
                 )
-            review.semester = body.semester
-            review.criteria = (
-                body.criteria.model_dump(exclude_none=True) if body.criteria else None
-            )
-            review.subject_code = body.subject
-            review.rating = body.rating
-            review.comment = body.comment or None
-            review.attendance = body.attendance
+            for key, value in stored_fields(_content(body)).items():
+                setattr(review, key, value)
             await session.flush()
             return _review(review, await _names(session, {body.subject}))
 
@@ -391,8 +500,14 @@ class ReviewService:
             )
             names = await _names(session, {review.subject_code for review in reviews})
             summary = (await ratings_by_siape(session, {siape})).get(siape)
+            everyone = await session.execute(
+                select(ProfessorReview.criteria, ProfessorReview.details).where(
+                    ProfessorReview.professor_id == professor_id
+                )
+            )
             return ProfessorReviews(
                 summary=summary,
+                breakdown=_breakdown([(c, d) for c, d in everyone]),
                 reviews=[_review(review, names) for review in reviews[:MAX_LISTED]],
                 total=total or 0,
                 page=page,

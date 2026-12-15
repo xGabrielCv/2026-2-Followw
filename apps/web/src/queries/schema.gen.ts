@@ -1424,6 +1424,7 @@ export interface components {
             alert: components["schemas"]["SemesterAlertConfig"];
             sharing_policy?: components["schemas"]["StatisticsSharingPolicy"];
             banner?: components["schemas"]["PublicBanner"] | null;
+            whats_new?: components["schemas"]["PublicWhatsNew"] | null;
             /** Unb Links */
             unb_links?: {
                 [key: string]: string;
@@ -2805,6 +2806,7 @@ export interface components {
         /** ProfessorReviews */
         ProfessorReviews: {
             summary: components["schemas"]["RatingSummary"] | null;
+            breakdown?: components["schemas"]["Breakdown"] | null;
             /** Reviews */
             reviews: components["schemas"]["Review"][];
             /** Total */
@@ -2813,6 +2815,61 @@ export interface components {
             page: number;
             /** Page Size */
             page_size: number;
+        };
+        /** PublicWhatsNew */
+        PublicWhatsNew: {
+            display: "off" | "normal" | "forced";
+            /** Key */
+            key: string;
+            /** Version */
+            version: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Url */
+            url?: string | null;
+            /** Published At */
+            published_at?: string | null;
+        };
+        /** AssessmentKind */
+        AssessmentKind:
+            | "prova"
+            | "lista"
+            | "trabalho"
+            | "projeto"
+            | "seminario"
+            | "participacao"
+            | "quiz";
+        /** ReviewTag */
+        ReviewTag:
+            | "aulas_dinamicas"
+            | "didatica_excelente"
+            | "explica_com_exemplos"
+            | "material_completo"
+            | "boa_com_duvidas"
+            | "respeita_os_alunos"
+            | "flexivel_com_prazos"
+            | "prova_justa"
+            | "prova_dificil"
+            | "cobra_muita_leitura"
+            | "muitos_trabalhos"
+            | "exige_presenca"
+            | "corrige_rapido"
+            | "atrasa_conteudo"
+            | "aula_cansativa";
+        /** Breakdown */
+        Breakdown: {
+            /** Criteria */
+            criteria: { [key: string]: number };
+            /** Would Retake */
+            would_retake: { [key: string]: number };
+            /** Modality */
+            modality: { [key: string]: number };
+            /** Assessment Types */
+            assessment_types: { [key: string]: number };
+            /** Tags */
+            tags: { [key: string]: number };
         };
         /** PublicBanner */
         PublicBanner: {
@@ -3101,6 +3158,14 @@ export interface components {
             /** Attendance */
             attendance: ("cobra" | "nao_cobra" | "varia") | null;
             subject: components["schemas"]["SubjectReference"] | null;
+            would_retake?: ("sim" | "talvez" | "nao") | null;
+            modality?: ("presencial" | "remoto" | "hibrido") | null;
+            /** Assessment Types */
+            assessment_types?: components["schemas"]["AssessmentKind"][];
+            /** Tags */
+            tags?: components["schemas"]["ReviewTag"][];
+            /** Tips */
+            tips?: string | null;
             /** Month */
             month: string;
         };
@@ -3112,6 +3177,22 @@ export interface components {
             organization?: number | null;
             /** Assessment */
             assessment?: number | null;
+            /** Availability */
+            availability?: number | null;
+            /** Respect */
+            respect?: number | null;
+            /** Punctuality */
+            punctuality?: number | null;
+            /** Engagement */
+            engagement?: number | null;
+            /** Feedback */
+            feedback?: number | null;
+            /** Material */
+            material?: number | null;
+            /** Difficulty */
+            difficulty?: number | null;
+            /** Workload */
+            workload?: number | null;
         };
         /** ReviewInput */
         ReviewInput: {
@@ -3129,6 +3210,14 @@ export interface components {
              * @description Matéria em que o aluno teve aula com o docente.
              */
             subject?: string | null;
+            would_retake?: ("sim" | "talvez" | "nao") | null;
+            modality?: ("presencial" | "remoto" | "hibrido") | null;
+            /** Assessment Types */
+            assessment_types?: components["schemas"]["AssessmentKind"][];
+            /** Tags */
+            tags?: components["schemas"]["ReviewTag"][];
+            /** Tips */
+            tips?: string | null;
         };
         /** SavedGroup */
         SavedGroup: {

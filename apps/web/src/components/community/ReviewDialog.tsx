@@ -1,8 +1,10 @@
 import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
+import type { AssessmentKind, Modality, Retake, ReviewTag } from '#/lib/reviews';
 import type { Attendance, OwnReview } from '#/queries/reviews';
 
+import { ChipPicker, ScaleField } from '#/components/community/ReviewScale';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -25,7 +27,24 @@ import {
 import { Textarea } from '#/components/ui/textarea';
 import { currentRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
-import { ATTENDANCE_LABELS, ATTENDANCE_OPTIONS, ratingLabel } from '#/lib/reviews';
+import {
+    ASSESSMENT_LABELS,
+    ASSESSMENT_OPTIONS,
+    ATTENDANCE_LABELS,
+    ATTENDANCE_OPTIONS,
+    CRITERIA_GROUPS,
+    MAX_TAGS,
+    MAX_TIPS,
+    MODALITY_LABELS,
+    MODALITY_OPTIONS,
+    NEGATIVE_TAGS,
+    ratingLabel,
+    RETAKE_LABELS,
+    RETAKE_OPTIONS,
+    SCALE_HINT,
+    TAG_LABELS,
+    TAG_OPTIONS
+} from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { apiMessage } from '#/queries/community';
@@ -147,6 +166,11 @@ function ReviewFields({
     const [criteria, setCriteria] = useState(own?.criteria ?? {});
     const [attendance, setAttendance] = useState<Attendance | null>(own?.attendance ?? null);
     const [comment, setComment] = useState(own?.comment ?? '');
+    const [tips, setTips] = useState(own?.tips ?? '');
+    const [retake, setRetake] = useState<Retake | null>(own?.would_retake ?? null);
+    const [modality, setModality] = useState<Modality | null>(own?.modality ?? null);
+    const [kinds, setKinds] = useState<AssessmentKind[]>(own?.assessment_types ?? []);
+    const [tags, setTags] = useState<ReviewTag[]>(own?.tags ?? []);
     const save = useSaveReview();
     const remove = useDeleteReview();
     const pending = save.isPending || remove.isPending;
@@ -166,6 +190,11 @@ function ReviewFields({
                             criteria: Object.keys(criteria).length ? criteria : null,
                             attendance,
                             comment: comment.trim() || null,
+                            tips: tips.trim() || null,
+                            would_retake: retake,
+                            modality,
+                            assessment_types: kinds,
+                            tags,
                             subject: own?.subject ?? subject ?? null
                         }
                     },
@@ -200,16 +229,94 @@ function ReviewFields({
                     className="h-6 w-full cursor-pointer accent-primary"
                 />
             </div>
-            <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium">Chamada</span>
-                <TabFilter<Attendance>
-                    label="Cobra chamada"
-                    value={attendance ?? undefined}
-                    options={ATTENDANCE_OPTIONS}
-                    labels={ATTENDANCE_LABELS}
-                    onChange={(value) => setAttendance(value === attendance ? null : value)}
-                />
-            </div>
+            <section className="flex flex-col gap-3" aria-label="Como foi a experiência">
+                <h3 className="text-sm font-semibold">Como foi a experiência</h3>
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">Cobra chamada?</span>
+                    <TabFilter<Attendance>
+                        label="Cobra chamada"
+                        value={attendance ?? undefined}
+                        options={ATTENDANCE_OPTIONS}
+                        labels={ATTENDANCE_LABELS}
+                        onChange={(value) => setAttendance(value === attendance ? null : value)}
+                    />
+                </div>
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">
+                        Faria outra matéria com este docente?
+                    </span>
+                    <TabFilter<Retake>
+                        label="Faria outra matéria com este docente"
+                        value={retake ?? undefined}
+                        options={RETAKE_OPTIONS}
+                        labels={RETAKE_LABELS}
+                        onChange={(value) => setRetake(value === retake ? null : value)}
+                    />
+                </div>
+                <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">Formato das aulas</span>
+                    <TabFilter<Modality>
+                        label="Formato das aulas"
+                        value={modality ?? undefined}
+                        options={MODALITY_OPTIONS}
+                        labels={MODALITY_LABELS}
+                        onChange={(value) => setModality(value === modality ? null : value)}
+                    />
+                </div>
+                <div className="flex flex-col gap-2">
+                    <Label htmlFor="review-semester">Semestre da experiência (opcional)</Label>
+                    <Input
+                        id="review-semester"
+                        value={semester}
+                        placeholder={currentRegularSemester(nowInBrasilia().date)}
+                        pattern="20[0-9]{2}\.[12]"
+                        maxLength={6}
+                        onChange={(event) => setSemester(event.target.value)}
+                    />
+                </div>
+            </section>
+            <ChipPicker<AssessmentKind>
+                label="Como o docente avalia"
+                options={ASSESSMENT_OPTIONS}
+                labels={ASSESSMENT_LABELS}
+                value={kinds}
+                onChange={setKinds}
+            />
+            <section className="flex flex-col gap-4" aria-label="Critérios opcionais">
+                <h3 className="text-sm font-semibold">Critérios opcionais · de 1 a 5</h3>
+                {CRITERIA_GROUPS.map((group) => (
+                    <div key={group.title} className="flex flex-col gap-3">
+                        <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+                            <span className="font-semibold tracking-wide text-foreground uppercase">
+                                {group.title}
+                            </span>
+                            {SCALE_HINT[group.scale]}
+                        </p>
+                        {group.items.map(([key, label]) => (
+                            <ScaleField
+                                key={key}
+                                label={label}
+                                value={criteria[key]}
+                                onChange={(value) => {
+                                    const next = { ...criteria };
+                                    if (value === null) delete next[key];
+                                    else next[key] = value;
+                                    setCriteria(next);
+                                }}
+                            />
+                        ))}
+                    </div>
+                ))}
+            </section>
+            <ChipPicker<ReviewTag>
+                label="O que mais marcou"
+                options={TAG_OPTIONS}
+                labels={TAG_LABELS}
+                value={tags}
+                max={MAX_TAGS}
+                onChange={setTags}
+                isNegative={(tag) => NEGATIVE_TAGS.has(tag)}
+            />
             <div className="flex flex-col gap-2">
                 <Label htmlFor="review-comment">Comentário (opcional)</Label>
                 <Textarea
@@ -219,54 +326,25 @@ function ReviewFields({
                     placeholder="Didática, provas, trabalhos, como é a aula..."
                     onChange={(event) => setComment(event.target.value)}
                 />
+            </div>
+            <div className="flex flex-col gap-2">
+                <Label htmlFor="review-tips">Dica para quem vai cursar (opcional)</Label>
+                <Textarea
+                    id="review-tips"
+                    value={tips}
+                    maxLength={MAX_TIPS}
+                    placeholder="Como se preparar, o que estudar antes, o que evitar..."
+                    onChange={(event) => setTips(event.target.value)}
+                />
                 <p className="flex gap-1.5 text-xs text-warning">
                     <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
                     <span>
                         Seu nome não vai junto, mas o que você escreve pode te identificar. Não cite
-                        sua nota, datas, conversas ou situações que só você viveu.
+                        sua nota, datas, conversas ou situações que só você viveu. Se aparecer CPF,
+                        matrícula, e-mail ou telefone, o envio é barrado.
                     </span>
                 </p>
             </div>
-            <div className="flex flex-col gap-2">
-                <Label htmlFor="review-semester">Semestre da experiência (opcional)</Label>
-                <Input
-                    id="review-semester"
-                    value={semester}
-                    placeholder={currentRegularSemester(nowInBrasilia().date)}
-                    pattern="20[0-9]{2}\.[12]"
-                    maxLength={6}
-                    onChange={(event) => setSemester(event.target.value)}
-                />
-            </div>
-            <fieldset className="flex flex-col gap-3">
-                <legend className="mb-2 text-sm font-medium">Critérios opcionais · 1 a 5</legend>
-                {(
-                    [
-                        ['clarity', 'Clareza das explicações'],
-                        ['organization', 'Organização das aulas'],
-                        ['assessment', 'Clareza dos critérios de avaliação']
-                    ] as const
-                ).map(([key, label]) => (
-                    <label key={key} className="flex items-center justify-between gap-3 text-sm">
-                        {label}
-                        <Input
-                            type="number"
-                            min={1}
-                            max={5}
-                            step={1}
-                            className="w-20"
-                            aria-label={label}
-                            value={criteria[key] ?? ''}
-                            onChange={(event) =>
-                                setCriteria({
-                                    ...criteria,
-                                    [key]: event.target.value ? Number(event.target.value) : null
-                                })
-                            }
-                        />
-                    </label>
-                ))}
-            </fieldset>
             {(save.isError || remove.isError) && (
                 <p role="alert" className="text-xs text-destructive">
                     {apiMessage(

@@ -74,6 +74,11 @@ test('envia a avaliação com credencial gerada no navegador e guarda o segredo 
                     criteria: null,
                     attendance: 'cobra',
                     comment: 'Boa didática.',
+                    tips: null,
+                    would_retake: null,
+                    modality: null,
+                    assessment_types: [],
+                    tags: [],
                     subject: 'FGA0211'
                 }
             }
@@ -126,4 +131,58 @@ test('quem já avaliou neste aparelho atualiza a mesma avaliação pelo segredo'
     } finally {
         put.mockRestore();
     }
+});
+
+test('marca critérios, escolhas fechadas e dica, e envia junto', async () => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
+    const post = spyOn(apiClient, 'POST').mockResolvedValue(created as never);
+    try {
+        const page = render();
+        dom.testing.fireEvent.click(
+            page.getByRole('button', { name: 'Clareza das explicações: 5' })
+        );
+        dom.testing.fireEvent.click(
+            page.getByRole('button', { name: 'Dificuldade da matéria com o docente: 4' })
+        );
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Sim' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Provas' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Prova justa' }));
+        dom.testing.fireEvent.change(page.getByLabelText('Dica para quem vai cursar (opcional)'), {
+            target: { value: 'Faça as listas.' }
+        });
+        dom.testing.fireEvent.submit(
+            page.getByRole('button', { name: 'Enviar avaliação' }).closest('form')!
+        );
+        await dom.testing.waitFor(() => expect(post).toHaveBeenCalled());
+        expect(post.mock.calls[0]?.[1]).toMatchObject({
+            body: {
+                criteria: { clarity: 5, difficulty: 4 },
+                would_retake: 'sim',
+                assessment_types: ['prova'],
+                tags: ['prova_justa'],
+                tips: 'Faça as listas.'
+            }
+        });
+    } finally {
+        post.mockRestore();
+    }
+});
+
+test('limita as marcas a oito e avisa do filtro de dados pessoais', () => {
+    const page = render();
+    for (const name of [
+        'Aulas dinâmicas',
+        'Ótima didática',
+        'Explica com exemplos',
+        'Material completo',
+        'Paciente com dúvidas',
+        'Respeita os alunos',
+        'Flexível com prazos',
+        'Prova justa'
+    ]) {
+        dom.testing.fireEvent.click(page.getByRole('button', { name }));
+    }
+    expect(page.container.textContent).toContain('8/8');
+    expect(page.getByRole('button', { name: 'Prova difícil' }).hasAttribute('disabled')).toBe(true);
+    expect(page.container.textContent).toContain('o envio é barrado');
 });

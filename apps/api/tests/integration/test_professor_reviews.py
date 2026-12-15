@@ -109,11 +109,9 @@ def test_avaliacoes_guardam_criterios_contexto_e_filtram_semestre(logado, docent
         criteria={"clarity": 5, "organization": 4},
         comment="Uma experiência de ensino positiva e bem organizada.",
     )
-    assert first["review"]["criteria"] == {
-        "clarity": 5,
-        "organization": 4,
-        "assessment": None,
-    }
+    assert first["review"]["criteria"]["clarity"] == 5
+    assert first["review"]["criteria"]["organization"] == 4
+    assert first["review"]["criteria"]["assessment"] is None
     _avaliar(logado, 111, 50, semester="2025.2")
     _avaliar(logado, 111, 80, semester="2026.2", subject="FGA0003")
     public = logado.get(
@@ -195,6 +193,7 @@ def test_avaliacao_anonima_aparece_no_perfil_com_media_e_chamada(logado, docente
 
     assert logado.get("/public/professors/222/reviews").json() == {
         "summary": None,
+        "breakdown": None,
         "reviews": [],
         "total": 0,
         "page": 1,
@@ -210,6 +209,8 @@ def test_avaliacao_anonima_aparece_no_perfil_com_media_e_chamada(logado, docente
         "rating",
         "semester",
         "criteria",
+        "details",
+        "tips",
         "comment",
         "attendance",
         "token_hash",
@@ -354,3 +355,69 @@ def test_ranking_conta_sem_avaliacao_como_zero_e_filtra_pela_materia(logado, doc
     assert [siape for siape, _ in ranking(subject="fga0003")] == [222]
     assert ranking(subject="inexistente") == []
     assert logado.get("/public/professors?order=pior").status_code == 422
+
+
+def test_avaliacao_completa_guarda_escolhas_fechadas_e_resume_no_perfil(
+    logado, docentes
+):
+    completa = {
+        "criteria": {"clarity": 5, "difficulty": 4, "workload": 2, "feedback": 3},
+        "would_retake": "sim",
+        "modality": "presencial",
+        "assessment_types": ["prova", "projeto"],
+        "tags": ["aulas_dinamicas", "prova_justa"],
+        "tips": "Faça as listas antes de cada prova.",
+        "comment": "Explica com calma e tira dúvidas depois da aula.",
+    }
+    criada = _avaliar(logado, 111, 88, **completa)["review"]
+    assert criada["tags"] == ["aulas_dinamicas", "prova_justa"]
+    assert criada["tips"] == completa["tips"] and criada["would_retake"] == "sim"
+    _avaliar(
+        logado,
+        111,
+        60,
+        criteria={"clarity": 3, "difficulty": 2},
+        would_retake="talvez",
+        assessment_types=["prova"],
+        tags=["prova_justa"],
+    )
+    perfil = logado.get("/public/professors/111/reviews").json()
+    resumo = perfil["breakdown"]
+    assert resumo["criteria"]["clarity"] == 4.0
+    assert (
+        resumo["criteria"]["difficulty"] == 3.0
+        and resumo["criteria"]["workload"] == 2.0
+    )
+    assert resumo["would_retake"] == {"sim": 1, "talvez": 1}
+    assert resumo["assessment_types"] == {"prova": 2, "projeto": 1}
+    assert resumo["tags"]["prova_justa"] == 2
+    assert logado.get("/public/professors/222/reviews").json()["breakdown"] is None
+
+
+@pytest.mark.parametrize(
+    "invalida",
+    [
+        {"tags": ["texto_livre"]},
+        {"tags": ["prova_justa"] * 9},
+        {"assessment_types": ["cpf"]},
+        {"would_retake": "talvez_sim"},
+        {"modality": "outro"},
+        {"criteria": {"difficulty": 6}},
+        {"tips": "x" * 601},
+    ],
+)
+def test_avaliacao_recusa_escolha_fora_da_lista(logado, docentes, invalida):
+    corpo = {"siape": 111, "rating": 70, "credential": "a" * 64, **invalida}
+    assert logado.post("/reviews", json=corpo).status_code == 422
+
+
+def test_dica_tambem_passa_pelo_filtro_de_dados_pessoais(logado, docentes):
+    corpo = {
+        "siape": 111,
+        "rating": 70,
+        "credential": "a" * 64,
+        "tips": "Fale com a monitora no e-mail ana.silva@gmail.com",
+    }
+    resposta = logado.post("/reviews", json=corpo)
+    assert resposta.status_code == 422, resposta.text
+    assert resposta.json()["personal_data"]["types"] == ["email"]

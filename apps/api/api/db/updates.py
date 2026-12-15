@@ -110,6 +110,12 @@ def apply_updates(connection: Connection) -> None:
         text("ALTER TABLE professor_reviews ADD COLUMN IF NOT EXISTS criteria JSONB")
     )
     connection.execute(
+        text("ALTER TABLE professor_reviews ADD COLUMN IF NOT EXISTS details JSONB")
+    )
+    connection.execute(
+        text("ALTER TABLE professor_reviews ADD COLUMN IF NOT EXISTS tips TEXT")
+    )
+    connection.execute(
         text(
             "ALTER TABLE forum_posts ADD COLUMN IF NOT EXISTS resolved BOOLEAN NOT NULL DEFAULT false"
         )
