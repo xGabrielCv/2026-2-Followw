@@ -152,3 +152,18 @@ def test_falha_do_github_guarda_o_erro_e_preserva_a_ultima_release(
         "a/b",
         datetime.now(UTC),
     )
+
+
+def test_modo_teste_e_aceito_e_chega_ao_app(novidades):
+    assert (
+        salvar(
+            novidades,
+            source="manual",
+            display="test",
+            version="v0.0.1",
+            title="T",
+            body="b",
+        ).status_code
+        == 200
+    )
+    assert publico(novidades)["display"] == "test"

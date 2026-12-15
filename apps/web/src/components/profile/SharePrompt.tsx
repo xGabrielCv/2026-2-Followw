@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { ShareStatisticsDialog } from '#/components/profile/ShareStatisticsDialog';
 import { flushLocalStorage, localStorageRepository } from '#/lib/local-storage';
+import { popupSlot } from '#/lib/popup-slot';
 import { nowInBrasilia } from '#/lib/schedule';
 import { evaluateAutoReshare } from '#/lib/statistics-sharing';
 import { appConfigQueryOptions } from '#/queries/app-config';
@@ -61,6 +62,11 @@ export function SharePrompt() {
         settings.shareStatistics !== true &&
         settings.sharePromptDismissed !== true;
     const open = undecided && !closed && shouldPrompt(chance.seen, chance.session, chance.roll);
+
+    useEffect(() => {
+        popupSlot.set('share', open);
+        return () => popupSlot.set('share', false);
+    }, [open]);
 
     useEffect(() => {
         if (!open) return;

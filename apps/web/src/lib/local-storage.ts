@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
     ALERT_DISMISSED: 'semester-alert-dismissed',
     // a versão do "O que há de novo" que o aluno escolheu não ver de novo
     WHATS_NEW: 'whats-new-seen',
+    UPDATE_POPUPS: 'update-popups',
     STUDENT_CARD: 'student-card',
     STATS_SOURCE: 'stats-source'
 } as const;

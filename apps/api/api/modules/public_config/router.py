@@ -38,6 +38,14 @@ from api.semester_alert import SemesterAlertConfig, read_alert
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
 from api.system_banner import PublicBanner, public_banner
 from api.unb_channels import OfficialChannel, read_channels
+from api.update_popups import (
+    PublicUpdates,
+    UpdatePopupsConfig,
+    read_updates,
+)
+from api.update_popups import (
+    read_config as read_popups,
+)
 from api.whats_new import PublicWhatsNew, public, read_config, refresh_in_background
 
 router = APIRouter()
@@ -94,6 +102,7 @@ class AppConfig(BaseModel):
     )
     banner: PublicBanner | None = None
     whats_new: PublicWhatsNew | None = None
+    update_popups: UpdatePopupsConfig = Field(default_factory=UpdatePopupsConfig)
     unb_links: dict[str, str] = Field(default_factory=dict)
     unb_link_options: dict[str, list[UnbLinkOption]] = Field(default_factory=dict)
     unb_channels: list[OfficialChannel] = Field(default_factory=list)
@@ -104,6 +113,19 @@ async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
     config = await read_config(session)
     refresh_in_background(config)
     return public(config)
+
+
+_UPDATES_FLIGHT = SingleFlight()
+
+
+@router.get(
+    "/updates",
+    response_model=PublicUpdates,
+    summary="O que mudou de público: oferta nova e grupos e materiais recentes por matéria",
+)
+async def get_updates(db: DatabaseDep, response: Response) -> PublicUpdates:
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return await _UPDATES_FLIGHT.run("updates", lambda: db.read(read_updates))
 
 
 @router.get(
@@ -133,6 +155,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             sharing_policy=await read_sharing_policy(session),
             banner=await public_banner(session),
             whats_new=await _whats_new(session),
+            update_popups=await read_popups(session),
             unb_links={key: links[key] for key in UNB_LINKS},
             unb_link_options={
                 card_key: [

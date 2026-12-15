@@ -23,6 +23,7 @@ import {
 import { PersonPhoto } from '#/components/ui/person-photo';
 import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { previousRegularSemester } from '#/lib/materials';
+import { busyWith, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
 import { whatsNewOpen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
@@ -417,7 +418,14 @@ export function SemesterAlertPrompt() {
         whatsNewOpen.getSnapshot,
         whatsNewOpen.getServerSnapshot
     );
-    return user && !whatsNewShowing ? <AccountSemesterAlert key={user.registration} /> : null;
+    const slot = useSyncExternalStore(
+        popupSlot.subscribe,
+        popupSlot.getSnapshot,
+        popupSlot.getServerSnapshot
+    );
+    return user && !whatsNewShowing && !busyWith(slot, 'update') ? (
+        <AccountSemesterAlert key={user.registration} />
+    ) : null;
 }
 
 function AccountSemesterAlert() {
@@ -545,6 +553,12 @@ function AccountSemesterAlert() {
         const timer = setTimeout(() => setStable(true), 250);
         return () => clearTimeout(timer);
     }, [ready, cadenceReady, settling, stable]);
+
+    const alertShowing = Boolean(evaluation?.show) && !closedInSession;
+    useEffect(() => {
+        popupSlot.set('alert', alertShowing);
+        return () => popupSlot.set('alert', false);
+    }, [alertShowing]);
 
     if (!evaluation || !alert || !stable) {
         return null;

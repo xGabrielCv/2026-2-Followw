@@ -39,9 +39,9 @@ export const whatsNewOpen = {
 
 /** Mostrar sozinho ao abrir o site: ligado e ainda não dispensado, ou forçado. */
 export function shouldAutoShow(
-    notice: { display: 'off' | 'normal' | 'forced'; key: string } | null | undefined,
+    notice: { display: 'off' | 'normal' | 'forced' | 'test'; key: string } | null | undefined,
     seenKey: string | undefined
 ): boolean {
     if (!notice || notice.display === 'off') return false;
-    return notice.display === 'forced' || notice.key !== seenKey;
+    return notice.display === 'forced' || notice.display === 'test' || notice.key !== seenKey;
 }

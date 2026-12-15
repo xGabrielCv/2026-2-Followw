@@ -27,7 +27,7 @@ RETRY_AFTER_ERROR = timedelta(hours=1)
 MAX_BODY = 8000
 MAX_DOWNLOAD = 512 * 1024
 
-Display = Literal["off", "normal", "forced"]
+Display = Literal["off", "normal", "forced", "test"]
 Source = Literal["release", "manual"]
 
 
@@ -35,7 +35,8 @@ class WhatsNewConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     # off: nenhum pop-up; normal: o aluno escolhe "Continuar" ou "Não mostrar de novo";
-    # forced: aparece em toda abertura do site, só com "Continuar".
+    # forced: aparece em toda abertura do site, só com "Continuar";
+    # test: aparece em toda abertura com os dois botões, mas "Não mostrar" não grava nada.
     display: Display = "normal"
     source: Source = "release"
     repo: str = Field(default=DEFAULT_REPO, pattern=REPO_PATTERN)

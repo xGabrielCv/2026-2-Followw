@@ -17,6 +17,7 @@ const PUBLIC_KEYS = new Set([
     'followw:cache-epoch',
     'followw:session-version',
     'followw:whats-new-seen',
+    'followw:update-popups',
     RETENTION_KEY
 ]);
 

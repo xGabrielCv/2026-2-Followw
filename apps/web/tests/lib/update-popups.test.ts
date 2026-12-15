@@ -1,0 +1,105 @@
+import { expect, test } from 'bun:test';
+
+import type { CandidateInput } from '#/lib/update-popups';
+
+import { afterSeen, baseline, eventCandidates, reminderCandidate } from '#/lib/update-popups';
+
+const rule = { mode: 'on' as const };
+const reminder = { mode: 'on' as const, chance: 10 };
+const config = {
+    offer: rule,
+    calendar: rule,
+    group: rule,
+    material: rule,
+    internship: rule,
+    remind_review: reminder,
+    remind_group: reminder,
+    remind_material: reminder,
+    reminder_interval_days: 7
+};
+const DAY = 86_400_000;
+
+const input = (extra: Partial<CandidateInput> = {}): CandidateInput => ({
+    config,
+    updates: { offer: '2027.1', groups: [], materials: [] },
+    calendarKeys: ['2027.1'],
+    subjects: ['FGA0163'],
+    loggedIn: true,
+    internshipIds: undefined,
+    state: { seen: { offer: '2026.2', calendar: '2027.1' }, muted: {} },
+    now: 100 * DAY,
+    roll: 0.01,
+    remindersShown: false,
+    ...extra
+});
+
+test('oferta nova aparece uma vez e some depois de vista', () => {
+    const [offer] = eventCandidates(input());
+    expect(offer?.kind).toBe('offer');
+    expect(offer?.title).toContain('2027.1');
+    const state = afterSeen(input().state, offer, { now: 1 });
+    expect(eventCandidates(input({ state }))).toEqual([]);
+});
+
+test('primeira vez no aparelho só anota o que já existe', () => {
+    const empty = input({ state: { seen: {}, muted: {} } });
+    expect(eventCandidates(empty)).toEqual([]);
+    const next = baseline(empty);
+    expect(next.seen.offer).toBe('2027.1');
+    expect(eventCandidates({ ...empty, state: next })).toEqual([]);
+});
+
+test('grupo e material só avisam para matérias do aluno', () => {
+    const updates = {
+        offer: '2027.1',
+        groups: [
+            { subject: 'FGA0163', semester: '2027.1', at: '2027-02-02T10:00:00Z' },
+            { subject: 'MAT0025', semester: '2027.1', at: '2027-02-03T10:00:00Z' }
+        ],
+        materials: [{ subject: 'MAT0025', semester: '2027.1', at: '2027-02-03T10:00:00Z' }]
+    };
+    const state = {
+        seen: { offer: '2027.1', calendar: '2027.1', group: '2027-01-01', material: '2027-01-01' },
+        muted: {}
+    };
+    const kinds = eventCandidates(input({ updates, state })).map((item) => item.kind);
+    expect(kinds).toEqual(['group']);
+    expect(eventCandidates(input({ updates, state, loggedIn: false }))).toEqual([]);
+});
+
+test('"nunca mais deste tipo" silencia, e o modo desligado também', () => {
+    const [offer] = eventCandidates(input());
+    const muted = afterSeen({ seen: {}, muted: {} }, offer, { mute: true, now: 1 });
+    const state = { ...muted, seen: { offer: '2026.2' } };
+    expect(eventCandidates(input({ state }))).toEqual([]);
+    const off = { ...config, offer: { mode: 'off' as const } };
+    expect(eventCandidates(input({ config: off }))).toEqual([]);
+});
+
+test('modo teste aparece sempre, mesmo já visto, e não grava nada', () => {
+    const testing = { ...config, calendar: { mode: 'test' as const } };
+    const state = { seen: { offer: '2027.1', calendar: '2027.1' }, muted: { calendar: true } };
+    const [item] = eventCandidates(input({ config: testing, state }));
+    expect(item?.kind).toBe('calendar');
+    expect(item?.test).toBe(true);
+    expect(afterSeen(state, item, { mute: true, now: 5 })).toBe(state);
+});
+
+test('lembrete respeita sorteio, intervalo, login e uma vez por abertura', () => {
+    expect(reminderCandidate(input())?.kind).toMatch(/^remind_/);
+    expect(reminderCandidate(input({ roll: 0.9 }))).toBeNull();
+    expect(reminderCandidate(input({ loggedIn: false }))).toBeNull();
+    expect(reminderCandidate(input({ remindersShown: true }))).toBeNull();
+    const recent = { seen: {}, muted: {}, lastReminder: 100 * DAY - 2 * DAY };
+    expect(reminderCandidate(input({ state: recent }))).toBeNull();
+    const old = { seen: {}, muted: {}, lastReminder: 100 * DAY - 8 * DAY };
+    expect(reminderCandidate(input({ state: old }))).not.toBeNull();
+});
+
+test('lembrete em teste ignora sorteio e intervalo', () => {
+    const testing = { ...config, remind_group: { mode: 'test' as const, chance: 0 } };
+    const state = { seen: {}, muted: {}, lastReminder: 100 * DAY };
+    const item = reminderCandidate(input({ config: testing, state, roll: 0.99 }));
+    expect(item?.kind).toBe('remind_group');
+    expect(item?.test).toBe(true);
+});

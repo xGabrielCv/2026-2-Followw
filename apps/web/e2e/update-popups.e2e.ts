@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+import { resetAdmin, setupOwner } from './helpers/admin';
+import { login } from './helpers/student';
+
+const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
+
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
+
+test('aviso de atualização em modo de teste aparece, leva à tela e pode ser silenciado', async ({
+    browser
+}) => {
+    const failures: string[] = [];
+    const admin = await (
+        await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    ).newPage();
+    admin.on('pageerror', (error) => failures.push(error.message));
+    await setupOwner(admin);
+    await admin.goto('/api/admin');
+    await admin.getByRole('button', { name: /^Avisos de atualização/ }).click();
+    await expect(
+        admin.getByRole('heading', { name: 'Avisos de atualização', exact: true })
+    ).toBeVisible();
+    await admin.getByLabel('Modo: Grupo novo na sua turma').selectOption('test');
+    const saved = admin.waitForResponse(
+        (response) =>
+            response.url().endsWith('/update-popups') && response.request().method() === 'PUT'
+    );
+    await admin.getByRole('button', { name: 'Salvar', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+
+    const student = await (
+        await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
+    student.on('pageerror', (error) => failures.push(error.message));
+    await login(student);
+    const popup = student.getByRole('dialog', { name: 'Novo grupo de turma' });
+    await expect(popup).toBeVisible({ timeout: 20000 });
+    await expect(popup).toContainText('teste');
+    await student.screenshot({ path: `${artifacts}/update-popup-mobile.png` });
+
+    await popup.getByRole('button', { name: 'Não mostrar novamente' }).click();
+    const ask = student.getByRole('dialog', { name: 'Não mostrar este aviso de novo?' });
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Nunca mais deste tipo' }).click();
+    await expect(student.getByRole('dialog')).toHaveCount(0);
+
+    await popup.waitFor({ state: 'detached' });
+    expect(failures).toEqual([]);
+});

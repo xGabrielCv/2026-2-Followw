@@ -19,6 +19,7 @@ const ICONS = {
     moderation: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
     approvals: 'M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z',
     whatsnew: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
+    updatepopups: 'M12 2a6 6 0 00-6 6v4l-2 3h16l-2-3V8a6 6 0 00-6-6zm-2 17a2 2 0 004 0z',
     network: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
     data: 'M4 6h16M4 12h16M4 18h10', support: 'M4 5h16v11H9l-5 4z',
     accounts: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 7M18 15c3 .5 4 2.5 4 6',
@@ -31,7 +32,7 @@ const ICONS = {
 const PAGES = {
     overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos',
     moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
-    whatsnew: 'Novidades', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração',
+    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração',
 };
 
 export function installIcons() {
@@ -312,7 +313,7 @@ const ACTIONS = {
     'admin.operational_metrics_reset': 'Contadores zerados', 'admin.origin_recovered': 'Proteção de site liberada', 'admin.own_session_revoked': 'Encerrou uma sessão',
     'admin.own_sessions_revoked': 'Encerrou todas as sessões', 'admin.owner_created': 'Owner criado', 'admin.owner_transferred': 'Owner transferido',
     'admin.password_changed': 'Senha alterada', 'admin.recovery_code_used': 'Código de recuperação usado', 'admin.recovery_codes_rotated': 'Novos códigos de recuperação',
-    'admin.sessions_revoked': 'Sessões de uma conta encerradas', 'admin.statistics_reset': 'Estatísticas redefinidas', 'community.alert': 'Lembretes alterados', 'community.whats_new': 'Aviso de novidades alterado', 'community.whats_new_deleted': 'Texto de novidades excluído',
+    'admin.sessions_revoked': 'Sessões de uma conta encerradas', 'admin.statistics_reset': 'Estatísticas redefinidas', 'community.alert': 'Lembretes alterados', 'community.whats_new': 'Aviso de novidades alterado', 'community.whats_new_deleted': 'Texto de novidades excluído', 'community.update_popups': 'Avisos de atualização alterados',
     'community.alert.trigger': 'Campanha de lembrete enviada', 'community.limits': 'Limites alterados', 'community.sharing_policy': 'Regra de compartilhamento alterada',
     'community.sharing_policy.trigger': 'Compartilhamento disparado', 'demo.clear': 'Demonstração apagada', 'demo.disable': 'Demonstração desligada',
     'submission.approve': 'Envio aprovado', 'submission.reject': 'Envio recusado', 'moderation.settings': 'Regras de aprovação alteradas',

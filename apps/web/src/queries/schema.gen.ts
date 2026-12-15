@@ -535,6 +535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/config/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O que mudou de público: oferta nova e grupos e materiais recentes por matéria */
+        get: operations["get_updates_public_config_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/config/version": {
         parameters: {
             query?: never;
@@ -1425,6 +1442,7 @@ export interface components {
             sharing_policy?: components["schemas"]["StatisticsSharingPolicy"];
             banner?: components["schemas"]["PublicBanner"] | null;
             whats_new?: components["schemas"]["PublicWhatsNew"] | null;
+            update_popups?: components["schemas"]["UpdatePopupsConfig"];
             /** Unb Links */
             unb_links?: {
                 [key: string]: string;
@@ -2816,9 +2834,55 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /** EventRule */
+        EventRule: {
+            /** @default on */
+            mode: "off" | "on" | "test";
+        };
+        /** ReminderRule */
+        ReminderRule: {
+            /** @default on */
+            mode: "off" | "on" | "test";
+            /** Chance */
+            chance?: number;
+        };
+        /** UpdatePopupsConfig */
+        UpdatePopupsConfig: {
+            offer?: components["schemas"]["EventRule"];
+            calendar?: components["schemas"]["EventRule"];
+            group?: components["schemas"]["EventRule"];
+            material?: components["schemas"]["EventRule"];
+            internship?: components["schemas"]["EventRule"];
+            remind_review?: components["schemas"]["ReminderRule"];
+            remind_group?: components["schemas"]["ReminderRule"];
+            remind_material?: components["schemas"]["ReminderRule"];
+            /** Reminder Interval Days */
+            reminder_interval_days?: number;
+        };
+        /** UpdateItem */
+        UpdateItem: {
+            /** Subject */
+            subject: string;
+            /** Semester */
+            semester: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** PublicUpdates */
+        PublicUpdates: {
+            /** Offer */
+            offer: string | null;
+            /** Groups */
+            groups: components["schemas"]["UpdateItem"][];
+            /** Materials */
+            materials: components["schemas"]["UpdateItem"][];
+        };
         /** PublicWhatsNew */
         PublicWhatsNew: {
-            display: "off" | "normal" | "forced";
+            display: "off" | "normal" | "forced" | "test";
             /** Key */
             key: string;
             /** Version */
@@ -3166,6 +3230,8 @@ export interface components {
             tags?: components["schemas"]["ReviewTag"][];
             /** Tips */
             tips?: string | null;
+            /** Assessment Notes */
+            assessment_notes?: string | null;
             /** Month */
             month: string;
         };
@@ -3183,12 +3249,8 @@ export interface components {
             respect?: number | null;
             /** Punctuality */
             punctuality?: number | null;
-            /** Engagement */
-            engagement?: number | null;
             /** Feedback */
             feedback?: number | null;
-            /** Material */
-            material?: number | null;
             /** Difficulty */
             difficulty?: number | null;
             /** Workload */
@@ -3218,6 +3280,8 @@ export interface components {
             tags?: components["schemas"]["ReviewTag"][];
             /** Tips */
             tips?: string | null;
+            /** Assessment Notes */
+            assessment_notes?: string | null;
         };
         /** SavedGroup */
         SavedGroup: {
@@ -5217,6 +5281,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppConfig"];
+                };
+            };
+        };
+    };
+    get_updates_public_config_updates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicUpdates"];
                 };
             };
         };

@@ -12,6 +12,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Markdown } from '#/lib/markdown';
+import { popupSlot } from '#/lib/popup-slot';
 import { shouldAutoShow, whatsNewOpen, whatsNewRequest, whatsNewSeen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
 
@@ -34,7 +35,11 @@ export function WhatsNewDialog() {
     const open = hydrated && (manual || (!closed && shouldAutoShow(whatsNew, seenKey)));
     useEffect(() => {
         whatsNewOpen.set(open);
-        return () => whatsNewOpen.set(false);
+        popupSlot.set('whatsnew', open);
+        return () => {
+            whatsNewOpen.set(false);
+            popupSlot.set('whatsnew', false);
+        };
     }, [open]);
     const close = () => {
         setClosed(true);
@@ -85,11 +90,12 @@ export function WhatsNewDialog() {
                     </a>
                 )}
                 <DialogFooter className="flex-col gap-2 sm:flex-row">
-                    {whatsNew.display === 'normal' && (
+                    {(whatsNew.display === 'normal' || whatsNew.display === 'test') && (
                         <Button
                             variant="outline"
                             onClick={() => {
-                                whatsNewSeen.set({ key: whatsNew.key });
+                                if (whatsNew.display === 'normal')
+                                    whatsNewSeen.set({ key: whatsNew.key });
                                 close();
                             }}
                         >

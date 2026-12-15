@@ -1,0 +1,55 @@
+"""Avisos de atualização: configuração no painel e o que o servidor revela de público."""
+
+import pytest
+
+from . import test_admin_security as admin
+
+owner = admin.owner
+BASE = "/admin/api/update-popups"
+
+
+def test_padrao_liga_avisos_e_lembretes(owner, client):
+    config = client.get("/public/config").json()["update_popups"]
+    assert config["offer"]["mode"] == "on"
+    assert config["remind_group"] == {"mode": "on", "chance": 8}
+    assert config["reminder_interval_days"] == 7
+
+
+def test_painel_muda_modos_e_chance_e_o_app_enxerga(owner, client):
+    corpo = client.get(BASE, headers=admin.HEADERS).json()
+    corpo["group"] = {"mode": "test"}
+    corpo["remind_review"] = {"mode": "off", "chance": 0}
+    corpo["reminder_interval_days"] = 14
+    salvo = client.put(BASE, json=corpo, headers=admin.HEADERS)
+    assert salvo.status_code == 200, salvo.text
+    publico = client.get("/public/config").json()["update_popups"]
+    assert publico["group"]["mode"] == "test"
+    assert publico["remind_review"] == {"mode": "off", "chance": 0}
+    assert publico["reminder_interval_days"] == 14
+
+
+@pytest.mark.parametrize(
+    "invalido",
+    [
+        {"offer": {"mode": "sempre"}},
+        {"remind_group": {"mode": "on", "chance": 101}},
+        {"reminder_interval_days": 0},
+        {"inventado": {"mode": "on"}},
+    ],
+)
+def test_painel_recusa_valores_invalidos(owner, client, invalido):
+    base = client.get(BASE, headers=admin.HEADERS).json()
+    resposta = client.put(BASE, json={**base, **invalido}, headers=admin.HEADERS)
+    assert resposta.status_code == 422
+
+
+def test_alteracoes_exigem_o_painel(client):
+    assert client.put(BASE, json={}).status_code in {401, 403}
+
+
+def test_updates_publico_nao_tem_dado_de_pessoa(client):
+    resposta = client.get("/public/config/updates")
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert set(corpo) == {"offer", "groups", "materials"}
+    assert "max-age" in resposta.headers["cache-control"]

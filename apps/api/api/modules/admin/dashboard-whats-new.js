@@ -6,6 +6,7 @@ const DISPLAY = {
     off: 'Desligado (nenhum pop-up)',
     normal: 'Ligado (o aluno pode escolher "Não mostrar novamente")',
     forced: 'Forçado (aparece em toda abertura, só com "Continuar")',
+    test: 'Teste (aparece em toda abertura, com os dois botões, sem gravar nada)',
 };
 
 export async function whatsNewView(render) {

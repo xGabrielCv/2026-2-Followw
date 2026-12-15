@@ -112,6 +112,7 @@ async def dashboard_asset(
         "dashboard-files.js",
         "dashboard-network.js",
         "dashboard-whats-new.js",
+        "dashboard-update-popups.js",
     ],
 ) -> Response:
     return Response(
@@ -629,6 +630,7 @@ from api.modules.admin.network import router as network_router
 from api.modules.admin.operations import router as operations_router
 from api.modules.admin.statistics import router as statistics_router
 from api.modules.admin.sync import router as sync_router
+from api.modules.admin.update_popups import router as update_popups_router
 from api.modules.admin.whats_new import router as whats_new_router
 from api.modules.support.staff import router as tickets_router
 
@@ -641,6 +643,7 @@ api.include_router(limits_router, prefix="/limits")
 api.include_router(network_router, prefix="/network")
 api.include_router(calendar_alert_router)
 api.include_router(whats_new_router)
+api.include_router(update_popups_router)
 api.include_router(sync_router, prefix="/sync")
 api.include_router(logs_router, prefix="/logs")
 api.include_router(demo_router, prefix="/demo")
