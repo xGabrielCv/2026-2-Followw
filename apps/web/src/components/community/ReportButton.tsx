@@ -51,7 +51,8 @@ const categories = {
     reply: 'group_problem',
     tutorial: 'help',
     review: 'review_question',
-    material: 'material_problem'
+    material: 'material_problem',
+    material_request: 'material_problem'
 } as const;
 
 export function CommunitySupport({ target, id }: Pick<ReportButtonProps, 'target' | 'id'>) {

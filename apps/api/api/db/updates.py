@@ -50,6 +50,15 @@ def apply_updates(connection: Connection) -> None:
         ADD COLUMN IF NOT EXISTS semester text
     """)
     )
+    # Pedidos de material: estado do material, urgência e texto de "outra atividade".
+    connection.execute(
+        text("""
+        ALTER TABLE material_requests
+        ADD COLUMN IF NOT EXISTS resolved text NOT NULL DEFAULT 'qualquer',
+        ADD COLUMN IF NOT EXISTS need text NOT NULL DEFAULT 'sem_pressa',
+        ADD COLUMN IF NOT EXISTS detail text
+    """)
+    )
     connection.execute(
         text(
             "ALTER TABLE sync_runs ADD COLUMN IF NOT EXISTS metrics JSONB NOT NULL DEFAULT '{}'::jsonb"

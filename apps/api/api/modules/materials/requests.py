@@ -1,15 +1,18 @@
-"""Pedidos de material por matéria: escolhas de uma lista, sem texto livre e sem autor.
+"""Pedidos de material por matéria: escolhas de uma lista e sem autor.
+
+O único texto livre é o de "outra atividade", barrado se tiver dado pessoal, link ou contato.
 
 O pedido é atendido quando alguém envia um material apontando para ele; o material entra na matéria
 como qualquer outro e o pedido passa a apontar para ele.
 """
 
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,11 +27,26 @@ from api.db.models import (
     Subject,
 )
 from api.db.search import contains_term
+from api.modules.community.review_queue import reject_personal_data
 from api.schemas import SubjectReference
 
 RequestKind = Literal[
-    "prova1", "prova2", "prova3", "lista", "resumo", "anotacao", "outro"
+    "prova1",
+    "prova2",
+    "prova3",
+    "final",
+    "lista",
+    "gabarito",
+    "resumo",
+    "slides",
+    "anotacao",
+    "trabalho",
+    "plano",
+    "outro",
 ]
+Resolved = Literal["qualquer", "resolvido", "em_branco"]
+Need = Literal["sem_pressa", "semana", "prova"]
+_LINK = re.compile(r"https?:|www\.|@|\.com\b|\bwhats|\btelegram", re.IGNORECASE)
 
 MAX_OPEN_PER_SUBJECT = 30
 MAX_OPEN_PER_AUTHOR = 5
@@ -40,6 +58,22 @@ class RequestInput(BaseModel):
     kind: RequestKind
     semester: str | None = None
     professor: str | None = None
+    resolved: Resolved = "qualquer"
+    need: Need = "sem_pressa"
+    detail: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=3, max_length=60)
+        ]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _detail_only_for_other(self) -> RequestInput:
+        if self.kind == "outro" and not self.detail:
+            raise ValueError("Descreva o que você procura.")
+        if self.kind != "outro" and self.detail:
+            raise ValueError("O texto só vale para outra atividade.")
+        return self
 
 
 class RequestItem(BaseModel):
@@ -48,6 +82,9 @@ class RequestItem(BaseModel):
     kind: RequestKind
     semester: str | None
     professor: str | None
+    resolved: Resolved
+    need: Need
+    detail: str | None
     status: Literal["open", "fulfilled"]
     # Só mês e ano.
     month: str
@@ -72,11 +109,19 @@ def _item(row: MaterialRequest, author: str, name: str) -> RequestItem:
         kind=row.kind,
         semester=row.semester,
         professor=row.professor,
+        resolved=row.resolved,
+        need=row.need,
+        detail=row.detail,
         status=row.status,
         month=row.created_at.strftime("%Y-%m"),
         mine=owns(row.requester_key, author, _scope(row.subject_code)),
         material_id=row.material_id,
     )
+
+
+def _urgency(item: RequestItem) -> int:
+    """Mais urgentes primeiro; a ordenação é estável, então dentro de cada grupo vale o mais novo."""
+    return {"prova": 0, "semana": 1, "sem_pressa": 2}[item.need]
 
 
 async def _professors(session: AsyncSession, code: str) -> list[str]:
@@ -134,7 +179,9 @@ class RequestService:
             )
             return SubjectRequests(
                 professors=await _professors(session, code),
-                items=[_item(row, author, subject.name) for row in rows],
+                items=sorted(
+                    (_item(row, author, subject.name) for row in rows), key=_urgency
+                ),
             )
 
         return await self._db.read(load)
@@ -155,9 +202,13 @@ class RequestService:
                     Subject.code.contains(q.upper(), autoescape=True)
                     | contains_term(Subject.name, q)
                 )
-            return [
-                _item(row, author, name) for row, name in await session.execute(query)
-            ]
+            return sorted(
+                (
+                    _item(row, author, name)
+                    for row, name in await session.execute(query)
+                ),
+                key=_urgency,
+            )
 
         return await self._db.read(load)
 
@@ -171,6 +222,15 @@ class RequestService:
             <= academic_calendar.shift_regular_semester(current, 1)
         ):
             raise HTTPException(422, "Escolha um dos semestres da lista.")
+
+        if body.detail:
+            if _LINK.search(body.detail):
+                raise HTTPException(
+                    422, "Não inclua links, contatos ou redes sociais no pedido."
+                )
+            await self._db.read(
+                lambda session: reject_personal_data(session, body.detail)
+            )
 
         async def write(session: AsyncSession) -> RequestItem:
             subject = await session.get(Subject, code)
@@ -214,22 +274,27 @@ class RequestService:
                     409,
                     f"Você já tem {MAX_OPEN_PER_AUTHOR} pedidos abertos. Feche algum antes de pedir outro.",
                 )
-            same = await session.scalar(
-                select(func.count(MaterialRequest.id)).where(
+            candidates = await session.scalars(
+                select(MaterialRequest).where(
                     MaterialRequest.subject_code == code,
                     MaterialRequest.kind == body.kind,
                     MaterialRequest.semester.is_not_distinct_from(body.semester),
                     MaterialRequest.professor.is_not_distinct_from(body.professor),
+                    MaterialRequest.resolved == body.resolved,
                     and_open,
                 )
             )
-            if same:
+            wanted = (body.detail or "").casefold()
+            if any((row.detail or "").casefold() == wanted for row in candidates):
                 raise HTTPException(409, "Esse pedido já está aberto.")
             row = MaterialRequest(
                 subject_code=code,
                 kind=body.kind,
                 semester=body.semester,
                 professor=body.professor,
+                resolved=body.resolved,
+                need=body.need,
+                detail=body.detail,
                 requester_key=key,
             )
             session.add(row)

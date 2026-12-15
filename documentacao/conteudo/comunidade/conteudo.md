@@ -38,10 +38,22 @@ de proteção de dados pessoais valem para tudo.
 ## Pedidos de material
 
 Em **Mais → Material das matérias**, a aba **Pedidos** (e a seção de pedidos dentro de cada matéria) permite pedir
-uma prova, lista ou resumo que ninguém enviou. O pedido é **anônimo e só tem opções da lista**: você busca a matéria
-pelo código ou nome e escolhe o tipo (Prova 1, 2 ou 3, lista de exercícios, resumo, anotações ou outra atividade) e,
-se quiser, o semestre e o docente. Não há campo de texto livre.
+um material que ninguém enviou. O pedido é **anônimo e quase todo feito de escolhas de lista**:
+
+- **A matéria:** toque numa das **matérias que você está cursando** (o semestre já vem preenchido) ou busque por
+  código ou nome. A busca mostra os melhores resultados primeiro e todas as palavras precisam combinar, então
+  "FGA 0030" e "estrutura de dados 2" funcionam.
+- **O que você procura:** Prova 1, 2 ou 3, prova final, lista de exercícios, gabarito, resumo, slides, anotações,
+  trabalho, plano de ensino ou **outra atividade**.
+- **Detalhes:** com ou sem resolução, para quando você precisa (sem pressa, esta semana ou antes da próxima prova) e,
+  se quiser, o semestre e o docente. Quem tem urgência aparece primeiro na lista.
+
+A única exceção ao "só lista" é **outra atividade**: aparece um campo para descrever o que você procura. Esse campo é
+de **escrita manual**: o seu nome não vai junto, mas o texto pode identificar você, então não escreva dado pessoal.
+Você precisa **confirmar** que o texto não tem nome, matrícula, contato nem outro dado pessoal, e ele passa pela mesma
+verificação de dados pessoais dos outros campos (CPF, matrícula, e-mail, telefone e links bloqueiam o envio).
 
 Quem tem o material toca em **Enviar este material** no pedido. O envio passa pela mesma verificação de qualquer
-material e, depois dela, entra direto no material da matéria e o pedido fica **atendido**. Quem pediu pode fechar o
-próprio pedido a qualquer momento; pedidos antigos saem sozinhos.
+material e, depois dela, entra direto no material da matéria e o pedido fica **atendido**. Quem pediu pode **fechar** o
+próprio pedido a qualquer momento; pedidos antigos saem sozinhos. Pedido de outra pessoa pode ser **denunciado** pelo
+botão de denúncia, como qualquer conteúdo da comunidade.

@@ -1993,6 +1993,16 @@ export interface components {
             taxa_sucesso?: number | null;
             /** Taxa Evasao */
             taxa_evasao?: number | null;
+            /**
+             * Preliminar
+             * @default false
+             */
+            preliminar: boolean;
+            /**
+             * Confiavel
+             * @default true
+             */
+            confiavel: boolean;
         };
         /** CreatedReview */
         CreatedReview: {
@@ -2982,11 +2992,25 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "prova1" | "prova2" | "prova3" | "lista" | "resumo" | "anotacao" | "outro";
+            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
             /** Semester */
             semester?: string | null;
             /** Professor */
             professor?: string | null;
+            /**
+             * Resolved
+             * @default qualquer
+             * @enum {string}
+             */
+            resolved: "qualquer" | "resolvido" | "em_branco";
+            /**
+             * Need
+             * @default sem_pressa
+             * @enum {string}
+             */
+            need: "sem_pressa" | "semana" | "prova";
+            /** Detail */
+            detail?: string | null;
         };
         /** RequestItem */
         RequestItem: {
@@ -3000,11 +3024,23 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "prova1" | "prova2" | "prova3" | "lista" | "resumo" | "anotacao" | "outro";
+            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
             /** Semester */
             semester: string | null;
             /** Professor */
             professor: string | null;
+            /**
+             * Resolved
+             * @enum {string}
+             */
+            resolved: "qualquer" | "resolvido" | "em_branco";
+            /**
+             * Need
+             * @enum {string}
+             */
+            need: "sem_pressa" | "semana" | "prova";
+            /** Detail */
+            detail: string | null;
             /**
              * Status
              * @enum {string}
@@ -3336,7 +3372,7 @@ export interface components {
              * Target Type
              * @enum {string}
              */
-            target_type: "review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice";
+            target_type: "review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice" | "material_request";
             /**
              * Target Id
              * Format: uuid
@@ -4093,6 +4129,14 @@ export interface components {
             fluxo_estudantes: components["schemas"]["UnbYearFlow"][];
             /** Updated At */
             updated_at?: string | null;
+            /** Ano Referencia */
+            ano_referencia?: number | null;
+            /**
+             * Fonte
+             * @default tamburetei
+             * @enum {string}
+             */
+            fonte: "anuario-dpo" | "tamburetei";
         };
         /** UnbLinkOption */
         UnbLinkOption: {
@@ -4134,6 +4178,11 @@ export interface components {
             taxa_formacao?: number | null;
             /** Taxa Evasao */
             taxa_evasao?: number | null;
+            /**
+             * Preliminar
+             * @default false
+             */
+            preliminar: boolean;
         };
         /**
          * UnitRef
@@ -4187,6 +4236,10 @@ export interface components {
             workload: components["schemas"]["Workload"] | null;
             /** Period Max Workload */
             period_max_workload: number | null;
+            /** Min Semesters */
+            min_semesters?: number | null;
+            /** Max Semesters */
+            max_semesters?: number | null;
             /** Ira */
             ira: number | null;
             /** Mp */

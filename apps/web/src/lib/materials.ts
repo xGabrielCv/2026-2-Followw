@@ -4,14 +4,21 @@ import type { components } from '#/queries/schema.gen';
 import { currentRegularSemester, nextRegularSemester } from '#/lib/offer';
 
 export type RequestKind = components['schemas']['RequestInput']['kind'];
+export type RequestResolved = components['schemas']['RequestInput']['resolved'];
+export type RequestNeed = components['schemas']['RequestInput']['need'];
 
 export const REQUEST_KINDS: RequestKind[] = [
     'prova1',
     'prova2',
     'prova3',
+    'final',
     'lista',
+    'gabarito',
     'resumo',
+    'slides',
     'anotacao',
+    'trabalho',
+    'plano',
     'outro'
 ];
 
@@ -19,10 +26,29 @@ export const REQUEST_KIND_LABELS: Record<RequestKind, string> = {
     prova1: 'Prova 1',
     prova2: 'Prova 2',
     prova3: 'Prova 3',
+    final: 'Prova final ou substitutiva',
     lista: 'Lista de exercícios',
+    gabarito: 'Gabarito',
     resumo: 'Resumo',
+    slides: 'Slides da aula',
     anotacao: 'Anotações de aula',
+    trabalho: 'Trabalho ou projeto',
+    plano: 'Plano de ensino',
     outro: 'Outra atividade'
+};
+
+export const REQUEST_RESOLVED: RequestResolved[] = ['qualquer', 'resolvido', 'em_branco'];
+export const REQUEST_RESOLVED_LABELS: Record<RequestResolved, string> = {
+    qualquer: 'Tanto faz',
+    resolvido: 'Com resolução',
+    em_branco: 'Em branco'
+};
+
+export const REQUEST_NEEDS: RequestNeed[] = ['sem_pressa', 'semana', 'prova'];
+export const REQUEST_NEED_LABELS: Record<RequestNeed, string> = {
+    sem_pressa: 'Sem pressa',
+    semana: 'Esta semana',
+    prova: 'Antes da próxima prova'
 };
 
 /** O tipo de material que atende cada tipo de pedido. */
@@ -30,11 +56,49 @@ export const REQUEST_AS_MATERIAL: Record<RequestKind, MaterialKind> = {
     prova1: 'prova',
     prova2: 'prova',
     prova3: 'prova',
+    final: 'prova',
     lista: 'lista',
+    gabarito: 'prova',
     resumo: 'resumo',
+    slides: 'resumo',
     anotacao: 'anotacao',
+    trabalho: 'outro',
+    plano: 'outro',
     outro: 'outro'
 };
+
+const fold = (text: string) => text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase().trim();
+
+/**
+ * Ordena e filtra o resultado da busca de matérias: todas as palavras digitadas precisam aparecer
+ * (número só como palavra inteira, "1" não acha "10"), e vêm antes o código exato, o nome que começa
+ * pelo texto e o nome mais curto.
+ */
+export function rankSubjects<T extends { code: string; name: string }>(
+    subjects: readonly T[],
+    text: string
+): T[] {
+    const query = fold(normalizeSubjectQuery(text));
+    const words = query.split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
+    const scored = subjects.flatMap((subject) => {
+        const code = fold(subject.code);
+        const name = fold(subject.name);
+        const tokens = new Set(name.split(/[^a-z0-9]+/).filter(Boolean));
+        const matches = words.every((word) =>
+            /^\d+$/.test(word)
+                ? tokens.has(word) || code.includes(word)
+                : name.includes(word) || code.includes(word)
+        );
+        if (!matches) return [];
+        const score =
+            (code === query ? 0 : code.startsWith(query) ? 1 : name.startsWith(query) ? 2 : 3) *
+                1000 +
+            name.length;
+        return [{ subject, score }];
+    });
+    return scored.toSorted((a, b) => a.score - b.score).map((item) => item.subject);
+}
 
 /** Procura por código com espaço ("FGA 0030") sem exigir o formato exato. */
 export const normalizeSubjectQuery = (text: string) =>

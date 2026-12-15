@@ -115,13 +115,12 @@ test('pedido de material: busca a matéria, escolhe opções e o envio atende o 
     await ready(page);
     await page.getByRole('button', { name: 'Pedir', exact: true }).click();
     const ask = page.getByRole('dialog', { name: 'Pedir material' });
-    // código com espaço também acha a matéria
-    await ask.getByLabel('Matéria (código ou nome)').fill('FGA 0146');
-    await ask
-        .getByRole('button', { name: /FGA0146/ })
-        .first()
-        .click();
-    await ask.getByLabel('O que você procura').selectOption('prova2');
+    // a matéria que o aluno cursa vem num toque, já com o semestre
+    await ask.getByRole('button', { name: /FGA0146/ }).click();
+    await expect(ask.getByText(/Você cursa em/)).toBeVisible();
+    await ask.getByRole('button', { name: 'Prova 2', exact: true }).click();
+    await ask.getByRole('button', { name: 'Em branco' }).click();
+    await ask.getByRole('button', { name: 'Antes da próxima prova' }).click();
     await ask.getByRole('button', { name: 'Fazer o pedido' }).click();
     await expect(ask).not.toBeVisible();
     await expect(
@@ -142,4 +141,30 @@ test('pedido de material: busca a matéria, escolhe opções e o envio atende o 
     await dialog.getByRole('button', { name: 'Enviar material', exact: true }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.getByText('pedido atendido').first()).toBeVisible();
+});
+
+test('pedido de outra atividade: campo manual com aviso, confirmação e barreira de dado pessoal', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await page.goto('/materiais?ver=pedidos');
+    await ready(page);
+    await page.getByRole('button', { name: 'Pedir', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Pedir material' });
+    // busca com várias palavras mostra só o que combina com todas
+    await ask.getByLabel(/Ou busque outra matéria/).fill('estrutura de dados 1');
+    const found = ask.getByRole('list', { name: 'Sugestões de matéria' });
+    await expect(found.getByRole('button', { name: /FGA0146/ })).toBeVisible();
+    await expect(found.getByRole('button', { name: /FGA0030/ })).toHaveCount(0);
+    await found.getByRole('button', { name: /FGA0146/ }).click();
+    await ask.getByRole('button', { name: 'Outra atividade' }).click();
+    await expect(ask.getByText(/campo de escrita manual/)).toBeVisible();
+    const send = ask.getByRole('button', { name: 'Fazer o pedido' });
+    await expect(send).toBeDisabled();
+    await ask.getByLabel('Descreva a atividade').fill('meu cpf 123.456.789-09');
+    await ask.getByRole('checkbox', { name: /Confirmo que o texto/ }).check();
+    await send.click();
+    await expect(page.getByRole('dialog', { name: 'Dado pessoal identificado' })).toBeVisible();
+    await page.screenshot({ path: '../../.local/e2e-artifacts/pedido-outro.png' });
 });

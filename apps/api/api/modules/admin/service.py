@@ -67,7 +67,15 @@ _PROCESS = psutil.Process(os.getpid())
 _PROCESS.cpu_percent(interval=None)
 psutil.cpu_percent(interval=None)
 ContentType = Literal[
-    "review", "group", "material", "post", "reply", "tutorial", "notice", "report"
+    "review",
+    "group",
+    "material",
+    "post",
+    "reply",
+    "tutorial",
+    "notice",
+    "material_request",
+    "report",
 ]
 _MODELS: dict[str, Any] = {**TARGETS, "report": Report}
 _LABELS = {
@@ -78,6 +86,7 @@ _LABELS = {
     "reply": "respostas",
     "tutorial": "guias",
     "notice": "achados e perdidos",
+    "material_request": "pedidos de material",
     "report": "denúncias",
 }
 # Uso anônimo e denúncias resolvidas não precisam ficar para sempre.
@@ -219,6 +228,19 @@ def _row(kind: str, item: Any) -> Row:
                 created_at=item.created_at,
                 mime=item.mime,
                 filename=item.filename,
+            )
+        case "material_request":
+            return Row(
+                id=item.id,
+                type=kind,
+                title=f"{item.subject_code} · pedido de {item.kind}",
+                detail=item.detail,
+                tags=[
+                    t
+                    for t in (item.semester, item.professor, item.resolved, item.need)
+                    if t
+                ],
+                created_at=item.created_at,
             )
         case "post":
             return Row(

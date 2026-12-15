@@ -3,7 +3,7 @@ import { actionName, pageHeader, sectionNav } from './dashboard-ui.js';
 
 const filters = { reports: 'pending', tutorials: 'pending', reportPage: 1, tutorialPage: 1, rejectionPage: 1, reason: '', target: '', reportSearch: '', tutorialSearch: '', reportOrder: 'newest', tutorialOrder: 'newest' };
 const reasons = { ofensivo: 'Ofensivo', dados_pessoais: 'Expõe alguém', spam: 'Spam', falso: 'Falso', direitos_autorais: 'Direitos autorais', outro: 'Outro' };
-const types = { notice: 'Achados e perdidos', review: 'Avaliação', group: 'Grupo', material: 'Material', post: 'Publicação', reply: 'Resposta', tutorial: 'Guia' };
+const types = { notice: 'Achados e perdidos', review: 'Avaliação', group: 'Grupo', material: 'Material', material_request: 'Pedido de material', post: 'Publicação', reply: 'Resposta', tutorial: 'Guia' };
 
 export async function moderationView(render, editTutorial) {
     const params = new URLSearchParams({ status: filters.reports, page: filters.reportPage });

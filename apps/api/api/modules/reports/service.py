@@ -17,6 +17,7 @@ from api.db.models import (
     ForumReply,
     LostItem,
     Material,
+    MaterialRequest,
     ProfessorReview,
     Report,
     Tutorial,
@@ -25,7 +26,14 @@ from api.modules.community.review_queue import reject_personal_data
 from api.modules.materials.service import delete_material
 
 TargetType = Literal[
-    "review", "group", "material", "post", "reply", "tutorial", "notice"
+    "review",
+    "group",
+    "material",
+    "post",
+    "reply",
+    "tutorial",
+    "notice",
+    "material_request",
 ]
 Reason = Literal[
     "ofensivo", "dados_pessoais", "spam", "falso", "direitos_autorais", "outro"
@@ -39,6 +47,7 @@ TARGETS: dict[str, type] = {
     "reply": ForumReply,
     "tutorial": Tutorial,
     "notice": LostItem,
+    "material_request": MaterialRequest,
 }
 # Pedidos abertos para o mesmo conteúdo: além disso, o pedido repetido só conta como um.
 _MAX_OPEN_PER_TARGET = 20
@@ -65,6 +74,8 @@ async def delete_target(
         return await delete_material(session, target_id)
     model = TARGETS[target_type]
     result = await session.execute(delete(model).where(model.id == target_id))
+    if target_type == "material_request":
+        return bool(result.rowcount)
     if result.rowcount:
         from api.modules.community.activity import record_deletion
 

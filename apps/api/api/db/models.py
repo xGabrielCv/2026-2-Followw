@@ -368,7 +368,7 @@ class Material(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
 
 class MaterialRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
-    """Pedido anônimo de material de uma matéria, só com escolhas de uma lista (sem texto livre).
+    """Pedido anônimo de material de uma matéria, só com escolhas de uma lista (texto só em "outra atividade").
 
     Quando alguém envia o material pedido, o pedido fica atendido e aponta para ele.
     """
@@ -382,6 +382,12 @@ class MaterialRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     kind: Mapped[str] = mapped_column()
     semester: Mapped[str | None] = mapped_column()
     professor: Mapped[str | None] = mapped_column()
+    # qualquer, resolvido ou em_branco
+    resolved: Mapped[str] = mapped_column(default="qualquer")
+    # sem_pressa, semana ou prova
+    need: Mapped[str] = mapped_column(default="sem_pressa")
+    # Só no tipo "outro": o que a pessoa procura, passando pela verificação de dado pessoal.
+    detail: Mapped[str | None] = mapped_column(Encrypted("material_requests.detail"))
     # open ou fulfilled
     status: Mapped[str] = mapped_column(default="open")
     # Verificador da credencial aleatória de quem pediu: só serve para ele fechar o próprio pedido.

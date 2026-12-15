@@ -612,3 +612,67 @@ def test_so_quem_pediu_fecha_o_pedido_e_ha_limite_por_pessoa(logado, materia, co
     assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 409
     assert logado.delete(f"{pedidos}/{primeiro['id']}").status_code == 204
     assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 201
+
+
+def test_pedido_de_outra_atividade_exige_texto_e_barra_dado_pessoal(logado, materia):
+    pedidos = f"{URL}/requests"
+    # sem texto, "outra atividade" não vale; texto em outro tipo também não
+    assert logado.post(pedidos, json={"kind": "outro"}).status_code == 422
+    assert (
+        logado.post(pedidos, json={"kind": "prova1", "detail": "algo"}).status_code
+        == 422
+    )
+    # CPF, link e contato são recusados
+    cpf = logado.post(
+        pedidos, json={"kind": "outro", "detail": "meu cpf 123.456.789-09"}
+    )
+    assert cpf.status_code == 422 and "personal_data" in cpf.json()
+    assert (
+        logado.post(
+            pedidos, json={"kind": "outro", "detail": "veja www.exemplo.com"}
+        ).status_code
+        == 422
+    )
+    ok = logado.post(
+        pedidos,
+        json={
+            "kind": "outro",
+            "detail": "Seminário do módulo 3",
+            "resolved": "em_branco",
+            "need": "prova",
+        },
+    )
+    assert ok.status_code == 201, ok.text
+    item = ok.json()
+    assert item["detail"] == "Seminário do módulo 3"
+    assert (item["resolved"], item["need"]) == ("em_branco", "prova")
+    # o mesmo texto não duplica o pedido
+    assert (
+        logado.post(
+            pedidos,
+            json={
+                "kind": "outro",
+                "detail": "seminário do módulo 3",
+                "resolved": "em_branco",
+            },
+        ).status_code
+        == 409
+    )
+
+
+def test_pedidos_urgentes_vem_primeiro_e_podem_ser_denunciados(logado, materia, client):
+    pedidos = f"{URL}/requests"
+    logado.post(pedidos, json={"kind": "lista"})
+    urgente = logado.post(pedidos, json={"kind": "prova1", "need": "prova"}).json()
+    ordem = [row["kind"] for row in logado.get(pedidos).json()["items"]]
+    assert ordem == ["prova1", "lista"]
+    logado.cookies.clear()
+    denuncia = logado.post(
+        "/reports",
+        json={
+            "target_type": "material_request",
+            "target_id": urgente["id"],
+            "reason": "spam",
+        },
+    )
+    assert denuncia.status_code == 201, denuncia.text
