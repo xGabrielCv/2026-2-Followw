@@ -20,14 +20,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_PATH = ROOT / ".local" / "data" / "dpo" / "anuario.json"
 DPO_PATH = _DEFAULT_PATH
+# Semente versionada: edições antigas lidas uma vez dos PDFs do Anuário (`scripts/extract_dpo_pdfs.py`)
+# mais as páginas web já fechadas. O arquivo baixado pelo sync tem prioridade ano a ano.
+_DEFAULT_SEED = Path(__file__).resolve().parent / "data" / "dpo_historico.json"
+SEED_PATH = _DEFAULT_SEED
 
-_CACHE_KEY: tuple[Path, int, int] | None = None
+_CACHE_KEY: tuple[Any, ...] | None = None
 _CACHE_DATA: dict[str, Any] | None = None
 
 # Abaixo disso, a edição não publicou a movimentação dos alunos (fração dos registrados).
@@ -43,22 +49,48 @@ def resolve_path() -> Path:
     return Path(override) / "anuario.json" if override else DPO_PATH
 
 
-def load() -> dict[str, Any]:
-    global _CACHE_KEY, _CACHE_DATA
-    path = resolve_path()
+def resolve_seed() -> Path:
+    if SEED_PATH != _DEFAULT_SEED:
+        return SEED_PATH
+    override = os.environ.get("DPO_SEED_PATH", "").strip()
+    return Path(override) if override else SEED_PATH
+
+
+def _read(path: Path) -> tuple[tuple[int, int] | None, dict[str, Any]]:
+    try:
+        stat = path.stat()
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None, {}
+    return (stat.st_mtime_ns, stat.st_size), data if isinstance(data, dict) else {}
+
+
+def _stamp(path: Path) -> tuple[int, int] | None:
     try:
         stat = path.stat()
     except OSError:
-        return {}
-    key = (path, stat.st_mtime_ns, stat.st_size)
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def load() -> dict[str, Any]:
+    """Semente + arquivo baixado, ano a ano (o mais novo e o baixado vencem)."""
+    global _CACHE_KEY, _CACHE_DATA
+    path, seed_path = resolve_path(), resolve_seed()
+    key = (path, _stamp(path), seed_path, _stamp(seed_path))
     if _CACHE_KEY == key and _CACHE_DATA is not None:
         return _CACHE_DATA
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except OSError, ValueError:
-        return {}
-    if not isinstance(data, dict):
-        return {}
+    _, seed = _read(seed_path)
+    _, local = _read(path)
+    editions: dict[str, Any] = {}
+    for source in (seed, local):
+        raw = source.get("edicoes")
+        if isinstance(raw, dict):
+            editions.update({str(y): e for y, e in raw.items() if isinstance(e, dict)})
+    data: dict[str, Any] = {
+        "edicoes": editions,
+        "updated_at": local.get("updated_at") or seed.get("updated_at"),
+    }
     _CACHE_KEY, _CACHE_DATA = key, data
     return data
 
@@ -70,6 +102,11 @@ def available() -> bool:
 def updated_at() -> str | None:
     value = load().get("updated_at")
     return value if isinstance(value, str) else None
+
+
+def _published(row: dict[str, Any], name: str) -> bool:
+    """A edição trouxe esse campo para o curso? (as edições em PDF só têm parte das tabelas)"""
+    return isinstance(row.get(name), list)
 
 
 def _pair(row: dict[str, Any], name: str) -> tuple[int, int]:
@@ -100,34 +137,49 @@ def movement_published(courses: list[dict[str, Any]]) -> bool:
 def year_numbers(
     row: dict[str, Any], *, preliminary: bool, movement: bool
 ) -> dict[str, Any]:
-    """Os números de um curso num ano, já com as contas conferidas."""
+    """Os números de um curso num ano, já com as contas conferidas.
+
+    O que a edição não publicou fica `None` (nunca 0): as edições em PDF trazem só ingresso,
+    formados e, em alguns anos, ativos e trancados.
+    """
+    has_active = _published(row, "ativos")
+    has_locked = _published(row, "trancados")
     active_first, active_second = _pair(row, "ativos")
     locked_first, locked_second = _pair(row, "trancados")
     registered_first, _ = _pair(row, "registrados")
     # Na edição preliminar o 2º semestre ainda está andando: vale o 1º.
-    if preliminary or active_second == 0:
-        enrolled, locked = active_first, locked_first
-    else:
-        enrolled, locked = active_second, locked_second
-    entrants = _total(row, "ingressantes")
-    graduates = _total(row, "formados")
-    left = sum(_pair(row, "desligados"))
-    # Ingresso conjunto: os ingressantes ficam em outra linha (ex.: ABI) e os formados aqui.
-    joint = entrants < _MIN_ENTRANTS_FOR_RATIO and graduates > 0
-    consistent = (
-        not joint and graduates <= 2 * entrants and enrolled <= 15 * max(entrants, 1)
+    use_first = preliminary or active_second == 0
+    enrolled = (active_first if use_first else active_second) if has_active else None
+    locked = (
+        (locked_first if preliminary or locked_second == 0 else locked_second)
+        if has_locked
+        else None
     )
+    entrants = _total(row, "ingressantes") if _published(row, "ingressantes") else None
+    graduates = _total(row, "formados") if _published(row, "formados") else None
+    has_left = movement and not preliminary and _published(row, "desligados")
+    left = sum(_pair(row, "desligados")) if has_left else None
+    both = entrants is not None and graduates is not None
+    # Ingresso conjunto: os ingressantes ficam em outra linha (ex.: ABI) e os formados aqui.
+    joint = both and entrants < _MIN_ENTRANTS_FOR_RATIO and graduates > 0
+    consistent = not (
+        (both and (joint or graduates > 2 * entrants))
+        or (
+            enrolled is not None
+            and entrants is not None
+            and enrolled > 15 * max(entrants, 1)
+        )
+    )
+    # Pode passar de 100: formados vêm de turmas antigas, e um curso que encolheu forma mais gente
+    # do que recebe. Só some quando os números não fecham (ingresso conjunto, formados > 2x).
     ratio = (
         round(graduates / entrants * 100, 2)
-        if entrants >= _MIN_ENTRANTS_FOR_RATIO and graduates <= entrants
+        if both and consistent and entrants >= _MIN_ENTRANTS_FOR_RATIO
         else None
     )
     evasion = (
         round(left / registered_first * 100, 2)
-        if movement
-        and not preliminary
-        and registered_first > 0
-        and left <= registered_first
+        if left is not None and registered_first > 0 and left <= registered_first
         else None
     )
     return {
@@ -135,7 +187,7 @@ def year_numbers(
         "matriculados": enrolled,
         "concluintes": graduates,
         "trancados": locked,
-        "desvinculados": left if movement and not preliminary else None,
+        "desvinculados": left,
         "taxa_sucesso": ratio,
         "taxa_evasao": evasion,
         "preliminar": preliminary,
@@ -168,8 +220,16 @@ def series_by_key() -> dict[str, dict[int, dict[str, Any]]]:
     return result
 
 
+def _sum(values: list[int | None]) -> int | None:
+    present = [v for v in values if v is not None]
+    return sum(present) if present else None
+
+
 def national_flow() -> list[dict[str, Any]]:
-    """Totais da UnB por ano (todos os cursos de graduação do Anuário)."""
+    """Totais da UnB por ano (todos os cursos de graduação do Anuário).
+
+    Cada total soma só os cursos que publicaram aquele campo; ano sem o campo fica `None`.
+    """
     flow = []
     for year, edition in _editions():
         courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
@@ -181,29 +241,29 @@ def national_flow() -> list[dict[str, Any]]:
             year_numbers(row, preliminary=preliminary, movement=movement)
             for row in courses
         ]
-        entrants = sum(item["ingressantes"] for item in numbers)
-        graduates = sum(item["concluintes"] for item in numbers)
-        enrolled = sum(item["matriculados"] for item in numbers)
+        entrants = _sum([item["ingressantes"] for item in numbers])
+        graduates = _sum([item["concluintes"] for item in numbers])
+        left = _sum([item["desvinculados"] for item in numbers])
         registered = sum(_pair(row, "registrados")[0] for row in courses)
-        left = sum(item["desvinculados"] or 0 for item in numbers)
+        published = movement and not preliminary and left is not None
         flow.append(
             {
                 "ano": year,
                 "ingressantes": entrants,
-                "matriculados": enrolled,
+                "matriculados": _sum([item["matriculados"] for item in numbers]),
                 "concluintes": graduates,
-                "trancados": sum(item["trancados"] for item in numbers),
-                "evadidos": left if movement and not preliminary else 0,
+                "trancados": _sum([item["trancados"] for item in numbers]),
+                "evadidos": left if published else None,
                 "taxa_formacao": round(graduates / entrants * 100, 2)
-                if entrants
+                if entrants and graduates is not None
                 else None,
                 "taxa_evasao": (
                     round(left / registered * 100, 2)
-                    if movement and not preliminary and registered
+                    if published and registered
                     else None
                 ),
                 "preliminar": preliminary,
-                "evasao_publicada": movement and not preliminary,
+                "evasao_publicada": published,
             }
         )
     return flow
@@ -254,4 +314,69 @@ def bridge(snapshot_courses: list[Any]) -> dict[str, str]:
             if len(rows) == 1:
                 result[str(course["slug"])] = course_key(rows[0])
             break
+    return _by_name(snapshot_courses, result)
+
+
+def _norm(text: Any) -> str:
+    ascii_text = (
+        unicodedata.normalize("NFKD", str(text or ""))
+        .encode("ascii", "ignore")
+        .decode()
+    )
+    return re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).strip()
+
+
+_DEGREE_LETTER = {
+    "bacharelado": "B",
+    "engenheiro": "B",
+    "licenciatura": "L",
+}
+_SHIFT_GROUP = {
+    "diurno": "dia",
+    "integral": "dia",
+    "matutino": "dia",
+    "vespertino": "dia",
+    "noturno": "noite",
+    "a distancia": "ead",
+    "ead": "ead",
+}
+
+
+def _by_name(snapshot_courses: list[Any], matched: dict[str, str]) -> dict[str, str]:
+    """Cursos que os números não ligaram (o catálogo não tem histórico deles) entram pelo nome.
+
+    Só vale quando o casamento é de um para um: mesmo nome, mesmo grau, turno compatível
+    (Diurno ≈ Integral) e uma linha do Anuário que mais ninguém reivindica. Em dúvida, não liga.
+    """
+    series = series_by_key()
+    taken = set(matched.values())
+    by_name: dict[str, list[str]] = {}
+    for key in series:
+        by_name.setdefault(_norm(key.split("|")[0]), []).append(key)
+    wanted: dict[str, list[str]] = {}
+    for course in snapshot_courses:
+        if not isinstance(course, dict) or not course.get("slug"):
+            continue
+        slug = str(course["slug"])
+        if slug in matched:
+            continue
+        letter = _DEGREE_LETTER.get(_norm(course.get("grau")))
+        group = _SHIFT_GROUP.get(_norm(course.get("turno")))
+        family = by_name.get(_norm(course.get("nome")), [])
+        if any(key.split("|")[1] == "ABI" for key in family):
+            continue  # ingresso conjunto: os ingressantes ficam na linha da área básica
+        candidates = [
+            key
+            for key in family
+            if key not in taken
+            and letter is not None
+            and key.split("|")[1] == letter
+            and _SHIFT_GROUP.get(_norm(key.split("|")[2])) == group
+        ]
+        if len(candidates) == 1:
+            wanted.setdefault(candidates[0], []).append(slug)
+    result = dict(matched)
+    for key, slugs in wanted.items():
+        if len(slugs) == 1:
+            result[slugs[0]] = key
     return result

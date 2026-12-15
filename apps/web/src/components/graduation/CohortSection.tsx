@@ -9,12 +9,13 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
 import { Card } from '#/components/ui/card';
-import { cohortSummary, inconsistent, paceVersusFlow, semestersBetween } from '#/lib/cohort';
+import { cohortSummary, entryUnreliable, paceVersusFlow, semestersBetween } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { progressOf } from '#/lib/graduation-plan';
 import { cn } from '#/lib/shadcn';
 import { comparisonQueryOptions } from '#/queries/comparison';
 import {
+    type CourseYearMetrics,
     courseIndicatorsQueryOptions,
     formatIndicatorNumber,
     formatIndicatorPercent
@@ -82,6 +83,11 @@ export function CohortSection({ data }: { data: Ready }) {
         () => cohortSummary(entry, indicators.data?.historical_metrics ?? []),
         [entry, indicators.data]
     );
+    const lastWith = (pick: (row: CourseYearMetrics) => number | null | undefined) =>
+        cohort?.trusted.findLast((row) => pick(row) != null) ?? null;
+    const withActive = lastWith((row) => row.matriculados);
+    const withRate = lastWith((row) => row.taxa_sucesso);
+    const withDropout = lastWith((row) => row.taxa_evasao);
     const result = useMemo(
         () =>
             comparison.data && data.history
@@ -201,11 +207,17 @@ export function CohortSection({ data }: { data: Ready }) {
                         <div className="grid grid-cols-2 gap-2">
                             <Stat
                                 label={`Entraram em ${cohort.entryYear}`}
-                                value={formatIndicatorNumber(cohort.entryRow?.ingressantes)}
+                                value={
+                                    cohort.entryRow && !cohort.entryInconsistent
+                                        ? formatIndicatorNumber(cohort.entryRow.ingressantes)
+                                        : '—'
+                                }
                                 hint={
                                     cohort.entryInconsistent
-                                        ? 'números inconsistentes na fonte'
-                                        : 'ingressantes do ano'
+                                        ? 'ingresso conjunto: não vem separado por curso'
+                                        : cohort.entryRow
+                                          ? 'ingressantes do ano'
+                                          : 'sem número desse ano'
                                 }
                             />
                             <Stat
@@ -214,15 +226,29 @@ export function CohortSection({ data }: { data: Ready }) {
                                 hint="todas as turmas somadas"
                             />
                             <Stat
+                                label="Ativos no curso"
+                                value={formatIndicatorNumber(withActive?.matriculados)}
+                                hint={withActive ? `em ${withActive.ano}` : undefined}
+                            />
+                            <Stat
+                                label="Trancados"
+                                value={formatIndicatorNumber(withActive?.trancados)}
+                                hint={withActive ? `em ${withActive.ano}` : undefined}
+                            />
+                            <Stat
                                 label="Formados por 100 ingressantes"
-                                value={formatIndicatorPercent(cohort.latest?.taxa_sucesso)}
-                                hint={`em ${cohort.latest?.ano}`}
+                                value={formatIndicatorPercent(withRate?.taxa_sucesso)}
+                                hint={
+                                    withRate
+                                        ? `em ${withRate.ano}`
+                                        : 'o ingresso do curso não vem separado'
+                                }
                                 tone="text-success"
                             />
                             <Stat
                                 label="Taxa de evasão"
-                                value={formatIndicatorPercent(cohort.latest?.taxa_evasao)}
-                                hint={`em ${cohort.latest?.ano}`}
+                                value={formatIndicatorPercent(withDropout?.taxa_evasao)}
+                                hint={withDropout ? `em ${withDropout.ano}` : 'não publicada'}
                                 tone="text-destructive"
                             />
                         </div>
@@ -234,7 +260,8 @@ export function CohortSection({ data }: { data: Ready }) {
                                         <th className="py-1 pr-2 font-medium">Ano</th>
                                         <th className="py-1 pr-2 font-medium">Ingress.</th>
                                         <th className="py-1 pr-2 font-medium">Formados</th>
-                                        <th className="py-1 pr-2 font-medium">Trancados</th>
+                                        <th className="py-1 pr-2 font-medium">Ativos</th>
+                                        <th className="py-1 pr-2 font-medium">Tranc.</th>
                                         <th className="py-1 font-medium">Desvinc.</th>
                                     </tr>
                                 </thead>
@@ -251,43 +278,51 @@ export function CohortSection({ data }: { data: Ready }) {
                                                 className="py-1.5 pr-2 text-left font-medium"
                                             >
                                                 {row.ano}
+                                                {row.preliminar && (
+                                                    <span className="block text-[10px] font-normal text-muted-foreground">
+                                                        preliminar
+                                                    </span>
+                                                )}
                                             </th>
-                                            {inconsistent(row) ? (
-                                                <td
-                                                    colSpan={4}
-                                                    className="py-1.5 text-xs text-muted-foreground"
-                                                >
-                                                    números inconsistentes na fonte
-                                                </td>
-                                            ) : (
-                                                <>
-                                                    <td className="py-1.5 pr-2">
-                                                        {formatIndicatorNumber(row.ingressantes)}
-                                                    </td>
-                                                    <td className="py-1.5 pr-2">
-                                                        {formatIndicatorNumber(row.concluintes)}
-                                                    </td>
-                                                    <td className="py-1.5 pr-2">
-                                                        {formatIndicatorNumber(row.trancados)}
-                                                    </td>
-                                                    <td className="py-1.5">
-                                                        {formatIndicatorNumber(row.desvinculados)}
-                                                    </td>
-                                                </>
-                                            )}
+                                            <td className="py-1.5 pr-2">
+                                                {entryUnreliable(row)
+                                                    ? '—'
+                                                    : formatIndicatorNumber(row.ingressantes)}
+                                            </td>
+                                            <td className="py-1.5 pr-2">
+                                                {formatIndicatorNumber(row.concluintes)}
+                                            </td>
+                                            <td className="py-1.5 pr-2">
+                                                {formatIndicatorNumber(row.matriculados)}
+                                            </td>
+                                            <td className="py-1.5 pr-2">
+                                                {formatIndicatorNumber(row.trancados)}
+                                            </td>
+                                            <td className="py-1.5">
+                                                {formatIndicatorNumber(row.desvinculados)}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
-                        {cohort.rows.some(inconsistent) && (
+                        {cohort.rows.some(entryUnreliable) && (
                             <Note>
-                                Alguns anos vêm da fonte (DPO/UnB, reunidos pelo Tamburetei) com
-                                números que não fecham, como poucos ingressantes para centenas de
-                                matriculados. Esses anos ficam de fora das somas. A base vai até{' '}
-                                {cohort.rows.at(-1)?.ano}.
+                                Em alguns anos o curso entra junto com outros (ingresso conjunto,
+                                como as engenharias do Gama): o DPO conta os ingressantes na área
+                                básica, não no curso, então o campo fica em branco e a razão
+                                formados por ingressante não é calculada. Formados, ativos e
+                                trancados valem.
                             </Note>
                         )}
+                        <Note>
+                            Fonte: Anuário Estatístico do DPO/UnB. A base vai até{' '}
+                            {cohort.newest?.ano}
+                            {cohort.newest?.preliminar
+                                ? ' (preliminar: o 2º semestre ainda pode mudar, e não entra nas somas)'
+                                : ''}
+                            . Anos sem desligamento publicado ficam sem evasão.
+                        </Note>
                     </>
                 ) : (
                     <p className="text-sm text-muted-foreground">

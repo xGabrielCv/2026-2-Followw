@@ -21,7 +21,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
-import { inconsistent } from '#/lib/cohort';
+import { entryUnreliable } from '#/lib/cohort';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import { historyStatistics } from '#/lib/curriculum/statistics';
@@ -989,18 +989,21 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
             />
         );
     const rows = query.data.historical_metrics.toSorted((a, b) => b.ano - a.ano);
-    const latest = rows.find((row) => !inconsistent(row) && !row.preliminar) ?? null;
+    // o ano fechado mais recente com ativos publicados (os mais antigos só trazem ingresso/formados)
+    const closed = rows.filter((row) => !row.preliminar);
+    const latest = closed.find((row) => row.matriculados != null) ?? closed[0] ?? rows[0] ?? null;
     if (!latest)
         return (
             <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                {rows.length > 0
-                    ? 'Os números do seu curso vêm da fonte (DPO/UnB) com valores que não fecham, então não são mostrados.'
-                    : 'O DPO/UnB ainda não publicou números para o seu curso.'}
+                O DPO/UnB ainda não publicou números para o seu curso.
             </p>
         );
     const tiles = [
         { label: 'Matriculados', value: formatIndicatorNumber(latest.matriculados) },
-        { label: 'Ingressantes', value: formatIndicatorNumber(latest.ingressantes) },
+        {
+            label: 'Ingressantes',
+            value: entryUnreliable(latest) ? '—' : formatIndicatorNumber(latest.ingressantes)
+        },
         { label: 'Formados', value: formatIndicatorNumber(latest.concluintes) },
         { label: 'Trancados', value: formatIndicatorNumber(latest.trancados) },
         {
@@ -1020,7 +1023,9 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                 Números públicos do Anuário Estatístico do DPO/UnB para o seu curso; o ano fechado
                 mais recente é {latest.ano}. Formados por 100 ingressantes compara os formados do
                 ano com os ingressantes do mesmo ano (turmas diferentes), então não é taxa de
-                sucesso de uma turma. Anos sem taxa de evasão não tiveram o desligamento publicado.
+                sucesso de uma turma. Anos sem taxa de evasão não tiveram o desligamento publicado
+                (os anos até 2019, lidos dos PDFs do Anuário, trazem só ingresso e formados), e o
+                DPO muda as colunas de desligamento entre as edições.
             </Note>
             <div className="grid grid-cols-2 gap-2">
                 {tiles.map((tile) => (
@@ -1032,7 +1037,14 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                     </Card>
                 ))}
             </div>
-            <CourseReading rows={rows.filter((row) => !inconsistent(row) && !row.preliminar)} />
+            <CourseReading rows={closed} />
+            {rows.some(entryUnreliable) && (
+                <Note>
+                    Em alguns anos o curso entra junto com outros (ingresso conjunto): o DPO conta
+                    os ingressantes na área básica, não no curso. Nesses anos o campo fica em branco
+                    e a razão formados por ingressante não é calculada.
+                </Note>
+            )}
             {rows.length > 0 && (
                 <Card size="sm" className="gap-1">
                     <h2 className="px-3 pt-1 text-sm font-semibold">Ano a ano</h2>
@@ -1062,29 +1074,20 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                                                 </span>
                                             )}
                                         </th>
-                                        {inconsistent(row) ? (
-                                            <td
-                                                colSpan={4}
-                                                className="py-1.5 text-xs text-muted-foreground"
-                                            >
-                                                números inconsistentes na fonte
-                                            </td>
-                                        ) : (
-                                            <>
-                                                <td className="py-1.5 pr-2">
-                                                    {formatIndicatorNumber(row.ingressantes)}
-                                                </td>
-                                                <td className="py-1.5 pr-2">
-                                                    {formatIndicatorNumber(row.concluintes)}
-                                                </td>
-                                                <td className="py-1.5 pr-2">
-                                                    {formatIndicatorPercent(row.taxa_sucesso)}
-                                                </td>
-                                                <td className="py-1.5">
-                                                    {formatIndicatorPercent(row.taxa_evasao)}
-                                                </td>
-                                            </>
-                                        )}
+                                        <td className="py-1.5 pr-2">
+                                            {entryUnreliable(row)
+                                                ? '—'
+                                                : formatIndicatorNumber(row.ingressantes)}
+                                        </td>
+                                        <td className="py-1.5 pr-2">
+                                            {formatIndicatorNumber(row.concluintes)}
+                                        </td>
+                                        <td className="py-1.5 pr-2">
+                                            {formatIndicatorPercent(row.taxa_sucesso)}
+                                        </td>
+                                        <td className="py-1.5">
+                                            {formatIndicatorPercent(row.taxa_evasao)}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -1103,6 +1106,8 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
 interface IndicatorRow {
     ano: number;
     ingressantes?: number | null;
+    matriculados?: number | null;
+    confiavel?: boolean;
     concluintes?: number | null;
     taxa_sucesso?: number | null;
     taxa_evasao?: number | null;
@@ -1142,10 +1147,16 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
             trend: trend(dropout, false)
         }
     ];
-    const entries = ordered.flatMap((row) =>
-        row.ingressantes && row.concluintes ? [row.concluintes / row.ingressantes] : []
+    // soma de formados sobre soma de ingressantes nos anos que fecham (média ponderada pelo tamanho)
+    const paired = ordered.filter(
+        (row) => !entryUnreliable(row) && row.ingressantes && row.concluintes != null
     );
-    const ratio = mean(entries);
+    const entrantsTotal = paired.reduce((total, row) => total + (row.ingressantes ?? 0), 0);
+    const ratio =
+        entrantsTotal > 0
+            ? (paired.reduce((total, row) => total + (row.concluintes ?? 0), 0) / entrantsTotal) *
+              100
+            : null;
     return (
         <Card size="sm" className="gap-2 p-3">
             <h2 className="text-sm font-semibold">Leitura dos anos disponíveis</h2>
@@ -1169,10 +1180,8 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
                 )}
                 {ratio !== null && (
                     <li className="text-sm">
-                        Formados por ingressante, em média:{' '}
-                        <strong className="tabular-nums">
-                            {ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
-                        </strong>
+                        Formados por 100 ingressantes no período todo:{' '}
+                        <strong className="tabular-nums">{formatIndicatorPercent(ratio)}</strong>
                     </li>
                 )}
             </ul>
@@ -1195,8 +1204,8 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
             </div>
             <p className="text-xs text-muted-foreground">
                 Barras: <span className="text-success">verde</span> são os formados por 100
-                ingressantes e <span className="text-destructive">vermelha</span> a de evasão. Só
-                entram anos cujos números fecham na fonte.
+                ingressantes e <span className="text-destructive">vermelha</span> a de evasão. Anos
+                de ingresso conjunto ficam sem a barra verde.
             </p>
         </Card>
     );

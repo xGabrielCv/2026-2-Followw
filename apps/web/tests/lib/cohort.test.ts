@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { cohortSummary, inconsistent, paceVersusFlow, semestersBetween } from '#/lib/cohort';
+import { cohortSummary, entryUnreliable, paceVersusFlow, semestersBetween } from '#/lib/cohort';
 
 test('semestres decorridos desde a entrada', () => {
     expect(semestersBetween('2023.1', '2023.1')).toBe(0);
@@ -37,10 +37,11 @@ test('números públicos do curso desde o ano de entrada', () => {
     expect(cohortSummary(null, [])).toBeNull();
 });
 
-test('anos da fonte que não fecham ficam de fora das somas', () => {
-    // Engenharia de Software no DPO: 3 ingressantes, 944 matriculados e 44 formados
+test('ingresso conjunto não esconde nenhum número do curso', () => {
+    // Engenharia de Software no DPO: 3 ingressantes e 944 matriculados (os ingressantes estão na
+    // área básica); formados, ativos e trancados valem e continuam aparecendo
     expect(
-        inconsistent({
+        entryUnreliable({
             ano: 2021,
             ingressantes: 3,
             matriculados: 944,
@@ -49,20 +50,35 @@ test('anos da fonte que não fecham ficam de fora das somas', () => {
         })
     ).toBe(true);
     expect(
-        inconsistent({
-            ano: 2022,
-            ingressantes: 80,
-            matriculados: 447,
-            concluintes: 41,
-            taxa_sucesso: 51
-        })
+        entryUnreliable({ ano: 2022, ingressantes: 80, matriculados: 447, concluintes: 41 })
     ).toBe(false);
+    // 54 formados para 43 ingressantes é um curso que encolheu, não um erro da fonte
+    expect(
+        entryUnreliable({ ano: 2021, ingressantes: 43, matriculados: 308, concluintes: 54 })
+    ).toBe(false);
+    // a conferência da API (confiavel) manda quando existe
+    expect(
+        entryUnreliable({ ano: 2021, ingressantes: 50, concluintes: 10, confiavel: false })
+    ).toBe(true);
     const resumo = cohortSummary('2021.1', [
-        { ano: 2021, ingressantes: 3, matriculados: 944, concluintes: 44, taxa_sucesso: null },
-        { ano: 2022, ingressantes: 80, matriculados: 447, concluintes: 41, taxa_sucesso: 51 }
+        {
+            ano: 2021,
+            ingressantes: 3,
+            matriculados: 944,
+            concluintes: 44,
+            trancados: 71,
+            taxa_sucesso: null,
+            confiavel: false
+        },
+        { ano: 2022, ingressantes: 80, matriculados: 447, concluintes: 41, taxa_sucesso: 51 },
+        { ano: 2025, ingressantes: 70, concluintes: 5, preliminar: true }
     ]);
-    expect(resumo?.entryRow).toBeNull();
+    // nenhum ano some: a linha de 2021 continua inteira, só o ingresso fica em branco
+    expect(resumo?.rows.map((row) => row.ano)).toEqual([2021, 2022, 2025]);
+    expect(resumo?.entryRow?.trancados).toBe(71);
     expect(resumo?.entryInconsistent).toBe(true);
-    expect(resumo?.graduatesSince).toBe(41);
+    // formados somam todos os anos fechados; o preliminar fica de fora
+    expect(resumo?.graduatesSince).toBe(85);
     expect(resumo?.latest?.ano).toBe(2022);
+    expect(resumo?.newest?.ano).toBe(2025);
 });

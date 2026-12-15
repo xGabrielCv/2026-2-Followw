@@ -13,7 +13,9 @@ O Followw UnB é fruto do trabalho de estudantes da UnB. A lista de pessoas est�
   as notas de corte históricas do PAS e as taxas de aprovação por matéria.
 - [Anuário Estatístico da UnB](https://repositoriodpo.unb.br/anuarios/), do Decanato de Planejamento, Orçamento e
   Avaliação Institucional (DPO/UnB). Os números por curso (ingressantes, formados, trancados e desligamentos) são
-  lidos direto do Anuário, com as contas conferidas.
+  lidos direto do Anuário, com as contas conferidas. As edições antigas (em PDF, a partir de 2013) foram lidas uma vez
+  e guardadas num arquivo de números agregados; as edições novas são procuradas sozinhas quando o DPO publica, e o
+  Tamburetei fica só com as taxas de aprovação por matéria.
 
 ## Tecnologias
 

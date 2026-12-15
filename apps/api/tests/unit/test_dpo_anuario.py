@@ -144,7 +144,7 @@ def numbers(**kwargs):
     return {**base, **kwargs}
 
 
-def test_formados_por_ingressante_nao_passa_de_cem_e_ignora_ingresso_conjunto():
+def test_formados_por_ingressante_pode_passar_de_cem_mas_nao_no_ingresso_conjunto():
     normal = dpo_anuario.year_numbers(numbers(), preliminary=False, movement=True)
     assert normal["taxa_sucesso"] == 40.0
     assert normal["taxa_evasao"] == round(30 / 420 * 100, 2)
@@ -157,6 +157,14 @@ def test_formados_por_ingressante_nao_passa_de_cem_e_ignora_ingresso_conjunto():
     )
     assert joint["taxa_sucesso"] is None
     assert joint["confiavel"] is False
+    # curso que encolheu: 54 formados para 43 ingressantes é real e aparece
+    shrinking = dpo_anuario.year_numbers(
+        numbers(ingressantes=[20, 23, 43], formados=[27, 27, 54]),
+        preliminary=False,
+        movement=True,
+    )
+    assert shrinking["taxa_sucesso"] == 125.58
+    assert shrinking["confiavel"] is True
 
 
 def test_ano_sem_desligamento_publicado_fica_sem_evasao():
@@ -222,3 +230,221 @@ def test_painel_soma_so_o_ano_de_referencia(tmp_path, monkeypatch):
     assert dashboard.concluintes == 25
     assert [item.ano for item in dashboard.fluxo_estudantes] == [2023, 2024, 2025]
     assert dashboard.fluxo_estudantes[-1].preliminar is True
+
+
+def test_edicao_em_pdf_sem_tabelas_deixa_campos_vazios_em_vez_de_zero():
+    # edição em PDF: só ingresso e formados (e nada de ativos/trancados/movimentação)
+    row = {
+        "nome": "X",
+        "grau": "B",
+        "turno": "Integral",
+        "ingressantes": [0, 0, 50],
+        "formados": [0, 0, 30],
+    }
+    result = dpo_anuario.year_numbers(row, preliminary=False, movement=False)
+    assert result["ingressantes"] == 50
+    assert result["concluintes"] == 30
+    assert result["taxa_sucesso"] == 60.0
+    assert result["matriculados"] is None
+    assert result["trancados"] is None
+    assert result["desvinculados"] is None
+    assert result["taxa_evasao"] is None
+    assert result["confiavel"] is True
+    only_graduates = dpo_anuario.year_numbers(
+        {"formados": [0, 0, 7]}, preliminary=False, movement=False
+    )
+    assert only_graduates["ingressantes"] is None
+    assert only_graduates["taxa_sucesso"] is None
+
+
+def test_painel_nacional_soma_so_o_que_foi_publicado(tmp_path, monkeypatch):
+    payload = {
+        "edicoes": {
+            "2016": {
+                "cursos": [
+                    {
+                        "nome": "A",
+                        "grau": "B",
+                        "turno": "Integral",
+                        "formados": [0, 0, 9],
+                    },
+                    {
+                        "nome": "B",
+                        "grau": "B",
+                        "turno": "Integral",
+                        "formados": [0, 0, 1],
+                    },
+                ]
+            }
+        }
+    }
+    (tmp_path / "anuario.json").write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    (flow,) = dpo_anuario.national_flow()
+    assert flow["concluintes"] == 10
+    assert flow["ingressantes"] is None
+    assert flow["matriculados"] is None
+    assert flow["taxa_formacao"] is None
+
+
+def test_semente_historica_e_completada_pelo_arquivo_baixado(tmp_path, monkeypatch):
+    def edition(year, graduates, preliminary=False):
+        return {
+            "preliminar": preliminary,
+            "cursos": [
+                {
+                    "nome": "A",
+                    "grau": "B",
+                    "turno": "Integral",
+                    "ingressantes": [0, 0, 40],
+                    "formados": [0, 0, graduates],
+                }
+            ],
+        }
+
+    seed = tmp_path / "semente.json"
+    seed.write_text(
+        json.dumps({"edicoes": {"2018": edition(2018, 11), "2019": edition(2019, 12)}}),
+        encoding="utf-8",
+    )
+    (tmp_path / "anuario.json").write_text(
+        json.dumps(
+            {
+                "edicoes": {
+                    "2019": edition(2019, 99),
+                    "2025": edition(2025, 5, preliminary=True),
+                },
+                "updated_at": "2026-02-01T00:00:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DPO_SEED_PATH", str(seed))
+    series = dpo_anuario.series_by_key()["A|B|Integral"]
+    # a semente dá 2018; o baixado vence em 2019 e acrescenta a edição nova (2025)
+    assert sorted(series) == [2018, 2019, 2025]
+    assert series[2018]["concluintes"] == 11
+    assert series[2019]["concluintes"] == 99
+    assert series[2025]["preliminar"] is True
+    assert dpo_anuario.updated_at() == "2026-02-01T00:00:00+00:00"
+    # sem o arquivo baixado, a semente continua servindo
+    (tmp_path / "anuario.json").unlink()
+    assert sorted(dpo_anuario.series_by_key()["A|B|Integral"]) == [2018, 2019]
+
+
+def test_ano_que_so_o_tamburetei_tem_entra_com_taxa_recalculada(tmp_path, monkeypatch):
+    anuario = {
+        "edicoes": {
+            "2023": {
+                "cursos": [
+                    {
+                        "nome": "A",
+                        "grau": "B",
+                        "turno": "Integral",
+                        "ingressantes": [0, 0, 50],
+                        "formados": [0, 0, 10],
+                        "ativos": [100, 100],
+                        "trancados": [0, 0],
+                    }
+                ]
+            }
+        }
+    }
+    (tmp_path / "anuario.json").write_text(json.dumps(anuario), encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    snapshot = {
+        "courses": [
+            {
+                "slug": "a",
+                "nome": "A",
+                "metricas_historicas": [
+                    {
+                        "ano": 2023,
+                        "ingressantes": 50,
+                        "concluintes": 10,
+                        "matriculados": 100,
+                        "trancados": 0,
+                    },
+                    {
+                        "ano": 2024,
+                        "ingressantes": 20,
+                        "concluintes": 40,
+                        "taxa_sucesso": 200,
+                    },
+                ],
+            }
+        ]
+    }
+    monkeypatch.setattr(tamburetei, "_load_snapshot", lambda: snapshot)
+    monkeypatch.setattr(
+        tamburetei, "_match_dpo_course", lambda **_: snapshot["courses"][0]
+    )
+    detail = tamburetei.course_indicators(
+        course_id=1, name="A", shift="Integral", unit_code=None, unit_name=None
+    )
+    assert [m.ano for m in detail.historical_metrics] == [2024, 2023]
+    extra = detail.historical_metrics[0]
+    # 40 formados para 20 ingressantes não é taxa: a conta antiga do Tamburetei não passa
+    assert extra.taxa_sucesso is None
+
+
+def test_descoberta_de_edicao_nova_tenta_os_dois_enderecos(sync_dpo, monkeypatch):
+    monkeypatch.setattr(sync_dpo, "catalog_bases", lambda client: [])
+    urls = sync_dpo.candidate_urls(None, 2027)
+    assert urls == [
+        "https://anuario2027.netlify.app/grad.html",
+        "https://anuariounb2027.netlify.app/grad.html",
+    ]
+    # o catálogo do repositório do DPO acrescenta endereços que fujam do padrão
+    monkeypatch.setattr(
+        sync_dpo,
+        "catalog_bases",
+        lambda client: ["https://anuario-2027-novo.netlify.app"],
+    )
+    assert "https://anuario-2027-novo.netlify.app/grad.html" in sync_dpo.candidate_urls(
+        None, 2027
+    )
+    with pytest.raises(ValueError):
+        sync_dpo._validate("https://exemplo.com/grad.html")
+
+
+def test_curso_sem_historico_no_catalogo_liga_pelo_nome_so_quando_nao_ha_duvida(
+    tmp_path, monkeypatch
+):
+    def row(name, degree, shift):
+        return {
+            "nome": name,
+            "grau": degree,
+            "turno": shift,
+            "ingressantes": [0, 0, 30],
+            "formados": [0, 0, 10],
+        }
+
+    payload = {
+        "edicoes": {
+            "2024": {
+                "cursos": [
+                    row("Física Computacional", "B", "Integral"),
+                    row("Psicologia", "B", "Integral"),
+                    row("Psicologia", "ABI", "Integral"),
+                    row("Música", "B", "Integral"),
+                ]
+            }
+        }
+    }
+    (tmp_path / "anuario.json").write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    courses = [
+        {
+            "slug": "fc",
+            "nome": "Física Computacional",
+            "grau": "Bacharelado",
+            "turno": "Diurno",
+        },
+        {"slug": "psi", "nome": "Psicologia", "grau": "Bacharelado", "turno": "Diurno"},
+        # duas habilitações para uma linha do Anuário: ambíguo, não liga
+        {"slug": "m1", "nome": "Música", "grau": "Bacharelado", "turno": "Diurno"},
+        {"slug": "m2", "nome": "Música", "grau": "Bacharelado", "turno": "Diurno"},
+    ]
+    assert dpo_anuario.bridge(courses) == {"fc": "Física Computacional|B|Integral"}

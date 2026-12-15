@@ -24,6 +24,7 @@ scripts/
 !/scripts/update_data.py
 !/scripts/sync_tamburetei.py
 !/scripts/sync_dpo.py
+!/scripts/extract_dpo_pdfs.py
 !/scripts/configure_cloudbeaver.py
 !/scripts/cloudbeaver/
 *.ps1

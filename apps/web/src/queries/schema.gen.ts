@@ -3382,7 +3382,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "ofensivo" | "dados_pessoais" | "spam" | "falso" | "direitos_autorais" | "outro";
+            reason: "ofensivo" | "dados_pessoais" | "spam" | "falso" | "direitos_autorais" | "outro" | "pedido_indevido";
             /** Message */
             message?: string | null;
         };
@@ -4149,31 +4149,16 @@ export interface components {
         UnbYearFlow: {
             /** Ano */
             ano: number;
-            /**
-             * Ingressantes
-             * @default 0
-             */
-            ingressantes: number;
-            /**
-             * Matriculados
-             * @default 0
-             */
-            matriculados: number;
-            /**
-             * Concluintes
-             * @default 0
-             */
-            concluintes: number;
-            /**
-             * Trancados
-             * @default 0
-             */
-            trancados: number;
-            /**
-             * Evadidos
-             * @default 0
-             */
-            evadidos: number;
+            /** Ingressantes */
+            ingressantes?: number | null;
+            /** Matriculados */
+            matriculados?: number | null;
+            /** Concluintes */
+            concluintes?: number | null;
+            /** Trancados */
+            trancados?: number | null;
+            /** Evadidos */
+            evadidos?: number | null;
             /** Taxa Formacao */
             taxa_formacao?: number | null;
             /** Taxa Evasao */

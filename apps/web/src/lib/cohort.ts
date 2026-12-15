@@ -47,36 +47,35 @@ export function paceVersusFlow(
 }
 
 /**
- * Alguns anos da fonte (Anuário do DPO) trazem números que não fecham: 3 ingressantes e 944
- * matriculados, ou mais formados que o dobro dos ingressantes, ou taxa de sucesso acima de 100%
- * (que a API descarta). Esses anos não entram nas somas e aparecem como inconsistentes.
+ * O ingresso do ano não fecha com o resto do curso: nos cursos de ingresso conjunto (as
+ * engenharias do Gama, por exemplo) os ingressantes ficam numa linha da área básica e o curso
+ * aparece com 3 ingressantes e 944 matriculados. Só os ingressantes e a razão formados por
+ * ingressante perdem o sentido; formados, ativos, trancados e desligados continuam valendo e
+ * aparecem sempre.
  */
-export function inconsistent(row: CourseYearMetrics): boolean {
-    // a API já confere ingresso x formados (ingresso conjunto, como o ABI, deixa de fechar)
-    if (row.confiavel === false) return true;
+export function entryUnreliable(row: CourseYearMetrics): boolean {
+    // a API já confere ingresso x formados e ativos
+    if (row.confiavel != null) return !row.confiavel;
     const entrants = row.ingressantes ?? 0;
     if (entrants <= 0) return false;
-    const graduates = row.concluintes ?? 0;
-    return (
-        graduates > 2 * entrants ||
-        (row.matriculados ?? 0) > 15 * entrants ||
-        (graduates > 0 && row.taxa_sucesso == null)
-    );
+    return (row.concluintes ?? 0) > 2 * entrants || (row.matriculados ?? 0) > 15 * entrants;
 }
 
 export interface CohortSummary {
     entryYear: number;
-    /** linhas dos anos desde a entrada, da mais antiga para a mais nova */
+    /** linhas dos anos desde a entrada, da mais antiga para a mais nova (todas, sempre) */
     rows: CourseYearMetrics[];
     entryRow: CourseYearMetrics | null;
-    /** o ano de entrada existe na fonte, mas os números não fecham */
+    /** o ano de entrada existe na fonte, mas o ingresso dele não fecha com o curso */
     entryInconsistent: boolean;
-    /** anos da fonte com números consistentes */
+    /** anos já fechados (a edição preliminar do Anuário ainda pode mudar) */
     trusted: CourseYearMetrics[];
     /** formados no curso, somando todas as turmas, desde o ano da entrada */
     graduatesSince: number | null;
-    /** trancados e desvinculados no último ano disponível */
+    /** o último ano fechado com números (ou o último, se só houver preliminar) */
     latest: CourseYearMetrics | null;
+    /** o ano mais novo da fonte, mesmo preliminar */
+    newest: CourseYearMetrics | null;
 }
 
 const sum = (values: (number | null | undefined)[]) => {
@@ -92,16 +91,18 @@ export function cohortSummary(
     const entryYear = Number(entry?.split('.')[0]);
     if (!Number.isFinite(entryYear) || history.length === 0) return null;
     const rows = history.filter((item) => item.ano >= entryYear).toSorted((a, b) => a.ano - b.ano);
-    // o ano preliminar do Anuário ainda pode mudar: aparece, mas não entra nas somas
-    const trusted = rows.filter((item) => !inconsistent(item) && !item.preliminar);
+    // o ano preliminar aparece na tabela, mas não entra nas somas
+    const trusted = rows.filter((item) => !item.preliminar);
     const entryRow = rows.find((item) => item.ano === entryYear) ?? null;
     return {
         entryYear,
         rows,
         trusted,
-        entryRow: entryRow && !inconsistent(entryRow) ? entryRow : null,
-        entryInconsistent: entryRow !== null && inconsistent(entryRow),
+        entryRow,
+        entryInconsistent: entryRow !== null && entryUnreliable(entryRow),
+        // formados são contados por linha de curso: ingresso conjunto não os atrapalha
         graduatesSince: sum(trusted.map((item) => item.concluintes)),
-        latest: trusted.at(-1) ?? null
+        latest: trusted.at(-1) ?? rows.at(-1) ?? null,
+        newest: rows.at(-1) ?? null
     };
 }

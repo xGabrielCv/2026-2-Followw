@@ -19,7 +19,7 @@ import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { inconsistent } from '#/lib/cohort';
+import { entryUnreliable } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { downloadOpenData } from '#/lib/open-data';
 import { cn } from '#/lib/shadcn';
@@ -204,19 +204,6 @@ function InstitutionalPanorama({
     courseIndicators?: CourseYearMetrics | null;
     dashboard?: UnbDashboardSummary | null;
 }) {
-    if (scope === 'course' && courseIndicators && inconsistent(courseIndicators)) {
-        return (
-            <Card className="flex flex-col gap-1 p-4 text-xs">
-                <h2 className="text-sm font-semibold text-foreground">
-                    Panorama institucional do curso (DPO/UnB · {courseIndicators.ano})
-                </h2>
-                <p className="text-muted-foreground">
-                    A fonte traz números que não fecham para o seu curso neste ano (por exemplo,
-                    poucos ingressantes para centenas de matriculados), então não os mostramos.
-                </p>
-            </Card>
-        );
-    }
     if (scope === 'course' && courseIndicators) {
         return (
             <Card className="flex flex-col gap-3 p-4 text-xs">
@@ -244,6 +231,11 @@ function InstitutionalPanorama({
                         <dd className="text-base font-bold text-primary tabular-nums">
                             {formatIndicatorPercent(courseIndicators.taxa_sucesso)}
                         </dd>
+                        {entryUnreliable(courseIndicators) && (
+                            <dd className="mt-0.5 text-[11px] text-muted-foreground">
+                                Ingresso conjunto: o DPO não separa os ingressantes deste curso.
+                            </dd>
+                        )}
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
                         <dt className="text-muted-foreground">Taxa de evasão</dt>
@@ -315,7 +307,10 @@ function InstitutionalPanorama({
                         <p className="font-semibold text-foreground">Evolução anual da UnB</p>
                         <p className="text-muted-foreground">
                             Anos sem evasão não tiveram o desligamento publicado no Anuário; o ano
-                            preliminar ainda pode mudar.
+                            preliminar ainda pode mudar. O DPO muda as colunas de desligamento entre
+                            as edições, então compare a evasão de anos distantes com cuidado. Os
+                            anos até 2019 vêm dos PDFs do Anuário e trazem só ingresso e formados, e
+                            às vezes os ativos.
                         </p>
                         <ul className="divide-y divide-border">
                             {dashboard.fluxo_estudantes.map((year) => (

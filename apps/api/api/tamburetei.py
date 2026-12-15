@@ -203,11 +203,12 @@ class UnbYearFlow(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     ano: int
-    ingressantes: int = 0
-    matriculados: int = 0
-    concluintes: int = 0
-    trancados: int = 0
-    evadidos: int = 0
+    # `None` = a edição do Anuário daquele ano não publicou o número.
+    ingressantes: int | None = None
+    matriculados: int | None = None
+    concluintes: int | None = None
+    trancados: int | None = None
+    evadidos: int | None = None
     taxa_formacao: float | None = None
     taxa_evasao: float | None = None
     preliminar: bool = False
@@ -517,6 +518,19 @@ def _anuario_series(
     ]
 
 
+def _recomputed(item: CourseYearMetrics) -> CourseYearMetrics:
+    entrants, graduates = item.ingressantes, item.concluintes
+    ratio = (
+        round(graduates / entrants * 100, 2)
+        if entrants is not None
+        and graduates is not None
+        and entrants >= 10
+        and graduates <= entrants
+        else None
+    )
+    return item.model_copy(update={"taxa_sucesso": ratio})
+
+
 def course_indicators(
     *,
     course_id: int,
@@ -611,9 +625,18 @@ def course_indicators(
     )
     anuario = _anuario_series(matched_dpo, snapshot)
     if anuario:
-        historical_metrics = anuario
+        # O Anuário manda; anos que só o Tamburetei tem (se um dia ficar na frente) completam a
+        # série, com a taxa recalculada porque a dele divide turmas diferentes.
+        known = {item.ano for item in anuario}
+        extra = [
+            _recomputed(item) for item in historical_metrics if item.ano not in known
+        ]
+        historical_metrics = sorted(
+            [*anuario, *extra], key=lambda item: item.ano, reverse=True
+        )
         latest_metrics = next(
-            (item for item in anuario if not item.preliminar), anuario[0]
+            (item for item in historical_metrics if not item.preliminar),
+            historical_metrics[0],
         )
 
     return CourseIndicatorsDetail(
@@ -663,7 +686,11 @@ def course_indicator_summary(
 
 def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
     flow = dpo_anuario.national_flow()
-    closed = [item for item in flow if not item["preliminar"]]
+    closed = [
+        item
+        for item in flow
+        if not item["preliminar"] and item["matriculados"] is not None
+    ]
     if not closed:
         return None
     reference = closed[-1]
@@ -679,7 +706,11 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
                 continue
             key = bridge.get(str(course.get("slug") or ""))
             numbers = (series.get(key) or {}).get(year) if key else None
-            if numbers is None or numbers["desvinculados"] is None:
+            if (
+                numbers is None
+                or numbers["desvinculados"] is None
+                or numbers["matriculados"] is None
+            ):
                 continue
             name = str(course.get("campus") or "").strip() or "Outros"
             bucket = campuses.setdefault(name, {"matriculados": 0, "desvinculados": 0})

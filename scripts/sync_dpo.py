@@ -32,16 +32,18 @@ DEFAULT_OUTPUT_DIR = Path(_ENV) if _ENV else ROOT / ".local" / "data" / "dpo"
 MAX_RESPONSE_BYTES = 12 * 1024 * 1024
 SCHEMA_VERSION = 2
 
-# ano dos dados -> página de graduação do Anuário daquele ano-base
-EDITIONS: dict[int, str] = {
-    2020: "https://anuario2021.netlify.app/grad.html",
-    2021: "https://anuario2022.netlify.app/grad.html",
-    2022: "https://anuario2023.netlify.app/grad.html",
-    2023: "https://anuario2024.netlify.app/grad.html",
-    2024: "https://anuariounb2025.netlify.app/grad.html",
-    2025: "https://anuariounb2026.netlify.app/grad.html",
-}
+# Primeira edição publicada como página web (ano-base 2020, edição 2021). As anteriores são PDF e
+# já estão no arquivo `apps/api/api/data/dpo_historico.json`, lido uma vez por `extract_dpo_pdfs.py`.
+FIRST_WEB_EDITION = 2021
+# Cada edição tem o ano seguinte ao dos dados e muda de endereço: já foi `anuarioAAAA`, depois
+# `anuariounbAAAA`. Os dois são testados, para achar a edição nova sem precisar mexer aqui.
+HOST_PATTERNS = (
+    "https://anuario{edition}.netlify.app",
+    "https://anuariounb{edition}.netlify.app",
+)
+CATALOG = "https://repositoriodpo.unb.br/wp-json/tainacan/v2/collection/82/items?perpage=100&fetch_only=title,document"
 ALLOWED_SUFFIX = ".netlify.app"
+ALLOWED_HOSTS = frozenset({"repositoriodpo.unb.br"})
 
 # Tabelas usadas: título -> chave
 TABLES = {
@@ -59,7 +61,10 @@ def number(text: str) -> int:
 
 def _validate(url: str) -> None:
     parsed = urlparse(url)
-    if parsed.scheme != "https" or not (parsed.hostname or "").endswith(ALLOWED_SUFFIX):
+    host = parsed.hostname or ""
+    if parsed.scheme != "https" or not (
+        host.endswith(ALLOWED_SUFFIX) or host in ALLOWED_HOSTS
+    ):
         raise ValueError(f"Host não permitido: {url}")
 
 
@@ -219,52 +224,98 @@ def canonical_hash(payload: dict[str, Any]) -> str:
     ).hexdigest()
 
 
-def sync(output_dir: Path, *, years: list[int] | None = None) -> int:
-    editions: dict[str, Any] = {}
+def catalog_bases(client: httpx.Client) -> list[str]:
+    """Endereços de edições web que o repositório do DPO lista (se o catálogo responder)."""
+    try:
+        _validate(CATALOG)
+        response = client.get(CATALOG)
+        response.raise_for_status()
+        items = response.json().get("items", [])
+    except httpx.HTTPError, ValueError, AttributeError:
+        return []
+    bases = []
+    for item in items:
+        document = item.get("document") if isinstance(item, dict) else None
+        if (
+            isinstance(document, str)
+            and document.startswith("https://")
+            and document.endswith("netlify.app/")
+        ):
+            bases.append(document.rstrip("/"))
+    return bases
+
+
+def candidate_urls(client: httpx.Client, edition: int) -> list[str]:
+    urls = [pattern.format(edition=edition) for pattern in HOST_PATTERNS]
+    for base in catalog_bases(client):
+        if str(edition) in base and base not in urls:
+            urls.append(base)
+    return [f"{base}/grad.html" for base in urls]
+
+
+def load_existing(target: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except OSError, ValueError:
+        return {}
+
+
+def sync(
+    output_dir: Path, *, years: list[int] | None = None, today: datetime | None = None
+) -> int:
+    """Baixa o que falta: edições já fechadas não são lidas de novo, as preliminares são
+    conferidas a cada vez, e a edição do ano seguinte é procurada sozinha."""
+    target = output_dir / "anuario.json"
+    previous = load_existing(target)
+    editions: dict[str, Any] = dict(previous.get("edicoes") or {})
+    now = today or datetime.now(UTC)
+    # edição publicada no ano seguinte ao dos dados: procura até a do ano que vem
+    wanted = years or list(range(FIRST_WEB_EDITION - 1, now.year + 1))
+    changed = False
     with httpx.Client(
         timeout=60.0,
         follow_redirects=True,
         headers={"User-Agent": "Followw-sync/1.0 (dados publicos do DPO/UnB)"},
     ) as client:
-        for year in sorted(years or EDITIONS):
-            url = EDITIONS[year]
-            try:
-                page = fetch(client, url)
+        for year in sorted(wanted):
+            known = editions.get(str(year))
+            if isinstance(known, dict) and not known.get("preliminar") and not years:
+                continue  # edição fechada: não muda mais
+            page = None
+            for url in candidate_urls(client, year + 1):
+                try:
+                    page = fetch(client, url)
+                except httpx.HTTPError, ValueError:
+                    continue
                 courses = parse_edition(page)
-            except (httpx.HTTPError, ValueError) as error:
-                print(f"[dpo] {year}: falhou ({error}).", file=sys.stderr)
-                continue
-            if len(courses) < 100:
-                # Layout mudou ou a página veio incompleta: não vale gravar números pela metade.
-                print(
-                    f"[dpo] {year}: só {len(courses)} cursos lidos, descartado.",
-                    file=sys.stderr,
-                )
+                if len(courses) >= 100:
+                    break
+                page = None
+            if page is None:
+                if known is None and year < now.year:
+                    print(f"[dpo] {year}: edição ainda não publicada.")
                 continue
             editions[str(year)] = {
                 "fonte": url,
                 "preliminar": "preliminar" in (title_of(page) or "").lower(),
                 "cursos": list(courses.values()),
             }
-            print(f"[dpo] {year}: {len(courses)} cursos.")
+            changed = True
+            print(f"[dpo] {year}: {len(courses)} cursos ({url}).")
     if not editions:
         print("[dpo] nada baixado.", file=sys.stderr)
         return 1
     payload: dict[str, Any] = {"schema_version": SCHEMA_VERSION, "edicoes": editions}
     digest = canonical_hash(payload)
-    target = output_dir / "anuario.json"
-    if target.exists():
-        try:
-            if (
-                json.loads(target.read_text(encoding="utf-8")).get("content_hash")
-                == digest
-            ):
-                print("[dpo] sem mudança.")
-                return 0
-        except OSError, ValueError:
-            pass
+    if target.exists() and previous.get("content_hash") == digest and not changed:
+        print("[dpo] sem mudança.")
+        return 0
+    if previous.get("content_hash") == digest:
+        print("[dpo] sem mudança.")
+        return 0
     payload["content_hash"] = digest
-    payload["updated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+    payload["updated_at"] = now.isoformat(timespec="seconds")
     output_dir.mkdir(parents=True, exist_ok=True)
     handle, temp = tempfile.mkstemp(dir=output_dir, suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8") as file:
