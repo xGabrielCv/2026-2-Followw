@@ -2838,11 +2838,15 @@ export interface components {
         EventRule: {
             /** @default on */
             mode: "off" | "on" | "test";
+            title?: string;
+            message?: string;
         };
         /** ReminderRule */
         ReminderRule: {
             /** @default on */
             mode: "off" | "on" | "test";
+            title?: string;
+            message?: string;
             /** Chance */
             chance?: number;
         };
@@ -2853,9 +2857,11 @@ export interface components {
             group?: components["schemas"]["EventRule"];
             material?: components["schemas"]["EventRule"];
             internship?: components["schemas"]["EventRule"];
+            guide?: components["schemas"]["EventRule"];
             remind_review?: components["schemas"]["ReminderRule"];
             remind_group?: components["schemas"]["ReminderRule"];
             remind_material?: components["schemas"]["ReminderRule"];
+            remind_backup?: components["schemas"]["ReminderRule"];
             /** Reminder Interval Days */
             reminder_interval_days?: number;
         };
@@ -2879,6 +2885,8 @@ export interface components {
             groups: components["schemas"]["UpdateItem"][];
             /** Materials */
             materials: components["schemas"]["UpdateItem"][];
+            /** Guide */
+            guide?: string | null;
         };
         /** PublicWhatsNew */
         PublicWhatsNew: {

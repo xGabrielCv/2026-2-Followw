@@ -170,3 +170,28 @@ def test_r_doc_01_a_pagina_publicada_so_sai_da_pasta_da_documentacao_publica():
     if not mkdocs.exists():
         pytest.skip("sem documentação pública neste checkout")
     assert "docs_dir: conteudo" in mkdocs.read_text(encoding="utf-8")
+
+
+def test_r_adm_08_painel_segue_padrao_e_tem_ajuda() -> None:
+    """R-ADM-08: cada página do menu tem título, ajuda, busca e cabeçalho padrão."""
+    import re
+    from pathlib import Path
+
+    pasta = Path(__file__).resolve().parents[2] / "api" / "modules" / "admin"
+    html = (pasta / "dashboard.html").read_text(encoding="utf-8")
+    ui = (pasta / "dashboard-ui.js").read_text(encoding="utf-8")
+    ajuda = (pasta / "dashboard-help.js").read_text(encoding="utf-8")
+    views = re.findall(r'data-view="(\w+)"', html)
+    assert "search" in views
+    for view in views:
+        assert re.search(rf"\b{view}: '", ui), f"página sem título: {view}"
+    for titulo in re.findall(
+        r"\b\w+: '([^']+)'", ui.split("const PAGES = {")[1].split("};")[0]
+    ):
+        assert f"'{titulo}':" in ajuda, f"página sem ajuda: {titulo}"
+    for novo in (
+        "dashboard-whats-new.js",
+        "dashboard-update-popups.js",
+        "dashboard-search.js",
+    ):
+        assert "pageHeader(" in (pasta / novo).read_text(encoding="utf-8"), novo

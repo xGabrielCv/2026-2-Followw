@@ -1,6 +1,8 @@
 // Explicação de cada opção do painel, pela palavra que aparece na tela.
 export const HELP = {
     // Páginas
+    'Novidades': 'O aviso "O que há de novo", que mostra o que mudou em cada versão do app.',
+    'Avisos de atualização': 'Pop-ups de novidades e lembretes raros, só para quem está logado.',
     'Visão geral': 'Resumo rápido do app: quantos alunos usaram, o que está esperando moderação e quanto espaço está ocupado.',
     'Uso e estatísticas': 'Como o app foi usado ao longo do tempo. Os números são somados e anônimos.',
     'Operações e atividade': 'Como o servidor está agora: pedidos chegando, erros, banco de dados e avisos.',
@@ -73,6 +75,44 @@ export const HELP = {
     'Dados de demonstração': 'Conteúdo falso para testar o app. Nunca se mistura com o conteúdo real.',
     'Banco de dados · CloudBeaver Community': 'Programa para ver e consultar as tabelas do banco de dados desta instalação.',
     'Segurança da administração': 'Sua senha, seu autenticador e os aparelhos onde você está conectado.',
+
+    // Novidades, avisos de atualização e busca
+    'Aviso "O que há de novo"': 'Pop-up que mostra o que mudou na versão do app, ao abrir o site.',
+    'Ativar o aviso': 'Liga ou desliga o pop-up "O que há de novo". O texto continua disponível no Perfil.',
+    'Modo de teste (aparece sempre)': 'Para testar: aparece em toda abertura, mesmo sem novidade, e nada fica gravado no aparelho. Desligue depois do teste.',
+    'Leitura obrigatória (só "Continuar")': 'Esconde o "Não mostrar novamente": o aviso aparece em toda abertura até a versão mudar.',
+    'Texto do aviso': 'De onde vem o texto mostrado e como escrevê-lo.',
+    'Repositório no GitHub': 'Endereço no formato dono/repositorio de onde a última release é lida.',
+    'Versão': 'Nome da versão mostrada no aviso, como v1.2.0. Mudar a versão faz o aviso voltar para quem já dispensou.',
+    'Título do aviso': 'Título do pop-up. Vazio usa "O que há de novo".',
+    'Texto em Markdown': 'Conteúdo do aviso. Aceita ## títulos, **negrito**, listas com - e links.',
+    'Avisos de atualização e lembretes': 'Pop-ups só para quem está logado, que avisam de novidades e fazem lembretes raros.',
+    'Avisos de novidade': 'Pop-ups que aparecem quando algo novo sai. Cada um liga e desliga separado.',
+    'Lembretes aleatórios': 'Pop-ups que aparecem por sorteio para incentivar a participação.',
+    'Ativar este aviso': 'Liga ou desliga só este aviso.',
+    'Chance de aparecer por abertura (%)': 'Probabilidade de o lembrete aparecer quando o app abre e nenhum outro pop-up está aberto. Use 0 para nunca sortear.',
+    'Título próprio (opcional)': 'Troca o título padrão deste aviso. Vazio usa o texto padrão.',
+    'Mensagem própria (opcional)': 'Troca a mensagem padrão deste aviso. Vazio usa o texto padrão.',
+    'Dias mínimos entre dois lembretes': 'Depois de um lembrete, o aparelho espera esse tempo antes de sortear outro.',
+
+    'Oferta do próximo semestre': 'Avisa quando a oferta de turmas de um semestre novo é divulgada.',
+    'Calendário novo': 'Avisa quando um calendário acadêmico novo é publicado.',
+    'Grupo novo na turma': 'Avisa quando alguém cadastra o grupo de uma turma em que o aluno está. O aparelho compara com as turmas dele; o servidor só diz quais matérias tiveram grupo novo.',
+    'Material novo na matéria': 'Avisa quando um material novo entra numa matéria que o aluno cursa.',
+    'Estágio novo': 'Avisa quando aparece um estágio novo no mural. Só dispara depois que o aluno abriu a aba Estágios.',
+    'Guia novo': 'Avisa quando um guia novo é aprovado na comunidade.',
+    'Lembrete de avaliar professores': 'Convida a avaliar os professores, inclusive os de semestres passados.',
+    'Lembrete de cadastrar o grupo da turma': 'Convida a cadastrar o grupo das turmas para ajudar os novatos.',
+    'Lembrete de compartilhar material': 'Convida a compartilhar materiais importantes das matérias.',
+    'Lembrete de fazer backup': 'Lembra de exportar o backup em Perfil, para não perder planos e chaves de publicações.',
+    'Release do GitHub': 'O app busca sozinho a última release publicada no repositório, no máximo uma vez por dia.',
+    'Texto escrito aqui': 'Texto do aviso escrito manualmente aqui, em Markdown. Vale quando a fonte é "Texto escrito aqui".',
+
+    'Buscar no painel': 'Procura páginas e opções do painel e leva até elas.',
+    'Palavras a buscar': 'Texto a procurar no nome ou na explicação de páginas e opções.',
+    'Onde procurar': 'Limita a busca a páginas inteiras ou a opções dentro delas.',
+    'Seção': 'Limita a busca a um grupo do menu.',
+    'Só no nome (frase exata)': 'Ligado: só encontra o que tem exatamente essa frase no nome, ignorando a explicação.',
 
     // Visão geral
     'Alunos ativos hoje': 'Quantos aparelhos diferentes usaram o app hoje, entre os que aceitaram a contagem anônima.',

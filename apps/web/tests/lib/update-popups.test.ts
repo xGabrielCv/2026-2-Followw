@@ -15,13 +15,15 @@ const config = {
     remind_review: reminder,
     remind_group: reminder,
     remind_material: reminder,
+    remind_backup: reminder,
+    guide: rule,
     reminder_interval_days: 7
 };
 const DAY = 86_400_000;
 
 const input = (extra: Partial<CandidateInput> = {}): CandidateInput => ({
     config,
-    updates: { offer: '2027.1', groups: [], materials: [] },
+    updates: { offer: '2027.1', groups: [], materials: [], guide: null },
     calendarKeys: ['2027.1'],
     subjects: ['FGA0163'],
     loggedIn: true,
@@ -102,4 +104,40 @@ test('lembrete em teste ignora sorteio e intervalo', () => {
     const item = reminderCandidate(input({ config: testing, state, roll: 0.99 }));
     expect(item?.kind).toBe('remind_group');
     expect(item?.test).toBe(true);
+});
+
+test('todos os avisos são só para quem está logado', () => {
+    const state = { seen: { offer: '2026.2' }, muted: {} };
+    expect(eventCandidates(input({ loggedIn: false, state }))).toEqual([]);
+    const testing = { ...config, offer: { mode: 'test' as const } };
+    expect(eventCandidates(input({ loggedIn: false, config: testing }))).toEqual([]);
+    expect(baseline(input({ loggedIn: false, state: { seen: {}, muted: {} } })).seen).toEqual({});
+});
+
+test('guia novo avisa e o texto do painel substitui o padrão', () => {
+    const custom = {
+        ...config,
+        guide: { mode: 'on' as const, title: 'Saiu guia', message: 'Leia!' }
+    };
+    const updates = { offer: '2027.1', groups: [], materials: [], guide: '2027-02-01T00:00:00Z' };
+    const state = {
+        seen: { offer: '2027.1', calendar: '2027.1', guide: '2027-01-01T00:00:00Z' },
+        muted: {}
+    };
+    const [item] = eventCandidates(input({ config: custom, updates, state }));
+    expect(item?.kind).toBe('guide');
+    expect(item?.title).toBe('Saiu guia');
+    expect(item?.body).toBe('Leia!');
+});
+
+test('lembrete de avaliação cita os semestres passados', () => {
+    const only = {
+        ...config,
+        remind_group: { mode: 'off' as const, chance: 0 },
+        remind_material: { mode: 'off' as const, chance: 0 },
+        remind_backup: { mode: 'off' as const, chance: 0 }
+    };
+    const item = reminderCandidate(input({ config: only }));
+    expect(item?.kind).toBe('remind_review');
+    expect(item?.body).toContain('semestres anteriores');
 });

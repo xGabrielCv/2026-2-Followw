@@ -26,13 +26,14 @@ const ICONS = {
     system: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01', audit: 'M7 3h10l2 3v15H5V6zM8 11h8M8 15h8',
     logs: 'M4 5h16v14H4zM7 9l3 3-3 3M13 15h4', limits: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
     demo: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3', database: 'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',
+    search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
     security: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3', theme: 'M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z', logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
 };
 
-const PAGES = {
+export const PAGES = {
     overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos',
     moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
-    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração',
+    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
 };
 
 export function installIcons() {

@@ -23,8 +23,8 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
     await admin.getByRole('button', { name: /^Novidades/ }).click();
     await expect(admin.getByRole('heading', { name: 'Novidades', exact: true })).toBeVisible();
     await admin.getByRole('button', { name: 'Carregar texto de teste' }).click();
-    await admin.getByLabel('Exibição do aviso').selectOption('normal');
-    await admin.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await admin.getByLabel('Ativar o aviso').check();
+    await admin.getByRole('button', { name: 'Salvar configuração' }).click();
     await expect(admin.locator('#notice')).toContainText('Aviso salvo');
 
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -56,11 +56,11 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
     await expect(visitor.getByRole('dialog')).toContainText('v0.0.1-teste');
     await visitor.getByRole('dialog').getByRole('button', { name: 'Continuar' }).click();
 
-    await admin.getByLabel('Exibição do aviso').selectOption('forced');
+    await admin.getByLabel('Leitura obrigatória').check();
     const saved = admin.waitForResponse(
         (response) => response.url().endsWith('/whats-new') && response.request().method() === 'PUT'
     );
-    await admin.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await admin.getByRole('button', { name: 'Salvar configuração' }).click();
     expect((await saved).ok()).toBe(true);
     // aparelho novo: o app guarda a configuração por até 1 minuto, então a mudança chega em quem abre agora
     const other = await (

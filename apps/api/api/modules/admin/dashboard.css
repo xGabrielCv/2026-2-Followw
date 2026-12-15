@@ -316,3 +316,9 @@ button.primary .help:hover { color: inherit; background: transparent; opacity: 1
 .rule-group { border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 10px; margin: 0; min-width: 0; }
 .rule-group > .switch { font-weight: 650; }
 .rule-group .switch small { display: block; font-weight: 450; overflow-wrap: anywhere; }
+
+/* ---- Busca no painel ---- */
+.search-results { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.search-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.search-hit:hover { background: var(--side); border-color: var(--primary); }
+.search-hit span { font-size: 13px; }

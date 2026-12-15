@@ -10,9 +10,11 @@ export type PopupKind =
     | 'group'
     | 'material'
     | 'internship'
+    | 'guide'
     | 'remind_review'
     | 'remind_group'
-    | 'remind_material';
+    | 'remind_material'
+    | 'remind_backup';
 
 /** O que o aparelho lembra: o último aviso visto de cada tipo e os tipos silenciados. */
 export interface PopupState {
@@ -39,9 +41,11 @@ const ALL_KINDS: PopupKind[] = [
     'group',
     'material',
     'internship',
+    'guide',
     'remind_review',
     'remind_group',
-    'remind_material'
+    'remind_material',
+    'remind_backup'
 ];
 
 export interface PopupCandidate {
@@ -51,7 +55,15 @@ export interface PopupCandidate {
     title: string;
     body: string;
     action: string;
-    to: '/buscar' | '/calendario' | '/grupos' | '/estagios' | '/avaliacoes' | '/materiais';
+    to:
+        | '/buscar'
+        | '/calendario'
+        | '/grupos'
+        | '/estagios'
+        | '/avaliacoes'
+        | '/materiais'
+        | '/guias'
+        | '/perfil';
     subject?: string;
     /** Modo de teste: aparece sempre e não grava nada. */
     test: boolean;
@@ -82,6 +94,15 @@ const chanceOf = (config: UpdatePopupsConfig, kind: PopupKind) => {
 };
 const latest = (values: string[]) => values.reduce((a, b) => (a > b ? a : b), '');
 
+const withText = (config: UpdatePopupsConfig, item: PopupCandidate): PopupCandidate => {
+    const custom = rule(config, item.kind);
+    return {
+        ...item,
+        title: custom?.title || item.title,
+        body: custom?.message || item.body
+    };
+};
+
 /** Quais avisos têm algo novo (ou estão em teste), na ordem de importância. */
 export function eventCandidates(input: CandidateInput): PopupCandidate[] {
     const { config, updates, state } = input;
@@ -94,6 +115,9 @@ export function eventCandidates(input: CandidateInput): PopupCandidate[] {
         const seen = state.seen[kind];
         return seen === undefined || seen === marker ? null : ('new' as const);
     };
+
+    // todos os avisos são só para quem está logado
+    if (!input.loggedIn) return out;
 
     const offer = updates?.offer;
     const offerMode = wants('offer', offer ?? '');
@@ -156,6 +180,19 @@ export function eventCandidates(input: CandidateInput): PopupCandidate[] {
         });
     }
 
+    const guide = updates?.guide ?? '';
+    const guideMode = wants('guide', guide);
+    if (guideMode && (guide || guideMode === 'test'))
+        out.push({
+            kind: 'guide',
+            marker: guide,
+            title: 'Guia novo na comunidade',
+            body: 'Um guia novo foi aprovado e já pode ser lido. Pode ajudar com matrícula, aproveitamento e a vida na UnB.',
+            action: 'Ver os guias',
+            to: '/guias',
+            test: guideMode === 'test'
+        });
+
     const ids = input.internshipIds ?? [];
     const topId = ids.length ? String(Math.max(...ids)) : '';
     const internshipMode = wants('internship', topId);
@@ -174,14 +211,14 @@ export function eventCandidates(input: CandidateInput): PopupCandidate[] {
             to: '/estagios',
             test: internshipMode === 'test'
         });
-    return out;
+    return out.map((item) => withText(config, item));
 }
 
 const REMINDERS = [
     [
         'remind_review',
-        'Que tal avaliar seus professores?',
-        'Sua avaliação, anônima, ajuda quem vai escolher turmas no próximo semestre.',
+        'Avalie seus professores, inclusive os do semestre passado',
+        'Dá para avaliar também os professores de semestres anteriores, e é recomendado: a sua avaliação, anônima, ajuda quem vai escolher turmas no próximo semestre.',
         'Avaliar agora',
         '/avaliacoes'
     ],
@@ -198,6 +235,13 @@ const REMINDERS = [
         'Provas antigas, listas e resumos do semestre passado ou deste ajudam muito quem vem depois.',
         'Compartilhar material',
         '/materiais'
+    ],
+    [
+        'remind_backup',
+        'Já fez o backup dos seus dados?',
+        'Seus planos, marcações e as chaves das suas publicações ficam só neste aparelho. Um backup em Perfil protege tudo se você limpar o navegador ou trocar de celular.',
+        'Fazer backup',
+        '/perfil'
     ]
 ] as const;
 
@@ -218,7 +262,15 @@ export function reminderCandidate(input: CandidateInput): PopupCandidate | null 
     const pick = pool[Math.floor(input.roll * 997) % pool.length];
     if (!pick) return null;
     const [kind, title, body, action, to] = pick;
-    return { kind, marker: String(input.now), title, body, action, to, test: testing.length > 0 };
+    return withText(config, {
+        kind,
+        marker: String(input.now),
+        title,
+        body,
+        action,
+        to,
+        test: testing.length > 0
+    });
 }
 
 /** O que gravar depois de o aluno ver ou dispensar um aviso (nada, no modo de teste). */
@@ -240,6 +292,7 @@ export function afterSeen(
 /** Na primeira vez que o aparelho vê o app, anota o que já existe para só avisar do que vier depois. */
 export function baseline(input: CandidateInput): PopupState {
     const { updates, state } = input;
+    if (!input.loggedIn) return state;
     const seen = { ...state.seen };
     const mine = new Set(input.subjects);
     const set = (kind: PopupKind, value: string | undefined | null) => {
@@ -254,6 +307,7 @@ export function baseline(input: CandidateInput): PopupState {
             latest(updates.materials.filter((i) => mine.has(i.subject)).map((i) => i.at))
         );
     }
+    if (updates && input.loggedIn) set('guide', updates.guide ?? '');
     if (input.internshipIds)
         set(
             'internship',

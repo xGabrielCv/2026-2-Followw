@@ -23,12 +23,15 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     await expect(
         admin.getByRole('heading', { name: 'Avisos de atualização', exact: true })
     ).toBeVisible();
-    await admin.getByLabel('Modo: Grupo novo na sua turma').selectOption('test');
+    const rule = admin.locator('details', { hasText: 'Grupo novo na turma' });
+    await admin.screenshot({ path: `${artifacts}/admin-avisos.png`, fullPage: true });
+    await rule.locator('summary').click();
+    await rule.getByLabel('Modo de teste').check();
     const saved = admin.waitForResponse(
         (response) =>
             response.url().endsWith('/update-popups') && response.request().method() === 'PUT'
     );
-    await admin.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await admin.getByRole('button', { name: 'Salvar configuração' }).click();
     expect((await saved).ok()).toBe(true);
 
     const student = await (
@@ -48,5 +51,15 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     await expect(student.getByRole('dialog')).toHaveCount(0);
 
     await popup.waitFor({ state: 'detached' });
+
+    // busca do painel: encontra uma opção pelo nome e abre a página dela
+    await admin.getByRole('button', { name: /^Buscar no painel/ }).click();
+    await admin.getByLabel('Palavras a buscar').fill('lembrete backup');
+    const hit = admin.locator('.search-hit', { hasText: 'Lembrete de fazer backup' });
+    await expect(hit).toBeVisible();
+    await hit.click();
+    await expect(
+        admin.getByRole('heading', { name: 'Avisos de atualização', exact: true })
+    ).toBeVisible();
     expect(failures).toEqual([]);
 });

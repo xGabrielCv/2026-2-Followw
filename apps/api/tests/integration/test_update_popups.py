@@ -11,7 +11,14 @@ BASE = "/admin/api/update-popups"
 def test_padrao_liga_avisos_e_lembretes(owner, client):
     config = client.get("/public/config").json()["update_popups"]
     assert config["offer"]["mode"] == "on"
-    assert config["remind_group"] == {"mode": "on", "chance": 8}
+    assert config["remind_group"] == {
+        "mode": "on",
+        "chance": 8,
+        "title": "",
+        "message": "",
+    }
+    assert config["guide"]["mode"] == "on"
+    assert config["remind_backup"]["mode"] == "on"
     assert config["reminder_interval_days"] == 7
 
 
@@ -24,7 +31,12 @@ def test_painel_muda_modos_e_chance_e_o_app_enxerga(owner, client):
     assert salvo.status_code == 200, salvo.text
     publico = client.get("/public/config").json()["update_popups"]
     assert publico["group"]["mode"] == "test"
-    assert publico["remind_review"] == {"mode": "off", "chance": 0}
+    assert publico["remind_review"] == {
+        "mode": "off",
+        "chance": 0,
+        "title": "",
+        "message": "",
+    }
     assert publico["reminder_interval_days"] == 14
 
 
@@ -51,5 +63,19 @@ def test_updates_publico_nao_tem_dado_de_pessoa(client):
     resposta = client.get("/public/config/updates")
     assert resposta.status_code == 200
     corpo = resposta.json()
-    assert set(corpo) == {"offer", "groups", "materials"}
+    assert set(corpo) == {"offer", "groups", "materials", "guide"}
     assert "max-age" in resposta.headers["cache-control"]
+
+
+def test_texto_proprio_do_aviso_chega_ao_app_e_tem_limite(owner, client):
+    corpo = client.get(BASE, headers=admin.HEADERS).json()
+    corpo["guide"] = {"mode": "test", "title": "Saiu guia", "message": "Leia agora"}
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 200
+    publico = client.get("/public/config").json()["update_popups"]
+    assert publico["guide"] == {
+        "mode": "test",
+        "title": "Saiu guia",
+        "message": "Leia agora",
+    }
+    corpo["guide"]["title"] = "x" * 121
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 422

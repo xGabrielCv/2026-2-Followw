@@ -15,6 +15,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { busyWith, popupSlot } from '#/lib/popup-slot';
+import { cn } from '#/lib/shadcn';
 import {
     afterSeen,
     baseline,
@@ -185,18 +186,36 @@ export function UpdatePopupHost() {
                             </span>
                         </div>
                         <DialogTitle>{candidate.title}</DialogTitle>
-                        <DialogDescription>{candidate.body}</DialogDescription>
+                        <DialogDescription className="text-xs/relaxed">
+                            {candidate.body}
+                        </DialogDescription>
                     </DialogHeader>
-                    <DialogFooter className="flex-col gap-2 sm:flex-row">
-                        <Button variant="ghost" onClick={() => setAsking(true)}>
+                    <DialogFooter className="flex-col gap-1.5 sm:flex-col sm:justify-stretch">
+                        <div className="flex gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1"
+                                onClick={() => finish()}
+                            >
+                                Continuar
+                            </Button>
+                            <Link
+                                {...target}
+                                className={cn(buttonVariants({ size: 'sm' }), 'flex-1')}
+                                onClick={() => finish()}
+                            >
+                                {candidate.action}
+                            </Link>
+                        </div>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs text-muted-foreground"
+                            onClick={() => setAsking(true)}
+                        >
                             Não mostrar novamente
                         </Button>
-                        <Button variant="outline" onClick={() => finish()}>
-                            Continuar
-                        </Button>
-                        <Link {...target} className={buttonVariants()} onClick={() => finish()}>
-                            {candidate.action}
-                        </Link>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

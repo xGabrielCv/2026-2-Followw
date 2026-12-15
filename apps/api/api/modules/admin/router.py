@@ -113,6 +113,7 @@ async def dashboard_asset(
         "dashboard-network.js",
         "dashboard-whats-new.js",
         "dashboard-update-popups.js",
+        "dashboard-search.js",
     ],
 ) -> Response:
     return Response(

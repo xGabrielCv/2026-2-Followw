@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Classroom, ClassroomGroup, Material, SystemText
+from api.db.models import Classroom, ClassroomGroup, Material, SystemText, Tutorial
 
 KEY = "update_popups"
 RECENT = timedelta(days=21)
@@ -23,13 +23,18 @@ Mode = Literal["off", "on", "test"]
 
 
 class EventRule(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     mode: Mode = "on"
+    # texto próprio; vazio usa o texto padrão do app
+    title: str = Field(default="", max_length=120)
+    message: str = Field(default="", max_length=400)
 
 
 class ReminderRule(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     mode: Mode = "on"
+    title: str = Field(default="", max_length=120)
+    message: str = Field(default="", max_length=400)
     # chance de aparecer, em %, quando o aluno abre o app e o intervalo já passou
     chance: int = Field(default=8, ge=0, le=100)
 
@@ -42,9 +47,11 @@ class UpdatePopupsConfig(BaseModel):
     group: EventRule = Field(default_factory=EventRule)
     material: EventRule = Field(default_factory=EventRule)
     internship: EventRule = Field(default_factory=EventRule)
+    guide: EventRule = Field(default_factory=EventRule)
     remind_review: ReminderRule = Field(default_factory=ReminderRule)
     remind_group: ReminderRule = Field(default_factory=ReminderRule)
     remind_material: ReminderRule = Field(default_factory=ReminderRule)
+    remind_backup: ReminderRule = Field(default_factory=ReminderRule)
     # tempo mínimo entre dois lembretes aleatórios para a mesma pessoa
     reminder_interval_days: int = Field(default=7, ge=1, le=90)
 
@@ -59,6 +66,9 @@ class PublicUpdates(BaseModel):
     offer: str | None = Field(description="Semestre mais novo com turmas ofertadas.")
     groups: list[UpdateItem]
     materials: list[UpdateItem]
+    guide: datetime | None = Field(
+        default=None, description="Quando saiu o guia aprovado mais recente."
+    )
 
 
 async def read_config(session: AsyncSession) -> UpdatePopupsConfig:
@@ -100,8 +110,12 @@ async def read_updates(session: AsyncSession) -> PublicUpdates:
         .order_by(Material.created_at.desc())
         .limit(LIMIT)
     )
+    guide = await session.scalar(
+        select(func.max(Tutorial.approved_at)).where(Tutorial.status == "approved")
+    )
     return PublicUpdates(
         offer=offer,
+        guide=guide,
         groups=[UpdateItem(subject=s, semester=m, at=a) for s, m, a in groups],
         materials=[UpdateItem(subject=s, semester=m, at=a) for s, m, a in materials],
     )
