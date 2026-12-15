@@ -5,6 +5,7 @@ import type { Grade } from '#/lib/academic-simulation';
 import type { Classroom } from '#/queries/classrooms';
 
 import { LoadingText } from '#/components/LoadingText';
+import { IraGoalCard } from '#/components/profile/IraGoalCard';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import {
@@ -21,6 +22,7 @@ import {
 import { groupBySemester } from '#/lib/classroom-details';
 import { formatAcademicIndex, titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
+import { currentCurriculumPeriod } from '#/queries/subjects';
 
 const AcademicSimulatorChart = lazy(() =>
     import('#/components/profile/AcademicSimulatorChart').then((module) => ({
@@ -68,7 +70,13 @@ export function AcademicSimulator({
     const historicalKeys = previous.flatMap(([, items]) => items.map(simulationKey));
     const hasHistoricalChanges = historicalKeys.some((key) => Object.hasOwn(overrides, key));
     const baseline = simulateIndexes(groups, entry, current, curriculum, {});
-    const { ira, mp, evolution } = simulateIndexes(groups, entry, current, curriculum, overrides);
+    const simulated = simulateIndexes(groups, entry, current, curriculum, overrides);
+    const { ira, mp, evolution } = simulated;
+    const goalPeriod = entry && current ? currentCurriculumPeriod(entry, current) : null;
+    const freeClassrooms = currentClassrooms.filter(
+        (classroom) =>
+            simulationGrade(classroom, overrides) === null && (classroom.subject.hours ?? 0) > 0
+    );
     const hasSimulation = groups.some(([, items]) =>
         items.some((classroom) => simulationKey(classroom) in overrides)
     );
@@ -212,6 +220,17 @@ export function AcademicSimulator({
                     )}
                 </Card>
             </section>
+            <IraGoalCard
+                points={simulated.iraPoints}
+                weight={simulated.iraWeight}
+                period={goalPeriod}
+                freeClassrooms={freeClassrooms}
+                onApply={(items, grade) => {
+                    const next = { ...simulatedGrades.getSnapshot() };
+                    for (const item of items) next[simulationKey(item)] = grade;
+                    simulatedGrades.set(next);
+                }}
+            />
             <section aria-labelledby="simulator-evolution">
                 <h2 id="simulator-evolution" className="mb-2 px-1 text-sm font-semibold">
                     Evolução do IRA

@@ -56,7 +56,7 @@ test('ignora carga ausente e distingue SR de disciplina sem menção', () => {
     const atual = { ...turma('A', '2026.2', 'SR'), current: true };
     const semestres = groupBySemester([atual, turma('B', '2026.2', 'SS', null)]);
     const inicial = simulateIndexes(semestres, '2026.2', '2026.2', null, {});
-    expect(inicial).toEqual({
+    expect(inicial).toMatchObject({
         ira: 0,
         mp: null,
         evolution: [{ semester: '2026.2', ira: 0, projected: true }]
@@ -65,7 +65,7 @@ test('ignora carga ausente e distingue SR de disciplina sem menção', () => {
         simulateIndexes(semestres, '2026.2', '2026.2', null, {
             [simulationKey(atual)]: null
         })
-    ).toEqual({ ira: null, mp: null, evolution: [] });
+    ).toMatchObject({ ira: null, mp: null, evolution: [] });
 });
 
 test('filtra vínculos fora da simulação e usa uma linha por matéria e semestre', () => {
@@ -118,7 +118,7 @@ test('sem ingresso calcula só MP e ignora cargas não positivas', () => {
         new Set(['A', 'B', 'C']),
         {}
     );
-    expect(result).toEqual({ ira: null, mp: 5, evolution: [] });
+    expect(result).toMatchObject({ ira: null, mp: 5, evolution: [] });
 });
 
 test('separa a série de evolução para destacar o trecho até o semestre projetado', () => {

@@ -80,6 +80,8 @@ export function simulateIndexes(
         }
     }
     return {
+        iraPoints,
+        iraWeight,
         ira: iraWeight > 0 ? iraPoints / iraWeight : null,
         mp: mpWeight > 0 ? mpPoints / mpWeight : null,
         evolution
