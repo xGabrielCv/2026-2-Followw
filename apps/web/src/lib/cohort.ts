@@ -46,11 +46,31 @@ export function paceVersusFlow(
     };
 }
 
+/**
+ * Alguns anos da fonte (DPO, via Tamburetei) trazem números que não fecham: 3 ingressantes e 944
+ * matriculados, ou mais formados que o dobro dos ingressantes, ou taxa de sucesso acima de 100%
+ * (que a API descarta). Esses anos não entram nas somas e aparecem como inconsistentes.
+ */
+export function inconsistent(row: CourseYearMetrics): boolean {
+    const entrants = row.ingressantes ?? 0;
+    if (entrants <= 0) return false;
+    const graduates = row.concluintes ?? 0;
+    return (
+        graduates > 2 * entrants ||
+        (row.matriculados ?? 0) > 15 * entrants ||
+        (graduates > 0 && row.taxa_sucesso == null)
+    );
+}
+
 export interface CohortSummary {
     entryYear: number;
     /** linhas dos anos desde a entrada, da mais antiga para a mais nova */
     rows: CourseYearMetrics[];
     entryRow: CourseYearMetrics | null;
+    /** o ano de entrada existe na fonte, mas os números não fecham */
+    entryInconsistent: boolean;
+    /** anos da fonte com números consistentes */
+    trusted: CourseYearMetrics[];
     /** formados no curso, somando todas as turmas, desde o ano da entrada */
     graduatesSince: number | null;
     /** trancados e desvinculados no último ano disponível */
@@ -70,11 +90,15 @@ export function cohortSummary(
     const entryYear = Number(entry?.split('.')[0]);
     if (!Number.isFinite(entryYear) || history.length === 0) return null;
     const rows = history.filter((item) => item.ano >= entryYear).toSorted((a, b) => a.ano - b.ano);
+    const trusted = rows.filter((item) => !inconsistent(item));
+    const entryRow = rows.find((item) => item.ano === entryYear) ?? null;
     return {
         entryYear,
         rows,
-        entryRow: rows.find((item) => item.ano === entryYear) ?? null,
-        graduatesSince: sum(rows.map((item) => item.concluintes)),
-        latest: rows.at(-1) ?? null
+        trusted,
+        entryRow: entryRow && !inconsistent(entryRow) ? entryRow : null,
+        entryInconsistent: entryRow !== null && inconsistent(entryRow),
+        graduatesSince: sum(trusted.map((item) => item.concluintes)),
+        latest: trusted.at(-1) ?? null
     };
 }

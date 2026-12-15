@@ -62,6 +62,12 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
     await expect(page.getByText('Previsão de formatura').first()).toBeVisible({ timeout: 20000 });
     await page.getByLabel('Máximo por semestre').selectOption('300');
     await expect(page.getByText('Previsão de formatura').first()).toBeVisible();
+    // simula reprovar em uma matéria e vê o efeito na formatura
+    await page.getByText('E se eu reprovar em alguma matéria?').click();
+    const add = page.getByLabel('Adicionar matéria que posso reprovar');
+    await add.selectOption({ index: 1 });
+    await expect(page.getByText(/1 simulada/)).toBeVisible();
+    await expect(page.getByText(/Reprovando/).first()).toBeVisible();
 
     await page.goBack();
     await page.getByRole('link', { name: /O que falta para formar/ }).click();
@@ -154,7 +160,7 @@ test('planejamento de formatura: menu com dezesseis opções e cada uma abre com
 
     await page.goBack();
     await page.getByRole('link', { name: /Meu curso em números/ }).click();
-    await expect(page.getByText(/Números públicos do DPO|ainda não publicou/)).toBeVisible({
+    await expect(page.getByText(/Números públicos do DPO|ainda não publicou|não fecham/)).toBeVisible({
         timeout: 20000
     });
 
@@ -205,5 +211,26 @@ test('estatísticas comparadas: aba "Quem entrou comigo" compara com o fluxo e o
     await page.getByRole('button', { name: 'Quem entrou comigo' }).click();
     await expect(page.getByText('Você e o fluxo do curso')).toBeVisible({ timeout: 20000 });
     await page.screenshot({ path: `${artifacts}/estatisticas-turma.png`, fullPage: true });
+    expect(failures).toEqual([]);
+});
+
+test('mapa de equivalências: cruza o histórico com o cadastro público no aparelho', async ({
+    browser
+}) => {
+    const failures: string[] = [];
+    const page = await (
+        await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
+    page.on('pageerror', (error) => failures.push(error.message));
+    await login(page);
+    await page.goto('/mais');
+    await page.getByRole('link', { name: /Mapa de equivalências/ }).click();
+    await expect(page.getByText('Cursos que aproveitam')).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Por matéria' }).click();
+    await expect(page.getByLabel('Buscar matéria')).toBeVisible();
+    await page.getByRole('button', { name: 'No meu curso' }).click();
+    await expect(page.getByText(/Matérias pendentes do seu fluxo/)).toBeVisible();
+    await page.getByLabel('Quais equivalências contar').selectOption('1');
+    await page.screenshot({ path: `${artifacts}/equivalencias.png`, fullPage: true });
     expect(failures).toEqual([]);
 });

@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { GraduationData } from '#/components/graduation/useGraduationData';
-import type { GraduationPlan } from '#/lib/curriculum/graduation';
+import type { GraduationPlan, Scenario } from '#/lib/curriculum/graduation';
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 import type { UserProfile } from '#/queries/me';
 
@@ -16,6 +16,7 @@ import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import {
     availableNow,
+    failureImpact,
     fastestScenario,
     forecast,
     missingChain,
@@ -141,26 +142,132 @@ const HOUR_LIMITS = [
 
 const field = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
 
+/** "E se eu reprovar?": escolhe matérias que podem reprovar neste semestre e mostra o efeito. */
+export function FailureChooser({
+    data,
+    value,
+    onChange,
+    scenario
+}: {
+    data: Ready;
+    value: string[];
+    onChange: (next: string[]) => void;
+    scenario: Scenario;
+}) {
+    const { model, state } = data.planning;
+    const options = useMemo(
+        () =>
+            model.subjects
+                .filter((subject) => state(subject) !== 'completed')
+                .toSorted(
+                    (a, b) =>
+                        Number(state(b) === 'enrolled') - Number(state(a) === 'enrolled') ||
+                        a.period - b.period ||
+                        a.name.localeCompare(b.name)
+                ),
+        [model, state]
+    );
+    const impact = useMemo(
+        () =>
+            value.length > 0
+                ? failureImpact(model, state, value, data.semester, {
+                      ...scenario,
+                      failures: []
+                  })
+                : null,
+        [model, state, value, data.semester, scenario]
+    );
+    const available = options.filter((subject) => !value.includes(subject.code));
+    return (
+        <details className="rounded-2xl bg-card p-3 text-sm shadow-card ring-1 ring-foreground/8">
+            <summary className="cursor-pointer font-medium">
+                E se eu reprovar em alguma matéria?
+                {value.length > 0 && (
+                    <span className="ml-1 text-xs font-normal text-warning">
+                        ({plural(value.length, 'simulada', 'simuladas')})
+                    </span>
+                )}
+            </summary>
+            <div className="mt-3 flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                    Escolha matérias em que teme reprovar. Cada uma gasta o semestre e volta ao
+                    plano, e os números acima já consideram isso.
+                </p>
+                <select
+                    className={field}
+                    aria-label="Adicionar matéria que posso reprovar"
+                    value=""
+                    onChange={(event) => {
+                        const code = event.currentTarget.value;
+                        if (code) onChange([...value, code]);
+                    }}
+                >
+                    <option value="">Adicionar uma matéria...</option>
+                    {available.slice(0, 60).map((subject) => (
+                        <option key={subject.code} value={subject.code}>
+                            {name(subject)}
+                            {state(subject) === 'enrolled'
+                                ? ' (em curso)'
+                                : ` · ${subject.period}º`}
+                        </option>
+                    ))}
+                </select>
+                {value.length > 0 && (
+                    <ul
+                        className="flex flex-wrap gap-1.5"
+                        aria-label="Matérias simuladas como reprovadas"
+                    >
+                        {value.map((code) => {
+                            const subject = model.subjects.find((item) => item.code === code);
+                            return (
+                                <li key={code}>
+                                    <button
+                                        type="button"
+                                        className="rounded-full bg-warning/10 px-2.5 py-1 text-xs text-warning"
+                                        aria-label={`Remover ${subject ? name(subject) : code}`}
+                                        onClick={() =>
+                                            onChange(value.filter((item) => item !== code))
+                                        }
+                                    >
+                                        {subject ? name(subject) : code} ×
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+                {impact && (
+                    <p className="rounded-xl bg-warning/10 p-3 text-xs">
+                        {impact.extraSemesters > 0
+                            ? `Reprovando, a formatura passa de ${impact.before.lastSemester ?? 'agora'} para ${impact.after.lastSemester ?? 'agora'}: ${plural(impact.extraSemesters, 'semestre a mais', 'semestres a mais')}.`
+                            : 'Reprovando nessas matérias, o semestre de formatura não muda neste ritmo.'}
+                    </p>
+                )}
+            </div>
+        </details>
+    );
+}
+
 export function ForecastSection({ data }: { data: Ready }) {
     const [id, setId] = useState('normal');
     const [custom, setCustom] = useState('6');
     const [customHours, setCustomHours] = useState('');
+    const [failures, setFailures] = useState<string[]>([]);
     const isCustom = id === 'custom';
-    const scenario = useMemo(
-        () =>
-            isCustom
-                ? {
-                      id: 'custom',
-                      label: 'Personalizado',
-                      scenario: {
-                          maxSubjects: Number(custom),
-                          maxHours: customHours ? Number(customHours) : null,
-                          failures: []
-                      }
+    const scenario = useMemo(() => {
+        const base = isCustom
+            ? {
+                  id: 'custom',
+                  label: 'Personalizado',
+                  scenario: {
+                      maxSubjects: Number(custom),
+                      maxHours: customHours ? Number(customHours) : null,
+                      failures: []
                   }
-                : (SCENARIOS.find((item) => item.id === id) ?? SCENARIOS[1]),
-        [isCustom, custom, customHours, id]
-    );
+              }
+            : (SCENARIOS.find((item) => item.id === id) ?? SCENARIOS[1]);
+        return { ...base, scenario: { ...base.scenario, failures } };
+    }, [isCustom, custom, customHours, id, failures]);
     const plan = useMemo(
         () => planFor(data.planning.model, data.planning.state, scenario.scenario),
         [data.planning, scenario]
@@ -171,11 +278,14 @@ export function ForecastSection({ data }: { data: Ready }) {
                 id: item.id,
                 label: item.label,
                 last: forecast(
-                    planFor(data.planning.model, data.planning.state, item.scenario),
+                    planFor(data.planning.model, data.planning.state, {
+                        ...item.scenario,
+                        failures
+                    }),
                     data.semester
                 ).lastSemester
             })),
-        [data.planning, data.semester]
+        [data.planning, data.semester, failures]
     );
     return (
         <div className="flex flex-col gap-3">
@@ -222,6 +332,12 @@ export function ForecastSection({ data }: { data: Ready }) {
                 </div>
             )}
             <Headline plan={plan} current={data.semester} />
+            <FailureChooser
+                data={data}
+                value={failures}
+                onChange={setFailures}
+                scenario={scenario.scenario}
+            />
             <div className="grid grid-cols-3 gap-2 text-center">
                 {[
                     { label: 'Matérias', value: String(plan.remainingSubjects) },
@@ -266,15 +382,24 @@ export function ForecastSection({ data }: { data: Ready }) {
 
 export function FastestSection({ data }: { data: Ready }) {
     const [limit, setLimit] = useState('curso');
+    const [failures, setFailures] = useState<string[]>([]);
     const courseMax = data.user.period_max_workload;
     const max = limit === 'curso' ? courseMax : limit === '' ? null : Number(limit);
     const fast = useMemo(
-        () => planFor(data.planning.model, data.planning.state, fastestScenario(max)),
-        [data.planning, max]
+        () =>
+            planFor(data.planning.model, data.planning.state, {
+                ...fastestScenario(max),
+                failures
+            }),
+        [data.planning, max, failures]
     );
     const normal = useMemo(
-        () => planFor(data.planning.model, data.planning.state, SCENARIOS[1].scenario),
-        [data.planning]
+        () =>
+            planFor(data.planning.model, data.planning.state, {
+                ...SCENARIOS[1].scenario,
+                failures
+            }),
+        [data.planning, failures]
     );
     const saved = normal.remainingSemesters - fast.remainingSemesters;
     return (
@@ -302,6 +427,12 @@ export function FastestSection({ data }: { data: Ready }) {
                 </select>
             </label>
             <Headline plan={fast} current={data.semester} />
+            <FailureChooser
+                data={data}
+                value={failures}
+                onChange={setFailures}
+                scenario={fastestScenario(max)}
+            />
             <p className="rounded-xl bg-primary/10 p-3 text-sm">
                 {saved > 0
                     ? `Pegando sempre o máximo permitido${max ? ` (até ${hours(max)} por semestre)` : ''} e priorizando as matérias que destravam outras, você economiza ${plural(saved, 'semestre', 'semestres')} em relação ao ritmo normal.`
@@ -654,7 +785,14 @@ const QUESTIONS = [
     { id: 'earliest', label: 'Qual o semestre mais cedo para formar?', subject: false },
     { id: 'late', label: 'Quais matérias estão atrasadas?', subject: false },
     { id: 'left', label: 'Quanto falta para eu me formar?', subject: false },
-    { id: 'delay', label: 'O que mais atrasa a minha formatura?', subject: false }
+    { id: 'delay', label: 'O que mais atrasa a minha formatura?', subject: false },
+    { id: 'failone', label: 'E se eu reprovar em uma matéria?', subject: true },
+    { id: 'opens', label: 'O que passar nas matérias em curso libera?', subject: false },
+    { id: 'perterm', label: 'Quantas matérias faltam em cada período?', subject: false },
+    { id: 'oldest', label: 'Qual a pendente mais antiga do fluxo?', subject: false },
+    { id: 'perhours', label: 'Quantas horas por semestre preciso cursar?', subject: false },
+    { id: 'count', label: 'Quantas matérias já concluí?', subject: false },
+    { id: 'last', label: 'O que sobra para os últimos períodos?', subject: false }
 ] as const;
 type QuestionId = (typeof QUESTIONS)[number]['id'];
 
@@ -885,6 +1023,72 @@ export function AssistantSection({ data }: { data: Ready }) {
                             .join('')}
                     </p>
                 )}
+                {question === 'failone' && status && (
+                    <FailOneAnswer data={data} code={status.subject.code} />
+                )}
+                {question === 'opens' && <OpensAnswer data={data} />}
+                {question === 'perterm' && <PerTermAnswer data={data} />}
+                {question === 'oldest' && (
+                    <SubjectList
+                        subjects={model.subjects
+                            .filter((subject) => PENDING.has(state(subject)))
+                            .toSorted((a, b) => a.period - b.period || a.name.localeCompare(b.name))
+                            .slice(0, 5)}
+                        state={state}
+                        empty="Nenhuma matéria pendente no fluxo."
+                    />
+                )}
+                {question === 'perhours' && (
+                    <p className="text-sm">
+                        No ritmo normal, cerca de{' '}
+                        <strong>
+                            {hours(
+                                plan.remainingSemesters > 0
+                                    ? Math.ceil(plan.remainingHours / plan.remainingSemesters)
+                                    : 0
+                            )}
+                        </strong>{' '}
+                        por semestre ({plural(plan.remainingSemesters, 'semestre', 'semestres')}).
+                        Para formar o mais cedo possível, cerca de{' '}
+                        <strong>
+                            {hours(
+                                fastestPlan.remainingSemesters > 0
+                                    ? Math.ceil(
+                                          fastestPlan.remainingHours /
+                                              fastestPlan.remainingSemesters
+                                      )
+                                    : 0
+                            )}
+                        </strong>
+                        .
+                    </p>
+                )}
+                {question === 'count' && (
+                    <p className="text-sm">
+                        <strong>
+                            {
+                                model.subjects.filter((subject) => state(subject) === 'completed')
+                                    .length
+                            }
+                        </strong>{' '}
+                        de {model.subjects.length} matérias do fluxo obrigatório concluídas, mais{' '}
+                        {model.subjects.filter((subject) => state(subject) === 'enrolled').length}{' '}
+                        em curso.
+                    </p>
+                )}
+                {question === 'last' && (
+                    <SubjectList
+                        subjects={model.subjects
+                            .filter((subject) => PENDING.has(state(subject)))
+                            .filter(
+                                (subject) =>
+                                    subject.period >=
+                                    Math.max(...model.subjects.map((item) => item.period)) - 1
+                            )}
+                        state={state}
+                        empty="Nada pendente nos últimos períodos."
+                    />
+                )}
                 {question === 'delay' && (
                     <>
                         <p className="text-sm font-medium">Estas matérias travam mais outras:</p>
@@ -907,6 +1111,92 @@ export function AssistantSection({ data }: { data: Ready }) {
                 )}
             </Card>
         </div>
+    );
+}
+
+function FailOneAnswer({ data, code }: { data: Ready; code: string }) {
+    const { model, state } = data.planning;
+    const subject = model.byCode.get(code);
+    const rows = useMemo(
+        () =>
+            [4, 5, 6].map((count) => ({
+                count,
+                impact: failureImpact(model, state, [code], data.semester, {
+                    maxSubjects: count,
+                    maxHours: null,
+                    failures: []
+                })
+            })),
+        [model, state, code, data.semester]
+    );
+    if (!subject) return null;
+    if (state(subject) === 'completed')
+        return <p className="text-sm">Você já concluiu {name(subject)}.</p>;
+    return (
+        <>
+            <p className="text-sm font-medium">Se você reprovar em {name(subject)}:</p>
+            <ul className="divide-y divide-border text-sm">
+                {rows.map(({ count, impact }) => (
+                    <li key={count} className="flex justify-between gap-2 py-1.5">
+                        <span>Ritmo de {count} matérias</span>
+                        <span className="text-right text-muted-foreground">
+                            {impact.extraSemesters > 0
+                                ? `${impact.after.lastSemester} (+${plural(impact.extraSemesters, 'semestre', 'semestres')})`
+                                : `${impact.after.lastSemester ?? 'agora'}, sem atraso`}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
+function OpensAnswer({ data }: { data: Ready }) {
+    const unlocks = unlockedByEnrolled(data.planning.model, data.planning.state).filter(
+        (item) => item.opens.length > 0
+    );
+    if (unlocks.length === 0)
+        return (
+            <p className="text-sm text-muted-foreground">
+                Passar nas matérias em curso não libera nenhuma outra do fluxo.
+            </p>
+        );
+    return (
+        <ul className="divide-y divide-border text-sm">
+            {unlocks.map((item) => (
+                <li key={item.subject.code} className="py-1.5">
+                    <span className="font-medium">{name(item.subject)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                        libera {item.opens.map((subject) => name(subject)).join(', ')}
+                    </span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function PerTermAnswer({ data }: { data: Ready }) {
+    const { model, state } = data.planning;
+    const periods = [...new Set(model.subjects.map((subject) => subject.period))].toSorted(
+        (a, b) => a - b
+    );
+    return (
+        <ul className="divide-y divide-border text-sm tabular-nums">
+            {periods.map((period) => {
+                const inPeriod = model.subjects.filter((subject) => subject.period === period);
+                const pending = inPeriod.filter((subject) => PENDING.has(state(subject))).length;
+                return (
+                    <li key={period} className="flex justify-between gap-2 py-1.5">
+                        <span>{period}º período</span>
+                        <span className="text-muted-foreground">
+                            {pending === 0
+                                ? 'tudo concluído ou em curso'
+                                : `${pending} de ${inPeriod.length} pendentes`}
+                        </span>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 

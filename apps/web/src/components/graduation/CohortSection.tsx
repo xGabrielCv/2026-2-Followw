@@ -9,7 +9,7 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
 import { Card } from '#/components/ui/card';
-import { cohortSummary, paceVersusFlow, semestersBetween } from '#/lib/cohort';
+import { cohortSummary, inconsistent, paceVersusFlow, semestersBetween } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { progressOf } from '#/lib/graduation-plan';
 import { cn } from '#/lib/shadcn';
@@ -202,7 +202,11 @@ export function CohortSection({ data }: { data: Ready }) {
                             <Stat
                                 label={`Entraram em ${cohort.entryYear}`}
                                 value={formatIndicatorNumber(cohort.entryRow?.ingressantes)}
-                                hint="ingressantes do ano"
+                                hint={
+                                    cohort.entryInconsistent
+                                        ? 'números inconsistentes na fonte'
+                                        : 'ingressantes do ano'
+                                }
                             />
                             <Stat
                                 label="Se formaram desde então"
@@ -248,23 +252,42 @@ export function CohortSection({ data }: { data: Ready }) {
                                             >
                                                 {row.ano}
                                             </th>
-                                            <td className="py-1.5 pr-2">
-                                                {formatIndicatorNumber(row.ingressantes)}
-                                            </td>
-                                            <td className="py-1.5 pr-2">
-                                                {formatIndicatorNumber(row.concluintes)}
-                                            </td>
-                                            <td className="py-1.5 pr-2">
-                                                {formatIndicatorNumber(row.trancados)}
-                                            </td>
-                                            <td className="py-1.5">
-                                                {formatIndicatorNumber(row.desvinculados)}
-                                            </td>
+                                            {inconsistent(row) ? (
+                                                <td
+                                                    colSpan={4}
+                                                    className="py-1.5 text-xs text-muted-foreground"
+                                                >
+                                                    números inconsistentes na fonte
+                                                </td>
+                                            ) : (
+                                                <>
+                                                    <td className="py-1.5 pr-2">
+                                                        {formatIndicatorNumber(row.ingressantes)}
+                                                    </td>
+                                                    <td className="py-1.5 pr-2">
+                                                        {formatIndicatorNumber(row.concluintes)}
+                                                    </td>
+                                                    <td className="py-1.5 pr-2">
+                                                        {formatIndicatorNumber(row.trancados)}
+                                                    </td>
+                                                    <td className="py-1.5">
+                                                        {formatIndicatorNumber(row.desvinculados)}
+                                                    </td>
+                                                </>
+                                            )}
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
+                        {cohort.rows.some(inconsistent) && (
+                            <Note>
+                                Alguns anos vêm da fonte (DPO/UnB, reunidos pelo Tamburetei) com
+                                números que não fecham, como poucos ingressantes para centenas de
+                                matriculados. Esses anos ficam de fora das somas. A base vai até{' '}
+                                {cohort.rows.at(-1)?.ano}.
+                            </Note>
+                        )}
                     </>
                 ) : (
                     <p className="text-sm text-muted-foreground">

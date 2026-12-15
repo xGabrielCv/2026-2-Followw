@@ -19,6 +19,7 @@ import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { inconsistent } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { downloadOpenData } from '#/lib/open-data';
 import { cn } from '#/lib/shadcn';
@@ -203,6 +204,19 @@ function InstitutionalPanorama({
     courseIndicators?: CourseYearMetrics | null;
     dashboard?: UnbDashboardSummary | null;
 }) {
+    if (scope === 'course' && courseIndicators && inconsistent(courseIndicators)) {
+        return (
+            <Card className="flex flex-col gap-1 p-4 text-xs">
+                <h2 className="text-sm font-semibold text-foreground">
+                    Panorama institucional do curso (DPO/UnB · {courseIndicators.ano})
+                </h2>
+                <p className="text-muted-foreground">
+                    A fonte traz números que não fecham para o seu curso neste ano (por exemplo,
+                    poucos ingressantes para centenas de matriculados), então não os mostramos.
+                </p>
+            </Card>
+        );
+    }
     if (scope === 'course' && courseIndicators) {
         return (
             <Card className="flex flex-col gap-3 p-4 text-xs">

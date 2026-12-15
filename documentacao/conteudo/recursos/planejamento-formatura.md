@@ -24,6 +24,18 @@ histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é env
 
 Quem entrou no mesmo semestre também aparece em **Estatísticas comparadas**, na aba **Quem entrou comigo**.
 
+Além das opções, vale conhecer alguns ajustes:
+
+- Em **Previsão de formatura** e **Trajetória mais curta** há o bloco **E se eu reprovar em alguma matéria?**: escolha
+  as matérias e veja quanto a formatura atrasa, já refletido nos números da tela.
+- Em **Meu ritmo**, o quadro **E se eu mudar o ritmo?** compara a sua média com ritmos menores e maiores.
+- Em **Plano das horas livres**, escolha distribuir as horas igualmente ou com mais peso no começo ou no fim, e veja
+  quanto cursar em cada semestre.
+- Em **Meu curso em números**, a leitura dos anos mostra médias e tendência de sucesso e evasão. Anos cujos números
+  não fecham na fonte pública (por exemplo, mais formados do que ingressantes) são avisados e deixados de fora.
+- O **Assistente** responde mais perguntas, como o que acontece se você reprovar em uma matéria ou o que sobra para os
+  últimos períodos.
+
 !!! note "Comparação com a turma"
     Os dados públicos contam o curso ano a ano e não seguem cada aluno. Por isso o app compara você com o fluxo, com a
     média da galera e com os números do curso, mas não diz quantos colegas estão à sua frente ou atrás: isso exigiria

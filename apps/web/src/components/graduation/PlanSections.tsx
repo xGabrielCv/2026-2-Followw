@@ -21,6 +21,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
+import { inconsistent } from '#/lib/cohort';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import { historyStatistics } from '#/lib/curriculum/statistics';
@@ -852,6 +853,7 @@ export function MyPaceSection({ data }: { data: Ready }) {
                                 : `: faltam ${hours(needed - average)} por semestre em relação à sua média.`}
                         </p>
                     )}
+                    <PaceWhatIf data={data} average={average} />
                     <Card size="sm" className="gap-1">
                         <h2 className="px-3 pt-1 text-sm font-semibold">
                             Horas aprovadas por semestre
@@ -891,6 +893,7 @@ export function FreeHoursSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
     const plan = useMemo(() => planFor(model, state, SCENARIOS[1].scenario), [model, state]);
     const [extra, setExtra] = useState(0);
+    const [mode, setMode] = useState<'igual' | 'inicio' | 'fim'>('igual');
     const semesters = plan.remainingSemesters + extra;
     const rows = freeHoursPlan(data.user.workload, semesters);
     const last = forecast(plan, data.semester).lastSemester;
@@ -915,6 +918,21 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                     ))}
                 </select>
             </label>
+            <label className="flex flex-col gap-1 px-1 text-sm">
+                <span className="font-medium">Como distribuir</span>
+                <select
+                    className={select}
+                    value={mode}
+                    onChange={(event) => {
+                        const next = event.currentTarget.value;
+                        if (next === 'igual' || next === 'inicio' || next === 'fim') setMode(next);
+                    }}
+                >
+                    <option value="igual">Igual em todos os semestres</option>
+                    <option value="inicio">Mais no começo, menos no fim</option>
+                    <option value="fim">Menos no começo, mais no fim</option>
+                </select>
+            </label>
             {rows.length === 0 ? (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                     O SIGAA não mostra horas de optativas ou complementares pendentes.
@@ -933,6 +951,21 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                                 ` · cerca de ${plural(row.subjectsPerSemester, 'optativa', 'optativas')} de 60h por semestre`}
                             .
                         </p>
+                        <ol className="mt-1 flex flex-wrap gap-1.5 text-xs tabular-nums">
+                            {spread(row.pending, Math.max(1, semesters), mode).map(
+                                (amount, index) => {
+                                    const term = projectedSemester(data.semester, index + 1);
+                                    return (
+                                        <li
+                                            key={term}
+                                            className="rounded-full bg-muted px-2 py-0.5"
+                                        >
+                                            {term}: {hours(amount)}
+                                        </li>
+                                    );
+                                }
+                            )}
+                        </ol>
                     </Card>
                 ))
             )}
@@ -956,11 +989,13 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
             />
         );
     const rows = query.data.historical_metrics.toSorted((a, b) => b.ano - a.ano);
-    const latest = query.data.latest_metrics ?? rows[0] ?? null;
+    const latest = rows.find((row) => !inconsistent(row)) ?? null;
     if (!latest)
         return (
             <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                O DPO/UnB ainda não publicou números para o seu curso.
+                {rows.length > 0
+                    ? 'Os números do seu curso vêm da fonte (DPO/UnB) com valores que não fecham, então não são mostrados.'
+                    : 'O DPO/UnB ainda não publicou números para o seu curso.'}
             </p>
         );
     const tiles = [
@@ -992,6 +1027,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                     </Card>
                 ))}
             </div>
+            <CourseReading rows={rows.filter((row) => !inconsistent(row))} />
             {rows.length > 0 && (
                 <Card size="sm" className="gap-1">
                     <h2 className="px-3 pt-1 text-sm font-semibold">Ano a ano</h2>
@@ -1016,18 +1052,29 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                                         >
                                             {row.ano}
                                         </th>
-                                        <td className="py-1.5 pr-2">
-                                            {formatIndicatorNumber(row.ingressantes)}
-                                        </td>
-                                        <td className="py-1.5 pr-2">
-                                            {formatIndicatorNumber(row.concluintes)}
-                                        </td>
-                                        <td className="py-1.5 pr-2">
-                                            {formatIndicatorPercent(row.taxa_sucesso)}
-                                        </td>
-                                        <td className="py-1.5">
-                                            {formatIndicatorPercent(row.taxa_evasao)}
-                                        </td>
+                                        {inconsistent(row) ? (
+                                            <td
+                                                colSpan={4}
+                                                className="py-1.5 text-xs text-muted-foreground"
+                                            >
+                                                números inconsistentes na fonte
+                                            </td>
+                                        ) : (
+                                            <>
+                                                <td className="py-1.5 pr-2">
+                                                    {formatIndicatorNumber(row.ingressantes)}
+                                                </td>
+                                                <td className="py-1.5 pr-2">
+                                                    {formatIndicatorNumber(row.concluintes)}
+                                                </td>
+                                                <td className="py-1.5 pr-2">
+                                                    {formatIndicatorPercent(row.taxa_sucesso)}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {formatIndicatorPercent(row.taxa_evasao)}
+                                                </td>
+                                            </>
+                                        )}
                                     </tr>
                                 ))}
                             </tbody>
@@ -1041,4 +1088,170 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
             </Note>
         </div>
     );
+}
+
+interface IndicatorRow {
+    ano: number;
+    ingressantes?: number | null;
+    concluintes?: number | null;
+    taxa_sucesso?: number | null;
+    taxa_evasao?: number | null;
+}
+
+const mean = (values: number[]) =>
+    values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
+
+const trend = (values: number[], goodWhenUp: boolean) => {
+    if (values.length < 2) return null;
+    const delta = (values.at(-1) ?? 0) - (values.at(-2) ?? 0);
+    if (Math.abs(delta) < 0.5) return { text: 'estável', tone: 'text-muted-foreground' };
+    const better = goodWhenUp ? delta > 0 : delta < 0;
+    return {
+        text: `${delta > 0 ? 'subiu' : 'caiu'} ${Math.abs(delta).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} p.p. no último ano`,
+        tone: better ? 'text-success' : 'text-destructive'
+    };
+};
+
+/** Leitura dos anos que fecham: médias, tendência e barras de sucesso e evasão por ano. */
+function CourseReading({ rows }: { rows: IndicatorRow[] }) {
+    const ordered = rows.toSorted((a, b) => a.ano - b.ano);
+    const series = (key: 'taxa_sucesso' | 'taxa_evasao') =>
+        ordered.flatMap((row) => (typeof row[key] === 'number' ? [row[key]] : []));
+    const success = series('taxa_sucesso');
+    const dropout = series('taxa_evasao');
+    if (ordered.length < 2 && success.length === 0 && dropout.length === 0) return null;
+    const lines = [
+        {
+            label: 'Sucesso médio',
+            value: mean(success),
+            trend: trend(success, true)
+        },
+        {
+            label: 'Evasão média',
+            value: mean(dropout),
+            trend: trend(dropout, false)
+        }
+    ];
+    const entries = ordered.flatMap((row) =>
+        row.ingressantes && row.concluintes ? [row.concluintes / row.ingressantes] : []
+    );
+    const ratio = mean(entries);
+    return (
+        <Card size="sm" className="gap-2 p-3">
+            <h2 className="text-sm font-semibold">Leitura dos anos disponíveis</h2>
+            <ul className="flex flex-col gap-1 text-sm">
+                {lines.map((line) =>
+                    line.value === null ? null : (
+                        <li key={line.label} className="flex flex-wrap justify-between gap-x-2">
+                            <span>
+                                {line.label}:{' '}
+                                <strong className="tabular-nums">
+                                    {formatIndicatorPercent(line.value)}
+                                </strong>
+                            </span>
+                            {line.trend && (
+                                <span className={cn('text-xs', line.trend.tone)}>
+                                    {line.trend.text}
+                                </span>
+                            )}
+                        </li>
+                    )
+                )}
+                {ratio !== null && (
+                    <li className="text-sm">
+                        Formados por ingressante, em média:{' '}
+                        <strong className="tabular-nums">
+                            {ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
+                        </strong>
+                    </li>
+                )}
+            </ul>
+            <div className="flex flex-col gap-1.5" aria-hidden="true">
+                {ordered.map((row) => (
+                    <div key={row.ano} className="flex items-center gap-2 text-xs tabular-nums">
+                        <span className="w-9 shrink-0 text-muted-foreground">{row.ano}</span>
+                        <span className="flex h-3 flex-1 flex-col justify-between gap-0.5">
+                            <span
+                                className="h-1.5 rounded-full bg-success"
+                                style={{ width: `${Math.min(100, row.taxa_sucesso ?? 0)}%` }}
+                            />
+                            <span
+                                className="h-1.5 rounded-full bg-destructive"
+                                style={{ width: `${Math.min(100, row.taxa_evasao ?? 0)}%` }}
+                            />
+                        </span>
+                    </div>
+                ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+                Barras: <span className="text-success">verde</span> é a taxa de sucesso e{' '}
+                <span className="text-destructive">vermelha</span> a de evasão. Só entram anos cujos
+                números fecham na fonte.
+            </p>
+        </Card>
+    );
+}
+
+/** "E se eu mudar o ritmo?": a formatura em cada ritmo, a partir da média de aprovação do aluno. */
+function PaceWhatIf({ data, average }: { data: Ready; average: number }) {
+    const { model, state } = data.planning;
+    const rows = useMemo(() => {
+        const options = [
+            { label: 'Metade do seu ritmo', hours: Math.round(average / 2) },
+            { label: 'Um pouco menos (−1 matéria)', hours: Math.max(30, average - 60) },
+            { label: 'Seu ritmo atual', hours: average },
+            { label: 'Um pouco mais (+1 matéria)', hours: average + 60 },
+            { label: 'Dobro do seu ritmo', hours: average * 2 }
+        ];
+        return options.map((option) => {
+            const plan = planFor(model, state, {
+                maxSubjects: 12,
+                maxHours: option.hours,
+                failures: []
+            });
+            return Object.assign(option, {
+                semesters: plan.remainingSemesters,
+                last:
+                    plan.remainingSemesters > 0
+                        ? projectedSemester(data.semester, plan.remainingSemesters)
+                        : null
+            });
+        });
+    }, [model, state, average, data.semester]);
+    return (
+        <Card size="sm" className="gap-1">
+            <h2 className="px-3 pt-1 text-sm font-semibold">E se eu mudar o ritmo?</h2>
+            <ul className="divide-y divide-border px-3 text-sm">
+                {rows.map((row) => (
+                    <li key={row.label} className="flex justify-between gap-3 py-1.5">
+                        <span className="min-w-0">
+                            {row.label}
+                            <span className="block text-xs text-muted-foreground">
+                                cerca de {hours(row.hours)} por semestre
+                            </span>
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                            {row.last ?? 'sem pendências'}
+                            <span className="block text-xs text-muted-foreground">
+                                {plural(row.semesters, 'semestre', 'semestres')}
+                            </span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </Card>
+    );
+}
+
+/** Reparte as horas pelos semestres em múltiplos de 15h; o resto vai para o semestre de maior peso. */
+function spread(total: number, count: number, mode: 'igual' | 'inicio' | 'fim'): number[] {
+    const weights = Array.from({ length: count }, (_, index) =>
+        mode === 'igual' ? 1 : mode === 'inicio' ? count - index : index + 1
+    );
+    const sum = weights.reduce((acc, weight) => acc + weight, 0);
+    const amounts = weights.map((weight) => Math.floor((total * weight) / sum / 15) * 15);
+    const rest = total - amounts.reduce((acc, amount) => acc + amount, 0);
+    const heaviest = weights.indexOf(Math.max(...weights));
+    amounts[heaviest] = (amounts[heaviest] ?? 0) + rest;
+    return amounts;
 }

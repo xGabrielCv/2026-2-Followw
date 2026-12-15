@@ -62,30 +62,62 @@ function verdictText(verdict: ReturnType<typeof scenarios>['verdict'], breakEven
     return 'Com qualquer menção, cursar até o fim deixa o IRA igual ou mais alto do que trancar. Quanto ao IRA, trancar não compensa.';
 }
 
+/** Acima de trancar em toda a faixa: verde. Se o pior caso fica abaixo, vermelho. */
+function outcome(value: Range | null, locked: number | null): 'good' | 'bad' | null {
+    if (value === null || locked === null) return null;
+    return value.min >= locked - 0.005 ? 'good' : 'bad';
+}
+
 function Scenario({
     title,
     value,
     note,
     diff,
-    tone
+    tone,
+    result
 }: {
     title: string;
     value: string;
     note: string;
     diff?: string | null;
     tone?: 'primary';
+    /** verde quando fica acima de trancar, vermelho quando alguma menção fica abaixo */
+    result?: 'good' | 'bad' | null;
 }) {
     return (
         <div
             className={cn(
                 'flex flex-col gap-0.5 rounded-xl p-3 ring-1 ring-foreground/8',
-                tone === 'primary' && 'bg-primary/5 ring-primary/30'
+                tone === 'primary' && 'bg-primary/5 ring-primary/30',
+                result === 'good' && 'bg-success/5 ring-success/30',
+                result === 'bad' && 'bg-destructive/5 ring-destructive/30'
             )}
         >
             <span className="text-xs text-muted-foreground">{title}</span>
-            <span className="text-xl font-semibold text-primary tabular-nums">{value}</span>
+            <span
+                className={cn(
+                    'text-xl font-semibold tabular-nums',
+                    result === 'bad'
+                        ? 'text-destructive'
+                        : result === 'good'
+                          ? 'text-success'
+                          : 'text-primary'
+                )}
+            >
+                {value}
+            </span>
             <span className="text-xs text-muted-foreground">{note}</span>
-            {diff && <span className="text-xs">{diff}</span>}
+            {diff && (
+                <span
+                    className={cn(
+                        'text-xs',
+                        result === 'bad' && 'text-destructive',
+                        result === 'good' && 'text-success'
+                    )}
+                >
+                    {diff}
+                </span>
+            )}
         </div>
     );
 }
@@ -202,12 +234,14 @@ export function TrancamentoSection({
                                         value={range(iraScenarios.pass)}
                                         note="com MM, MS ou SS"
                                         diff={diffText(iraScenarios.pass, impact.locked.ira)}
+                                        result={outcome(iraScenarios.pass, impact.locked.ira)}
                                     />
                                     <Scenario
                                         title="Se continuar e reprovar"
                                         value={range(iraScenarios.fail)}
                                         note="com MI, II ou SR"
                                         diff={diffText(iraScenarios.fail, impact.locked.ira)}
+                                        result={outcome(iraScenarios.fail, impact.locked.ira)}
                                     />
                                 </div>
                                 <p className="rounded-xl bg-primary/10 p-3 text-sm">
