@@ -28,7 +28,7 @@ test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', 
         .evaluateAll((cards) =>
             cards.map((card) => Math.round(card.getBoundingClientRect().height))
         );
-    expect(boxes.length).toBe(5);
+    expect(boxes.length).toBe(6);
     expect(new Set(boxes).size).toBe(1);
     // e os botões de cada fonte alinhados no rodapé do cartão
     const gaps = await admin.locator('section.source').evaluateAll((cards) =>

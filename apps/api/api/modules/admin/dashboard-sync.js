@@ -6,7 +6,7 @@ const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem m
 const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas e equivalências (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
 // O que cada opção do catálogo faz, em palavras simples (aparece embaixo da lista).
 const RESOURCE_HELP = {
-    all: 'A mesma rodada dos horários automáticos: calendário, turmas do semestre atual e do próximo, matérias novas, uma parte das equivalências e, uma vez por semana, docentes e currículos.',
+    all: 'A mesma rodada dos horários automáticos: calendário, turmas do semestre atual e do próximo, matérias novas e, uma vez por semana, docentes e currículos. A releitura das equivalências tem cartão próprio.',
     offers: 'Só as turmas ofertadas (horários, vagas, professores) do semestre atual e do próximo. É a opção mais rápida para ver vagas atualizadas.',
     calendar: 'Só as datas do calendário acadêmico publicadas pela Secretaria de Administração Acadêmica (SAA).',
     subjects: 'Relê todas as disciplinas de uma vez, com pré-requisitos e equivalências (o Mapa de equivalências). É a opção mais demorada.',
@@ -14,7 +14,7 @@ const RESOURCE_HELP = {
     curricula: 'Só as estruturas curriculares (fluxos) dos cursos.',
     units: 'Só a lista de departamentos, faculdades e institutos.',
 };
-const SOURCE_LABELS = { catalog: 'Catálogo', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO' };
+const SOURCE_LABELS = { catalog: 'Catálogo', equivalences: 'Disciplinas e equivalências', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO' };
 const TRIGGER = { schedule: 'Agendada', manual: 'Manual' };
 const NUMBERS = [
     ['timeout_seconds', 'Tempo limite do catálogo (segundos)', 60, 7200],
@@ -23,6 +23,7 @@ const NUMBERS = [
     ['manual_cooldown_seconds', 'Pausa entre execuções manuais (segundos)', 60, 3600],
     ['startup_max_age_hours', 'Sincronizar ao iniciar se o último sucesso for mais velho que (horas)', 1, 24],
     ['history_limit', 'Execuções guardadas no histórico', 50, 1000],
+    ['equivalences_cycle_days', 'Equivalências: dias para reler todas as disciplinas (1 relê tudo a cada dia)', 1, 30],
 ];
 const fmt = (value) => (value === null || value === undefined ? '—' : new Intl.NumberFormat('pt-BR').format(value));
 const date = (iso) => (iso ? when(iso) : '—');
@@ -91,6 +92,8 @@ function settingsForm(settings, render) {
         const body = {
             scheduler_enabled: settings.scheduler_enabled,
             catalog_enabled: data.get('catalog_enabled') === 'on',
+            equivalences_enabled: data.get('equivalences_enabled') === 'on',
+            equivalences_time: String(data.get('equivalences_time')).trim(),
             restaurant_enabled: data.get('restaurant_enabled') === 'on',
             transport_enabled: data.get('transport_enabled') === 'on',
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
@@ -111,6 +114,8 @@ function settingsForm(settings, render) {
     el('div', { class: 'grid g2' },
         toggle('catalog_enabled', 'Catálogo ligado'),
         field('catalog_times', 'Horários do catálogo (HH:MM separados por vírgula, 1 a 6, 1 h de distância)', { value: settings.catalog_times.join(', '), pattern: '^\\s*([01]\\d|2[0-3]):[0-5]\\d(\\s*,\\s*([01]\\d|2[0-3]):[0-5]\\d)*\\s*$' }),
+        toggle('equivalences_enabled', 'Disciplinas e equivalências ligadas'),
+        field('equivalences_time', 'Horário das equivalências (HH:MM)', { value: settings.equivalences_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         toggle('restaurant_enabled', 'Verificação diária do RU ligada'),
         field('restaurant_time', 'Horário do RU (HH:MM)', { value: settings.restaurant_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         toggle('transport_enabled', 'Circular Darcy Ribeiro'),
@@ -138,7 +143,7 @@ function historyTable(page, state, render) {
                 el('tbody', {}, page.items.map((run) => el('tr', {},
                     el('td', {}, date(run.started_at)), el('td', {}, run.source === 'catalog' ? `Catálogo · ${RESOURCES.find(([key]) => key === run.resource)?.[1] || 'completo'}` : SOURCE_LABELS[run.source] || run.source),
                     el('td', {}, TRIGGER[run.trigger] || run.trigger), el('td', {}, STATUS[run.status] || run.status, run.changed ? ' (houve mudança)' : ''),
-                    el('td', { class: 'num' }, fmt(run.records)), el('td', {}, run.error || '', Object.keys(run.metrics || {}).length ? el('details', {}, el('summary', {}, 'Medições da carga'), el('p', { class: 'muted' }, `Antes: ${fmt(run.metrics.before)} · Depois: ${fmt(run.metrics.after)} · Inseridos: ${fmt(run.metrics.inserted)} · Alterados: ${fmt(run.metrics.changed)} · Inalterados: ${fmt(run.metrics.unchanged)} · Vínculos removidos: ${fmt(run.metrics.removed)} · Carga: ${fmt(run.metrics.duration_ms)} ms`), el('p', { class: 'muted' }, `Banco: ${fmt(run.metrics.database_bytes_before)} → ${fmt(run.metrics.database_bytes_after)} bytes · Índices: ${fmt(run.metrics.index_bytes_before)} → ${fmt(run.metrics.index_bytes_after)} bytes`)) : null))))))
+                    el('td', { class: 'num' }, fmt(run.records)), el('td', {}, run.error || '', run.metrics?.stale_steps ? el('p', { class: 'muted' }, 'Uma etapa de apoio (unidades ou currículos) não respondeu; ficaram os dados anteriores e ela é refeita na próxima rodada.') : null, Object.keys(run.metrics || {}).length ? el('details', {}, el('summary', {}, 'Medições da carga'), el('p', { class: 'muted' }, `Antes: ${fmt(run.metrics.before)} · Depois: ${fmt(run.metrics.after)} · Inseridos: ${fmt(run.metrics.inserted)} · Alterados: ${fmt(run.metrics.changed)} · Inalterados: ${fmt(run.metrics.unchanged)} · Vínculos removidos: ${fmt(run.metrics.removed)} · Carga: ${fmt(run.metrics.duration_ms)} ms`), el('p', { class: 'muted' }, `Banco: ${fmt(run.metrics.database_bytes_before)} → ${fmt(run.metrics.database_bytes_after)} bytes · Índices: ${fmt(run.metrics.index_bytes_before)} → ${fmt(run.metrics.index_bytes_after)} bytes`)) : null))))))
             : el('p', { class: 'muted' }, 'Nenhuma execução registrada com este filtro.'),
         el('div', { class: 'pager' }, el('button', { disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'),
             el('span', { class: 'muted' }, `Página ${page.page} de ${pages}`),
@@ -234,7 +239,7 @@ function schedulerPanel(overview, render) {
         el('div', { class: 'toolbar' },
             el('h3', { class: 'grow', 'data-help': 'O agendador é o relógio interno da API: nos horários de cada fonte ele dispara a atualização sozinho, em segundo plano. Desligado, nada roda sozinho; o botão "Sincronizar agora" continua funcionando.' }, 'Agendador'),
             el('span', { class: `badge ${on ? 'ok' : 'warn'}` }, on ? 'Ligado' : 'Desligado')),
-        el('p', { class: 'muted' }, 'É ele que mantém turmas, matérias, cardápio, Circular, Tamburetei e Anuário do DPO em dia, cada um no seu horário (abaixo, em Configuração). Com vários processos da API, só um executa cada rodada.'),
+        el('p', { class: 'muted' }, 'É ele que mantém turmas, matérias, equivalências, cardápio, Circular, Tamburetei e Anuário do DPO em dia, cada um no seu horário (abaixo, em Configuração). Com vários processos da API, só um executa cada rodada.'),
         !overview.scheduler_process ? el('p', { class: 'notice' }, 'Este processo foi iniciado em modo offline (ou de testes): o agendador não pode ser ligado agora. Suba o Followw sem -Offline.') : null,
         el('label', { class: 'switch' }, el('span', { 'data-help': 'Liga ou desliga todas as atualizações automáticas de uma vez, sem perder os horários.' }, 'Atualizações automáticas ligadas'), toggle));
 }

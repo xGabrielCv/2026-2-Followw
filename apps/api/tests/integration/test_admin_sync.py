@@ -51,6 +51,7 @@ def agendador(client, monkeypatch, tmp_path):
             "tamburetei": fonte,
             "transport": fonte,
             "dpo": fonte,
+            "equivalences": fonte,
         },
     )
     monkeypatch.setattr(modulo, "_scheduler", instancia)
@@ -101,6 +102,7 @@ def test_visao_mostra_padroes_e_so_as_fontes_conhecidas(roles, agendador):
     assert dados["settings"]["tamburetei_time"] == "00:00"
     assert [s["key"] for s in dados["sources"]] == [
         "catalog",
+        "equivalences",
         "restaurant",
         "transport",
         "tamburetei",
@@ -564,10 +566,38 @@ def test_detalhes_das_fontes_mostram_anos_do_dpo_e_numeros_do_catalogo(
     detalhes = client.get("/admin/api/sync/details", headers=HEADERS)
     assert detalhes.status_code == 200, detalhes.text
     dados = detalhes.json()
-    assert set(dados) == {"catalog", "restaurant", "transport", "tamburetei", "dpo"}
+    assert set(dados) == {
+        "catalog",
+        "equivalences",
+        "restaurant",
+        "transport",
+        "tamburetei",
+        "dpo",
+    }
     (edicoes,) = dados["dpo"]["tables"]
     assert edicoes["rows"] == [
         ["2016", "PDF (lido uma vez)", "Fechada", "1", "formados", "Semente do projeto"]
     ]
-    rotulos = [fato["label"] for fato in dados["catalog"]["facts"]]
-    assert "Disciplinas com equivalência (mapa de equivalências)" in rotulos
+    rotulos = [fato["label"] for fato in dados["equivalences"]["facts"]]
+    assert "Disciplinas com equivalência geral" in rotulos
+    assert "Regras que valem só num currículo" in rotulos
+
+
+def test_catalogo_e_equivalencias_nao_rodam_juntos(roles, agendador):
+    """Os dois escrevem nos mesmos CSVs: com um em andamento, o outro espera."""
+    import asyncio
+
+    from api.modules.sync.service import Outcome
+
+    async def demorada(_settings):
+        await asyncio.sleep(30)
+        return Outcome("success", 1, "x")
+
+    agendador_real = __import__("api.modules.sync.scheduler", fromlist=["x"])._scheduler
+    agendador_real.executors["catalog"] = demorada
+    client, cookies, _ = roles
+    como(client, cookies["administrator"])
+    url = "/admin/api/sync/{}/run"
+    assert client.post(url.format("catalog"), headers=HEADERS).status_code == 202
+    assert client.post(url.format("equivalences"), headers=HEADERS).status_code == 409
+    client.post("/admin/api/sync/catalog/cancel", headers=HEADERS)

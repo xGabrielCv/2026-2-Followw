@@ -19,6 +19,7 @@ KEY = "sync_settings"
 # Lista fechada: a administração nunca informa um endereço, um comando ou um caminho.
 SOURCES = {
     "catalog": "Catálogo do SIGAA público (turmas, matérias e docentes)",
+    "equivalences": "Disciplinas e equivalências (SIGAA público)",
     "restaurant": "Cardápio do RU",
     "transport": "Circular Darcy Ribeiro (Prefeitura da UnB)",
     "tamburetei": "Dados públicos Tamburetei UnB (PAS e taxas por matéria)",
@@ -44,6 +45,10 @@ class SyncSettings(BaseModel):
     catalog_times: list[HHMM] = Field(
         default=["00:00", "08:00", "16:00"], min_length=1, max_length=6
     )
+    # Releitura das disciplinas (requisitos e equivalências): todas, em fatias diárias.
+    equivalences_enabled: bool = True
+    equivalences_time: HHMM = "03:00"
+    equivalences_cycle_days: int = Field(default=7, ge=1, le=30)
     restaurant_enabled: bool = True
     restaurant_time: HHMM = "06:00"
     transport_enabled: bool = True
@@ -79,6 +84,8 @@ class SyncSettings(BaseModel):
             return [self.transport_time]
         if source == "catalog":
             return self.catalog_times
+        if source == "equivalences":
+            return [self.equivalences_time]
         if source == "tamburetei":
             return [self.tamburetei_time]
         if source == "dpo":
@@ -90,6 +97,8 @@ class SyncSettings(BaseModel):
             return self.transport_enabled
         if source == "catalog":
             return self.catalog_enabled
+        if source == "equivalences":
+            return self.equivalences_enabled
         if source == "tamburetei":
             return self.tamburetei_enabled
         if source == "dpo":

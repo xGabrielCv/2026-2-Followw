@@ -84,7 +84,14 @@ def test_campos_desconhecidos_sao_recusados():
 
 
 def test_somente_fontes_conhecidas():
-    assert set(SOURCES) == {"catalog", "restaurant", "tamburetei", "transport", "dpo"}
+    assert set(SOURCES) == {
+        "catalog",
+        "equivalences",
+        "restaurant",
+        "tamburetei",
+        "transport",
+        "dpo",
+    }
     assert SyncSettings().times_for("dpo") == ["01:00"]
     assert SyncSettings().scheduler_enabled is True
     assert not SyncSettings(dpo_enabled=False).enabled_for("dpo")

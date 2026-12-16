@@ -270,6 +270,9 @@ def main() -> None:
     )
     parser.add_argument("--offers-only", action="store_true")
     parser.add_argument("--subjects-only", action="store_true")
+    parser.add_argument(
+        "--refresh-share", help="com --subjects-only, relê só a fatia K/N."
+    )
     parser.add_argument("--curricula-only", action="store_true")
     parser.add_argument("--units-only", action="store_true")
     parser.add_argument("--calendar-only", action="store_true")
@@ -277,6 +280,18 @@ def main() -> None:
         "--no-load", action="store_true", help="só atualiza os CSVs, sem o banco."
     )
     args = parser.parse_args()
+    stale_steps = 0
+
+    def optional_step(step, *needed: str) -> None:
+        """Na rotina, uma etapa de apoio que falha não derruba o resto se há dado anterior."""
+        nonlocal stale_steps
+        try:
+            step()
+        except subprocess.CalledProcessError:
+            if not all((DATA / name).is_file() for name in needed):
+                raise
+            stale_steps += 1
+            print(f"Etapa adiada; mantidos {', '.join(needed)}.", flush=True)
 
     if args.calendar_only:
         report_stage("calendar")
@@ -313,20 +328,30 @@ def main() -> None:
         offers = [current, upcoming]
         if current.endswith(".2"):
             offers.append(f"{current[:4]}.4")
-    if everything or args.units_only:
+    if args.units_only:
         run(sys.executable, SCRIPTS / "collect_units.py")
     if everything:
-        refresh_structure(datetime.now(UTC))
+        optional_step(
+            lambda: run(sys.executable, SCRIPTS / "collect_units.py"), "units.csv"
+        )
+        optional_step(
+            lambda: refresh_structure(datetime.now(UTC)),
+            "courses.csv",
+            "curricula.csv",
+            "curriculum_components.csv",
+        )
     collected = [semester for semester in offers if collect_offer(semester)]
     if everything:
         prune_offer(set(offers))
     if args.curricula_only:
         run(sys.executable, SCRIPTS / "collect_curricula.py")
     if collected or args.subjects_only or everything or args.curricula_only:
-        # Componentes novos citados pelas turmas. Na rotina completa, uma fatia dos já conhecidos é
-        # relida a cada rodada (equivalências e requisitos em dia em ~1 semana sem pesar no SIGAA).
+        # Componentes novos citados pelas turmas. A releitura dos já conhecidos (equivalências e
+        # requisitos) é a fonte própria do agendador; na rotina rodada à mão ela vem junto, em fatias.
         extra = ["--refresh"] if args.subjects_only else []
-        if everything and not args.subjects_only:
+        if args.subjects_only and args.refresh_share:
+            extra = ["--refresh-share", args.refresh_share]
+        elif everything and not args.scheduled:
             extra = ["--refresh-share", subject_share(datetime.now(UTC))]
         run(sys.executable, SCRIPTS / "collect_subjects.py", *extra)
     if refresh_professors:
@@ -336,6 +361,8 @@ def main() -> None:
         PROFESSORS_UPDATED.write_text(datetime.now(UTC).isoformat(), encoding="ascii")
     if _calls_measured:
         metrics["institutional_calls"] = _institutional_calls
+    if stale_steps:
+        metrics["stale_steps"] = stale_steps
 
     LOCAL.mkdir(exist_ok=True)
     STATE.write_text(

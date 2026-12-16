@@ -17,6 +17,7 @@ from api.db.models import (
     Classroom,
     Course,
     Curriculum,
+    CurriculumEquivalence,
     Professor,
     RestaurantMenu,
     Subject,
@@ -70,11 +71,6 @@ def _file_row(path: Path) -> list[str]:
 
 async def _catalog(session: AsyncSession) -> SourceDetails:
     count = lambda model: session.scalar(select(func.count()).select_from(model))
-    with_equivalences = await session.scalar(
-        select(func.count())
-        .select_from(Subject)
-        .where(Subject.equivalences.is_not(None))
-    )
     semesters = (
         await session.execute(
             select(Classroom.semester, func.count())
@@ -89,10 +85,6 @@ async def _catalog(session: AsyncSession) -> SourceDetails:
             Fact(label="Cursos", value=_n(await count(Course))),
             Fact(label="Currículos", value=_n(await count(Curriculum))),
             Fact(label="Disciplinas", value=_n(await count(Subject))),
-            Fact(
-                label="Disciplinas com equivalência (mapa de equivalências)",
-                value=_n(with_equivalences),
-            ),
             Fact(label="Docentes", value=_n(await count(Professor))),
             Fact(label="Turmas guardadas", value=_n(await count(Classroom))),
         ],
@@ -108,10 +100,55 @@ async def _catalog(session: AsyncSession) -> SourceDetails:
                 rows=files,
             ),
         ],
+    )
+
+
+async def _equivalences(session: AsyncSession) -> SourceDetails:
+    count = lambda query: session.scalar(query)
+    general = await count(
+        select(func.count())
+        .select_from(Subject)
+        .where(Subject.equivalences.is_not(None))
+    )
+    rules, subjects, matrices = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count(func.distinct(CurriculumEquivalence.subject_code)),
+                func.count(func.distinct(CurriculumEquivalence.curriculum_id)),
+            )
+        )
+    ).one()
+    by_course = (
+        await session.execute(
+            select(Course.name, func.count())
+            .select_from(CurriculumEquivalence)
+            .join(Curriculum, Curriculum.id == CurriculumEquivalence.curriculum_id)
+            .join(Course, Course.id == Curriculum.course_id)
+            .group_by(Course.id, Course.name)
+            .order_by(func.count().desc(), Course.name)
+            .limit(10)
+        )
+    ).all()
+    return SourceDetails(
+        facts=[
+            Fact(label="Disciplinas com equivalência geral", value=_n(general)),
+            Fact(label="Regras que valem só num currículo", value=_n(rules)),
+            Fact(label="Disciplinas com regra por currículo", value=_n(subjects)),
+            Fact(label="Matrizes curriculares com regra própria", value=_n(matrices)),
+        ],
+        tables=[
+            Table(
+                title="Cursos com mais regras próprias",
+                columns=["Curso", "Regras"],
+                rows=[[name, _n(total)] for name, total in by_course],
+            )
+        ],
         note=(
-            "O mapa de equivalências sai das disciplinas do catálogo. A rotina pega as disciplinas "
-            "novas a cada execução e relê uma parte das antigas, de modo que todas são conferidas "
-            "em cerca de uma semana; \u201cDisciplinas (rever todas)\u201d relê tudo de uma vez."
+            "Lido da página pública de cada disciplina no SIGAA, sem login: o campo "
+            "\u201cEquivalências\u201d (vale para todos) e a tabela "
+            "\u201cEquivalência(s) Específica(s)\u201d (vale só na matriz indicada; regras com "
+            "vigência encerrada ficam de fora)."
         ),
     )
 
@@ -260,6 +297,7 @@ def _dpo() -> SourceDetails:
 async def details(session: AsyncSession) -> dict[str, SourceDetails]:
     return {
         "catalog": await _catalog(session),
+        "equivalences": await _equivalences(session),
         "restaurant": await _restaurant(session),
         "transport": SourceDetails(
             note="Horários do Circular lidos da página da Prefeitura da UnB e guardados no banco."

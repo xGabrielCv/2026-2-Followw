@@ -49,6 +49,9 @@ class SyncScheduler:
         self._running: dict[str, asyncio.Task[None]] = {}
         self.executors: dict[str, Executor] = executors or {
             "transport": lambda _settings: sync_transport(),
+            "equivalences": lambda settings: sources.run_equivalences(
+                settings.timeout_seconds, settings.equivalences_cycle_days
+            ),
             "restaurant": lambda settings: sources.run_restaurant(
                 self._sessionmaker, settings.timeout_seconds
             ),
@@ -173,6 +176,11 @@ class SyncScheduler:
     ) -> None:
         started_at = datetime.now(UTC)
         event("sync.start", source=source, trigger=trigger)
+        if source == "equivalences" and trigger == "manual":
+            # "Sincronizar agora" relê tudo; o horário automático relê só a fatia do dia.
+            settings_run = settings.model_copy(update={"equivalences_cycle_days": 1})
+        else:
+            settings_run = settings
         try:
             outcome = (
                 await sources.run_catalog(
@@ -180,7 +188,7 @@ class SyncScheduler:
                 )
                 if source == "catalog"
                 and (resource != "all" or source not in self.executors)
-                else await self.executors[source](settings)
+                else await self.executors[source](settings_run)
             )
         except asyncio.CancelledError:
             outcome = service.Outcome(

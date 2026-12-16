@@ -14,6 +14,8 @@ from api.modules.sync.models import SyncRun, SyncState
 from api.modules.sync.schedule import KEY, SyncSettings, backoff, next_run
 
 Status = str  # success | unchanged | failed | skipped
+# Escrevem nos mesmos CSVs do catálogo: uma de cada vez.
+EXCLUSIVE = ("catalog", "equivalences")
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,14 @@ async def claim(
     resource: str = "all",
 ) -> bool:
     """Um único processo ganha: o UPDATE condicional é o que decide, não uma leitura anterior."""
+    if source in EXCLUSIVE and await session.scalar(
+        select(SyncState.source).where(
+            SyncState.source.in_(EXCLUSIVE),
+            SyncState.source != source,
+            SyncState.lease_until >= now,
+        )
+    ):
+        return False
     conditions = [
         SyncState.source == source,
         (SyncState.lease_until.is_(None)) | (SyncState.lease_until < now),

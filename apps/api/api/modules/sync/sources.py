@@ -40,6 +40,18 @@ _WINDOWS = sys.platform == "win32"
 _WINDOWS_FLAGS = 0x00000200 | 0x08000000
 
 
+_CAUSE = re.compile(r"^(?:[\w.]+\.)?\w*(?:Error|Exception|Timeout)\b.*")
+
+
+def cause(output: str) -> str:
+    """A última exceção escrita pelo coletor: diz por que a etapa falhou."""
+    for line in reversed(output.splitlines()):
+        line = line.strip()
+        if _CAUSE.match(line) and "CalledProcessError" not in line:
+            return _SECRET.sub(r"\1***@", line)[:220]
+    return ""
+
+
 def summarize(output: str) -> str:
     """Última linha útil, sem credenciais de URL e com tamanho limitado."""
     lines = [line.strip() for line in output.splitlines() if line.strip()]
@@ -149,8 +161,48 @@ def catalog_stage() -> str | None:
         return None
 
 
+def equivalences_hash() -> tuple[str, int]:
+    """Muda quando disciplinas ou regras mudam; conta as regras por currículo."""
+    digest = hashlib.sha256()
+    rules = 0
+    for name in ("subjects.csv", "curriculum_equivalences.csv"):
+        file = DATA / name
+        if not file.exists():
+            continue
+        content = file.read_bytes()
+        digest.update(name.encode() + b"\0" + hashlib.sha256(content).digest())
+        if name == "curriculum_equivalences.csv":
+            rules = max(content.count(b"\n") - 1, 0)
+    return digest.hexdigest(), rules
+
+
+async def run_equivalences(timeout: int, cycle_days: int) -> Outcome:
+    """Relê disciplinas e equivalências: todas com ciclo 1, senão a fatia do dia."""
+    share = None
+    if cycle_days > 1:
+        share = f"{datetime.now(UTC).date().toordinal() % cycle_days}/{cycle_days}"
+    outcome = await run_catalog(timeout, "subjects", share=share)
+    if outcome.status != "success":
+        return outcome
+    content_hash, rules = await asyncio.to_thread(equivalences_hash)
+    return Outcome(
+        "success",
+        records=rules,
+        content_hash=content_hash,
+        metrics={
+            key: value
+            for key, value in outcome.metrics.items()
+            if key in {"institutional_calls", "duration_ms"}
+        },
+    )
+
+
 async def run_catalog(
-    timeout: int, resource: str = "all", *, scheduled: bool = False
+    timeout: int,
+    resource: str = "all",
+    *,
+    scheduled: bool = False,
+    share: str | None = None,
 ) -> Outcome:
     """Roda o coletor público fora do processo da API: não bloqueia pedidos nem trava o loop."""
     if not SCRIPT.exists():
@@ -183,6 +235,7 @@ async def run_catalog(
                     str(SCRIPT),
                     *arguments[resource],
                     *(["--scheduled"] if scheduled else []),
+                    *(["--refresh-share", share] if share else []),
                 ],
                 cwd=ROOT,
                 env={
@@ -222,9 +275,14 @@ async def run_catalog(
             await _kill_tree(process)
             raise
         if process.returncode != 0:
+            output.seek(0)
+            why = cause(output.read().decode("utf-8", errors="replace"))
             return Outcome(
                 "failed",
-                error=f"Código {process.returncode}: falha em «{catalog_stage() or 'Inicialização'}».",
+                error=(
+                    f"Código {process.returncode}: falha em «{catalog_stage() or 'Inicialização'}»."
+                    + (f" Causa: {why}" if why else "")
+                ),
             )
     content_hash, records = await asyncio.to_thread(catalog_content_hash)
     if resource == "calendar":
@@ -245,6 +303,7 @@ async def run_catalog(
         "removed",
         "inactivated",
         "institutional_calls",
+        "stale_steps",
         "duration_ms",
         "database_bytes_before",
         "database_bytes_after",
