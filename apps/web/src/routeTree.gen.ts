@@ -34,6 +34,7 @@ import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRuRouteImport } from './routes/_app/ru'
 import { Route as AppSimuladorRouteImport } from './routes/_app/simulador'
 import { Route as AppSuporteRouteImport } from './routes/_app/suporte'
+import { Route as AppTesteAvisoRouteImport } from './routes/_app/teste-aviso'
 import { Route as AppTurmasRouteImport } from './routes/_app/turmas'
 import { Route as ShareRuDotpngRouteImport } from './routes/share.ru[.]png'
 import { Route as AppComunidadeIdRouteImport } from './routes/_app/comunidade_.$id'
@@ -175,6 +176,11 @@ const AppSuporteRoute = AppSuporteRouteImport.update({
   path: '/suporte',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTesteAvisoRoute = AppTesteAvisoRouteImport.update({
+  id: '/teste-aviso',
+  path: '/teste-aviso',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTurmasRoute = AppTurmasRouteImport.update({
   id: '/turmas',
   path: '/turmas',
@@ -281,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/suporte': typeof AppSuporteRoute
+  '/teste-aviso': typeof AppTesteAvisoRoute
   '/turmas': typeof AppTurmasRoute
   '/share/ru.png': typeof ShareRuDotpngRoute
   '/comunidade/$id': typeof AppComunidadeIdRoute
@@ -322,6 +329,7 @@ export interface FileRoutesByTo {
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/suporte': typeof AppSuporteRoute
+  '/teste-aviso': typeof AppTesteAvisoRoute
   '/turmas': typeof AppTurmasRoute
   '/share/ru.png': typeof ShareRuDotpngRoute
   '/': typeof AppIndexRoute
@@ -366,6 +374,7 @@ export interface FileRoutesById {
   '/_app/ru': typeof AppRuRoute
   '/_app/simulador': typeof AppSimuladorRoute
   '/_app/suporte': typeof AppSuporteRoute
+  '/_app/teste-aviso': typeof AppTesteAvisoRoute
   '/_app/turmas': typeof AppTurmasRoute
   '/share/ru.png': typeof ShareRuDotpngRoute
   '/_app/': typeof AppIndexRoute
@@ -411,6 +420,7 @@ export interface FileRouteTypes {
     | '/ru'
     | '/simulador'
     | '/suporte'
+    | '/teste-aviso'
     | '/turmas'
     | '/share/ru.png'
     | '/comunidade/$id'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/ru'
     | '/simulador'
     | '/suporte'
+    | '/teste-aviso'
     | '/turmas'
     | '/share/ru.png'
     | '/'
@@ -495,6 +506,7 @@ export interface FileRouteTypes {
     | '/_app/ru'
     | '/_app/simulador'
     | '/_app/suporte'
+    | '/_app/teste-aviso'
     | '/_app/turmas'
     | '/share/ru.png'
     | '/_app/'
@@ -700,6 +712,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSuporteRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/teste-aviso': {
+      id: '/_app/teste-aviso'
+      path: '/teste-aviso'
+      fullPath: '/teste-aviso'
+      preLoaderRoute: typeof AppTesteAvisoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/turmas': {
       id: '/_app/turmas'
       path: '/turmas'
@@ -836,6 +855,7 @@ interface AppRouteChildren {
   AppRuRoute: typeof AppRuRoute
   AppSimuladorRoute: typeof AppSimuladorRoute
   AppSuporteRoute: typeof AppSuporteRoute
+  AppTesteAvisoRoute: typeof AppTesteAvisoRoute
   AppTurmasRoute: typeof AppTurmasRoute
   AppIndexRoute: typeof AppIndexRoute
   AppComunidadeIdRoute: typeof AppComunidadeIdRoute
@@ -874,6 +894,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRuRoute: AppRuRoute,
   AppSimuladorRoute: AppSimuladorRoute,
   AppSuporteRoute: AppSuporteRoute,
+  AppTesteAvisoRoute: AppTesteAvisoRoute,
   AppTurmasRoute: AppTurmasRoute,
   AppIndexRoute: AppIndexRoute,
   AppComunidadeIdRoute: AppComunidadeIdRoute,

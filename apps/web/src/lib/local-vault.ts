@@ -11,6 +11,9 @@ const DAY = 86400_000;
 const PUBLIC_KEYS = new Set([
     'followw:theme',
     'followw:layout',
+    // preferência de tamanho: precisa ser lida antes de a tela aparecer
+    'followw:scale',
+    'followw:scale-default',
     'followw:stats-source',
     'followw:install-dismissed',
     'followw:analytics-consent',

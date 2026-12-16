@@ -17,7 +17,7 @@ export const appConfigQueryOptions = api.queryOptions(
     'get',
     '/public/config',
     {},
-    { staleTime: 60_000, refetchInterval: 60_000, refetchOnWindowFocus: 'always' }
+    { staleTime: 10_000, refetchInterval: 15_000, refetchOnWindowFocus: 'always' }
 );
 
 export function useAppConfig() {

@@ -26,8 +26,10 @@ import { WhatsAppIcon } from '#/components/community/PlatformIcon';
 import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { CARD_CLASS, CardBody, MenuCard, useCardGrid } from '#/components/MenuCard';
+import { ScaleSetting } from '#/components/profile/ScaleSetting';
 import { TOOLS, ToolDialog, type ToolInfo } from '#/components/tools/ToolDialog';
 import { buttonVariants } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -252,7 +254,7 @@ function MaisPage() {
                     icon={<BellRing className="size-5" aria-hidden="true" />}
                     tone="bg-info/10 text-info"
                     title="Monitor de vagas (Extraordinária)"
-                    description="Aviso no celular ou computador quando abrir vaga, sem login."
+                    description="Aviso no celular ou computador quando abrir vaga."
                 />
             )
         },
@@ -280,6 +282,12 @@ function MaisPage() {
                     order={config?.menu_order?.[title]}
                 />
             ))}
+            {/* quem não entrou não tem perfil: o ajuste de tamanho fica aqui */}
+            {!user && (
+                <Card className="px-4 py-1">
+                    <ScaleSetting />
+                </Card>
+            )}
         </div>
     );
 }

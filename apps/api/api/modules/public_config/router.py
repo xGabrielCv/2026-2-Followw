@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from unb_browser import SemesterCalendar
 
 from api.academic_calendar import collected_calendar, read_custom_calendar
+from api.app_entry import AppEntry, read_entry
 from api.cache import NoStore
 from api.campus_transport import CampusTransport, read_transport
 from api.cookies import ACCESS_COOKIE_NAME, PROFILE_COOKIE_NAME, REFRESH_COOKIE_NAME
@@ -107,6 +108,7 @@ class AppConfig(BaseModel):
     unb_link_options: dict[str, list[UnbLinkOption]] = Field(default_factory=dict)
     unb_channels: list[OfficialChannel] = Field(default_factory=list)
     campus_transport: CampusTransport | None = None
+    entry: AppEntry = Field(default_factory=AppEntry)
 
 
 async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
@@ -176,6 +178,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             if resolved_menu["unb_canais"]
             else [],
             campus_transport=read_transport(),
+            entry=await read_entry(session),
         )
 
     response.headers["Cache-Control"] = "no-cache"

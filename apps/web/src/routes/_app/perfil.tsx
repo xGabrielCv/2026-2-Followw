@@ -18,6 +18,7 @@ import {
     ProfileSection,
     ProgressSection
 } from '#/components/profile/ProfileOverview';
+import { ScaleSetting } from '#/components/profile/ScaleSetting';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { StatisticsSourceSetting } from '#/components/profile/StatisticsSourceSetting';
 import { WhatsNewLink } from '#/components/profile/WhatsNewLink';
@@ -161,6 +162,7 @@ function AccountSection({
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />
                 <LayoutModeSetting />
+                <ScaleSetting />
                 <BackupSetting registration={registration} />
                 <div className="-mx-3">
                     <Link
@@ -190,7 +192,10 @@ function AccountSection({
 
 function LogoutButton() {
     const navigate = useNavigate();
-    const logout = useLogout(() => void navigate({ to: '/login', replace: true }));
+    const { data: config } = useQuery(appConfigQueryOptions);
+    const logout = useLogout(
+        () => void navigate({ to: config?.entry?.anonymous_page ?? '/mais', replace: true })
+    );
     const online = useOnline();
 
     return (

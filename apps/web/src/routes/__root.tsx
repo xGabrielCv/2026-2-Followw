@@ -18,9 +18,11 @@ import { WhatsNewDialog } from '#/components/WhatsNewDialog';
 import { initializeInstallSupport } from '#/integrations/offline/install';
 import { useOfflineSupport } from '#/integrations/offline/use-offline-support';
 import { reloadOnPreloadError } from '#/lib/chunk-reload';
+import { useEntry } from '#/lib/entry';
 import { layoutScript } from '#/lib/layout';
 import { observeLocalStorage, selectLocalAccount } from '#/lib/local-storage';
 import { initializeLocalVault } from '#/lib/local-vault';
+import { scaleScript } from '#/lib/scale';
 import { themeScript } from '#/lib/theme';
 import { observeViewport } from '#/lib/viewport';
 import { useSessionRefresh } from '#/queries/auth';
@@ -73,6 +75,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootComponent() {
     useSessionRefresh();
+    useEntry();
     useEffect(observeViewport, []);
     useEffect(observeLocalStorage, []);
     useEffect(() => {
@@ -102,6 +105,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <head>
                 <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
                 <script nonce={nonce} dangerouslySetInnerHTML={{ __html: layoutScript }} />
+                <script nonce={nonce} dangerouslySetInnerHTML={{ __html: scaleScript }} />
                 <HeadContent />
             </head>
             <body>

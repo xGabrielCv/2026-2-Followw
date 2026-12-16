@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
     SCHEDULE_PLANS: 'schedule-plans',
     ACADEMIC_SIMULATION: 'academic-simulation',
     LAYOUT: 'layout',
+    SCALE: 'scale',
+    SCALE_DEFAULT: 'scale-default',
     REVIEWS: 'reviews',
     // chamados de suporte: a chave de cada um é a única prova de posse
     SUPPORT: 'support',

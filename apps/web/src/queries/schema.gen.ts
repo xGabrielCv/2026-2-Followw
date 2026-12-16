@@ -1491,6 +1491,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AppEntry */
+        AppEntry: {
+            /**
+             * Anonymous Page
+             * @default /mais
+             * @enum {string}
+             */
+            anonymous_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas";
+            /**
+             * Logged Page
+             * @default /
+             * @enum {string}
+             */
+            logged_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/turmas" | "/perfil";
+            /**
+             * Ui Scale
+             * @default 100
+             */
+            ui_scale: number;
+        };
         /**
          * AppConfig
          * @description O que o app mostra: cartões do Mais, bandeiras públicas, calendário estendido e alerta.
@@ -1514,6 +1534,7 @@ export interface components {
                 [key: string]: components["schemas"]["SemesterCalendar"];
             };
             alert: components["schemas"]["SemesterAlertConfig"];
+            entry?: components["schemas"]["AppEntry"];
             sharing_policy?: components["schemas"]["StatisticsSharingPolicy"];
             banner?: components["schemas"]["PublicBanner"] | null;
             whats_new?: components["schemas"]["PublicWhatsNew"] | null;
