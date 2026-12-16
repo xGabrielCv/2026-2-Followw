@@ -15,7 +15,7 @@ umask 077
 compose="docker compose -f compose.production.yml --env-file production.env"
 seal() { gpg --batch --yes --pinentry-mode loopback --passphrase-file "$BACKUP_PASSPHRASE_FILE" \
   --symmetric --cipher-algo AES256 --compress-algo none -o "$1"; }
-$compose exec -T db pg_dump -U postgres -d followw --format=custom --no-owner | seal "$dest/followw-$stamp.dump.gpg"
+$compose exec -T db pg_dump -U postgres -d followw --format=custom --no-owner --exclude-table-data='public.seat_*' | seal "$dest/followw-$stamp.dump.gpg"
 $compose run --rm --no-deps --entrypoint tar api -C /data -cf - materials | seal "$dest/materials-$stamp.tar.gpg"
 ( cd "$dest" && sha256sum "followw-$stamp.dump.gpg" "materials-$stamp.tar.gpg" > "SHA256SUMS-$stamp" )
 echo "Backup cifrado em $dest ($stamp). A DATA_ENCRYPTION_KEY NÃO está aqui: guarde-a separadamente."

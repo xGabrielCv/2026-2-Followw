@@ -76,8 +76,8 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
     *[
         (table, "ALL", _SEAT, _SEAT)
         for table in (
-            "seat_alerts",
-            "seat_targets",
+            "seat_boxes",
+            "seat_vaults",
             "seat_states",
             "seat_notices",
             "seat_status",

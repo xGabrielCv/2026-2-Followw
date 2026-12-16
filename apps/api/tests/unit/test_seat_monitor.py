@@ -15,10 +15,19 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 
-from api.db.models import Classroom, SeatAlert, SeatState, Subject, SystemText
-from api.modules.seat_monitor import monitor
+from api.db.models import (
+    Classroom,
+    SeatBox,
+    SeatState,
+    Subject,
+    SystemText,
+    Unit,
+)
+from api.modules.seat_monitor import monitor, router
+from api.modules.seat_monitor import settings as config
 from api.modules.seat_monitor.courier import get_courier
-from api.modules.seat_monitor.monitor import Seats
+from api.modules.seat_monitor.monitor import PublicSource, Seats
+from api.modules.seat_monitor.notice import describe_schedule, render
 from courier import crypto
 from courier.app import create_app
 
@@ -114,8 +123,10 @@ class FakeCourier:
 class FakeSource:
     def __init__(self):
         self.seats: dict[tuple[str, str], Seats] = {}
+        self.asked: list[dict[int, set[str]]] = []
 
     async def observe(self, units, semester):
+        self.asked.append(units)
         return dict(self.seats), 0
 
 
@@ -126,31 +137,37 @@ def cenario(client, database, async_database, monkeypatch):
     courier = FakeCourier()
     app.dependency_overrides[get_courier] = lambda: courier
     monkeypatch.setattr(monitor, "async_session", async_database)
-    monkeypatch.setattr(monitor, "CONFIRM_AFTER", 0)
+    router._offers.clear()
     now = datetime.now(UTC)
 
     def configure(**changes):
         values = {
+            "auto_semester": False,
+            "auto_dates": False,
             "semester": "2026.2",
             "starts_at": (now - timedelta(days=1)).isoformat(),
             "ends_at": (now + timedelta(days=4)).isoformat(),
             "silence_minutes": 0,
+            "confirm_seconds": 0,
         } | changes
         with database.begin() as session:
             session.merge(SystemText(key="seat_monitor", value=json.dumps(values)))
 
     with database.begin() as session:
-        session.add(Subject(code="FGA0001", name="Cálculo Um", unit_id=673))
+        for code, name in (("FGA0001", "Cálculo Um"), ("FGA0002", "Física")):
+            session.add(Subject(code=code, name=name, unit_id=673))
         session.flush()
-        session.add(
-            Classroom(
-                subject_code="FGA0001",
-                number="01",
-                semester="2026.2",
-                vacancies=40,
-                occupied=40,
+        for code in ("FGA0001", "FGA0002"):
+            session.add(
+                Classroom(
+                    subject_code=code,
+                    number="01",
+                    semester="2026.2",
+                    schedule="35T23",
+                    vacancies=40,
+                    occupied=40,
+                )
             )
-        )
     configure()
     source = FakeSource()
 
@@ -162,122 +179,227 @@ def cenario(client, database, async_database, monkeypatch):
     return client, database, courier, source, cycle, configure
 
 
-def _register(client, code: str, ticket: str = "t" * 200):
-    return client.post(
-        "/seat-monitor/alerts",
-        json={"ticket": ticket, "targets": [{"code": "FGA0001", "number": "01"}]},
-        headers={"X-Followw-Seat-Alert": code},
+def _watch(client, key: str, code="FGA0001", number="01", ticket="t" * 200):
+    return client.put(
+        "/seat-monitor/boxes",
+        json={"ticket": ticket, "code": code, "number": number},
+        headers={"X-Followw-Seat-Box": key},
     )
 
 
-def test_um_aviso_por_abertura_inclusive_partindo_de_turma_acima_da_capacidade(cenario):
+def _box(key: str) -> dict:
+    return {"X-Followw-Seat-Box": key}
+
+
+def _count(database, model) -> int:
+    with database() as session:
+        return session.scalar(select(func.count()).select_from(model))
+
+
+def test_turma_acima_da_capacidade_so_avisa_quando_sobra_vaga(cenario):
     client, _database, courier, source, cycle, _ = cenario
-    assert _register(client, secrets.token_hex(32)).status_code == 201
+    assert _watch(client, secrets.token_hex(32)).status_code == 200
     key = ("FGA0001", "01")
-    source.seats = {key: Seats(40, 43)}
+    source.seats = {key: Seats(70, 71)}
     assert cycle() == "ran"
+    source.seats = {key: Seats(70, 70)}
+    cycle()
     assert courier.messages == []
-    source.seats = {key: Seats(40, 39)}
+    source.seats = {key: Seats(70, 69)}
     cycle()
     cycle()
-    assert [m["title"] for m in courier.messages] == ["Vaga aberta: FGA0001 turma 01"]
+    assert len(courier.messages) == 1
+    aviso = courier.messages[0]
+    assert aviso["title"] == "Abriu vaga: Cálculo Um"
+    assert "Turma 01 · 1 vaga" in aviso["body"]
+    assert "Ter, Qui 14:00–15:50" in aviso["body"]
+
+
+def test_consulta_so_o_que_alguem_acompanha_e_avisa_todos_de_uma_vez(cenario):
+    client, _database, courier, source, cycle, _ = cenario
+    _watch(client, secrets.token_hex(32))
+    _watch(client, secrets.token_hex(32))
+    key = ("FGA0001", "01")
     source.seats = {key: Seats(40, 40)}
     cycle()
-    source.seats = {key: Seats(40, 38)}
+    assert source.asked[-1] == {673: {"FGA0001"}}
+    source.seats = {key: Seats(40, 39)}
     cycle()
     assert len(courier.messages) == 2
 
 
-def test_o_banco_nao_guarda_codigo_endereco_nem_origem(cenario):
-    client, database, *_ = cenario
-    code = secrets.token_hex(32)
-    keys_dir_ticket = _seal(
+def test_sem_ninguem_acompanhando_nao_ha_consulta(cenario):
+    _client, _database, _courier, source, cycle, _ = cenario
+    assert cycle() == "idle"
+    assert source.asked == []
+
+
+def test_o_banco_nao_junta_as_turmas_de_uma_pessoa(cenario):
+    client, database, _courier, _source, cycle, _ = cenario
+    keys = [secrets.token_hex(32) for _ in range(2)]
+    ticket = _seal(
         crypto.b64(crypto.public_bytes(ec.generate_private_key(ec.SECP256R1()))),
         _subscription()[1],
     )
-    assert _register(client, code, keys_dir_ticket).status_code == 201
+    assert _watch(client, keys[0], "FGA0001", ticket=ticket).status_code == 200
+    assert _watch(client, keys[1], "FGA0002").status_code == 200
     with database() as session:
+        before = set(session.scalars(text("SELECT xmin::text FROM seat_boxes")))
+    cycle()
+    with database() as session:
+        after = list(session.scalars(text("SELECT xmin::text FROM seat_boxes")))
         dump = " ".join(
             str(row)
-            for table in ("seat_alerts", "seat_targets", "seat_status")
+            for table in ("seat_boxes", "seat_vaults", "seat_status")
             for row in session.execute(text(f"SELECT * FROM {table}"))
         )
         columns = set(
             session.scalars(
                 text(
                     "SELECT column_name FROM information_schema.columns "
-                    "WHERE table_name LIKE 'seat\\_%'"
+                    "WHERE table_name = 'seat_boxes'"
                 )
             )
         )
-    assert code not in dump
+    # criadas em transações diferentes; depois do ciclo, indistinguíveis
+    assert len(before) == 2
+    assert len(after) == 2 and len(set(after)) == 1
+    assert columns == {"id", "verifier", "ticket", "period", "subject_code", "number"}
+    assert keys[0] not in dump
     assert "fcm.googleapis.com" not in dump
     assert "testclient" not in dump
-    assert not columns & {"ip", "endpoint", "user_agent", "registration", "p256dh"}
 
 
-def test_so_quem_tem_o_codigo_ve_e_apaga(cenario):
-    client, _database, *_ = cenario
-    code = secrets.token_hex(32)
-    _register(client, code)
-    other = {"X-Followw-Seat-Alert": secrets.token_hex(32)}
-    mine = {"X-Followw-Seat-Alert": code}
-    assert client.get("/seat-monitor/alerts/me", headers=other).status_code == 404
-    seen = client.get("/seat-monitor/alerts/me", headers=mine).json()
-    assert [t["code"] for t in seen["targets"]] == ["FGA0001"]
-    assert client.delete("/seat-monitor/alerts/me", headers=other).status_code == 204
-    assert client.get("/seat-monitor/alerts/me", headers=mine).status_code == 200
-    assert client.delete("/seat-monitor/alerts/me", headers=mine).status_code == 204
-    assert client.get("/seat-monitor/alerts/me", headers=mine).status_code == 404
+def test_so_quem_tem_a_chave_da_caixa_ve_e_apaga(cenario):
+    client, database, *_ = cenario
+    key = secrets.token_hex(32)
+    _watch(client, key)
+    other = _box(secrets.token_hex(32))
+    assert client.get("/seat-monitor/boxes", headers=other).status_code == 404
+    assert client.get("/seat-monitor/boxes", headers=_box(key)).status_code == 200
+    client.delete("/seat-monitor/boxes", headers=other)
+    assert _count(database, SeatBox) == 1
+    client.delete("/seat-monitor/boxes", headers=_box(key))
+    assert _count(database, SeatBox) == 0
+
+
+def test_cofre_guarda_e_devolve_sem_abrir(cenario):
+    client, *_ = cenario
+    mine = {"X-Followw-Seat-Vault": secrets.token_hex(32)}
+    data = "A" * 200
+    assert (
+        client.put("/seat-monitor/vault", json={"data": data}, headers=mine).status_code
+        == 204
+    )
+    assert client.get("/seat-monitor/vault", headers=mine).json() == {"data": data}
+    client.delete("/seat-monitor/vault", headers=mine)
+    assert client.get("/seat-monitor/vault", headers=mine).status_code == 404
 
 
 def test_botao_parar_da_notificacao_apaga_so_com_token_valido(cenario):
     client, database, *_ = cenario
-    _register(client, secrets.token_hex(32))
+    _watch(client, secrets.token_hex(32))
     with database() as session:
-        alert_id = str(session.scalar(select(SeatAlert.id)))
-    forged = client.post("/seat-monitor/stop", json={"token": f"{alert_id}.{'0' * 64}"})
+        box_id = str(session.scalar(select(SeatBox.id)))
+    forged = client.post("/seat-monitor/stop", json={"token": f"{box_id}.{'0' * 64}"})
     assert forged.status_code == 204
-    with database() as session:
-        assert session.scalar(select(func.count(SeatAlert.id))) == 1
-    client.post("/seat-monitor/stop", json={"token": monitor.stop_token(alert_id)})
-    with database() as session:
-        assert session.scalar(select(func.count(SeatAlert.id))) == 0
+    assert _count(database, SeatBox) == 1
+    client.post("/seat-monitor/stop", json={"token": monitor.stop_token(box_id)})
+    assert _count(database, SeatBox) == 0
 
 
 def test_fim_da_matricula_apaga_tudo(cenario):
     client, database, _courier, source, cycle, configure = cenario
-    code = secrets.token_hex(32)
-    _register(client, code)
+    key = secrets.token_hex(32)
+    _watch(client, key)
+    client.put(
+        "/seat-monitor/vault",
+        json={"data": "A" * 200},
+        headers={"X-Followw-Seat-Vault": key},
+    )
     source.seats = {("FGA0001", "01"): Seats(40, 40)}
     cycle()
     ended = datetime.now(UTC) - timedelta(minutes=1)
     configure(ends_at=ended.isoformat())
     assert cycle() == "closed"
     with database() as session:
-        for table in ("seat_alerts", "seat_targets", "seat_states", "seat_notices"):
+        for table in ("seat_boxes", "seat_vaults", "seat_states", "seat_notices"):
             count = session.scalar(text(f"SELECT count(*) FROM {table}"))
             assert count == 0, table
     state = client.get("/seat-monitor").json()
     assert state["open"] is False and state["period"] is None
-    assert _register(client, code).status_code == 409
+    assert _watch(client, key).status_code == 409
 
 
-def test_envelope_morto_apaga_o_cadastro(cenario):
+def test_envelope_morto_apaga_a_caixa(cenario):
     client, database, courier, source, cycle, _ = cenario
     courier.result = "gone"
-    _register(client, secrets.token_hex(32))
+    _watch(client, secrets.token_hex(32))
     source.seats = {("FGA0001", "01"): Seats(40, 40)}
     cycle()
     source.seats = {("FGA0001", "01"): Seats(40, 39)}
     cycle()
+    assert _count(database, SeatBox) == 0
+    assert _count(database, SeatState) == 1
+
+
+def test_oferta_traz_o_semestre_monitorado_com_horario_e_unidade(cenario):
+    client, database, *_ = cenario
     with database() as session:
-        assert session.scalar(select(func.count(SeatAlert.id))) == 0
-        assert session.scalar(select(func.count()).select_from(SeatState)) == 1
+        unit = session.scalar(select(Unit.code).where(Unit.id == 673))
+    offer = client.get("/seat-monitor/offer").json()
+    assert offer["semester"] == "2026.2"
+    first = offer["subjects"][0]
+    assert (first["code"], first["unit"]) == ("FGA0001", unit)
+    assert first["classes"][0]["schedule"] == "35T23"
 
 
-def test_busca_acha_por_nome_codigo_e_turma(cenario):
-    client, *_ = cenario
-    for query in ("calculo um", "fga0001", "calculo 1"):
-        found = client.get("/seat-monitor/search", params={"q": query}).json()
-        assert [s["code"] for s in found] == ["FGA0001"], query
+def test_varios_trabalhadores_consultam_cada_departamento_uma_vez():
+    abertos, pico, consultados = 0, 0, []
+
+    class Classrooms:
+        async def search(self, unit, **_):
+            nonlocal abertos, pico
+            abertos += 1
+            pico = max(pico, abertos)
+            await asyncio.sleep(0.02)
+            abertos -= 1
+            consultados.append(unit)
+            return []
+
+    class Client:
+        def __init__(self, **_):
+            self.classrooms = Classrooms()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+    units = {unit: {"X"} for unit in range(7)}
+    source = PublicSource(workers=3, gap=0, client=Client)
+    assert asyncio.run(source.observe(units, "2027.1")) == ({}, 0)
+    assert sorted(consultados) == list(range(7))
+    assert pico == 3
+
+
+def test_semestre_segue_para_a_proxima_matricula_do_calendario():
+    from api.academic_calendar import load_academic_calendar
+
+    calendar = load_academic_calendar()
+    settings = config.MonitorSettings()
+    depois = datetime(2026, 12, 16, tzinfo=config.BRASILIA)
+    window = config.resolve(settings, calendar, depois)
+    assert window.semester == "2027.1"
+    assert window.starts_at.date().isoformat() == "2027-03-10"
+    assert window.ends_at.date().isoformat() == "2027-03-15"
+    com_verao = settings.model_copy(update={"include_summer": True})
+    assert config.resolve(com_verao, calendar, depois).semester == "2026.4"
+
+
+def test_texto_do_aviso_traduz_horario_e_descarta_linha_vazia():
+    assert describe_schedule("246M34") == "Seg, Qua, Sex 10:00–11:50"
+    assert render("{materia}\n{professor}", {"materia": "A", "professor": ""}) == "A"
+    with pytest.raises(ValueError):
+        config.MonitorSettings(notice_title="Vaga em {sala}")

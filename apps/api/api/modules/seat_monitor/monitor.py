@@ -1,19 +1,21 @@
-"""Uma consulta por unidade, um evento por abertura, um aviso por interessado.
+"""Uma consulta por departamento, um evento por abertura, um aviso por interessado.
 
-O custo no SIGAA depende das unidades monitoradas, nunca do número de pessoas. Só a busca pública
-de turmas, sem login.
+O SIGAA público só busca turmas por departamento. O monitor consulta apenas os departamentos que
+têm turma acompanhada, uma vez cada, não importa quantas pessoas acompanhem a mesma turma, e guarda
+só as turmas pedidas.
 """
 
 import asyncio
 import hmac
 import logging
+import random
+import time
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
-from zoneinfo import ZoneInfo
 
 import httpx
 from sigaa_client import SigaaError, SigaaPublicClient
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
 from api.cookies import derive_key
@@ -24,20 +26,22 @@ from api.logger import event
 from api.modules.seat_monitor import settings as config
 from api.modules.seat_monitor.courier import get_courier
 from api.modules.seat_monitor.models import (
-    SeatAlert,
+    SeatBox,
     SeatNotice,
     SeatState,
     SeatStatus,
-    SeatTarget,
+    SeatVault,
+)
+from api.modules.seat_monitor.notice import (
+    describe_schedule,
+    render,
+    seats_text,
+    title_case,
 )
 
 SCOPE = "seat_monitor"
 PAGE = "/monitor-de-vagas"
-REQUEST_GAP = 1.0
-CONFIRM_AFTER = 8.0
-NOTICE_TTL = timedelta(minutes=30)
-MAX_ATTEMPTS = 4
-_BRASILIA = ZoneInfo("America/Sao_Paulo")
+MAX_FAILURE_STREAK = 3
 
 
 class Seats(NamedTuple):
@@ -46,7 +50,7 @@ class Seats(NamedTuple):
 
     @property
     def open(self) -> bool:
-        # Turma acima da capacidade é lotada, não "desconhecida": ao abrir vaga ela avisa.
+        # Turma acima da capacidade (71 em 70) é lotada: só avisa quando ocupadas < ofertadas.
         return self.occupied < self.vacancies
 
 
@@ -57,45 +61,67 @@ def database() -> Database:
     return Database(async_session)
 
 
-def stop_token(alert_id: str) -> str:
-    """Vai dentro do aviso: permite parar de receber mesmo sem o código."""
-    digest = hmac.digest(derive_key("followw:seat-stop"), alert_id.encode(), "sha256")
-    return f"{alert_id}.{digest.hex()}"
+def stop_token(box_id: str) -> str:
+    """Vai dentro do aviso: permite parar aquela turma mesmo sem o código."""
+    digest = hmac.digest(derive_key("followw:seat-stop"), box_id.encode(), "sha256")
+    return f"{box_id}.{digest.hex()}"
 
 
 class PublicSource:
-    """Busca pública do SIGAA, uma unidade por vez."""
+    """Busca pública do SIGAA, com alguns trabalhadores, cada um com a própria sessão."""
+
+    def __init__(
+        self, workers: int = 1, gap: float = 1.0, client=SigaaPublicClient
+    ) -> None:
+        self.workers, self.gap, self.client = workers, gap, client
 
     async def observe(
         self, units: dict[int, set[str]], semester: str
     ) -> tuple[dict[ClassKey, Seats], int]:
         year, period = (int(part) for part in semester.split("."))
+        pending = list(units.items())
         found: dict[ClassKey, Seats] = {}
         failures = streak = 0
-        async with SigaaPublicClient(timeout=30) as client:
-            for unit, codes in units.items():
-                try:
-                    rows = await client.classrooms.search(
-                        unit, year=year, period=period
-                    )
-                except (SigaaError, httpx.HTTPError, OSError, TimeoutError) as error:
-                    failures += 1
-                    streak += 1
-                    event(
-                        "seat_monitor.unit_failed",
-                        level=logging.WARNING,
-                        error_type=type(error).__name__,
-                    )
-                    # Três falhas seguidas: a origem está mal; não insiste.
-                    if streak >= 3:
-                        break
-                    continue
-                streak = 0
-                for row in rows:
-                    code = row.subject.code
-                    if code in codes and None not in (row.vacancies, row.occupied):
-                        found[code, row.number] = Seats(row.vacancies, row.occupied)
-                await asyncio.sleep(REQUEST_GAP)
+
+        async def work() -> None:
+            nonlocal failures, streak
+            async with self.client(timeout=30) as client:
+                # Três falhas seguidas: a origem está mal; ninguém insiste.
+                while pending and streak < MAX_FAILURE_STREAK:
+                    unit, codes = pending.pop()
+                    try:
+                        rows = await client.classrooms.search(
+                            unit, year=year, period=period
+                        )
+                    except (
+                        SigaaError,
+                        httpx.HTTPError,
+                        OSError,
+                        TimeoutError,
+                    ) as error:
+                        failures += 1
+                        streak += 1
+                        event(
+                            "seat_monitor.unit_failed",
+                            level=logging.WARNING,
+                            error_type=type(error).__name__,
+                        )
+                    else:
+                        streak = 0
+                        for row in rows:
+                            code = row.subject.code
+                            if code in codes and None not in (
+                                row.vacancies,
+                                row.occupied,
+                            ):
+                                found[code, row.number] = Seats(
+                                    row.vacancies, row.occupied
+                                )
+                    await asyncio.sleep(self.gap)
+
+        async with asyncio.TaskGroup() as group:
+            for _ in range(min(self.workers, len(pending))):
+                group.create_task(work())
         return found, failures
 
 
@@ -135,33 +161,70 @@ class SimulatedSource:
         return found, 0
 
 
-async def semester_of(session, settings: config.MonitorSettings) -> str:
-    if settings.semester:
-        return settings.semester
-    latest = await session.scalar(
-        select(func.max(Classroom.semester)).where(
-            Classroom.offer_active, Classroom.semester.like("%.2")
-        )
-    )
-    return latest or "2026.2"
-
-
 async def purge(session, period: str | None) -> int:
-    """Fora do período não sobra nada: alertas, turmas escolhidas, avisos e vagas lidas."""
-    stale = SeatAlert.period != period if period else SeatAlert.id.is_not(None)
+    """Fora do período não sobra nada: caixas, cofres, avisos e vagas lidas."""
+    stale_box = SeatBox.period != period if period else SeatBox.id.is_not(None)
+    stale_vault = (
+        SeatVault.period != period if period else SeatVault.verifier.is_not(None)
+    )
     removed = (
-        await session.scalars(delete(SeatAlert).where(stale).returning(SeatAlert.id))
+        await session.scalars(delete(SeatBox).where(stale_box).returning(SeatBox.id))
     ).all()
+    await session.execute(delete(SeatVault).where(stale_vault))
+    if removed:
+        await session.execute(delete(SeatNotice).where(SeatNotice.box_id.in_(removed)))
     if period is None:
+        await session.execute(delete(SeatNotice))
         await session.execute(delete(SeatState))
         await session.execute(update(SeatStatus).values(simulated={}))
     return len(removed)
 
 
+async def remove_box(session, *conditions) -> None:
+    removed = (
+        await session.scalars(delete(SeatBox).where(*conditions).returning(SeatBox.id))
+    ).all()
+    if removed:
+        await session.execute(delete(SeatNotice).where(SeatNotice.box_id.in_(removed)))
+
+
+async def shuffle(session) -> None:
+    """Regrava as caixas em ordem aleatória, numa só transação.
+
+    O banco lembra qual linha foi criada junto de qual (número da transação e posição). Depois
+    disto, todas têm a mesma transação e uma ordem sorteada: não dá para saber quais eram de uma
+    mesma pessoa.
+    """
+    for model in (SeatBox, SeatVault):
+        table = model.__tablename__
+        mixed = await session.scalar(
+            text(f"SELECT count(DISTINCT xmin::text) > 1 FROM {table}")
+        )
+        if not mixed:
+            continue
+        columns = [column.key for column in model.__table__.columns]
+        result = await session.execute(
+            delete(model).returning(*model.__table__.columns)
+        )
+        rows = [dict(zip(columns, row, strict=True)) for row in result]
+        random.SystemRandom().shuffle(rows)
+        await session.execute(insert(model), rows)
+
+
 async def ensure_status(session) -> None:
     await session.execute(
         insert(SeatStatus)
-        .values(id=1, units=0, failures=0, opened=0, sent=0, simulated={})
+        .values(
+            id=1,
+            units=0,
+            workers=0,
+            duration_ms=0,
+            classes=0,
+            failures=0,
+            opened=0,
+            sent=0,
+            simulated={},
+        )
         .on_conflict_do_nothing(index_elements=["id"])
     )
 
@@ -190,14 +253,8 @@ async def _claim(session, now: datetime, interval: int, force: bool) -> bool:
 async def _watched(session, period: str) -> dict[int, set[str]]:
     rows = await session.execute(
         select(Subject.unit_id, Subject.code)
-        .join(SeatTarget, SeatTarget.subject_code == Subject.code)
-        .join(SeatAlert, SeatAlert.id == SeatTarget.alert_id)
-        .where(
-            SeatAlert.period == period,
-            SeatAlert.paused.is_(False),
-            SeatTarget.enabled,
-            Subject.unit_id.is_not(None),
-        )
+        .join(SeatBox, SeatBox.subject_code == Subject.code)
+        .where(SeatBox.period == period, Subject.unit_id.is_not(None))
         .distinct()
     )
     units: dict[int, set[str]] = {}
@@ -210,27 +267,22 @@ async def _queue(
     session, key: ClassKey, cycle: int, period: str, silence: int, now: datetime
 ) -> None:
     code, number = key
-    recent = select(SeatNotice.alert_id).where(
+    recent = select(SeatNotice.box_id).where(
         SeatNotice.subject_code == code,
         SeatNotice.number == number,
         SeatNotice.created_at > now - timedelta(minutes=silence),
     )
-    alerts = await session.scalars(
-        select(SeatAlert.id)
-        .join(SeatTarget, SeatTarget.alert_id == SeatAlert.id)
-        .where(
-            SeatTarget.subject_code == code,
-            SeatTarget.number.in_(("", number)),
-            SeatTarget.enabled,
-            SeatAlert.period == period,
-            SeatAlert.paused.is_(False),
-            SeatAlert.id.not_in(recent),
+    boxes = await session.scalars(
+        select(SeatBox.id).where(
+            SeatBox.subject_code == code,
+            SeatBox.number.in_(("", number)),
+            SeatBox.period == period,
+            SeatBox.id.not_in(recent),
         )
-        .distinct()
     )
     rows = [
         {
-            "alert_id": alert,
+            "box_id": box,
             "subject_code": code,
             "number": number,
             "cycle": cycle,
@@ -238,7 +290,7 @@ async def _queue(
             "status": "pending",
             "attempts": 0,
         }
-        for alert in alerts
+        for box in boxes
     ]
     if rows:
         await session.execute(insert(SeatNotice).values(rows).on_conflict_do_nothing())
@@ -276,14 +328,16 @@ async def _record(
                 )
             )
             continue
-        if seats.open and not state.open:
+        became_open = seats.open and not state.open
+        state.vacancies, state.occupied = seats
+        state.open, state.seen_at = seats.open, now
+        if became_open:
             state.cycle += 1
             opened += 1
+            await session.flush()
             await _queue(
                 session, key, state.cycle, period, settings.silence_minutes, now
             )
-        state.vacancies, state.occupied = seats
-        state.open, state.seen_at = seats.open, now
     return opened
 
 
@@ -299,8 +353,60 @@ async def _newly_open(
     return {key for key, seats in seen.items() if seats.open and key in closed}
 
 
+async def _messages(
+    session, settings: config.MonitorSettings, semester: str, notices: list
+) -> list[dict[str, str]]:
+    codes = {notice.subject_code for notice, _ in notices}
+    names = dict(
+        (
+            await session.execute(
+                select(Subject.code, Subject.name).where(Subject.code.in_(codes))
+            )
+        ).all()
+    )
+    classes = {
+        (row.subject_code, row.number): row
+        for row in await session.scalars(
+            select(Classroom).where(
+                Classroom.subject_code.in_(codes), Classroom.semester == semester
+            )
+        )
+    }
+    states = {
+        (row.subject_code, row.number): row
+        for row in await session.scalars(
+            select(SeatState).where(SeatState.semester == semester)
+        )
+    }
+    messages = []
+    for notice, _ in notices:
+        key = (notice.subject_code, notice.number)
+        row, state = classes.get(key), states.get(key)
+        values = {
+            "materia": title_case(names.get(notice.subject_code, notice.subject_code)),
+            "codigo": notice.subject_code,
+            "turma": notice.number,
+            "vagas": seats_text(state.vacancies, state.occupied) if state else "1 vaga",
+            "horario": describe_schedule(row.schedule) if row else "",
+            "professor": ", ".join(title_case(p.name) for p in row.professors)
+            if row
+            else "",
+            "hora": f"{notice.created_at.astimezone(config.BRASILIA):%H:%M}",
+        }
+        messages.append(
+            {
+                "title": render(settings.notice_title, values)[:80],
+                "body": render(settings.notice_body, values)[:240],
+                "url": PAGE,
+                "tag": f"vaga-{key[0]}-{key[1]}",
+                "stop": stop_token(str(notice.box_id)),
+            }
+        )
+    return messages
+
+
 async def deliver(courier=None) -> int:
-    """Envia o que está na fila. Envelope morto apaga o alerta inteiro.
+    """Envia o que está na fila. Envelope morto apaga a caixa.
 
     Cada aviso é reservado antes do envio: dois processos nunca mandam o mesmo, e um envio de
     resultado incerto (queda no meio) não é repetido.
@@ -309,75 +415,69 @@ async def deliver(courier=None) -> int:
     now = datetime.now(UTC)
 
     async def claim(session):
-        settings = await config.load(session)
+        current = await config.current(session, now)
+        settings = current.settings
         if settings.sending_paused:
-            return []
-        rows = await session.execute(
-            select(SeatNotice, SeatAlert.ticket, Subject.name)
-            .join(SeatAlert, SeatAlert.id == SeatNotice.alert_id)
-            .join(Subject, Subject.code == SeatNotice.subject_code)
-            .where(
-                SeatNotice.status == "pending",
-                SeatNotice.created_at > now - NOTICE_TTL,
-                SeatAlert.paused.is_(False),
+            return [], settings
+        ttl = timedelta(minutes=settings.notice_ttl_minutes)
+        rows = (
+            await session.execute(
+                select(SeatNotice, SeatBox.ticket)
+                .join(SeatBox, SeatBox.id == SeatNotice.box_id)
+                .where(
+                    SeatNotice.status == "pending", SeatNotice.created_at > now - ttl
+                )
+                .limit(500)
+                .with_for_update(of=SeatNotice, skip_locked=True)
             )
-            .limit(500)
-            .with_for_update(of=SeatNotice, skip_locked=True)
-        )
-        rows = rows.all()
-        for notice, _, _ in rows:
+        ).all()
+        if not rows:
+            return [], settings
+        for notice, _ in rows:
             notice.status = "sending"
-        return [
+        messages = await _messages(session, settings, current.window.semester, rows)
+        claimed = [
             (
-                (n.alert_id, n.subject_code, n.number, n.cycle),
+                (n.box_id, n.subject_code, n.number, n.cycle),
                 n.attempts,
                 ticket,
-                name,
-                n.created_at,
+                message,
             )
-            for n, ticket, name in rows
+            for (n, ticket), message in zip(rows, messages, strict=True)
         ]
+        return claimed, settings
 
     with use_context(scope=SCOPE):
-        pending = await database().write(claim)
+        pending, settings = await database().write(claim)
     if not pending:
         return 0
     limit = asyncio.Semaphore(8)
 
-    async def send(key, ticket: str, name: str, at: datetime) -> str:
-        alert_id, code, number, _ = key
+    async def send(ticket: str, message: dict[str, str]) -> str:
         async with limit:
             return await courier.deliver(
-                ticket,
-                {
-                    "title": f"Vaga aberta: {code} turma {number}",
-                    "body": f"{name}. Vista às {at.astimezone(_BRASILIA):%H:%M}. "
-                    "Matricule-se no SIGAA; o aviso não garante a vaga.",
-                    "url": PAGE,
-                    "tag": f"vaga-{code}-{number}",
-                    "stop": stop_token(str(alert_id)),
-                },
+                ticket, message, ttl=settings.notice_ttl_minutes * 60
             )
 
     results = await asyncio.gather(
-        *(send(key, ticket, name, at) for key, _, ticket, name, at in pending)
+        *(send(ticket, message) for _, _, ticket, message in pending)
     )
 
     async def write(session):
         for (key, attempts, *_), result in zip(pending, results, strict=True):
-            alert_id, code, number, cycle = key
+            box_id, code, number, cycle = key
             if result == "gone":
-                await session.execute(delete(SeatAlert).where(SeatAlert.id == alert_id))
+                await remove_box(session, SeatBox.id == box_id)
                 continue
             status = "sent" if result == "sent" else "pending"
             if status == "pending" and (
-                result == "refused" or attempts + 1 >= MAX_ATTEMPTS
+                result == "refused" or attempts + 1 >= settings.max_attempts
             ):
                 status = "failed"
             await session.execute(
                 update(SeatNotice)
                 .where(
-                    SeatNotice.alert_id == alert_id,
+                    SeatNotice.box_id == box_id,
                     SeatNotice.subject_code == code,
                     SeatNotice.number == number,
                     SeatNotice.cycle == cycle,
@@ -395,34 +495,45 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
     now = datetime.now(UTC)
 
     async def prepare(session):
-        settings = await config.load(session)
-        period = settings.period(now)
-        await purge(session, period)
-        if period is None:
-            return "closed", settings, period, "", {}
-        if settings.collection_paused:
-            return "paused", settings, period, "", {}
-        if not await _claim(session, now, settings.interval_minutes, force):
-            return "waiting", settings, period, "", {}
-        semester = await semester_of(session, settings)
-        return "ran", settings, period, semester, await _watched(session, period)
+        current = await config.current(session, now)
+        await purge(session, current.period)
+        if current.period is None:
+            return "closed", current, {}
+        await shuffle(session)
+        if current.settings.collection_paused:
+            return "paused", current, {}
+        if not await _claim(session, now, current.settings.interval_minutes, force):
+            return "waiting", current, {}
+        return "ran", current, await _watched(session, current.period)
 
     with use_context(scope=SCOPE):
-        outcome, settings, period, semester, units = await database().write(prepare)
+        outcome, current, units = await database().write(prepare)
     if outcome != "ran":
         return outcome
-    source = source or (SimulatedSource() if settings.testing() else PublicSource())
-    failures, error, opened = 0, None, 0
+    settings, period, semester = (
+        current.settings,
+        current.period,
+        current.window.semester,
+    )
+    testing = settings.testing()
+    source = source or (
+        SimulatedSource()
+        if testing
+        else PublicSource(settings.workers, settings.request_gap_ms / 1000)
+    )
+    failures, error, opened, classes = 0, None, 0, 0
+    started = time.monotonic()
     try:
         if units:
             seen, failures = await source.observe(units, semester)
+            classes = len(seen)
             with use_context(scope=SCOPE):
                 candidates = await database().read(
                     lambda session: _newly_open(session, semester, seen)
                 )
             if candidates:
-                # Confirma antes de avisar: relê só as unidades com vaga nova.
-                await asyncio.sleep(0 if settings.testing() else CONFIRM_AFTER)
+                # Confirma antes de avisar: relê só os departamentos com vaga nova.
+                await asyncio.sleep(0 if testing else settings.confirm_seconds)
                 codes = {code for code, _ in candidates}
                 again, _ = await source.observe(
                     {u: c & codes for u, c in units.items() if c & codes}, semester
@@ -439,6 +550,7 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
     except Exception as failure:  # noqa: BLE001 — o ciclo nunca derruba a API
         error = type(failure).__name__
         event("seat_monitor.cycle_failed", level=logging.WARNING, error_type=error)
+    duration = int((time.monotonic() - started) * 1000)
     sent = await deliver(courier)
 
     async def finish(session):
@@ -449,6 +561,9 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
                 lease_until=None,
                 last_finished=datetime.now(UTC),
                 units=len(units),
+                workers=min(settings.workers, len(units)),
+                duration_ms=duration,
+                classes=classes,
                 failures=failures,
                 opened=opened,
                 sent=sent,
@@ -459,6 +574,18 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
     with use_context(scope=SCOPE):
         await database().write(finish)
     return "ran" if units else "idle"
+
+
+async def counts(session) -> dict[str, int]:
+    async def count(column) -> int:
+        return await session.scalar(select(func.count(column))) or 0
+
+    return {
+        "people": await count(SeatVault.verifier),
+        "boxes": await count(SeatBox.id),
+        "subjects": await count(func.distinct(SeatBox.subject_code)),
+        "notices": await count(SeatNotice.box_id),
+    }
 
 
 async def monitor_loop(tick: float = 15) -> None:

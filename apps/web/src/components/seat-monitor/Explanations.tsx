@@ -1,124 +1,376 @@
+import type { LucideIcon } from 'lucide-react';
+
+import {
+    BellRing,
+    Clock,
+    Download,
+    EyeOff,
+    KeyRound,
+    Laptop,
+    ShieldCheck,
+    Smartphone,
+    Trash2
+} from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
+
 import type { MonitorState, Platform } from '#/lib/seat-monitor';
 
-const GUIDES: Record<Platform, { title: string; steps: string[]; blocked: string }> = {
+import { Button } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
+import {
+    getInstallMode,
+    promptInstall,
+    subscribeInstallSupport
+} from '#/integrations/offline/install';
+import { allowNotifications, installed, permission, sendTest } from '#/lib/seat-monitor';
+import { cn } from '#/lib/shadcn';
+
+export function SectionTitle({
+    icon: Icon,
+    tone = 'bg-muted text-muted-foreground',
+    children
+}: {
+    icon: LucideIcon;
+    tone?: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <h2 className="flex items-center gap-2 px-1 text-sm font-semibold">
+            <span className={cn('flex size-6 items-center justify-center rounded-md', tone)}>
+                <Icon className="size-3.5" aria-hidden="true" />
+            </span>
+            {children}
+        </h2>
+    );
+}
+
+function Group({
+    icon,
+    tone,
+    title,
+    items
+}: {
+    icon: LucideIcon;
+    tone?: string;
+    title: string;
+    items: [string, string][];
+}) {
+    return (
+        <section className="flex flex-col gap-2">
+            <SectionTitle icon={icon} tone={tone}>
+                {title}
+            </SectionTitle>
+            <Card className="gap-0 divide-y divide-border px-4 py-1">
+                {items.map(([what, how]) => (
+                    <div key={what} className="py-3">
+                        <p className="text-sm font-medium">{what}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                            {how}
+                        </p>
+                    </div>
+                ))}
+            </Card>
+        </section>
+    );
+}
+
+interface Guide {
+    label: string;
+    icon: LucideIcon;
+    note: string;
+    steps: [string, string][];
+    blocked: string;
+}
+
+const GUIDES: Record<Platform, Guide> = {
     android: {
-        title: 'Android (Chrome, Edge, Samsung Internet, Firefox)',
+        label: 'Android',
+        icon: Smartphone,
+        note: 'Chrome, Edge, Samsung Internet ou Firefox.',
         steps: [
-            'Toque em "Ativar notificações" nesta tela.',
-            'Quando o navegador perguntar, toque em "Permitir".',
-            'Toque em "Enviar um teste" e confira se o aviso apareceu.',
-            'Recomendado: no menu ⋮ do navegador, use "Instalar app" ou "Adicionar à tela inicial".',
-            'Se o aviso atrasar, em Ajustes > Apps > (navegador) > Bateria, escolha "Sem restrições".'
+            ['Permita as notificações', 'Use o botão abaixo e toque em "Permitir".'],
+            ['Envie um teste', 'O aviso deve aparecer na barra de notificações em segundos.'],
+            [
+                'Instale o Followw',
+                'Menu ⋮ > "Instalar app" (ou "Adicionar à tela inicial"). O app instalado recebe os avisos com mais regularidade.'
+            ],
+            [
+                'Tire a economia de bateria',
+                'Ajustes > Apps > Chrome (ou o app Followw) > Bateria > "Sem restrições". Desligue também o modo de economia de bateria nos dias da matrícula.'
+            ]
         ],
         blocked:
-            'Toque no cadeado ao lado do endereço > Permissões > Notificações > Permitir. Confira também Ajustes > Apps > (navegador) > Notificações.'
+            'Toque no ícone ao lado do endereço > Permissões > Notificações > Permitir. Confira também Ajustes > Apps > Chrome > Notificações.'
     },
     ios: {
-        title: 'iPhone e iPad (iOS 16.4 ou mais novo)',
+        label: 'iPhone',
+        icon: Smartphone,
+        note: 'iPhone e iPad com iOS 16.4 ou mais novo.',
         steps: [
-            'No iPhone o aviso só funciona com o Followw instalado na tela de início.',
-            'Abra o Followw no Safari e toque em Compartilhar.',
-            'Toque em "Adicionar à Tela de Início" e confirme.',
-            'Abra o Followw pelo ícone novo e volte a Mais > Monitor de vagas.',
-            'Toque em "Ativar notificações" e depois em "Permitir". Envie um teste.'
+            [
+                'Instale primeiro',
+                'No Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Sem isso o iPhone não entrega avisos de sites.'
+            ],
+            [
+                'Abra pelo ícone novo',
+                'Entre em Mais > Monitor de vagas. O app instalado começa vazio: se já tinha um código, use "Já tenho um código".'
+            ],
+            ['Permita as notificações', 'Use o botão abaixo e toque em "Permitir".'],
+            ['Envie um teste', 'Confira se o aviso apareceu na tela.'],
+            [
+                'Cuidado com o modo Foco e a bateria',
+                'Libere o Followw no modo Foco e evite o Modo Pouca Energia nos dias da matrícula.'
+            ]
         ],
-        blocked:
-            'Abra Ajustes > Notificações > Followw e ligue "Permitir Notificações". Confira também o modo Foco.'
+        blocked: 'Ajustes > Notificações > Followw > "Permitir Notificações".'
     },
     desktop: {
-        title: 'Computador (Chrome, Edge, Firefox, Safari)',
+        label: 'Computador',
+        icon: Laptop,
+        note: 'Chrome, Edge, Firefox ou Safari.',
         steps: [
-            'Clique em "Ativar notificações" nesta tela.',
-            'Quando o navegador perguntar, clique em "Permitir".',
-            'Clique em "Enviar um teste" e confira se o aviso apareceu.',
-            'O navegador precisa estar aberto (pode estar minimizado) para o aviso chegar na hora.'
+            ['Permita as notificações', 'Use o botão abaixo e clique em "Permitir".'],
+            ['Envie um teste', 'O aviso aparece no canto da tela.'],
+            [
+                'Deixe o navegador aberto',
+                'Pode ficar minimizado. Com ele fechado, o aviso só chega quando abrir de novo.'
+            ],
+            [
+                'Confira o sistema',
+                'No Windows: Configurações > Sistema > Notificações, com o navegador ligado e "Não incomodar" desligado. No macOS: Ajustes > Notificações.'
+            ]
         ],
-        blocked:
-            'Clique no cadeado ao lado do endereço > Notificações > Permitir. No Windows, confira Configurações > Sistema > Notificações e o "Não incomodar".'
+        blocked: 'Clique no ícone ao lado do endereço > Notificações > Permitir.'
     }
 };
 
-export function PlatformGuides({ current }: { current: Platform }) {
-    const order: Platform[] = [
-        current,
-        ...(['android', 'ios', 'desktop'] as const).filter((key) => key !== current)
-    ];
+/** Escolha do aparelho, passo a passo e os botões que fazem cada coisa. */
+export function PlatformGuide({
+    current,
+    keys
+}: {
+    current: Platform;
+    keys: MonitorState['keys'];
+}) {
+    const [chosen, setChosen] = useState<Platform>(current);
+    const [status, setStatus] = useState<string>(permission);
+    const [message, setMessage] = useState('');
+    const [busy, setBusy] = useState(false);
+    const installMode = useSyncExternalStore(subscribeInstallSupport, getInstallMode, () => null);
+    const guide = GUIDES[chosen];
+
+    const act = async (action: () => Promise<void>, done: string) => {
+        setBusy(true);
+        setMessage('');
+        try {
+            await action();
+            setMessage(done);
+        } catch (error) {
+            setMessage(error instanceof Error ? error.message : 'Não foi possível.');
+        }
+        setStatus(permission());
+        setBusy(false);
+    };
+
+    // no iPhone, sem instalar, o navegador nem oferece a permissão
+    const needsInstall = chosen === 'ios' && current === 'ios' && !installed();
+
     return (
-        <div className="flex flex-col gap-2">
-            {order.map((key) => (
-                <details
-                    key={key}
-                    open={key === current}
-                    className="rounded-lg border border-border bg-card p-3 text-sm"
-                >
-                    <summary className="cursor-pointer font-medium">
-                        {GUIDES[key].title}
-                        {key === current && ' (este aparelho)'}
-                    </summary>
-                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-                        {GUIDES[key].steps.map((step) => (
-                            <li key={step}>{step}</li>
-                        ))}
-                    </ol>
-                    <p className="mt-2 text-muted-foreground">
-                        <strong className="text-foreground">Bloqueou sem querer?</strong>{' '}
-                        {GUIDES[key].blocked}
-                    </p>
-                </details>
-            ))}
+        <div className="flex flex-col gap-3">
+            <fieldset className="grid grid-cols-3 gap-2" aria-label="Seu aparelho">
+                {(Object.keys(GUIDES) as Platform[]).map((key) => {
+                    const { label, icon: Icon } = GUIDES[key];
+                    return (
+                        <button
+                            key={key}
+                            type="button"
+                            aria-pressed={key === chosen}
+                            onClick={() => setChosen(key)}
+                            className={cn(
+                                'flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-xs font-medium ring-1',
+                                key === chosen
+                                    ? 'bg-primary/10 text-primary ring-primary/40'
+                                    : 'bg-muted/40 text-muted-foreground ring-transparent'
+                            )}
+                        >
+                            <Icon className="size-5" aria-hidden="true" />
+                            {label}
+                        </button>
+                    );
+                })}
+            </fieldset>
+            <p className="px-1 text-xs text-muted-foreground">{guide.note}</p>
+            <ol className="flex flex-col divide-y divide-border rounded-2xl bg-card px-3 ring-1 ring-foreground/8">
+                {guide.steps.map(([title, text], index) => (
+                    <li key={title} className="flex gap-3 py-3">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                            {index + 1}
+                        </span>
+                        <span>
+                            <span className="block text-sm font-medium">{title}</span>
+                            <span className="block text-xs leading-relaxed text-muted-foreground">
+                                {text}
+                            </span>
+                        </span>
+                    </li>
+                ))}
+            </ol>
+            <p className="px-1 text-xs text-muted-foreground">
+                <strong className="text-foreground">Bloqueou sem querer?</strong> {guide.blocked}
+            </p>
+            {chosen === current && (
+                <div className="flex flex-col gap-2">
+                    <Button
+                        disabled={busy || needsInstall || status === 'granted'}
+                        onClick={() => void act(allowNotifications, 'Notificações permitidas.')}
+                    >
+                        <BellRing aria-hidden="true" />
+                        {status === 'granted'
+                            ? 'Notificações permitidas'
+                            : needsInstall
+                              ? 'Instale o app para permitir'
+                              : 'Permitir notificações'}
+                    </Button>
+                    {keys && (
+                        <Button
+                            variant="outline"
+                            disabled={busy || needsInstall}
+                            onClick={() =>
+                                void act(
+                                    () => sendTest(keys),
+                                    'Teste enviado. O aviso deve aparecer em alguns segundos.'
+                                )
+                            }
+                        >
+                            Enviar aviso de teste
+                        </Button>
+                    )}
+                    {installMode === 'native' && (
+                        <Button variant="outline" onClick={() => void promptInstall()}>
+                            <Download aria-hidden="true" />
+                            Instalar o Followw
+                        </Button>
+                    )}
+                    <output className="px-1 text-xs text-muted-foreground">{message}</output>
+                </div>
+            )}
         </div>
     );
 }
 
-export function HowItWorks({ state, current }: { state: MonitorState; current: Platform }) {
-    const sections: [string, string][] = [
-        [
-            'O que ele faz',
-            'Avisa quando uma turma lotada que você escolheu passa a ter vaga. Ele não faz matrícula: ao receber o aviso, entre no SIGAA e peça a vaga. O aviso não garante a vaga.'
-        ],
-        [
-            'Quando funciona',
-            'Só durante a matrícula extraordinária. Quando ela termina, todos os cadastros, códigos e turmas escolhidas são apagados.'
-        ],
-        [
-            'Com que frequência',
-            `O Followw consulta a busca pública de turmas do SIGAA, sem login, a cada ${state.interval_minutes} min. É uma única consulta por departamento, não importa quantas pessoas acompanham a turma.`
-        ],
-        [
-            'Quando o aviso sai',
-            'Quando a turma passa de lotada para com vaga, depois de uma segunda leitura para confirmar. Se ela já tiver vaga quando você cadastrar, não há aviso: a tela mostra a situação atual.'
-        ],
-        [
-            'Se o SIGAA falhar',
-            'Falha de leitura não vira "sem vaga" nem "com vaga". O monitor espera a próxima leitura.'
-        ],
-        [
-            'O código',
-            'Ele é criado neste aparelho e é a única ligação entre você e o seu aviso. Serve para ver, pausar e apagar o cadastro. Guarde em um lugar seguro e não mostre a outras pessoas.'
-        ],
-        [
-            'O que o servidor guarda',
-            'As turmas escolhidas, um resumo irreversível do código e o endereço de aviso lacrado. Não guarda nome, matrícula, e-mail, IP nem informação do aparelho, e não tem a chave que abre o lacre.'
-        ],
-        [
-            'Quem entrega o aviso',
-            'Um serviço separado, o carteiro, abre o lacre só no momento do envio e não grava nada. O serviço de notificação do seu navegador (Google, Apple, Mozilla ou Microsoft) precisa saber para qual aparelho entregar, como em qualquer notificação; o conteúdo vai cifrado.'
-        ],
-        [
-            'Como desligar',
-            'Use a chave ao lado da turma, pause tudo, apague o aviso nesta tela ou toque em "Parar avisos" na própria notificação.'
-        ]
-    ];
+export function HowItWorks({ state }: { state: MonitorState }) {
+    const every = state.interval_minutes === 1 ? '1 minuto' : `${state.interval_minutes} minutos`;
     return (
-        <div className="flex flex-col gap-3">
-            {sections.map(([title, text]) => (
-                <section key={title} className="rounded-lg border border-border bg-card p-3">
-                    <h2 className="text-sm font-semibold">{title}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-                </section>
-            ))}
-            <h2 className="px-1 text-sm font-semibold">Como ativar as notificações</h2>
-            <PlatformGuides current={current} />
+        <div className="flex flex-col gap-5">
+            <Card className="gap-2 bg-primary/5 p-4 ring-primary/20">
+                <h2 className="text-base font-semibold">Um vigia das turmas lotadas</h2>
+                <p className="text-sm text-muted-foreground">
+                    Na matrícula extraordinária, quando abre uma vaga na turma que você quer, o
+                    Followw manda uma notificação. <strong>Ele não faz a matrícula</strong>: você
+                    entra no SIGAA e pede a vaga.
+                </p>
+            </Card>
+            <Group
+                icon={Clock}
+                tone="bg-primary/10 text-primary"
+                title="Como as vagas são conferidas"
+                items={[
+                    [
+                        `A cada ${every}`,
+                        'O Followw consulta a página pública de turmas do SIGAA, sem login.'
+                    ],
+                    [
+                        'Só as turmas acompanhadas',
+                        'Turma que ninguém escolheu não é consultada. Se várias pessoas querem a mesma, é uma consulta só e todas recebem juntas.'
+                    ],
+                    [
+                        'Quando o aviso sai',
+                        'Quando a turma passa de lotada para com vaga, depois de uma segunda leitura. Turma com mais alunos que vagas (71 de 70) continua contando como lotada.'
+                    ],
+                    [
+                        'Se a turma já tiver vaga',
+                        'Não há aviso: a tela mostra a situação atual para você pedir direto.'
+                    ],
+                    [
+                        'Se o SIGAA falhar',
+                        'Falha de leitura não vira "sem vaga" nem "com vaga". O monitor espera a próxima.'
+                    ]
+                ]}
+            />
+            <Group
+                icon={EyeOff}
+                tone="bg-info/10 text-info"
+                title="Por que ninguém sabe quem é você"
+                items={[
+                    [
+                        'Sem login e sem cadastro',
+                        'Nada de nome, matrícula, e-mail ou conta do SIGAA.'
+                    ],
+                    [
+                        'Uma caixa separada por turma',
+                        'Cada turma tem sua própria chave e seu próprio endereço de aviso. No banco não existe nada que diga que duas turmas são da mesma pessoa, nem para quem administra o sistema.'
+                    ],
+                    [
+                        'Sem data de cadastro e com a ordem embaralhada',
+                        'As linhas são regravadas em ordem sorteada, para não dar para juntar pelo momento em que foram criadas.'
+                    ],
+                    [
+                        'Endereço lacrado',
+                        'O Followw guarda o endereço de aviso trancado e não tem a chave. Só o carteiro, um serviço separado que não grava nada, abre na hora de enviar.'
+                    ],
+                    [
+                        'Sua lista é cifrada',
+                        'Para religar com o código, a lista de turmas fica num cofre que só o seu aparelho consegue abrir.'
+                    ]
+                ]}
+            />
+            <Group
+                icon={ShieldCheck}
+                tone="bg-warning/10 text-warning"
+                title="O que isso não cobre"
+                items={[
+                    [
+                        'Serviço de notificação',
+                        'Google, Apple, Mozilla ou Microsoft precisam saber para qual aparelho entregar, como em qualquer notificação. O texto vai cifrado.'
+                    ],
+                    [
+                        'O diário interno do banco',
+                        'Por um tempo o banco guarda o registro do que gravou. Quem tem acesso total ao servidor poderia analisá-lo para tentar juntar turmas gravadas no mesmo instante. Os backups não levam os dados do monitor.'
+                    ],
+                    [
+                        'A rede enquanto você usa',
+                        'Como qualquer site, o servidor recebe seu endereço de rede no momento do pedido. O monitor não grava, mas quem alterasse o sistema em funcionamento poderia observar. O código é aberto para isso ser conferido.'
+                    ]
+                ]}
+            />
+            <Group
+                icon={KeyRound}
+                title="O seu código"
+                items={[
+                    [
+                        'Criado neste aparelho',
+                        'Com ele você religa os avisos depois de limpar o navegador ou trocar de aparelho.'
+                    ],
+                    [
+                        'Se perder',
+                        'Não há recuperação. Cadastre de novo; o cadastro antigo some no fim do período.'
+                    ]
+                ]}
+            />
+            <Group
+                icon={Trash2}
+                title="Como apagar"
+                items={[
+                    [
+                        'Quando você quiser',
+                        'Remova uma turma, use "Apagar meus dados" ou toque em "Parar esta turma" na notificação.'
+                    ],
+                    [
+                        'No fim da extraordinária',
+                        'Todos os cadastros, cofres e avisos de todo mundo são apagados.'
+                    ]
+                ]}
+            />
         </div>
     );
 }

@@ -152,7 +152,7 @@ describe('aba Mais e ferramentas', () => {
         expect(view.getByText('Achados e perdidos')).toBeTruthy();
         expect(view.getByRole('link', { name: /Mural UnB/ })).toBeTruthy();
         expect(view.queryByText('Automatrícula UnB')).toBeNull();
-        const monitor = view.getByRole('link', { name: /Monitor de vagas — extraordinária/ });
+        const monitor = view.getByRole('link', { name: /Monitor de vagas \(Extraordinária\)/ });
         expect(monitor.getAttribute('href')).toBe('/monitor-de-vagas');
     });
 });

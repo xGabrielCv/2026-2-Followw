@@ -1,42 +1,43 @@
-"""Monitor de vagas. Nada aqui identifica aluno ou aparelho: não há IP, conta nem endereço de push.
+"""Monitor de vagas. Nada aqui identifica aluno ou aparelho, nem junta as turmas de uma pessoa.
 
-`ticket` é o endereço de aviso lacrado no navegador com a chave do carteiro; o Followw não o abre.
+Cada turma acompanhada é uma "caixa postal" independente: verificador próprio, endereço de push
+próprio (um por turma no navegador) e nenhuma coluna que ligue uma caixa a outra. `ticket` chega
+lacrado com a chave do carteiro; o Followw não o abre. A lista que permite religar os avisos fica
+num cofre cifrado no navegador, que o servidor não consegue ler.
 """
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import DateTime, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.db.base import Base, UUIDPrimaryKeyMixin
 
 
-class SeatAlert(Base, UUIDPrimaryKeyMixin):
-    __tablename__ = "seat_alerts"
+class SeatBox(Base, UUIDPrimaryKeyMixin):
+    """Uma turma acompanhada por um navegador. Sem datas: nada para correlacionar."""
 
-    # HMAC do código que só o navegador tem.
+    __tablename__ = "seat_boxes"
+
+    # HMAC de uma chave derivada no navegador para esta turma.
     verifier: Mapped[str] = mapped_column(unique=True)
     ticket: Mapped[str] = mapped_column(Text)
     period: Mapped[str] = mapped_column(index=True)
-    paused: Mapped[bool] = mapped_column(default=False)
-    tests: Mapped[int] = mapped_column(default=0)
-
-
-class SeatTarget(Base, UUIDPrimaryKeyMixin):
-    __tablename__ = "seat_targets"
-    __table_args__ = (
-        UniqueConstraint("alert_id", "subject_code", "number", name="uq_seat_target"),
-    )
-
-    alert_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("seat_alerts.id", ondelete="CASCADE"), index=True
-    )
     subject_code: Mapped[str] = mapped_column(index=True)
     # Vazio: qualquer turma da disciplina.
     number: Mapped[str] = mapped_column()
-    enabled: Mapped[bool] = mapped_column(default=True)
+
+
+class SeatVault(Base):
+    """Lista de turmas cifrada no navegador, para religar com o código."""
+
+    __tablename__ = "seat_vaults"
+
+    verifier: Mapped[str] = mapped_column(primary_key=True)
+    period: Mapped[str] = mapped_column()
+    data: Mapped[str] = mapped_column(Text)
 
 
 class SeatState(Base):
@@ -53,13 +54,11 @@ class SeatState(Base):
 
 
 class SeatNotice(Base):
-    """Um aviso por alerta, turma e abertura."""
+    """Um aviso por caixa, turma e abertura."""
 
     __tablename__ = "seat_notices"
 
-    alert_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("seat_alerts.id", ondelete="CASCADE"), primary_key=True
-    )
+    box_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     subject_code: Mapped[str] = mapped_column(primary_key=True)
     number: Mapped[str] = mapped_column(primary_key=True)
     cycle: Mapped[int] = mapped_column(primary_key=True)
@@ -69,7 +68,7 @@ class SeatNotice(Base):
 
 
 class SeatStatus(Base):
-    """Linha única: concessão do coletor e números agregados do último ciclo."""
+    """Linha única: concessão do coletor e números somados do último ciclo."""
 
     __tablename__ = "seat_status"
 
@@ -78,6 +77,9 @@ class SeatStatus(Base):
     last_started: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_finished: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     units: Mapped[int] = mapped_column(default=0)
+    workers: Mapped[int] = mapped_column(default=0)
+    duration_ms: Mapped[int] = mapped_column(default=0)
+    classes: Mapped[int] = mapped_column(default=0)
     failures: Mapped[int] = mapped_column(default=0)
     opened: Mapped[int] = mapped_column(default=0)
     sent: Mapped[int] = mapped_column(default=0)

@@ -1,7 +1,7 @@
 /**
- * Monitor de vagas. O navegador gera o código (256 bits), lacra o próprio endereço de aviso com a
- * chave do carteiro e só então envia. O Followw guarda o lacre e não consegue abri-lo. As chamadas
- * não levam cookie nem sessão.
+ * Monitor de vagas. O código (256 bits) nunca sai do aparelho. Dele saem, por turma, uma chave e
+ * uma inscrição de aviso diferentes: o servidor não consegue saber quais turmas são da mesma
+ * pessoa. A lista para religar os avisos vai num cofre cifrado aqui. Sem cookie nem sessão.
  */
 import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 
@@ -21,39 +21,48 @@ export interface MonitorState {
     keys: { sealing: string; vapid: string } | null;
 }
 
-export interface SearchClass {
+export interface OfferClass {
     number: string;
     schedule: string | null;
+    room: string | null;
+    professors: string[];
     vacancies: number | null;
     occupied: number | null;
 }
 
-export interface SearchSubject {
+export interface OfferSubject {
     code: string;
     name: string;
-    in_course: boolean;
-    classes: SearchClass[];
+    unit: string | null;
+    classes: OfferClass[];
 }
 
-export interface Target {
+export interface Offer {
+    semester: string;
+    subjects: OfferSubject[];
+}
+
+export interface Watched {
     code: string;
+    /** vazio: qualquer turma */
     number: string;
     name: string;
-    enabled: boolean;
-    seats?: { number: string; open: boolean; seen_at: string }[];
+    on: boolean;
 }
 
-export interface Alert {
-    paused: boolean;
-    targets: Target[];
+export interface Seats {
+    number: string;
+    vacancies: number;
+    occupied: number;
+    seen_at: string;
 }
 
 export interface SavedMonitor {
     code?: string;
     period?: string;
     hideIntro?: boolean;
-    /** turmas escolhidas antes de ativar as notificações */
-    draft?: Target[];
+    seenGuide?: boolean;
+    classes?: Watched[];
 }
 
 export const savedMonitor = storedValue<SavedMonitor>(STORAGE_KEYS.SEAT_MONITOR, {});
@@ -72,14 +81,14 @@ export class MonitorError extends Error {
 
 export async function request<T>(
     path: string,
-    options: { method?: string; code?: string; body?: unknown } = {}
+    options: { method?: string; box?: string; vault?: string; body?: unknown } = {}
 ): Promise<T> {
     const headers: Record<string, string> = {};
-    if (options.code) headers['X-Followw-Seat-Alert'] = options.code;
-    if (options.body) headers['Content-Type'] = 'application/json';
-    // Fetch direto de propósito: o cliente comum manda cookies, e o monitor não pode recebê-los.
-    // oxlint-disable-next-line no-restricted-globals
-    const response = await fetch(`${BASE}${path}`, {
+    if (options.box) headers['X-Followw-Seat-Box'] = options.box;
+    if (options.vault) headers['X-Followw-Seat-Vault'] = options.vault;
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    // oxlint-disable-next-line no-restricted-globals -- o cliente comum mandaria a sessão junto
+    const response = await fetch(BASE + path, {
         method: options.method ?? 'GET',
         credentials: 'omit',
         cache: 'no-store',
@@ -167,10 +176,71 @@ export const installed = () =>
 export const pushSupported = () =>
     'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
-/** Service worker próprio do monitor: a inscrição de aviso não serve para mais nada no app. */
-async function worker(): Promise<ServiceWorkerRegistration> {
+export const permission = (): NotificationPermission | 'unsupported' =>
+    pushSupported() ? Notification.permission : 'unsupported';
+
+export async function allowNotifications(): Promise<void> {
+    if (!pushSupported())
+        throw new Error('Este navegador não tem notificações. Veja o passo a passo.');
+    if ((await Notification.requestPermission()) !== 'granted')
+        throw new Error('As notificações estão bloqueadas. Siga o passo a passo para liberar.');
+}
+
+const hex = (bytes: ArrayBuffer) =>
+    Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+
+const digest = (text: string) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+
+export const newCode = () => hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+
+export const classId = (item: { code: string; number: string }) => `${item.code}-${item.number}`;
+
+export const boxKey = async (code: string, item: { code: string; number: string }) =>
+    hex(await digest(`followw:box:v1:${code}:${classId(item)}`));
+
+export const vaultKey = async (code: string) => hex(await digest(`followw:vault:v1:${code}`));
+
+const vaultCipher = async (code: string) =>
+    crypto.subtle.importKey(
+        'raw',
+        await digest(`followw:vault-data:v1:${code}`),
+        'AES-GCM',
+        false,
+        ['encrypt', 'decrypt']
+    );
+
+/** Tamanho fixo: o cofre não revela nem quantas turmas a pessoa acompanha. */
+const VAULT_BYTES = 4096;
+
+export async function lockVault(code: string, classes: Watched[]): Promise<string> {
+    const text = new TextEncoder().encode(JSON.stringify(classes));
+    const padded = new Uint8Array(Math.max(VAULT_BYTES, text.length)).fill(32);
+    padded.set(text);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        await vaultCipher(code),
+        padded
+    );
+    return toBase64Url(new Uint8Array([...iv, ...new Uint8Array(body)]));
+}
+
+export async function openVault(code: string, data: string): Promise<Watched[]> {
+    const bytes = fromBase64Url(data);
+    const plain = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: bytes.slice(0, 12) },
+        await vaultCipher(code),
+        bytes.slice(12)
+    );
+    return JSON.parse(new TextDecoder().decode(plain)) as Watched[];
+}
+
+const scopeOf = (name: string) => `${SCOPE}/aviso/${name}`;
+
+/** Um service worker por turma: cada um tem o próprio endereço de aviso. */
+async function worker(name: string): Promise<ServiceWorkerRegistration> {
     const registration = await navigator.serviceWorker.register('/monitor-sw.js', {
-        scope: SCOPE
+        scope: scopeOf(name)
     });
     if (registration.active) return registration;
     const pending = registration.installing ?? registration.waiting;
@@ -186,11 +256,13 @@ async function worker(): Promise<ServiceWorkerRegistration> {
     return registration;
 }
 
-/** Pede a permissão, inscreve o navegador e devolve o lacre pronto para enviar. */
-export async function createTicket(keys: { sealing: string; vapid: string }): Promise<string> {
-    if ((await Notification.requestPermission()) !== 'granted')
-        throw new Error('As notificações estão bloqueadas. Siga o passo a passo para liberar.');
-    const registration = await worker();
+/** Inscreve aquela turma no aviso e devolve o endereço lacrado. */
+export async function createTicket(
+    name: string,
+    keys: { sealing: string; vapid: string }
+): Promise<string> {
+    await allowNotifications();
+    const registration = await worker(name);
     const options = { userVisibleOnly: true, applicationServerKey: fromBase64Url(keys.vapid) };
     let subscription: PushSubscription;
     try {
@@ -204,18 +276,67 @@ export async function createTicket(keys: { sealing: string; vapid: string }): Pr
     return seal({ endpoint, p256dh: secrets?.p256dh, auth: secrets?.auth }, keys.sealing);
 }
 
-/** Cancela a inscrição e remove o service worker do monitor. */
-export async function disableNotifications(): Promise<void> {
+/** Cancela as inscrições do monitor; sem nome, todas. */
+export async function dropWorkers(name?: string): Promise<void> {
     if (!('serviceWorker' in navigator)) return;
-    const registration = await navigator.serviceWorker.getRegistration(SCOPE);
-    if (!registration?.scope.endsWith(SCOPE)) return;
-    await (await registration.pushManager?.getSubscription())?.unsubscribe();
-    await registration.unregister();
+    for (const registration of await navigator.serviceWorker.getRegistrations()) {
+        const { pathname } = new URL(registration.scope);
+        if (name ? pathname !== scopeOf(name) : !pathname.startsWith(SCOPE)) continue;
+        await (await registration.pushManager?.getSubscription())?.unsubscribe();
+        await registration.unregister();
+    }
 }
 
-/** Esquece o código e as turmas; a preferência sobre o aviso inicial fica. */
-export async function forgetMonitor(): Promise<void> {
-    const { hideIntro } = savedMonitor.getSnapshot();
-    savedMonitor.set({ hideIntro });
-    await disableNotifications().catch(() => undefined);
+/** Cadastra (ou renova) a caixa de uma turma. */
+export async function watch(
+    code: string,
+    item: Watched,
+    keys: { sealing: string; vapid: string }
+): Promise<void> {
+    const ticket = await createTicket(classId(item), keys);
+    await request('/boxes', {
+        method: 'PUT',
+        box: await boxKey(code, item),
+        body: { ticket, code: item.code, number: item.number }
+    });
+}
+
+export async function unwatch(code: string, item: Watched): Promise<void> {
+    await request('/boxes', { method: 'DELETE', box: await boxKey(code, item) });
+    await dropWorkers(classId(item));
+}
+
+export async function saveVault(code: string, classes: Watched[]): Promise<void> {
+    await request('/vault', {
+        method: 'PUT',
+        vault: await vaultKey(code),
+        body: { data: await lockVault(code, classes) }
+    });
+}
+
+export async function sendTest(keys: { sealing: string; vapid: string }): Promise<void> {
+    const ticket = await createTicket('teste', keys);
+    const { status } = await request<{ status: string }>('/test', {
+        method: 'POST',
+        body: { ticket }
+    });
+    if (status !== 'sent') throw new Error('O serviço de notificações não aceitou o teste.');
+}
+
+/** Apaga o que houver no servidor e neste aparelho. */
+export async function eraseMonitor(): Promise<void> {
+    const { code, classes = [] } = savedMonitor.getSnapshot();
+    if (code) {
+        for (const item of classes)
+            await request('/boxes', { method: 'DELETE', box: await boxKey(code, item) });
+        await request('/vault', { method: 'DELETE', vault: await vaultKey(code) });
+    }
+    await forgetMonitor(true);
+}
+
+/** Esquece código e turmas no aparelho; no fim do período as preferências ficam. */
+export async function forgetMonitor(everything = false): Promise<void> {
+    const { hideIntro, seenGuide } = savedMonitor.getSnapshot();
+    savedMonitor.set(everything ? {} : { hideIntro, seenGuide });
+    await dropWorkers().catch(() => undefined);
 }

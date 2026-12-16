@@ -974,7 +974,7 @@ MENU: dict[str, tuple[str, bool]] = {
     "contribua": ("Contribua com o Followw", True),
     # Automatrícula fica oculta por padrão; o Monitor de vagas aparece por padrão (link liberado no admin).
     "automatricula": ("Automatrícula UnB", False),
-    "monitor": ("Monitor de vagas — extraordinária", True),
+    "monitor": ("Monitor de vagas (Extraordinária)", True),
 }
 
 MENU_GROUPS = {

@@ -251,7 +251,7 @@ function MaisPage() {
                     link={{ to: '/monitor-de-vagas' }}
                     icon={<BellRing className="size-5" aria-hidden="true" />}
                     tone="bg-info/10 text-info"
-                    title="Monitor de vagas — extraordinária"
+                    title="Monitor de vagas (Extraordinária)"
                     description="Aviso no celular ou computador quando abrir vaga, sem login."
                 />
             )

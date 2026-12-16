@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api.db.models import Classroom, SeatAlert, Subject
+from api.db.models import Classroom, SeatBox, Subject
 
 _spec = importlib.util.spec_from_file_location(
     "admin_security_fixtures",
@@ -18,7 +18,7 @@ _spec.loader.exec_module(_fixtures)
 HEADERS, owner, roles = _fixtures.HEADERS, _fixtures.owner, _fixtures.roles
 
 BASE = "/admin/api/seat-monitor"
-CODE = {"X-Followw-Seat-Alert": "a" * 64}
+CODE = {"X-Followw-Seat-Box": "a" * 64}
 
 
 def como(client, cookies):
@@ -75,19 +75,19 @@ def test_moderador_nao_ve_nem_configura(painel):
 def test_simulacao_avisa_e_fechar_o_periodo_apaga_os_cadastros(painel):
     client, cookies, database, _ = painel
     como(client, cookies["owner"])
-    teste = {"semester": "2026.2", "test_mode": True, "silence_minutes": 0}
+    teste = {
+        "auto_semester": False,
+        "semester": "2026.2",
+        "test_mode": True,
+        "silence_minutes": 0,
+    }
     assert (
         client.put(f"{BASE}/settings", json=teste, headers=HEADERS).status_code == 200
     )
     client.cookies.clear()
-    cadastro = {
-        "ticket": "t" * 200,
-        "targets": [{"code": "FGA0001", "number": "01"}],
-    }
-    assert (
-        client.post("/seat-monitor/alerts", json=cadastro, headers=CODE).status_code
-        == 201
-    )
+    cadastro = {"ticket": "t" * 200, "code": "FGA0001", "number": "01"}
+    resposta = client.put("/seat-monitor/boxes", json=cadastro, headers=CODE)
+    assert resposta.status_code == 200, resposta.text
     como(client, cookies["owner"])
     resposta = client.post(
         f"{BASE}/simulate",
@@ -96,11 +96,14 @@ def test_simulacao_avisa_e_fechar_o_periodo_apaga_os_cadastros(painel):
     )
     assert resposta.json() == {"result": "ran", "opened": 1, "sent": 1}, resposta.text
     visao = client.get(BASE, headers=HEADERS).json()
-    assert visao["alerts"] == 1
+    assert visao["boxes"] == 1
+    assert visao["watched"][0]["people"] == 1
     # só números: o painel nunca recebe verificador nem endereço lacrado
     assert "t" * 100 not in json.dumps(visao)
     now = datetime.now(UTC)
     fechado = {
+        "auto_semester": False,
+        "auto_dates": False,
         "semester": "2026.2",
         "starts_at": (now + timedelta(days=30)).isoformat(),
         "ends_at": (now + timedelta(days=35)).isoformat(),
@@ -109,7 +112,7 @@ def test_simulacao_avisa_e_fechar_o_periodo_apaga_os_cadastros(painel):
         client.put(f"{BASE}/settings", json=fechado, headers=HEADERS).status_code == 200
     )
     with database() as session:
-        assert session.query(SeatAlert).count() == 0
+        assert session.query(SeatBox).count() == 0
     acoes = [
         item["action"]
         for item in client.get("/admin/api/log", headers=HEADERS).json()["items"]
@@ -126,3 +129,14 @@ def test_simulacao_exige_o_modo_de_teste(painel):
         headers=HEADERS,
     )
     assert resposta.status_code == 409
+
+
+def test_previa_do_aviso_usa_um_exemplo(painel):
+    client, cookies, *_ = painel
+    como(client, cookies["owner"])
+    resposta = client.post(
+        f"{BASE}/preview",
+        json={"notice_title": "Vaga: {codigo}", "notice_body": "Turma {turma}"},
+        headers=HEADERS,
+    )
+    assert resposta.json() == {"title": "Vaga: CIC0004", "body": "Turma 01"}

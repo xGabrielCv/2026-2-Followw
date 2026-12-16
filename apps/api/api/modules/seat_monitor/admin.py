@@ -1,26 +1,26 @@
-"""Seção "Monitor de vagas" do painel. Só números agregados: nunca lista alertas."""
+"""Seção "Monitor de vagas" do painel. Só números somados: não há como listar pessoas."""
 
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from api.core.config import settings as runtime
 from api.db.main import DatabaseDep
-from api.db.models import Classroom
+from api.db.models import Classroom, Subject, Unit
 from api.modules.admin import auth
 from api.modules.admin.service import log
 from api.modules.seat_monitor import settings as config
 from api.modules.seat_monitor.courier import get_courier
-from api.modules.seat_monitor.models import (
-    SeatAlert,
-    SeatNotice,
-    SeatState,
-    SeatStatus,
-    SeatTarget,
+from api.modules.seat_monitor.models import SeatBox, SeatNotice, SeatState, SeatStatus
+from api.modules.seat_monitor.monitor import (
+    counts,
+    ensure_status,
+    purge,
+    run_cycle,
 )
-from api.modules.seat_monitor.monitor import ensure_status, purge, run_cycle
+from api.modules.seat_monitor.notice import SAMPLE, render
 
 router = APIRouter()
 
@@ -30,15 +30,57 @@ async def overview(db: DatabaseDep) -> dict:
     keys = await get_courier().keys()
 
     async def read(session):
-        settings = await config.load(session)
+        now = datetime.now(UTC)
+        current = await config.current(session, now)
         status = await session.get(SeatStatus, 1)
-
-        async def count(column) -> int:
-            return await session.scalar(select(func.count(column))) or 0
-
+        semester = current.window.semester
+        watched = await session.execute(
+            select(
+                SeatBox.subject_code,
+                SeatBox.number,
+                Subject.name,
+                Unit.code,
+                func.count(SeatBox.id),
+            )
+            .join(Subject, Subject.code == SeatBox.subject_code)
+            .outerjoin(Unit, Unit.id == Subject.unit_id)
+            .group_by(SeatBox.subject_code, SeatBox.number, Subject.name, Unit.code)
+            .order_by(func.count(SeatBox.id).desc(), SeatBox.subject_code)
+            .limit(100)
+        )
+        states = {
+            (s.subject_code, s.number): s
+            for s in await session.scalars(
+                select(SeatState).where(SeatState.semester == semester)
+            )
+        }
+        classes = []
+        for code, number, name, unit, people in watched:
+            state = states.get((code, number))
+            classes.append(
+                {
+                    "code": code,
+                    "number": number,
+                    "name": name,
+                    "unit": unit,
+                    "people": people,
+                    "vacancies": state.vacancies if state else None,
+                    "occupied": state.occupied if state else None,
+                }
+            )
+        calendar = await config.read_calendar(session)
         return {
-            "settings": settings.model_dump(mode="json"),
-            "open": settings.is_open(datetime.now(UTC)),
+            "settings": current.settings.model_dump(mode="json"),
+            "defaults": config.MonitorSettings().model_dump(mode="json"),
+            "open": current.open,
+            "semester": semester,
+            "starts_at": current.window.starts_at,
+            "ends_at": current.window.ends_at,
+            "windows": [
+                w._asdict()
+                for w in config.calendar_windows(calendar, True)
+                if w.ends_at > now
+            ][:6],
             "test_allowed": runtime.environment != "production",
             "courier": bool(keys),
             "semesters": list(
@@ -49,18 +91,25 @@ async def overview(db: DatabaseDep) -> dict:
                     .limit(6)
                 )
             ),
-            "alerts": await count(SeatAlert.id),
-            "targets": await count(SeatTarget.id),
-            "subjects": await count(func.distinct(SeatTarget.subject_code)),
-            "classes_read": await count(SeatState.number),
-            "notices": await count(SeatNotice.alert_id),
-            "last_started": status.last_started if status else None,
-            "last_finished": status.last_finished if status else None,
-            "units": status.units if status else 0,
-            "failures": status.failures if status else 0,
-            "opened": status.opened if status else 0,
-            "sent": status.sent if status else 0,
-            "error": status.error if status else None,
+            **await counts(session),
+            "watched": classes,
+            "status": None
+            if status is None
+            else {
+                name: getattr(status, name)
+                for name in (
+                    "last_started",
+                    "last_finished",
+                    "units",
+                    "workers",
+                    "duration_ms",
+                    "classes",
+                    "failures",
+                    "opened",
+                    "sent",
+                    "error",
+                )
+            },
         }
 
     return await db.read(read)
@@ -70,14 +119,18 @@ async def overview(db: DatabaseDep) -> dict:
 async def update_settings(
     body: config.MonitorSettings, request: Request, db: DatabaseDep
 ) -> config.MonitorSettings:
-    if body.starts_at and body.ends_at and body.ends_at <= body.starts_at:
+    if not body.auto_dates and (
+        body.starts_at and body.ends_at and body.ends_at <= body.starts_at
+    ):
         raise HTTPException(422, "O fim precisa ser depois do início.")
     if body.test_mode and runtime.environment == "production":
         raise HTTPException(422, "O modo de teste não existe em produção.")
 
     async def write(session):
         await config.save(session, body)
-        await purge(session, body.period(datetime.now(UTC)))
+        await session.flush()
+        current = await config.current(session, datetime.now(UTC))
+        await purge(session, current.period)
         await log(
             session,
             "seat_monitor.settings",
@@ -107,11 +160,19 @@ async def simulate(body: Simulation, request: Request, db: DatabaseDep) -> dict:
 
     async def forge(vacancies: int, occupied: int) -> None:
         async def write(session):
-            if not (await config.load(session)).testing():
+            current = await config.current(session, datetime.now(UTC))
+            if not current.settings.testing():
                 raise HTTPException(409, "Ligue o modo de teste para simular.")
             await ensure_status(session)
             status = await session.get(SeatStatus, 1)
             status.simulated = {**status.simulated, key: [vacancies, occupied]}
+            # Uma simulação repetida não pode ficar presa no silêncio da anterior.
+            await session.execute(
+                delete(SeatNotice).where(
+                    SeatNotice.subject_code == body.code,
+                    SeatNotice.number == body.number,
+                )
+            )
             await log(
                 session,
                 "seat_monitor.simulate",
@@ -131,6 +192,20 @@ async def simulate(body: Simulation, request: Request, db: DatabaseDep) -> dict:
         return {"result": result, "opened": status.opened, "sent": status.sent}
 
     return await db.read(read)
+
+
+class Preview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notice_title: str = Field(max_length=80)
+    notice_body: str = Field(max_length=240)
+
+
+@router.post("/preview", dependencies=[auth.require_permission("operations")])
+async def preview(body: Preview) -> dict:
+    return {
+        "title": render(body.notice_title, SAMPLE),
+        "body": render(body.notice_body, SAMPLE),
+    }
 
 
 @router.post("/purge", dependencies=[auth.require_permission("configure")])

@@ -1,12 +1,36 @@
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { BellRing, CalendarRange, Search, Trash2 } from 'lucide-react';
+import {
+    BellRing,
+    CalendarClock,
+    ChevronLeft,
+    EyeOff,
+    KeyRound,
+    ListChecks,
+    Plus,
+    Smartphone,
+    Trash2
+} from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
-import { HowItWorks, PlatformGuides } from '#/components/seat-monitor/Explanations';
+import { LoadingText } from '#/components/LoadingText';
+import { AddClasses } from '#/components/seat-monitor/AddClasses';
+import { HowItWorks, PlatformGuide, SectionTitle } from '#/components/seat-monitor/Explanations';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from '#/components/ui/alert-dialog';
 import { Button } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
+import { Checkbox } from '#/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -16,36 +40,42 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
-import { newKey, validAuthor } from '#/lib/author';
-import { useDebounced } from '#/lib/debounce';
-import { schedulePlans } from '#/lib/planned-schedule';
+import { validAuthor } from '#/lib/author';
 import {
-    createTicket,
+    boxKey,
+    classId,
+    eraseMonitor,
     forgetMonitor,
-    installed,
     MonitorError,
+    newCode,
+    openVault,
+    permission,
     platform,
-    pushSupported,
     request,
     savedMonitor,
-    type Alert,
+    saveVault,
+    sendTest,
+    unwatch,
+    vaultKey,
+    watch,
     type MonitorState,
-    type SearchSubject,
-    type Target
+    type Seats,
+    type Watched
 } from '#/lib/seat-monitor';
-import { meQueryOptions } from '#/queries/me';
+import { cn } from '#/lib/shadcn';
+
+const TITLE = 'Monitor de vagas (Extraordinária)';
 
 export const Route = createFileRoute('/_app/monitor-de-vagas')({
-    head: () => ({ meta: [{ title: 'Monitor de vagas | Followw' }] }),
+    head: () => ({ meta: [{ title: `${TITLE} | Followw` }] }),
     staticData: { header: () => <BackHeader to="/mais" title="Monitor de vagas" /> },
     errorComponent: ErrorState,
     component: SeatMonitorPage
 });
 
-const when = (iso: string) =>
-    new Date(iso).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
-
-const keyOf = (target: { code: string; number: string }) => `${target.code}|${target.number}`;
+const day = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { dateStyle: 'short' });
+// o fim é a meia-noite seguinte ao último dia
+const lastDay = (iso: string) => day(new Date(Date.parse(iso) - 1000).toISOString());
 
 function useSaved() {
     return useSyncExternalStore(
@@ -53,6 +83,10 @@ function useSaved() {
         savedMonitor.getSnapshot,
         savedMonitor.getServerSnapshot
     );
+}
+
+function update(patch: Partial<ReturnType<typeof savedMonitor.getSnapshot>>) {
+    savedMonitor.set({ ...savedMonitor.getSnapshot(), ...patch });
 }
 
 function SeatMonitorPage() {
@@ -67,7 +101,7 @@ function SeatMonitorPage() {
                 Não foi possível abrir o monitor agora. Tente de novo em instantes.
             </p>
         );
-    if (!state.data) return <p className="p-4 text-sm text-muted-foreground">Carregando…</p>;
+    if (!state.data) return <LoadingText className="justify-center">Carregando...</LoadingText>;
     return state.data.open && state.data.visible ? (
         <Monitor state={state.data} />
     ) : (
@@ -90,18 +124,28 @@ function Closed({ state }: { state: MonitorState }) {
         <Dialog open onOpenChange={(open) => !open && leave()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Monitor fechado</DialogTitle>
-                    <DialogDescription>
-                        O monitor só funciona durante o período da matrícula extraordinária.
+                    <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-info/10 text-info">
+                        <CalendarClock className="size-6" aria-hidden="true" />
+                    </span>
+                    <DialogTitle className="text-center">O monitor está fechado</DialogTitle>
+                    <DialogDescription className="text-center">
+                        Ele só funciona durante o período da matrícula extraordinária.
                     </DialogDescription>
                 </DialogHeader>
                 {next ? (
-                    <p className="text-sm">
-                        Volte em <strong>{when(state.starts_at!)}</strong>.
-                        {state.ends_at && <> O período vai até {when(state.ends_at)}.</>}
-                    </p>
+                    <Card className="gap-1 bg-primary/5 p-4 text-center ring-primary/20">
+                        <p className="text-xs text-muted-foreground">
+                            Próxima extraordinária ({state.semester})
+                        </p>
+                        <p className="text-base font-semibold">Volte em {day(state.starts_at!)}</p>
+                        {state.ends_at && (
+                            <p className="text-xs text-muted-foreground">
+                                Vai até {lastDay(state.ends_at)}
+                            </p>
+                        )}
+                    </Card>
                 ) : (
-                    <p className="text-sm">A data da próxima ainda não foi divulgada aqui.</p>
+                    <p className="text-center text-sm">A próxima data ainda não foi divulgada.</p>
                 )}
                 <DialogFooter>
                     <Button onClick={leave}>Continuar</Button>
@@ -111,47 +155,95 @@ function Closed({ state }: { state: MonitorState }) {
     );
 }
 
-function Intro({ state }: { state: MonitorState }) {
+/** Primeiro a explicação, depois como ligar as notificações neste aparelho. */
+function Welcome({ state, onDone }: { state: MonitorState; onDone: () => void }) {
     const saved = useSaved();
-    const [seen, setSeen] = useState(false);
+    const navigate = useNavigate();
+    const [picked, setPicked] = useState<'intro' | 'guide'>('intro');
     const [never, setNever] = useState(false);
-    const close = () => {
-        setSeen(true);
-        if (never) savedMonitor.set({ ...savedMonitor.getSnapshot(), hideIntro: true });
+    const [current] = useState(platform);
+    // quem marcou "não ver novamente" vai direto ao guia, se ainda não o viu
+    const step = picked === 'intro' && saved.hideIntro ? 'guide' : picked;
+    if (step === 'guide' && saved.seenGuide) return null;
+
+    const next = () => {
+        if (step === 'guide') {
+            update({ seenGuide: true });
+            return onDone();
+        }
+        if (never) update({ hideIntro: true });
+        if (saved.seenGuide) return onDone();
+        setPicked('guide');
     };
+
+    const points: [typeof BellRing, string, string][] = [
+        [
+            ListChecks,
+            'Escolha as turmas',
+            'Pela busca, pelas recomendadas ou puxando do simulador.'
+        ],
+        [
+            BellRing,
+            'Receba o aviso',
+            `As vagas são conferidas a cada ${state.interval_minutes} min. Não fazemos a matrícula nem garantimos a vaga.`
+        ],
+        [EyeOff, 'Sem identificar você', 'Sem login. O servidor não sabe quem é nem junta turmas.'],
+        [Trash2, 'Temporário', 'Quando a extraordinária acabar, tudo é apagado.']
+    ];
+
     return (
-        <Dialog open={!seen && !saved.hideIntro} onOpenChange={(open) => !open && close()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Monitor de vagas — extraordinária</DialogTitle>
-                    <DialogDescription>
-                        Um aviso no seu aparelho quando abrir vaga em uma turma lotada.
-                    </DialogDescription>
-                </DialogHeader>
-                <ol className="list-decimal space-y-2 pl-5 text-sm">
-                    <li>Escolha as turmas pela busca ou puxe do simulador de grade.</li>
-                    <li>Ative as notificações e guarde o código que vai aparecer.</li>
-                    <li>
-                        O Followw olha as vagas na busca pública a cada {state.interval_minutes}{' '}
-                        min. Ele não faz matrícula e não garante a vaga.
-                    </li>
-                    <li>
-                        Sem login e sem dados seus: o servidor não guarda nada que identifique você
-                        ou o aparelho.
-                    </li>
-                    <li>Quando a matrícula extraordinária terminar, tudo é apagado.</li>
-                </ol>
-                <label className="flex items-center gap-2 text-sm">
-                    <input
-                        type="checkbox"
-                        checked={never}
-                        onChange={(event) => setNever(event.target.checked)}
-                    />
-                    Não ver novamente
-                </label>
-                <DialogFooter>
-                    <Button onClick={close}>Continuar</Button>
-                </DialogFooter>
+        <Dialog open onOpenChange={(value) => !value && next()}>
+            <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                {step === 'intro' ? (
+                    <>
+                        <DialogHeader>
+                            <DialogTitle>{TITLE}</DialogTitle>
+                            <DialogDescription>
+                                Um aviso no seu aparelho quando abrir vaga em turma lotada.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <ul className="flex flex-col divide-y divide-border rounded-2xl bg-muted/40 px-3">
+                            {points.map(([Icon, what, how]) => (
+                                <li key={what} className="flex gap-3 py-3">
+                                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                        <Icon className="size-4" aria-hidden="true" />
+                                    </span>
+                                    <span>
+                                        <span className="block text-sm font-medium">{what}</span>
+                                        <span className="block text-xs text-muted-foreground">
+                                            {how}
+                                        </span>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                        <span className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                checked={never}
+                                onCheckedChange={setNever}
+                                aria-label="Não ver novamente"
+                            />
+                            Não ver novamente
+                        </span>
+                        <DialogFooter>
+                            <Button variant="ghost" onClick={() => void navigate({ to: '/' })}>
+                                Não aceito
+                            </Button>
+                            <Button onClick={next}>Continuar</Button>
+                        </DialogFooter>
+                    </>
+                ) : (
+                    <>
+                        <DialogHeader>
+                            <DialogTitle>Ative as notificações</DialogTitle>
+                            <DialogDescription>Qual é o seu aparelho?</DialogDescription>
+                        </DialogHeader>
+                        <PlatformGuide current={current} keys={state.keys} />
+                        <DialogFooter>
+                            <Button onClick={next}>Pronto, escolher turmas</Button>
+                        </DialogFooter>
+                    </>
+                )}
             </DialogContent>
         </Dialog>
     );
@@ -160,12 +252,16 @@ function Intro({ state }: { state: MonitorState }) {
 function Monitor({ state }: { state: MonitorState }) {
     const saved = useSaved();
     const queryClient = useQueryClient();
-    const [tab, setTab] = useState<'alerts' | 'help'>('alerts');
+    const [view, setView] = useState<'alerts' | 'add' | 'help'>('alerts');
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState('');
-    const [showCode, setShowCode] = useState(false);
+    const [dialog, setDialog] = useState<'code' | 'guide' | 'erase' | null>(null);
     const [current] = useState(platform);
-    const code = saved.period === state.period ? saved.code : undefined;
+    // fica aqui para não reabrir ao voltar da escolha de turmas
+    const [welcomed, setWelcomed] = useState(false);
+    const stale = Boolean(saved.code && saved.period !== state.period);
+    const code = stale ? undefined : saved.code;
+    const classes = saved.classes ?? [];
 
     // Cadastro de uma matrícula anterior não vale nesta.
     useEffect(() => {
@@ -173,26 +269,37 @@ function Monitor({ state }: { state: MonitorState }) {
         if (value.code && value.period !== state.period) void forgetMonitor();
     }, [state.period]);
 
-    const alert = useQuery({
-        queryKey: ['seat-monitor', 'alert', code],
+    // Cada turma é consultada com a própria chave: o servidor não as relaciona.
+    const seats = useQuery({
+        queryKey: ['seat-monitor', 'seats', classes.map(classId).join()],
         queryFn: async () => {
-            try {
-                return await request<Alert>('/alerts/me', { code });
-            } catch (error) {
-                // O servidor não tem mais este aviso: o que ficou no aparelho também sai.
-                if (error instanceof MonitorError && error.status === 404) {
-                    await forgetMonitor();
-                    setMessage('Este aviso não existe mais no servidor. Cadastre de novo.');
+            const found: Record<string, Seats[]> = {};
+            const stopped: string[] = [];
+            for (const item of savedMonitor.getSnapshot().classes ?? []) {
+                if (!item.on) continue;
+                try {
+                    const data = await request<{ seats: Seats[] }>('/boxes', {
+                        box: await boxKey(code!, item)
+                    });
+                    found[classId(item)] = data.seats;
+                } catch (error) {
+                    // parada pela notificação ou apagada: desliga aqui também
+                    if (error instanceof MonitorError && error.status === 404)
+                        stopped.push(classId(item));
                 }
-                throw error;
             }
+            if (stopped.length)
+                update({
+                    classes: (savedMonitor.getSnapshot().classes ?? []).map((item) =>
+                        stopped.includes(classId(item)) ? { ...item, on: false } : item
+                    )
+                });
+            return found;
         },
-        enabled: Boolean(code),
+        enabled: Boolean(code) && !busy,
         refetchInterval: 60_000,
         retry: false
     });
-
-    const targets: Target[] = code ? (alert.data?.targets ?? []) : (saved.draft ?? []);
 
     const run = async (action: () => Promise<void>) => {
         setBusy(true);
@@ -203,424 +310,366 @@ function Monitor({ state }: { state: MonitorState }) {
             setMessage(error instanceof Error ? error.message : 'Não foi possível concluir.');
         } finally {
             setBusy(false);
+            void queryClient.invalidateQueries({ queryKey: ['seat-monitor', 'seats'] });
         }
     };
 
-    const send = async (body: unknown) => {
-        const data = await request<Alert>('/alerts/me', { method: 'PATCH', code, body });
-        queryClient.setQueryData(['seat-monitor', 'alert', code], data);
+    const keys = () => {
+        if (!state.keys) throw new Error('O envio de avisos está indisponível agora.');
+        return state.keys;
     };
 
-    const change = (next: Target[]) => {
-        if (next.length > state.max_targets) {
-            setMessage(`Você pode acompanhar até ${state.max_targets} turmas.`);
-            return;
-        }
-        setMessage('');
-        if (!code) savedMonitor.set({ ...savedMonitor.getSnapshot(), draft: next });
-        else
-            void run(() =>
-                send({
-                    targets: next.map((t) => ({
-                        code: t.code,
-                        number: t.number,
-                        enabled: t.enabled
-                    }))
-                })
-            );
+    /** Liga, desliga, inclui ou tira uma turma; sem código ainda, fica só no aparelho. */
+    const apply = (item: Watched, next: Watched[]) => {
+        if (!code) return update({ classes: next });
+        void run(async () => {
+            const kept = next.find((c) => classId(c) === classId(item));
+            if (kept?.on) await watch(code, kept, keys());
+            else await unwatch(code, item);
+            update({ classes: next });
+            await saveVault(code, next);
+        });
     };
 
-    const add = (items: Target[]) => {
-        const known = new Set(targets.map(keyOf));
-        change([...targets, ...items.filter((item) => !known.has(keyOf(item)))]);
+    const toggle = (item: Watched) => {
+        const known = classes.some((c) => classId(c) === classId(item));
+        if (!known && classes.length >= state.max_targets)
+            return setMessage(`Você pode acompanhar até ${state.max_targets} turmas.`);
+        apply(
+            item,
+            known ? classes.filter((c) => classId(c) !== classId(item)) : [...classes, item]
+        );
     };
 
     const activate = () =>
         run(async () => {
-            if (!state.keys) throw new Error('O envio de avisos está indisponível agora.');
-            const ticket = await createTicket(state.keys);
-            const fresh = newKey();
-            await request<Alert>('/alerts', {
-                method: 'POST',
-                code: fresh,
-                body: {
-                    ticket,
-                    targets: targets.map((t) => ({
-                        code: t.code,
-                        number: t.number,
-                        enabled: t.enabled
-                    }))
-                }
-            });
-            savedMonitor.set({
-                hideIntro: savedMonitor.getSnapshot().hideIntro,
-                code: fresh,
-                period: state.period!
-            });
-            setShowCode(true);
+            const fresh = newCode();
+            const vapid = keys();
+            update({ period: state.period!, code: fresh });
+            try {
+                for (const item of classes) if (item.on) await watch(fresh, item, vapid);
+                await saveVault(fresh, classes);
+            } catch (error) {
+                await eraseMonitor().catch(() => undefined);
+                update({ classes, seenGuide: true, hideIntro: saved.hideIntro });
+                throw error;
+            }
+            setView('alerts');
+            setDialog('code');
         });
 
     const restore = (typed: string) =>
         run(async () => {
             const value = typed.trim().toLowerCase();
             if (!validAuthor(value)) throw new Error('O código tem 64 letras e números.');
-            if (!state.keys) throw new Error('O envio de avisos está indisponível agora.');
-            await request<Alert>('/alerts/me', { code: value });
-            const ticket = await createTicket(state.keys);
-            await request<Alert>('/alerts/me', { method: 'PATCH', code: value, body: { ticket } });
-            savedMonitor.set({
-                hideIntro: savedMonitor.getSnapshot().hideIntro,
-                code: value,
-                period: state.period!
+            const vapid = keys();
+            const { data } = await request<{ data: string }>('/vault', {
+                vault: await vaultKey(value)
             });
+            const list = await openVault(value, data);
+            for (const item of list) if (item.on) await watch(value, item, vapid);
+            update({ code: value, period: state.period!, classes: list });
             setMessage('Avisos religados neste aparelho.');
         });
 
     const test = () =>
         run(async () => {
-            const { status } = await request<{ status: string }>('/alerts/me/test', {
-                method: 'POST',
-                code
-            });
+            await sendTest(keys());
             setMessage(
-                status === 'sent'
-                    ? 'Teste enviado. Se não aparecer em um minuto, veja o passo a passo abaixo.'
-                    : 'O teste não pôde ser entregue. Desative e ative as notificações de novo.'
+                'Teste enviado. Se não aparecer em um minuto, abra "Como ativar" e confira o passo a passo.'
             );
         });
 
-    const remove = () =>
+    const erase = () =>
         run(async () => {
-            if (!window.confirm('Apagar o seu aviso e as turmas acompanhadas?')) return;
-            await request('/alerts/me', { method: 'DELETE', code });
-            await forgetMonitor();
-            setMessage('Aviso apagado.');
+            await eraseMonitor();
+            setDialog(null);
+            setMessage('Seus dados do monitor foram apagados.');
         });
 
-    const needsInstall = current === 'ios' && !installed();
-    const supported = typeof window !== 'undefined' && pushSupported();
+    if (view !== 'alerts')
+        return (
+            <div className="flex flex-col gap-4 pb-10">
+                <Button variant="ghost" className="self-start" onClick={() => setView('alerts')}>
+                    <ChevronLeft aria-hidden="true" />
+                    Meus avisos
+                </Button>
+                {view === 'help' ? (
+                    <HowItWorks state={state} />
+                ) : (
+                    <>
+                        <div className="px-1">
+                            <h2 className="text-lg font-semibold">
+                                Adicionar turmas de {state.semester}
+                            </h2>
+                            <p className="text-xs text-muted-foreground">
+                                {classes.length} de {state.max_targets} escolhidas
+                            </p>
+                        </div>
+                        {message && <Message text={message} />}
+                        <AddClasses
+                            semester={state.semester}
+                            watched={classes}
+                            max={state.max_targets}
+                            onToggle={toggle}
+                        />
+                        {classes.length > 0 && (
+                            <Button
+                                className="sticky bottom-24 shadow-lg"
+                                onClick={() => setView('alerts')}
+                            >
+                                Concluir ({classes.length})
+                            </Button>
+                        )}
+                    </>
+                )}
+            </div>
+        );
+
+    const allowed = typeof window !== 'undefined' ? permission() : 'default';
 
     return (
-        <div className="flex flex-col gap-4 pb-8">
-            <Intro state={state} />
-            <div className="px-1">
-                <h1 className="text-xl font-semibold tracking-tight">
-                    Monitor de vagas — extraordinária
-                </h1>
+        <div className="flex flex-col gap-5 pb-10">
+            {!welcomed && <Welcome state={state} onDone={() => setWelcomed(true)} />}
+            <Card className="gap-2 bg-primary/5 p-4 ring-primary/20">
+                <h1 className="text-base font-semibold">{TITLE}</h1>
                 <p className="text-sm text-muted-foreground">
+                    Semestre <strong>{state.semester}</strong>
                     {state.testing
-                        ? 'Modo de teste: as vagas são simuladas.'
-                        : `Matrícula extraordinária até ${when(state.ends_at!)}.`}
-                    {state.last_check && ` Última leitura: ${when(state.last_check)}.`}
+                        ? ' · modo de teste, com vagas simuladas'
+                        : state.ends_at && ` · até ${lastDay(state.ends_at)}`}
                 </p>
-            </div>
+                <p className="text-xs text-muted-foreground">
+                    Vagas conferidas a cada{' '}
+                    {state.interval_minutes === 1 ? 'minuto' : `${state.interval_minutes} minutos`}
+                    {state.last_check &&
+                        `. Última leitura: ${new Date(state.last_check).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}`}
+                    .
+                </p>
+                <Button variant="outline" size="sm" onClick={() => setView('help')}>
+                    Como funciona
+                </Button>
+            </Card>
 
-            <div role="tablist" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-                {(
-                    [
-                        ['alerts', 'Meus avisos'],
-                        ['help', 'Como funciona']
-                    ] as const
-                ).map(([key, label]) => (
-                    <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === key}
-                        onClick={() => setTab(key)}
-                        className="rounded-md py-1.5 text-sm font-medium aria-selected:bg-background aria-selected:shadow-sm"
-                    >
-                        {label}
-                    </button>
-                ))}
-            </div>
+            {message && <Message text={message} />}
 
-            {message && (
-                <output className="block rounded-lg border border-border bg-card p-3 text-sm">
-                    {message}
-                </output>
-            )}
-
-            {tab === 'help' ? (
-                <HowItWorks state={state} current={current} />
-            ) : (
-                <>
-                    {targets.length > 0 && (
-                        <Targets targets={targets} busy={busy} onChange={change} />
-                    )}
-
-                    {code ? (
-                        <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                            <p className="flex items-center gap-2 text-sm font-medium">
-                                <BellRing className="size-4" aria-hidden="true" />
-                                {alert.data?.paused
-                                    ? 'Avisos pausados'
-                                    : 'Avisos ativos neste aparelho'}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                <Button size="sm" disabled={busy} onClick={test}>
-                                    Enviar um teste
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        void run(() => send({ paused: !alert.data?.paused }))
-                                    }
-                                >
-                                    {alert.data?.paused ? 'Retomar' : 'Pausar tudo'}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => setShowCode(true)}
-                                >
-                                    Ver meu código
-                                </Button>
-                                <Button size="sm" variant="ghost" disabled={busy} onClick={remove}>
-                                    Apagar meu aviso
-                                </Button>
-                            </div>
-                        </section>
-                    ) : (
-                        <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
-                            {!state.registrations ? (
-                                <p className="text-sm">{state.closed_message}</p>
-                            ) : needsInstall || !supported ? (
-                                <p className="text-sm">
-                                    {needsInstall
-                                        ? 'No iPhone, adicione o Followw à tela de início antes de ativar.'
-                                        : 'Este navegador não oferece notificações. Use Chrome, Edge, Firefox ou Safari atualizados.'}
-                                </p>
-                            ) : (
-                                <>
-                                    <p className="text-sm text-muted-foreground">
-                                        {targets.length
-                                            ? 'Turmas escolhidas. Falta ativar as notificações.'
-                                            : 'Escolha ao menos uma turma para ativar as notificações.'}
-                                    </p>
-                                    <Button disabled={busy || !targets.length} onClick={activate}>
-                                        Ativar notificações
-                                    </Button>
-                                </>
+            <section className="flex flex-col gap-2">
+                <SectionTitle icon={Smartphone} tone="bg-info/10 text-info">
+                    Notificações neste aparelho
+                </SectionTitle>
+                <Card className="gap-3 p-4">
+                    <p className="flex items-center gap-2 text-sm">
+                        <span
+                            className={cn(
+                                'size-2 rounded-full',
+                                allowed === 'granted' ? 'bg-primary' : 'bg-warning'
                             )}
-                            <Restore busy={busy} onRestore={restore} />
-                        </section>
-                    )}
+                            aria-hidden="true"
+                        />
+                        {allowed === 'granted'
+                            ? 'Permitidas'
+                            : allowed === 'denied'
+                              ? 'Bloqueadas no navegador'
+                              : allowed === 'unsupported'
+                                ? 'Não disponíveis neste navegador'
+                                : 'Ainda não permitidas'}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                        <Button size="sm" disabled={busy || !state.keys} onClick={test}>
+                            Enviar teste
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setDialog('guide')}>
+                            Como ativar
+                        </Button>
+                    </div>
+                </Card>
+            </section>
 
-                    <FindClasses state={state} targets={targets} busy={busy} onAdd={add} />
-                    <PlatformGuides current={current} />
-                </>
+            <section className="flex flex-col gap-2">
+                <SectionTitle icon={BellRing} tone="bg-primary/10 text-primary">
+                    Turmas acompanhadas
+                </SectionTitle>
+                {classes.length === 0 ? (
+                    <Card className="items-center gap-2 p-6 text-center">
+                        <p className="text-sm font-medium">Nenhuma turma ainda</p>
+                        <p className="text-xs text-muted-foreground">
+                            Escolha as turmas lotadas que você quer vigiar em {state.semester}.
+                        </p>
+                    </Card>
+                ) : (
+                    <ul className="flex flex-col gap-2" aria-label="Turmas acompanhadas">
+                        {classes.map((item) => (
+                            <WatchedCard
+                                key={classId(item)}
+                                item={item}
+                                seats={seats.data?.[classId(item)]}
+                                busy={busy}
+                                onSwitch={() =>
+                                    apply(
+                                        item,
+                                        classes.map((c) =>
+                                            classId(c) === classId(item) ? { ...c, on: !c.on } : c
+                                        )
+                                    )
+                                }
+                                onRemove={() => toggle(item)}
+                            />
+                        ))}
+                    </ul>
+                )}
+                <Button variant="outline" onClick={() => setView('add')}>
+                    <Plus aria-hidden="true" />
+                    Adicionar turmas
+                </Button>
+            </section>
+
+            {!code && (
+                <Card className="gap-3 p-4">
+                    {!state.registrations ? (
+                        <p className="text-sm">{state.closed_message}</p>
+                    ) : (
+                        <>
+                            <Button
+                                disabled={busy || !classes.some((c) => c.on)}
+                                onClick={activate}
+                            >
+                                <BellRing aria-hidden="true" />
+                                Ativar avisos
+                            </Button>
+                            <p className="text-center text-xs text-muted-foreground">
+                                {classes.length
+                                    ? 'Você vai receber um código para guardar.'
+                                    : 'Escolha ao menos uma turma primeiro.'}
+                            </p>
+                        </>
+                    )}
+                    <Restore busy={busy} onRestore={restore} />
+                </Card>
             )}
 
-            <CodeDialog code={code} open={showCode} onClose={() => setShowCode(false)} />
+            <section className="flex flex-col gap-2">
+                <SectionTitle icon={KeyRound}>Seu controle</SectionTitle>
+                <Card className="gap-1 px-3 py-2">
+                    {code && (
+                        <Button
+                            variant="ghost"
+                            className="justify-start"
+                            onClick={() => setDialog('code')}
+                        >
+                            <KeyRound aria-hidden="true" />
+                            Ver meu código
+                        </Button>
+                    )}
+                    <Button
+                        variant="ghost"
+                        className="justify-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDialog('erase')}
+                    >
+                        <Trash2 aria-hidden="true" />
+                        Apagar meus dados
+                    </Button>
+                </Card>
+            </section>
+
+            <CodeDialog code={code} open={dialog === 'code'} onClose={() => setDialog(null)} />
+            <Dialog open={dialog === 'guide'} onOpenChange={(open) => !open && setDialog(null)}>
+                <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>Como ativar as notificações</DialogTitle>
+                        <DialogDescription>Escolha o seu aparelho.</DialogDescription>
+                    </DialogHeader>
+                    <PlatformGuide current={current} keys={state.keys} />
+                </DialogContent>
+            </Dialog>
+            <AlertDialog
+                open={dialog === 'erase'}
+                onOpenChange={(open) => !open && setDialog(null)}
+            >
+                <AlertDialogContent size="sm">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Apagar os dados do monitor?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Saem as turmas acompanhadas, o seu código, o cofre no servidor, a
+                            inscrição de notificações e as preferências desta tela. É a mesma
+                            limpeza do fim da extraordinária. Não dá para desfazer.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction variant="destructive" disabled={busy} onClick={erase}>
+                            Apagar tudo
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
 
-function Targets({
-    targets,
-    busy,
-    onChange
-}: {
-    targets: Target[];
-    busy: boolean;
-    onChange: (next: Target[]) => void;
-}) {
+function Message({ text }: { text: string }) {
     return (
-        <ul className="flex flex-col gap-2" aria-label="Turmas acompanhadas">
-            {targets.map((target) => {
-                const label = `${target.code} ${target.number ? `turma ${target.number}` : '(qualquer turma)'}`;
-                const open = target.seats?.filter((seat) => seat.open) ?? [];
-                return (
-                    <li
-                        key={keyOf(target)}
-                        className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
-                    >
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">{target.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                                {label}
-                                {target.seats?.length
-                                    ? open.length
-                                        ? ' · com vaga na última leitura'
-                                        : ' · lotada na última leitura'
-                                    : ''}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            role="switch"
-                            aria-checked={target.enabled}
-                            aria-label={`Avisar sobre ${label}`}
-                            disabled={busy}
-                            onClick={() =>
-                                onChange(
-                                    targets.map((item) =>
-                                        keyOf(item) === keyOf(target)
-                                            ? { ...item, enabled: !item.enabled }
-                                            : item
-                                    )
-                                )
-                            }
-                            className="group relative h-6 w-11 shrink-0 rounded-full bg-muted-foreground/40 transition-colors aria-checked:bg-primary"
-                        >
-                            <span className="absolute top-0.5 left-0.5 size-5 rounded-full bg-background shadow transition-transform group-aria-checked:translate-x-5" />
-                        </button>
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            disabled={busy}
-                            aria-label={`Remover ${label}`}
-                            onClick={() =>
-                                onChange(targets.filter((item) => keyOf(item) !== keyOf(target)))
-                            }
-                        >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                    </li>
-                );
-            })}
-        </ul>
+        <output className="block rounded-2xl bg-card p-3 text-sm ring-1 ring-primary/30">
+            {text}
+        </output>
     );
 }
 
-function FindClasses({
-    state,
-    targets,
+function WatchedCard({
+    item,
+    seats,
     busy,
-    onAdd
+    onSwitch,
+    onRemove
 }: {
-    state: MonitorState;
-    targets: Target[];
+    item: Watched;
+    seats?: Seats[];
     busy: boolean;
-    onAdd: (items: Target[]) => void;
+    onSwitch: () => void;
+    onRemove: () => void;
 }) {
-    const { data: user } = useSuspenseQuery(meQueryOptions);
-    const [query, setQuery] = useState('');
-    const [note, setNote] = useState('');
-    const text = useDebounced(query.trim());
-    const course = user?.course?.id;
-    const chosen = new Set(targets.map(keyOf));
-    const results = useQuery({
-        queryKey: ['seat-monitor', 'search', text, course, state.semester],
-        queryFn: () =>
-            request<SearchSubject[]>(
-                `/search?${new URLSearchParams({ q: text, ...(course ? { course: String(course) } : {}) })}`
-            ),
-        enabled: text.length >= 2 || (!text && Boolean(course))
-    });
-
-    const importPlan = async () => {
-        const planned = schedulePlans
-            .getSnapshot()
-            .plans.flatMap((plan) => plan.items)
-            .filter((item) => item.semester === state.semester);
-        if (!planned.length) {
-            setNote(`O simulador não tem turmas de ${state.semester}.`);
-            return;
-        }
-        const items = new Map(
-            planned.map((item) => [
-                `${item.code}|${item.number}`,
-                { code: item.code, number: item.number, name: item.name, enabled: true }
-            ])
-        );
-        setNote('');
-        onAdd([...items.values()]);
-    };
-
+    const label = `${item.code} ${item.number ? `turma ${item.number}` : '(qualquer turma)'}`;
+    const free = seats?.filter((s) => s.occupied < s.vacancies) ?? [];
     return (
-        <section className="flex flex-col gap-2">
-            <h2 className="px-1 text-sm font-semibold">Adicionar turmas de {state.semester}</h2>
-            <Button variant="outline" disabled={busy} onClick={() => void importPlan()}>
-                <CalendarRange className="size-4" aria-hidden="true" />
-                Puxar do simulador de grade
-            </Button>
-            {note && <p className="px-1 text-sm text-muted-foreground">{note}</p>}
-            <div className="relative">
-                <Search
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <Input
-                    className="pl-9"
-                    value={query}
-                    maxLength={60}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Nome, código e turma (ex.: cálculo 1 ou MAT0025 3)"
-                    aria-label="Buscar turma por nome, código ou número"
-                />
-            </div>
-            {!text && course && results.data?.length ? (
-                <p className="px-1 text-xs text-muted-foreground">Matérias do seu curso</p>
-            ) : null}
-            {results.isError && <p className="text-sm">A busca falhou. Tente de novo.</p>}
-            {text.length >= 2 && results.data?.length === 0 && (
-                <p className="px-1 text-sm text-muted-foreground">
-                    Nenhuma turma encontrada em {state.semester}.
+        <li className="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-card ring-1 ring-foreground/8">
+            <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm font-medium">{item.name}</p>
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p
+                    className={cn(
+                        'text-xs font-medium',
+                        item.on && free.length ? 'text-primary' : 'text-muted-foreground'
+                    )}
+                >
+                    {!item.on
+                        ? 'Aviso desligado'
+                        : free.length
+                          ? `Com vaga agora: turma ${free.map((s) => s.number).join(', ')}`
+                          : seats?.length
+                            ? 'Lotada na última leitura'
+                            : 'Aguardando leitura'}
                 </p>
-            )}
-            <ul className="flex flex-col gap-2">
-                {results.data?.map((subject) => (
-                    <li key={subject.code} className="rounded-lg border border-border bg-card p-3">
-                        <details>
-                            <summary className="cursor-pointer text-sm font-medium">
-                                {subject.name}{' '}
-                                <span className="font-normal text-muted-foreground">
-                                    {subject.code} · {subject.classes.length} turma(s)
-                                    {subject.in_course && ' · do seu curso'}
-                                </span>
-                            </summary>
-                            <ul className="mt-2 flex flex-col gap-1">
-                                {[
-                                    { number: '', schedule: null, vacancies: null, occupied: null },
-                                    ...subject.classes
-                                ].map((item) => {
-                                    const added = chosen.has(`${subject.code}|${item.number}`);
-                                    return (
-                                        <li
-                                            key={item.number}
-                                            className="flex items-center justify-between gap-2 text-sm"
-                                        >
-                                            <span>
-                                                {item.number
-                                                    ? `Turma ${item.number}`
-                                                    : 'Qualquer turma'}
-                                                <span className="text-muted-foreground">
-                                                    {item.schedule && ` · ${item.schedule}`}
-                                                    {item.vacancies != null &&
-                                                        item.occupied != null &&
-                                                        ` · ${item.occupied}/${item.vacancies}`}
-                                                </span>
-                                            </span>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={busy || added}
-                                                onClick={() =>
-                                                    onAdd([
-                                                        {
-                                                            code: subject.code,
-                                                            name: subject.name,
-                                                            number: item.number,
-                                                            enabled: true
-                                                        }
-                                                    ])
-                                                }
-                                            >
-                                                {added ? 'Adicionada' : 'Acompanhar'}
-                                            </Button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </details>
-                    </li>
-                ))}
-            </ul>
-        </section>
+            </div>
+            <button
+                type="button"
+                role="switch"
+                aria-checked={item.on}
+                aria-label={`Avisar sobre ${label}`}
+                disabled={busy}
+                onClick={onSwitch}
+                className="group relative h-6 w-11 shrink-0 rounded-full bg-muted-foreground/40 transition-colors aria-checked:bg-primary"
+            >
+                <span className="absolute top-0.5 left-0.5 size-5 rounded-full bg-background shadow transition-transform group-aria-checked:translate-x-5" />
+            </button>
+            <Button
+                size="icon"
+                variant="ghost"
+                disabled={busy}
+                aria-label={`Remover ${label}`}
+                onClick={onRemove}
+            >
+                <Trash2 className="size-4" aria-hidden="true" />
+            </Button>
+        </li>
     );
 }
 
@@ -628,7 +677,9 @@ function Restore({ busy, onRestore }: { busy: boolean; onRestore: (code: string)
     const [typed, setTyped] = useState('');
     return (
         <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground">Já tenho um código</summary>
+            <summary className="cursor-pointer text-center text-muted-foreground">
+                Já tenho um código
+            </summary>
             <form
                 className="mt-2 flex gap-2"
                 onSubmit={(event) => {
@@ -671,9 +722,9 @@ function CodeDialog({
                     {code}
                 </code>
                 <p className="text-sm">
-                    Se você limpar os dados do navegador ou formatar o aparelho, o Followw não
-                    consegue recuperar este código: você vai precisar cadastrar de novo, e as
-                    notificações deixam de chegar. Ele é apagado no fim da matrícula extraordinária.
+                    Se você limpar os dados do navegador ou formatar o aparelho, não dá para
+                    recuperar: você vai precisar cadastrar de novo, e as notificações não chegam. O
+                    código é apagado no fim da matrícula extraordinária.
                 </p>
                 <DialogFooter>
                     <Button

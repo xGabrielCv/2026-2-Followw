@@ -24,11 +24,11 @@ from api.modules.admin.models import AdminAccount, AdminSession  # noqa: F401 �
 from api.modules.community.models import UploadBudget, UsedCommunityPermission  # noqa: F401 — registra controles efêmeros
 from api.modules.logs.models import AppEvent  # noqa: F401 — registra os eventos técnicos
 from api.modules.seat_monitor.models import (  # noqa: F401 — registra o monitor de vagas
-    SeatAlert,
+    SeatBox,
     SeatNotice,
     SeatState,
     SeatStatus,
-    SeatTarget,
+    SeatVault,
 )
 from api.modules.support.models import Ticket, TicketMessage  # noqa: F401 — registra os chamados
 from api.modules.sync.models import SyncRun, SyncState  # noqa: F401 — registra a sincronização agendada

@@ -13,12 +13,19 @@ self.addEventListener('push', (event) => {
             body: data.body || 'Abra o monitor para ver.',
             tag: data.tag,
             renotify: Boolean(data.tag),
+            // vaga fica na tela até a pessoa ver
+            requireInteraction: Boolean(data.tag && data.tag.startsWith('vaga-')),
             icon: '/app-icon-192.png',
             badge: '/app-icon-192.png',
             lang: 'pt-BR',
-            vibrate: [200, 100, 200],
+            vibrate: [300, 100, 300, 100, 300],
             data: { url: data.url || '/monitor-de-vagas', stop: data.stop },
-            actions: data.stop ? [{ action: 'stop', title: 'Parar avisos' }] : []
+            actions: data.stop
+                ? [
+                      { action: 'open', title: 'Ver monitor' },
+                      { action: 'stop', title: 'Parar esta turma' }
+                  ]
+                : []
         })
     );
 });
@@ -28,6 +35,7 @@ self.addEventListener('notificationclick', (event) => {
     const { url, stop } = event.notification.data || {};
     if (event.action === 'stop') {
         event.waitUntil(
+            // oxlint-disable-next-line no-restricted-globals -- service worker não usa o cliente do app
             fetch('/api/seat-monitor/stop', {
                 method: 'POST',
                 credentials: 'omit',
@@ -36,6 +44,7 @@ self.addEventListener('notificationclick', (event) => {
             }).then(async (response) => {
                 if (!response.ok) return;
                 await (await self.registration.pushManager.getSubscription())?.unsubscribe();
+                await self.registration.unregister();
             })
         );
         return;

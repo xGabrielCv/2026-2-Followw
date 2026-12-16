@@ -164,11 +164,13 @@ function PrivacyPage() {
                     </PolicyCard>
                     <PolicyCard icon={ShieldCheck} title="Monitor de vagas">
                         <p>
-                            Funciona sem login. O servidor guarda as turmas escolhidas, um resumo
-                            irreversível do código criado no seu aparelho e o endereço de aviso
-                            lacrado, que ele não consegue abrir. O serviço de notificação do
-                            navegador (Google, Apple, Mozilla ou Microsoft) entrega o aviso. Tudo é
-                            apagado no fim da matrícula extraordinária.
+                            Funciona sem login. Cada turma acompanhada é guardada separada, sem nada
+                            que ligue uma à outra ou a você: um resumo irreversível de uma chave
+                            criada no seu aparelho e o endereço de aviso lacrado, que o servidor não
+                            consegue abrir. A lista para religar os avisos fica cifrada. O serviço
+                            de notificação do navegador (Google, Apple, Mozilla ou Microsoft)
+                            entrega o aviso. Tudo é apagado no fim da matrícula extraordinária, ou
+                            quando você quiser.
                         </p>
                     </PolicyCard>
                     <PolicyCard icon={ExternalLink} title="Páginas e ferramentas externas">
