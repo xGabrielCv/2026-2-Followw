@@ -1,4 +1,5 @@
-# O contexto de build leva só o código. Nada de segredos, dados ou documentação interna.
+# O contexto de build (a raiz do repositório) leva só o código. Nada de segredos, dados ou
+# documentação interna. O Docker BuildKit lê este arquivo por ficar ao lado do Dockerfile de mesmo nome.
 **/.env
 **/.env.*
 **/*.env

@@ -1,5 +1,5 @@
 {
-    "$schema": "./apps/web/node_modules/oxlint/configuration_schema.json",
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
     "ignorePatterns": ["**.gen.ts", "schema.gen.ts", "**/components/ui/**"],
     "plugins": ["typescript", "react", "import", "unicorn", "oxc", "jsx-a11y", "promise"],
     "categories": {
@@ -7,7 +7,7 @@
         "suspicious": "warn",
         "perf": "warn"
     },
-    "jsPlugins": ["./apps/web/lint/followw-plugin.ts"],
+    "jsPlugins": ["./lint/followw-plugin.ts"],
     "options": {
         "typeAware": true,
         "reportUnusedDisableDirectives": "warn"
@@ -54,7 +54,7 @@
             }
         },
         {
-            "files": ["apps/web/src/lib/contact.ts", "apps/web/tests/**"],
+            "files": ["src/lib/contact.ts", "tests/**"],
             "rules": {
                 "followw/no-hardcoded-email": "off"
             }

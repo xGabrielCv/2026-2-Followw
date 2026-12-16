@@ -1,0 +1,28 @@
+# O contexto de build (a raiz do repositório) leva só o código. Nada de segredos, dados ou
+# documentação interna. O Docker BuildKit lê este arquivo por ficar ao lado do Dockerfile de mesmo nome.
+**/.env
+**/.env.*
+**/*.env
+.git
+.local
+.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+apps/web/.output
+apps/web/.nitro
+apps/web/.tanstack
+apps/web/e2e
+apps/web/tests
+apps/api/tests
+apps/api/loadtest
+packages/*/tests
+packages/sigaa-client/data
+docs
+docs-interno
+deploy/production.env
+*.log
+*.dump
+*.md
+!README.md

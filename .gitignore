@@ -1,6 +1,6 @@
 # Segredos e configuração local: nunca sobem
 .env*
-!/.env.example
+!/apps/api/.env.example
 *.local
 .vercel
 .playwright-mcp
@@ -27,6 +27,7 @@ scripts/
 !/scripts/extract_dpo_pdfs.py
 !/scripts/configure_cloudbeaver.py
 !/scripts/cloudbeaver/
+!/scripts/linux/
 *.ps1
 *.cmd
 !/scripts/*.ps1

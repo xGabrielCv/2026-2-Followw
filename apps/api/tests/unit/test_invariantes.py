@@ -96,7 +96,7 @@ def test_r_git_04_nada_privado_esta_versionado():
 
 
 def test_r_inf_03_env_exemplo_nao_tem_segredo_real():
-    exemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")
+    exemplo = (RAIZ / "apps/api/.env.example").read_text(encoding="utf-8")
     for linha in exemplo.splitlines():
         if re.match(r"\s*#", linha) or "=" not in linha:
             continue
