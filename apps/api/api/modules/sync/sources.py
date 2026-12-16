@@ -302,6 +302,18 @@ async def run_restaurant(
     return Outcome("success", records=days_total, content_hash=digest.hexdigest())
 
 
+def _failure(raw_out: str, label: str) -> str:
+    """Usa a mensagem que o próprio script explica (JSON na última linha), quando houver."""
+    lines = [line.strip() for line in raw_out.splitlines() if line.strip()]
+    try:
+        detail = json.loads(lines[-1]).get("error") if lines else None
+    except ValueError, AttributeError:
+        detail = None
+    if isinstance(detail, str) and detail:
+        return _SECRET.sub(r"\1***@", detail)[:300]
+    return f"Falha na sincronização {label}: {summarize(raw_out)}"
+
+
 async def _run_script(
     script: Path, timeout: int, label: str, max_output: int = 1024 * 1024
 ) -> Outcome:
@@ -350,9 +362,7 @@ async def _run_script(
         output.seek(0)
         raw_out = output.read().decode("utf-8", errors="replace")
         if process.returncode != 0:
-            return Outcome(
-                "failed", error=f"Falha na sincronização {label}: {summarize(raw_out)}"
-            )
+            return Outcome("failed", error=_failure(raw_out, label))
     try:
         lines = [line.strip() for line in raw_out.splitlines() if line.strip()]
         summary = json.loads(lines[-1]) if lines else {}

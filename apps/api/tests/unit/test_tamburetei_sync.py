@@ -409,3 +409,21 @@ def test_tamburetei_respeita_env_data_dir_e_muda_versao_quando_snapshot_atualiza
         '{"updated_at":"2028-06-01T00:00:00Z","courses":[]}', encoding="utf-8"
     )
     assert tamburetei.snapshot_version() != v1
+
+
+def test_tamburetei_fora_do_ar_vira_mensagem_clara_no_painel():
+    from api.modules.sync import sources
+
+    sync = _load_sync_module()
+    request = httpx.Request("GET", "https://api.tambureteiunb.com.br/cursos")
+    erro = httpx.HTTPStatusError(
+        "522", request=request, response=httpx.Response(522, request=request)
+    )
+    texto = sync.describe_failure(erro)
+    assert "fora do ar" in texto and "522" in texto and "cópia local" in texto
+    saida = "linha qualquer\n" + json.dumps({"status": "failed", "error": texto})
+    # o painel mostra a explicação do script, não o JSON cru
+    assert sources._failure(saida, "Tamburetei") == texto
+    assert sources._failure("Traceback: boom", "Tamburetei").startswith(
+        "Falha na sincronização Tamburetei"
+    )

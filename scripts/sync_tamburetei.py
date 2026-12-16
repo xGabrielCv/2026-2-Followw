@@ -360,6 +360,22 @@ def sync_tamburetei(
     }
 
 
+def describe_failure(error: Exception) -> str:
+    """Erro legível no painel: fora do ar do lado deles não é defeito do Followw."""
+    if isinstance(error, httpx.HTTPStatusError) and error.response.status_code >= 500:
+        code = error.response.status_code
+        return (
+            f"O servidor do Tamburetei está fora do ar (erro {code} na origem deles). "
+            "A cópia local continua valendo e a próxima tentativa é automática."
+        )
+    if isinstance(error, httpx.TimeoutException | httpx.ConnectError):
+        return (
+            "O servidor do Tamburetei não respondeu a tempo. A cópia local continua valendo "
+            "e a próxima tentativa é automática."
+        )
+    return f"{type(error).__name__}: {error}"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Sincroniza dados públicos do Tamburetei UnB (DPO/UnB e PAS Cebraspe)."
@@ -399,7 +415,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # noqa: BLE001
         print(
             json.dumps(
-                {"status": "failed", "error": f"{type(error).__name__}: {error}"},
+                {"status": "failed", "error": describe_failure(error)},
                 ensure_ascii=False,
             ),
             file=sys.stderr,
