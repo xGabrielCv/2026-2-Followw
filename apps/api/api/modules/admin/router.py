@@ -108,6 +108,7 @@ async def dashboard_asset(
         "dashboard-limits.js",
         "dashboard-moderation.js",
         "dashboard-sync.js",
+        "dashboard-curricula.js",
         "dashboard-seat-monitor.js",
         "dashboard-remote.js",
         "dashboard-entry.js",
@@ -637,6 +638,7 @@ async def database_status() -> dict:
 
 from api.modules.admin.approvals import router as approvals_router
 from api.modules.admin.calendar_alert import router as calendar_alert_router
+from api.modules.admin.curricula import router as curricula_router
 from api.modules.admin.database_gateway import router as database_router
 from api.modules.admin.database_socket import router as database_socket_router
 from api.modules.admin.demo import router as demo_router
@@ -663,6 +665,7 @@ api.include_router(calendar_alert_router)
 api.include_router(whats_new_router)
 api.include_router(update_popups_router)
 api.include_router(sync_router, prefix="/sync")
+api.include_router(curricula_router, prefix="/curricula")
 api.include_router(seat_admin_router, prefix="/seat-monitor")
 api.include_router(logs_router, prefix="/logs")
 api.include_router(demo_router, prefix="/demo")
