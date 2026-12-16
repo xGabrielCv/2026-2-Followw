@@ -342,15 +342,19 @@ async def _record(
     return opened
 
 
-async def _newly_open(
-    session, semester: str, seen: dict[ClassKey, Seats]
-) -> set[ClassKey]:
+async def _closed(session, semester: str) -> set[ClassKey]:
     rows = await session.execute(
         select(SeatState.subject_code, SeatState.number).where(
             SeatState.semester == semester, SeatState.open.is_(False)
         )
     )
-    closed = {(code, number) for code, number in rows}
+    return {(code, number) for code, number in rows}
+
+
+async def _newly_open(
+    session, semester: str, seen: dict[ClassKey, Seats]
+) -> set[ClassKey]:
+    closed = await _closed(session, semester)
     return {key for key, seats in seen.items() if seats.open and key in closed}
 
 
@@ -432,6 +436,14 @@ async def deliver(courier=None) -> int:
                 .with_for_update(of=SeatNotice, skip_locked=True)
             )
         ).all()
+        if not rows:
+            return [], settings, current.window.semester
+        # A vaga pode ter sido tomada antes de um reenvio: aviso velho não sai.
+        gone = await _closed(session, current.window.semester)
+        stale = [n for n, _ in rows if (n.subject_code, n.number) in gone]
+        for notice in stale:
+            notice.status = "expired"
+        rows = [(n, t) for n, t in rows if n.status != "expired"]
         if not rows:
             return [], settings, current.window.semester
         for notice, _ in rows:

@@ -15,8 +15,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 
+from api import trial_devices
 from api.anonymous import anonymous_key
 from api.cache import NoStore
+from api.core.config import settings as runtime
 from api.db.context import set_context
 from api.db.main import DatabaseDep
 from api.db.models import Classroom, Subject, Unit
@@ -84,6 +86,10 @@ class Ticket(BaseModel):
     ticket: str = Field(min_length=100, max_length=4096)
 
 
+class TestTicket(Ticket):
+    delay: int = Field(default=0, ge=0, le=60)
+
+
 class Stop(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(max_length=120)
@@ -114,6 +120,7 @@ async def state(db: DatabaseDep, courier: CourierDep) -> dict:
             "visible": await _visible(session),
             "open": current.open,
             "disabled": not settings.enabled,
+            "require_login": settings.require_login,
             "popup_title": settings.popup_title,
             "popup_text": settings.popup_text,
             "next": announced._asdict(),
@@ -280,20 +287,49 @@ async def delete_vault(verifier: VaultKey, db: DatabaseDep) -> None:
 
 
 @router.post("/test", dependencies=[memory_quota("seat_test", 30)])
-async def test(body: Ticket, courier: CourierDep, db: DatabaseDep) -> dict:
+async def test(body: TestTicket, courier: CourierDep, db: DatabaseDep) -> dict:
     """Teste sem cadastro: o envelope é entregue e esquecido. Usa o texto do painel."""
     settings = (await db.read(_open)).settings
-    status = await courier.deliver(
-        body.ticket,
-        {
-            "title": f"[Teste] {render(settings.notice_title, SAMPLE)}"[:80],
-            "body": render(settings.notice_body, SAMPLE)[:240],
-            "url": PAGE,
-            "tag": "teste-monitor",
-        },
-        ttl=300,
-    )
-    return {"status": status}
+    message = {
+        "title": f"[Teste] {render(settings.notice_title, SAMPLE)}"[:80],
+        "body": render(settings.notice_body, SAMPLE)[:240],
+        "url": PAGE,
+        "tag": "teste-monitor",
+    }
+
+    async def send() -> str:
+        return await courier.deliver(body.ticket, message, ttl=300)
+
+    if body.delay:
+        # o envelope fica só na memória até sair; dá tempo de fechar o navegador
+        trial_devices.later(body.delay, send)
+        return {"status": "scheduled"}
+    return {"status": await send()}
+
+
+class DeviceTicket(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ticket: str = Field(pattern=r"^[A-Za-z0-9_-]{100,4096}$")
+
+
+def _development() -> None:
+    if runtime.environment == "production":
+        raise HTTPException(404, "Só existe no ambiente local.")
+
+
+@router.post("/devices", dependencies=[memory_quota("seat_devices", 30)])
+async def add_device(body: DeviceTicket) -> dict:
+    """Este aparelho aceita os testes disparados pelo painel. Só na memória."""
+    _development()
+    return {"devices": trial_devices.add(body.ticket)}
+
+
+@router.delete(
+    "/devices", status_code=204, dependencies=[memory_quota("seat_devices", 30)]
+)
+async def remove_device(body: DeviceTicket) -> None:
+    _development()
+    trial_devices.remove(body.ticket)
 
 
 @router.post("/stop", status_code=204, dependencies=[memory_quota("seat_stop", 60)])

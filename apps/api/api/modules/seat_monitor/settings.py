@@ -51,6 +51,8 @@ class MonitorSettings(BaseModel):
     # Desligado: o cartão continua, mas nada é lido, cadastrado ou enviado.
     enabled: bool = True
     registrations_open: bool = True
+    # Pede login na tela antes de abrir. É só na tela: o monitor não recebe a sessão.
+    require_login: bool = False
     collection_paused: bool = False
     sending_paused: bool = False
     # Automático: o semestre da próxima matrícula extraordinária do calendário.

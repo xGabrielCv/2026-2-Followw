@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
     BellRing,
     CalendarClock,
@@ -28,7 +28,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle
 } from '#/components/ui/alert-dialog';
-import { Button } from '#/components/ui/button';
+import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Checkbox } from '#/components/ui/checkbox';
 import {
@@ -42,28 +42,31 @@ import {
 import { Input } from '#/components/ui/input';
 import { validAuthor } from '#/lib/author';
 import {
+    MonitorError,
+    SIGAA_URL,
     boxKey,
     classId,
     eraseMonitor,
     forgetMonitor,
     hasWorker,
-    MonitorError,
     newCode,
     openVault,
     permission,
     platform,
+    receivedNotices,
     request,
-    savedMonitor,
     saveVault,
+    savedMonitor,
     sendTest,
-    unwatch,
-    vaultKey,
-    watch,
     type MonitorState,
     type Seats,
-    type Watched
+    type Watched,
+    unwatch,
+    vaultKey,
+    watch
 } from '#/lib/seat-monitor';
 import { cn } from '#/lib/shadcn';
+import { meQueryOptions } from '#/queries/me';
 
 const TITLE = 'Monitor de vagas (Extraordinária)';
 
@@ -91,28 +94,40 @@ function update(patch: Partial<ReturnType<typeof savedMonitor.getSnapshot>>) {
 }
 
 function SeatMonitorPage() {
+    // o que o painel muda precisa aparecer logo, inclusive ao voltar para o app
     const state = useQuery({
         queryKey: ['seat-monitor', 'state'],
         queryFn: () => request<MonitorState>(''),
-        refetchInterval: 60_000
+        staleTime: 0,
+        refetchInterval: 10_000,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: 'always'
     });
+    const preview = useRouterState({
+        select: (router) => new URLSearchParams(router.location.searchStr).has('previa')
+    });
+    const { data: user } = useQuery(meQueryOptions);
+    const open = Boolean(state.data?.open && state.data.visible);
+    const needsLogin = !preview && open && state.data!.require_login && user === null;
+    const navigate = useNavigate();
+    useEffect(() => {
+        if (needsLogin) void navigate({ to: '/login', replace: true });
+    }, [needsLogin, navigate]);
     if (state.isError)
         return (
             <p role="alert" className="p-4 text-sm">
                 Não foi possível abrir o monitor agora. Tente de novo em instantes.
             </p>
         );
-    if (!state.data) return <LoadingText className="justify-center">Carregando...</LoadingText>;
-    return state.data.open && state.data.visible ? (
-        <Monitor state={state.data} />
-    ) : (
-        <Closed state={state.data} />
-    );
+    if (!state.data || (state.data.require_login && user === undefined) || needsLogin)
+        return <LoadingText className="justify-center">Carregando...</LoadingText>;
+    if (preview) return <Closed state={state.data} preview />;
+    return open ? <Monitor state={state.data} /> : <Closed state={state.data} />;
 }
 
-function Closed({ state }: { state: MonitorState }) {
+function Closed({ state, preview = false }: { state: MonitorState; preview?: boolean }) {
     const navigate = useNavigate();
-    const leave = () => void navigate({ to: '/' });
+    const leave = () => void navigate({ to: preview ? '/monitor-de-vagas' : '/mais' });
     const [openedAt] = useState(() => Date.now());
     const { starts_at, ends_at, semester } = state.next;
     const next = starts_at && (!ends_at || Date.parse(ends_at) > openedAt);
@@ -121,8 +136,8 @@ function Closed({ state }: { state: MonitorState }) {
     // o período é o mesmo e o cadastro espera.
     useEffect(() => {
         const value = savedMonitor.getSnapshot();
-        if (value.period && value.period !== state.period) void forgetMonitor();
-    }, [state.period]);
+        if (!preview && value.period && value.period !== state.period) void forgetMonitor();
+    }, [state.period, preview]);
 
     return (
         <Dialog open onOpenChange={(open) => !open && leave()}>
@@ -149,6 +164,11 @@ function Closed({ state }: { state: MonitorState }) {
                 ) : (
                     <p className="text-center text-sm">
                         O próximo período ainda não foi divulgado.
+                    </p>
+                )}
+                {preview && (
+                    <p className="text-center text-xs text-muted-foreground">
+                        Prévia do aviso: nada foi desligado.
                     </p>
                 )}
                 <DialogFooter>
@@ -381,11 +401,13 @@ function Monitor({ state }: { state: MonitorState }) {
             setMessage('Avisos religados neste aparelho.');
         });
 
-    const test = () =>
+    const test = (delay: number) =>
         run(async () => {
-            await sendTest(keys());
+            await sendTest(keys(), delay);
             setMessage(
-                'Teste enviado. Se não aparecer em um minuto, abra "Como ativar" e confira o passo a passo.'
+                delay
+                    ? `O aviso sai em ${delay} s. Feche o navegador agora e espere.`
+                    : 'Teste enviado. Se não aparecer em um minuto, abra "Como ativar" e confira o passo a passo.'
             );
         });
 
@@ -436,6 +458,10 @@ function Monitor({ state }: { state: MonitorState }) {
         );
 
     const allowed = typeof window !== 'undefined' ? permission() : 'default';
+    const nextCheck = state.last_check
+        ? new Date(Date.parse(state.last_check) + state.interval_minutes * 60_000)
+        : null;
+    const on = classes.filter((item) => item.on).length;
 
     return (
         <div className="flex flex-col gap-5 pb-10">
@@ -451,8 +477,10 @@ function Monitor({ state }: { state: MonitorState }) {
                 <p className="text-xs text-muted-foreground">
                     Vagas conferidas a cada{' '}
                     {state.interval_minutes === 1 ? 'minuto' : `${state.interval_minutes} minutos`}
-                    {state.last_check &&
-                        `. Última leitura: ${new Date(state.last_check).toLocaleTimeString('pt-BR', { timeStyle: 'short' })}`}
+                    {state.last_check && `. Última leitura: ${clock(new Date(state.last_check))}`}
+                    {nextCheck &&
+                        nextCheck.getTime() > seats.dataUpdatedAt &&
+                        `, próxima por volta de ${clock(nextCheck)}`}
                     .
                 </p>
                 <Button variant="outline" size="sm" onClick={() => setView('help')}>
@@ -484,19 +512,28 @@ function Monitor({ state }: { state: MonitorState }) {
                                 : 'Ainda não permitidas'}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
-                        <Button size="sm" disabled={busy || !state.keys} onClick={test}>
+                        <Button size="sm" disabled={busy || !state.keys} onClick={() => test(0)}>
                             Enviar teste
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => setDialog('guide')}>
                             Como ativar
                         </Button>
                     </div>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy || !state.keys}
+                        onClick={() => test(30)}
+                    >
+                        Testar com o navegador fechado (chega em 30 s)
+                    </Button>
                 </Card>
             </section>
 
             <section className="flex flex-col gap-2">
                 <SectionTitle icon={BellRing} tone="bg-primary/10 text-primary">
                     Turmas acompanhadas
+                    {classes.length > 0 && ` (${on}/${classes.length} ligadas)`}
                 </SectionTitle>
                 {classes.length === 0 ? (
                     <Card className="items-center gap-2 p-6 text-center">
@@ -555,6 +592,8 @@ function Monitor({ state }: { state: MonitorState }) {
                     <Restore busy={busy} onRestore={restore} />
                 </Card>
             )}
+
+            <History />
 
             <section className="flex flex-col gap-2">
                 <SectionTitle icon={KeyRound}>Seu controle</SectionTitle>
@@ -615,6 +654,38 @@ function Monitor({ state }: { state: MonitorState }) {
     );
 }
 
+const clock = (date: Date) => date.toLocaleTimeString('pt-BR', { timeStyle: 'short' });
+
+/** Avisos que já chegaram neste aparelho; nada disso vai ao servidor. */
+function History() {
+    const received = useQuery({
+        queryKey: ['seat-monitor', 'history'],
+        queryFn: receivedNotices,
+        refetchInterval: 15_000,
+        refetchOnMount: 'always'
+    });
+    if (!received.data?.length) return null;
+    return (
+        <section className="flex flex-col gap-2">
+            <SectionTitle icon={ListChecks}>Avisos recebidos neste aparelho</SectionTitle>
+            <ul className="flex flex-col divide-y divide-border rounded-2xl bg-card px-4 ring-1 ring-foreground/8">
+                {received.data.slice(0, 10).map((item) => (
+                    <li key={item.at} className="py-2 text-xs">
+                        <span className="block text-sm font-medium">{item.title}</span>
+                        <span className="block text-muted-foreground">{item.body}</span>
+                        <span className="block text-muted-foreground">
+                            {new Date(item.at).toLocaleString('pt-BR', {
+                                dateStyle: 'short',
+                                timeStyle: 'short'
+                            })}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 function Message({ text }: { text: string }) {
     return (
         <output className="block rounded-2xl bg-card p-3 text-sm ring-1 ring-primary/30">
@@ -643,6 +714,12 @@ function WatchedCard({
             <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-medium">{item.name}</p>
                 <p className="text-xs text-muted-foreground">{label}</p>
+                {seats?.map((s) => (
+                    <p key={s.number} className="text-xs text-muted-foreground">
+                        Turma {s.number}: {s.occupied}/{s.vacancies} ocupadas ·{' '}
+                        {clock(new Date(s.seen_at))}
+                    </p>
+                ))}
                 <p
                     className={cn(
                         'text-xs font-medium',
@@ -657,6 +734,16 @@ function WatchedCard({
                             ? 'Lotada na última leitura'
                             : 'Aguardando leitura'}
                 </p>
+                {item.on && free.length > 0 && (
+                    <a
+                        href={SIGAA_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(buttonVariants({ size: 'sm' }), 'mt-1')}
+                    >
+                        Abrir SIGAA
+                    </a>
+                )}
             </div>
             <button
                 type="button"

@@ -479,3 +479,43 @@ def test_fora_do_horario_de_leitura_nao_consulta(cenario):
     configure(read_from_hour=fora[0], read_until_hour=fora[1])
     assert cycle() == "paused"
     assert source.asked == []
+
+
+def test_aviso_que_ficou_para_depois_nao_sai_se_a_turma_lotou_de_novo(cenario):
+    client, database, courier, source, cycle, _ = cenario
+    _watch(client, secrets.token_hex(32))
+    key = ("FGA0001", "01")
+    source.seats = {key: Seats(40, 40)}
+    cycle()
+    courier.result = "retry"
+    source.seats = {key: Seats(40, 39)}
+    cycle()
+    tentativas = len(courier.messages)
+    courier.result = "sent"
+    source.seats = {key: Seats(40, 40)}
+    cycle()
+    assert len(courier.messages) == tentativas
+    with database() as session:
+        assert session.scalar(text("SELECT status FROM seat_notices")) == "expired"
+
+
+def test_login_exigido_e_so_um_aviso_para_a_tela(cenario):
+    client, *_, configure = cenario
+    assert client.get("/seat-monitor").json()["require_login"] is False
+    configure(require_login=True)
+    assert client.get("/seat-monitor").json()["require_login"] is True
+    # o monitor continua sem sessão: o cadastro não pede conta nem guarda quem é
+    assert _watch(client, secrets.token_hex(32)).status_code == 200
+
+
+def test_teste_com_atraso_e_agendado_para_depois(cenario, monkeypatch):
+    client, _database, courier, *_ = cenario
+    agendados = []
+    monkeypatch.setattr(
+        router.trial_devices, "later", lambda delay, send: agendados.append(delay)
+    )
+    body = {"ticket": "t" * 200, "delay": 30}
+    assert client.post("/seat-monitor/test", json=body).json() == {
+        "status": "scheduled"
+    }
+    assert agendados == [30] and courier.messages == []

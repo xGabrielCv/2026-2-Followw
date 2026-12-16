@@ -1,4 +1,14 @@
-/* Service worker do monitor de vagas: só mostra o aviso e trata o toque. Não guarda nada. */
+/* Service worker do monitor de vagas: mostra o aviso, trata o toque e anota o histórico só neste
+   aparelho (sai com "Apagar meus dados" e no fim da extraordinária). */
+const HISTORY = 'followw-monitor-avisos';
+const HISTORY_URL = '/monitor-de-vagas/historico';
+
+async function remember(entry) {
+    const cache = await caches.open(HISTORY);
+    const saved = await cache.match(HISTORY_URL);
+    const list = saved ? await saved.json() : [];
+    await cache.put(HISTORY_URL, Response.json([entry, ...list].slice(0, 30)));
+}
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('push', (event) => {
@@ -8,6 +18,12 @@ self.addEventListener('push', (event) => {
     } catch {
         /* aviso sem conteúdo legível ainda precisa aparecer */
     }
+    // só vagas de verdade entram no histórico; testes, não
+    const log =
+        data.tag && data.tag.startsWith('vaga-')
+            ? remember({ title: data.title, body: data.body, at: Date.now() }).catch(() => {})
+            : Promise.resolve();
+    event.waitUntil(log);
     event.waitUntil(
         self.registration.showNotification(data.title || 'Followw: monitor de vagas', {
             body: data.body || 'Abra o monitor para ver.',
@@ -22,7 +38,8 @@ self.addEventListener('push', (event) => {
             data: { url: data.url || '/monitor-de-vagas', stop: data.stop },
             actions: data.stop
                 ? [
-                      { action: 'open', title: 'Ver monitor' },
+                      // o Android mostra só duas ações; tocar no aviso já abre o monitor
+                      { action: 'sigaa', title: 'Abrir SIGAA' },
                       { action: 'stop', title: 'Parar esta turma' }
                   ]
                 : []
@@ -50,6 +67,11 @@ self.addEventListener('notificationclick', (event) => {
                     })
                 )
         );
+        return;
+    }
+    if (event.action === 'sigaa') {
+        // endereço fixo, nunca vindo do conteúdo do aviso
+        event.waitUntil(self.clients.openWindow('https://sigaa.unb.br/sigaa/'));
         return;
     }
     // Sempre um endereço do próprio app.

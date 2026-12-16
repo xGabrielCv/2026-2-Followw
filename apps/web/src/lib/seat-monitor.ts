@@ -10,6 +10,8 @@ export interface MonitorState {
     open: boolean;
     /** desligado pelo painel: nada funciona e nada é enviado */
     disabled: boolean;
+    /** o painel pede login na tela; o servidor do monitor continua sem sessão */
+    require_login: boolean;
     popup_title: string;
     popup_text: string;
     /** próxima extraordinária mostrada no aviso de fechado */
@@ -327,13 +329,52 @@ export async function saveVault(code: string, classes: Watched[]): Promise<void>
     });
 }
 
-export async function sendTest(keys: { sealing: string; vapid: string }): Promise<void> {
+type Keys = { sealing: string; vapid: string };
+
+/** Com `delay`, o aviso sai depois: dá tempo de fechar o navegador. */
+export async function sendTest(keys: Keys, delay = 0): Promise<void> {
     const ticket = await createTicket('teste', keys);
     const { status } = await request<{ status: string }>('/test', {
         method: 'POST',
-        body: { ticket }
+        body: { ticket, delay }
     });
-    if (status !== 'sent') throw new Error('O serviço de notificações não aceitou o teste.');
+    if (status !== 'sent' && status !== 'scheduled')
+        throw new Error('O serviço de notificações não aceitou o teste.');
+}
+
+const DEVICE = 'teste-aparelho';
+
+/** Ambiente local: este aparelho aceita (ou deixa de aceitar) os testes disparados pelo painel. */
+export async function receiveTests(keys: Keys): Promise<void> {
+    await request('/devices', {
+        method: 'POST',
+        body: { ticket: await createTicket(DEVICE, keys) }
+    });
+}
+
+export async function stopReceivingTests(keys: Keys): Promise<void> {
+    await request('/devices', {
+        method: 'DELETE',
+        body: { ticket: await createTicket(DEVICE, keys) }
+    });
+    await dropWorkers(DEVICE);
+}
+
+export const SIGAA_URL = 'https://sigaa.unb.br/sigaa/';
+
+// o mesmo cofre de cache em que o service worker anota os avisos recebidos
+const HISTORY = 'followw-monitor-avisos';
+
+export interface Received {
+    title: string;
+    body: string;
+    at: number;
+}
+
+export async function receivedNotices(): Promise<Received[]> {
+    const cache = await globalThis.caches?.open(HISTORY);
+    const saved = await cache?.match('/monitor-de-vagas/historico');
+    return saved ? ((await saved.json()) as Received[]) : [];
 }
 
 /** Apaga o que houver no servidor e neste aparelho. */
@@ -351,5 +392,6 @@ export async function eraseMonitor(): Promise<void> {
 export async function forgetMonitor(everything = false): Promise<void> {
     const { hideIntro, seenGuide } = savedMonitor.getSnapshot();
     savedMonitor.set(everything ? {} : { hideIntro, seenGuide });
+    await globalThis.caches?.delete(HISTORY).catch(() => undefined);
     await dropWorkers().catch(() => undefined);
 }

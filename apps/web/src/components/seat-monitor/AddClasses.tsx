@@ -18,7 +18,7 @@ import { Checkbox } from '#/components/ui/checkbox';
 import { Input } from '#/components/ui/input';
 import { flowTarget } from '#/lib/curriculum/target';
 import { schedulePlans } from '#/lib/planned-schedule';
-import { describeSchedule } from '#/lib/schedule';
+import { WEEKDAYS_SHORT, describeSchedule, parseSchedule } from '#/lib/schedule';
 import { classId, request } from '#/lib/seat-monitor';
 import { cn } from '#/lib/shadcn';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
@@ -34,6 +34,7 @@ import { approvedCodes } from '#/queries/subjects';
 
 type Source = 'search' | 'recommended' | 'simulator';
 type Shift = '' | 'M' | 'T' | 'N';
+type Order = 'relevance' | 'name' | 'free';
 
 const PAGE = 20;
 const EMPTY_PLANS = { active: '', plans: [] };
@@ -235,6 +236,21 @@ function SearchList({
     const [onlyCourse, setOnlyCourse] = useState(false);
     const [hideDone, setHideDone] = useState(true);
     const [onlyFull, setOnlyFull] = useState(false);
+    const [noClash, setNoClash] = useState(false);
+    const [days, setDays] = useState<number[]>([]);
+    const [order, setOrder] = useState<Order>('relevance');
+    const plans = useSyncExternalStore(
+        schedulePlans.subscribe,
+        schedulePlans.getSnapshot,
+        () => EMPTY_PLANS
+    );
+    const busyTimes = useMemo(
+        () =>
+            (plans.plans.find((plan) => plan.id === plans.active)?.items ?? []).flatMap((item) =>
+                parseSchedule(item.schedule).map((time) => ({ ...time, code: item.code }))
+            ),
+        [plans]
+    );
     const [limit, setLimit] = useState(PAGE);
 
     const units = useMemo(
@@ -255,6 +271,26 @@ function SearchList({
             const classes = subject.classes.filter((item) => {
                 if (shift && !new RegExp(`\\d${shift}\\d`).test(item.schedule ?? '')) return false;
                 if (onlyFull && (item.occupied ?? 0) < (item.vacancies ?? 0)) return false;
+                const times = parseSchedule(item.schedule);
+                // só turmas cujos dias todos estão entre os marcados
+                if (
+                    days.length &&
+                    (!times.length || times.some((time) => !days.includes(time.weekday)))
+                )
+                    return false;
+                if (
+                    noClash &&
+                    times.some((time) =>
+                        busyTimes.some(
+                            (other) =>
+                                other.code !== subject.code &&
+                                other.weekday === time.weekday &&
+                                other.start < time.end &&
+                                time.start < other.end
+                        )
+                    )
+                )
+                    return false;
                 // cada palavra pode estar no nome, no código, na turma ou no professor
                 const text = `${head} turma ${fold(item.number)} ${fold(professorsOf(item))}`;
                 return words.every((word) => text.includes(word));
@@ -271,9 +307,20 @@ function SearchList({
                 reasons: hint?.reasons ?? []
             });
         }
-        return ranked.toSorted(
-            (a, b) => a.order - b.order || a.subject.name.localeCompare(b.subject.name)
-        );
+        const free = ({ subject }: Ranked) =>
+            subject.classes.reduce(
+                (total, item) => total + Math.max(0, (item.vacancies ?? 0) - (item.occupied ?? 0)),
+                0
+            );
+        return ranked.toSorted((a, b) => {
+            const first =
+                order === 'free'
+                    ? free(b) - free(a)
+                    : order === 'relevance'
+                      ? a.order - b.order
+                      : 0;
+            return first || a.subject.name.localeCompare(b.subject.name);
+        });
     }, [
         subjects,
         recommended,
@@ -285,7 +332,11 @@ function SearchList({
         done,
         query,
         shift,
-        onlyFull
+        onlyFull,
+        noClash,
+        busyTimes,
+        days,
+        order
     ]);
 
     if (onlyRecommended && recommended.size === 0)
@@ -345,7 +396,43 @@ function SearchList({
                     onChange={setHideDone}
                 />
                 <Filter label="Só turmas lotadas" checked={onlyFull} onChange={setOnlyFull} />
+                {busyTimes.length > 0 && (
+                    <Filter
+                        label="Sem choque com a minha grade"
+                        checked={noClash}
+                        onChange={setNoClash}
+                    />
+                )}
             </div>
+            <fieldset className="flex flex-wrap items-center gap-1 px-1" aria-label="Dias">
+                <span className="mr-1 text-xs text-muted-foreground">Só nos dias</span>
+                {[1, 2, 3, 4, 5, 6].map((day) => (
+                    <button
+                        key={day}
+                        type="button"
+                        aria-pressed={days.includes(day)}
+                        onClick={() => {
+                            setDays(
+                                days.includes(day) ? days.filter((d) => d !== day) : [...days, day]
+                            );
+                            reset();
+                        }}
+                        className="rounded-lg bg-muted/60 px-2 py-1 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                    >
+                        {WEEKDAYS_SHORT[day]}
+                    </button>
+                ))}
+            </fieldset>
+            <Select
+                label="Ordem"
+                value={order}
+                onChange={(value) => setOrder(value as Order)}
+                options={[
+                    ['relevance', 'Ordem: mais relevantes'],
+                    ['name', 'Ordem: nome'],
+                    ['free', 'Ordem: com mais vagas']
+                ]}
+            />
             <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
                 {results.length === 0
                     ? 'Nenhuma matéria com esses filtros.'
