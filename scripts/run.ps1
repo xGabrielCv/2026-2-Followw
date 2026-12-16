@@ -441,9 +441,8 @@ try {
         'run', '--no-sync', 'uvicorn', 'courier.app:create_app', '--factory', '--host', '127.0.0.1', '--port', $CourierPort, '--no-access-log', '--log-level', 'warning'
     )
     $api = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'api.out.log') -RedirectStandardError (Join-Path $Local 'api.err.log') -ArgumentList @(
-        'run', '--no-sync', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', $ApiPort, '--timeout-keep-alive', '65', '--no-access-log',
-        # O front recarrega sozinho; a API também, para nunca rodar código antigo.
-        '--reload', '--reload-dir', 'api', '--reload-dir', '..\..\packages'
+        # O front recarrega sozinho; a API também, para nunca rodar código antigo (api/dev_uvicorn.py).
+        'run', '--no-sync', 'python', '-m', 'api.dev_uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', $ApiPort, '--timeout-keep-alive', '65', '--no-access-log'
     )
     $web = Start-Process -FilePath 'bun' -WorkingDirectory $WebDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'web.out.log') -RedirectStandardError (Join-Path $Local 'web.err.log') -ArgumentList @('run', 'dev', '--host', '127.0.0.1', '--port', $WebPort, '--strictPort')
     Wait-Port $ApiPort 90 'A API'
