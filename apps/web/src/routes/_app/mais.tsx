@@ -59,7 +59,7 @@ function MaisPage() {
     const { data: config } = useQuery(appConfigQueryOptions);
     const courseId = user?.course?.id;
     const show = (key: string) => menuVisible(config, key);
-    const tools = (['automatricula', 'monitor'] as const).filter(show);
+    const tools = (['automatricula'] as const).filter(show);
     const groups: Record<string, Record<string, ReactNode>> = {
         Planejamento: {
             simulador: show('simulador') && (
@@ -233,37 +233,29 @@ function MaisPage() {
                 />
             )
         },
-        Ferramentas: Object.fromEntries(
-            tools.map((key) => [
-                key,
-                <ToolCard
-                    key={key}
-                    tool={{
-                        ...TOOLS[key],
-                        href: config?.links[key] ?? null,
-                        githubHref:
-                            key === 'monitor' ? (config?.links.monitor_github ?? null) : undefined
-                    }}
-                    icon={
-                        key === 'automatricula' ? (
-                            <Bot className="size-5" aria-hidden="true" />
-                        ) : (
-                            <BellRing className="size-5" aria-hidden="true" />
-                        )
-                    }
-                    tone={
-                        key === 'automatricula'
-                            ? 'bg-primary/10 text-primary'
-                            : 'bg-info/10 text-info'
-                    }
-                    description={
-                        key === 'automatricula'
-                            ? 'Robô de matrícula extraordinária, no seu computador.'
-                            : 'Receba avisos no Telegram quando abrir vaga nas turmas desejadas, sem login.'
-                    }
+        Ferramentas: {
+            ...Object.fromEntries(
+                tools.map((key) => [
+                    key,
+                    <ToolCard
+                        key={key}
+                        tool={{ ...TOOLS[key], href: config?.links[key] ?? null }}
+                        icon={<Bot className="size-5" aria-hidden="true" />}
+                        tone="bg-primary/10 text-primary"
+                        description="Robô de matrícula extraordinária, no seu computador."
+                    />
+                ])
+            ),
+            monitor: show('monitor') && (
+                <MenuCard
+                    link={{ to: '/monitor-de-vagas' }}
+                    icon={<BellRing className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Monitor de vagas — extraordinária"
+                    description="Aviso no celular ou computador quando abrir vaga, sem login."
                 />
-            ])
-        ),
+            )
+        },
         Ajuda: {
             suporte: show('suporte') && (
                 <MenuCard

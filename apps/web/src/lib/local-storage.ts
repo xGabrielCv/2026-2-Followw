@@ -18,7 +18,9 @@ export const STORAGE_KEYS = {
     WHATS_NEW: 'whats-new-seen',
     UPDATE_POPUPS: 'update-popups',
     STUDENT_CARD: 'student-card',
-    STATS_SOURCE: 'stats-source'
+    STATS_SOURCE: 'stats-source',
+    // monitor de vagas: código do aviso e turmas escolhidas
+    SEAT_MONITOR: 'seat-monitor'
 } as const;
 
 function getStorage(): Storage | null {

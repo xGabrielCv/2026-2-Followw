@@ -23,7 +23,7 @@ const PUBLIC_KEYS = new Set([
 
 export const publicStorageKey = (key: string) => PUBLIC_KEYS.has(key);
 const credentialKey = (key: string) =>
-    /^followw:(author|reviews|support|material-quota)(:|$)/.test(
+    /^followw:(author|reviews|support|material-quota|seat-monitor)(:|$)/.test(
         key.replace(/^followw:recovery:/, '')
     );
 

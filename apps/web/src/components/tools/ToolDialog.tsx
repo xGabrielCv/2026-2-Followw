@@ -30,7 +30,7 @@ export interface ToolInfo {
     githubHref?: string | null;
 }
 
-export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href' | 'githubHref'>> = {
+export const TOOLS: Record<'automatricula', Omit<ToolInfo, 'href' | 'githubHref'>> = {
     automatricula: {
         title: 'Automatrícula UnB',
         summary:
@@ -47,29 +47,6 @@ export const TOOLS: Record<'automatricula' | 'monitor', Omit<ToolInfo, 'href' | 
         ],
         stores: 'Suas credenciais e o histórico das execuções ficam só no seu computador, com dados pessoais mascarados nos registros. O uso é por sua conta e risco.',
         openLabel: 'Abrir repositório'
-    },
-    monitor: {
-        title: 'Monitor de vagas (Telegram)',
-        summary:
-            'Bot gratuito no Telegram que avisa você assim que surge uma vaga nas turmas desejadas durante a matrícula extraordinária.',
-        does: [
-            'Acompanha periodicamente as vagas públicas das turmas que você escolher.',
-            'Envia uma notificação no seu Telegram assim que uma vaga fica disponível.'
-        ],
-        doesNot: [
-            'Não pede matrícula nem senha do SIGAA.',
-            'Não realiza a matrícula por você: quando o aviso chegar, você mesmo se matricula no SIGAA.',
-            'Não é um serviço oficial da UnB; é uma ferramenta independente da comunidade.'
-        ],
-        stores: 'Para enviar avisos, o bot usa as turmas que você escolher acompanhar e o identificador do seu chat no Telegram.',
-        retention:
-            'Ao final da matrícula extraordinária, use /apagar_dados no bot para excluir o identificador do seu chat. A exclusão é feita pelo bot.',
-        note: {
-            title: 'Sem sobrecarga para a UnB',
-            body: 'O bot não sobrecarrega os servidores da UnB. Pelo contrário: em vez de dezenas de estudantes atualizando o SIGAA ao mesmo tempo, ele faz uma única consulta compartilhada e avisa todos os interessados de uma vez.'
-        },
-        openLabel: 'Abrir no Telegram',
-        githubLabel: 'Ver projeto no GitHub'
     }
 };
 

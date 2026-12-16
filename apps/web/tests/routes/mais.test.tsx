@@ -8,8 +8,6 @@ import {
 } from '@tanstack/react-router';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { TOOLS, ToolDialogBody } from '#/components/tools/ToolDialog';
-import { Dialog } from '#/components/ui/dialog';
 import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
 import { Route } from '#/routes/_app/mais';
@@ -154,45 +152,7 @@ describe('aba Mais e ferramentas', () => {
         expect(view.getByText('Achados e perdidos')).toBeTruthy();
         expect(view.getByRole('link', { name: /Mural UnB/ })).toBeTruthy();
         expect(view.queryByText('Automatrícula UnB')).toBeNull();
-        expect(view.getByRole('button', { name: /Monitor de vagas \(Telegram\)/ })).toBeTruthy();
-    });
-
-    test('diálogo do Monitor omite "Em breve", explica baixa carga na UnB e libera Telegram e GitHub quando há link', () => {
-        const withoutLink = dom.testing.render(
-            <Dialog open>
-                <ToolDialogBody
-                    tool={{ ...TOOLS.monitor, href: null, githubHref: null }}
-                    onClose={() => {}}
-                />
-            </Dialog>
-        );
-        expect(withoutLink.queryByText(/Em breve/i)).toBeNull();
-        expect(withoutLink.getByText(/Sem sobrecarga para a UnB/i)).toBeTruthy();
-        expect(withoutLink.getByText(/única consulta compartilhada/i)).toBeTruthy();
-        expect(withoutLink.getByText(/apagar_dados/)).toBeTruthy();
-        const openBtn = withoutLink.getByRole('button', { name: 'Abrir no Telegram' });
-        expect(openBtn.hasAttribute('disabled')).toBe(true);
-        const githubBtn = withoutLink.getByRole('button', { name: 'Ver projeto no GitHub' });
-        expect(githubBtn.hasAttribute('disabled')).toBe(true);
-        dom.testing.cleanup();
-
-        const withLink = dom.testing.render(
-            <Dialog open>
-                <ToolDialogBody
-                    tool={{
-                        ...TOOLS.monitor,
-                        href: 'https://t.me/followw_monitor_bot',
-                        githubHref: 'https://github.com/xGabrielCv/monitor-vagas-unb'
-                    }}
-                    onClose={() => {}}
-                />
-            </Dialog>
-        );
-        const link = withLink.getByRole('link', { name: /Abrir no Telegram/ });
-        expect(link.getAttribute('href')).toBe('https://t.me/followw_monitor_bot');
-        const githubLink = withLink.getByRole('link', { name: 'Ver projeto no GitHub' });
-        expect(githubLink.getAttribute('href')).toBe(
-            'https://github.com/xGabrielCv/monitor-vagas-unb'
-        );
+        const monitor = view.getByRole('link', { name: /Monitor de vagas — extraordinária/ });
+        expect(monitor.getAttribute('href')).toBe('/monitor-de-vagas');
     });
 });

@@ -162,11 +162,20 @@ function PrivacyPage() {
                             abusivo. Use Suporte e ajuda para solicitar revisão.
                         </p>
                     </PolicyCard>
+                    <PolicyCard icon={ShieldCheck} title="Monitor de vagas">
+                        <p>
+                            Funciona sem login. O servidor guarda as turmas escolhidas, um resumo
+                            irreversível do código criado no seu aparelho e o endereço de aviso
+                            lacrado, que ele não consegue abrir. O serviço de notificação do
+                            navegador (Google, Apple, Mozilla ou Microsoft) entrega o aviso. Tudo é
+                            apagado no fim da matrícula extraordinária.
+                        </p>
+                    </PolicyCard>
                     <PolicyCard icon={ExternalLink} title="Páginas e ferramentas externas">
                         <p>
-                            Atalhos, como os do Mural UnB e do monitor de vagas no Telegram, abrem
-                            outros serviços. As regras de uso e privacidade do destino se aplicam. O
-                            Followw não importa os dados do Portal da Transparência.
+                            Atalhos, como os do Mural UnB, abrem outros serviços. As regras de uso e
+                            privacidade do destino se aplicam. O Followw não importa os dados do
+                            Portal da Transparência.
                         </p>
                     </PolicyCard>
                 </section>
