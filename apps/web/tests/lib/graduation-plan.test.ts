@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import type { CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
 
-import { normalizeCurriculum } from '#/lib/curriculum/model';
+import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
 import {
     availableNow,
     fastestScenario,
@@ -234,4 +234,25 @@ test('horas livres: divide o que falta pelos semestres e converte em matérias d
             0
         )[0].perSemester
     ).toBe(60);
+});
+
+test('pré-requisito feito fora do fluxo (optativa em curso) libera a matéria no plano', () => {
+    const flow = normalizeCurriculum({
+        sigaa_id: 2,
+        code: 'ANTIGA',
+        valid_from: '2017.1',
+        matrix: 'X',
+        shift: null,
+        course_id: 1,
+        degree: 'B',
+        modality: 'P',
+        entry_semester: '2022.1',
+        periods: [{ period: 8, subjects: [subject('PRODUTO', 8, [['OPTATIVA']])] }],
+        complementary: []
+    });
+    const history = [{ subject: { code: 'OPTATIVA' }, status: 'cursando' }];
+    const state = academicState(history as never, null);
+    const plan = planFor(flow, state, SCENARIOS[1].scenario);
+    expect(plan.blocked).toEqual([]);
+    expect(plan.remainingSemesters).toBe(1);
 });

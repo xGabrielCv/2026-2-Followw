@@ -52,10 +52,10 @@ function FlowStatisticsPage() {
     const hydrated = useHydrated();
     const { id } = Route.useParams();
     const { data: user } = useSuspenseQuery(meQueryOptions);
-    const { ownCourse, entrySemester, currentPeriod } = flowTarget(user, id);
+    const { ownCourse, entrySemester, currentPeriod, totalWorkload } = flowTarget(user, id);
     const enabled = ownCourse && Boolean(entrySemester);
     const matrix = useQuery({
-        ...curriculumQueryOptions(id, entrySemester ?? ''),
+        ...curriculumQueryOptions(id, entrySemester ?? '', undefined, totalWorkload),
         enabled
     });
     const history = useQuery({ ...allClassroomsQueryOptions, enabled });

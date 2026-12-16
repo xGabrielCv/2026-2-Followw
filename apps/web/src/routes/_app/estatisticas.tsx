@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { BarChart3, Download, Info, ShieldCheck } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
+import { useMemo } from 'react';
 
 import type { SubjectRate } from '#/queries/comparison';
 
@@ -13,6 +14,7 @@ import {
     StaleDataNotice
 } from '#/components/ErrorState';
 import { CohortStandalone } from '#/components/graduation/CohortSection';
+import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
@@ -40,6 +42,7 @@ import {
 } from '#/queries/indicators';
 import { meQueryOptions } from '#/queries/me';
 import { useUserSettings } from '#/queries/settings';
+import { covered, takenCodes } from '#/queries/subjects';
 
 const SCOPES = ['course', 'unb', 'turma'] as const;
 const parsers = { escopo: parseAsStringLiteral(SCOPES).withDefault('course') };
@@ -70,6 +73,7 @@ function Compare({ courseId }: { courseId?: number }) {
     const data = useQuery(comparisonQueryOptions(scope === 'course' ? courseId : undefined));
     const settings = useUserSettings();
     const sourceMode = useStatisticsSource();
+    const pending = usePendingSubjects();
 
     if (data.isPending || history.isPending)
         return <LoadingText>Juntando seus dados e as médias gerais...</LoadingText>;
@@ -84,7 +88,7 @@ function Compare({ courseId }: { courseId?: number }) {
         );
 
     const { comparison: effective, originByCode } = resolveComparisonData(data.data, sourceMode);
-    const result = insights(history.data ?? [], effective, scope);
+    const result = insights(history.data ?? [], effective, scope, pending);
     const reference = scope === 'course' ? effective.course : effective.unb;
     const label = scope === 'course' ? 'do seu curso' : 'da UnB';
 
@@ -169,7 +173,7 @@ function Compare({ courseId }: { courseId?: number }) {
                         items={result.hardestPassed}
                     />
                     <SubjectList
-                        title={`Mais reprovam entre as que faltam (${label})`}
+                        title={`Mais reprovam entre as obrigatórias que faltam (${label})`}
                         empty="Sem índices das matérias que faltam."
                         items={result.hardestAhead}
                     />
@@ -193,6 +197,22 @@ function Compare({ courseId }: { courseId?: number }) {
             </p>
         </div>
     );
+}
+
+/** Os códigos da matriz do aluno que ainda não foram cumpridos nem estão em curso. */
+function usePendingSubjects(): ReadonlySet<string> | undefined {
+    const { matrix, history, completedCodes } = useGraduationData();
+    return useMemo(() => {
+        if (!matrix || !history) return undefined;
+        const taken = takenCodes(history, new Set(completedCodes));
+        // só as obrigatórias: optativa que não foi cursada não "falta"
+        const subjects = matrix.periods
+            .filter((period) => period.period > 0)
+            .flatMap((period) => period.subjects);
+        return new Set(
+            subjects.filter((subject) => !covered(taken, subject)).map((subject) => subject.code)
+        );
+    }, [matrix, history, completedCodes]);
 }
 
 function InstitutionalPanorama({

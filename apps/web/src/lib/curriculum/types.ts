@@ -2,6 +2,11 @@ import type { CurriculumSubject } from '#/queries/curriculum';
 
 export type AcademicState = 'completed' | 'enrolled' | 'overdue' | 'pending' | 'unknown';
 export type FlowSubject = CurriculumSubject & { name: string; period: number };
+/** O estado de cada matéria do fluxo, com os códigos do histórico que estão fora dele. */
+export type StateOf = ((subject: FlowSubject) => AcademicState) & {
+    approved?: ReadonlySet<string>;
+    taken?: ReadonlySet<string>;
+};
 export interface FlowEdge {
     id: string;
     kind: 'prerequisite' | 'corequisite';

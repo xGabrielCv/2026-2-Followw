@@ -1,10 +1,11 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, notFound, rootRouteId } from '@tanstack/react-router';
-import { ChartColumn, ChevronRight } from 'lucide-react';
+import { ChartColumn } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import { CourseSummary } from '#/components/curriculum/CourseSummary';
 import { CurriculumView } from '#/components/curriculum/CurriculumView';
+import { TileContent, tileClass } from '#/components/curriculum/FlowTile';
 import { Legend } from '#/components/curriculum/Legend';
 import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
@@ -81,18 +82,14 @@ function StatisticsShortcut({ courseId }: { courseId: number }) {
         <Link
             to="/cursos/$id/estatisticas"
             params={{ id: courseId }}
-            className="mt-3 flex items-center gap-3 rounded-2xl bg-primary/10 p-3 ring-1 ring-primary/20 transition-colors outline-none hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+            className={tileClass('violet')}
         >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                <ChartColumn className="size-5" aria-hidden="true" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-semibold">Ver estatísticas do seu fluxo</span>
-                <span className="text-xs text-muted-foreground">
-                    Progresso, matérias atrasadas e planejamento da formatura
-                </span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <TileContent
+                tone="violet"
+                icon={ChartColumn}
+                title="Ver estatísticas do seu fluxo"
+                detail="Progresso, atrasadas e planejamento"
+            />
         </Link>
     );
 }
@@ -121,34 +118,30 @@ function FlowPage() {
     const course = ownCourse ? user?.course : listed.data;
     return (
         <div ref={ref} className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 px-4 pb-5 desk:px-6">
+            <div className="shrink-0 px-4 pb-2 desk:px-6">
                 <FlowHeader legend={Boolean(desktop && loggedIn && course && entrySemester)} />
                 {course && (
                     <CourseSummary
                         course={course}
                         matrixId={matrixId}
-                        onMatrixChange={(id) => {
-                            setChoice({ courseId, matrixId: id });
-                            if (subject) void setFlow({ subject: null });
-                        }}
                         entrySemester={entrySemester}
                         totalWorkload={totalWorkload}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
-                        estimate={loggedIn && !ownCourse}
+                        estimate={loggedIn && (!ownCourse || Boolean(matrixId))}
+                        shortcut={
+                            ownCourse && loggedIn && entrySemester && !matrixId ? (
+                                <StatisticsShortcut courseId={courseId} />
+                            ) : undefined
+                        }
                     />
                 )}
-                {ownCourse &&
-                    loggedIn &&
-                    entrySemester &&
-                    (matrixId ? (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                            Consulta de outra matriz. Volte à automática para ver as estatísticas do
-                            seu fluxo.
-                        </p>
-                    ) : (
-                        <StatisticsShortcut courseId={courseId} />
-                    ))}
+                {ownCourse && matrixId && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                        Só para consulta: seu perfil, planejamento e recomendações continuam na sua
+                        matriz. Volte à automática para ver as estatísticas do seu fluxo.
+                    </p>
+                )}
             </div>
             {!ownCourse && listed.isPending ? (
                 <LoadingText className="p-4">Carregando curso...</LoadingText>
@@ -170,6 +163,10 @@ function FlowPage() {
                 <CurriculumView
                     key={`${course.id}-${matrixId ?? 'auto'}`}
                     matrixId={matrixId}
+                    onMatrixChange={(id) => {
+                        setChoice({ courseId, matrixId: id });
+                        if (subject) void setFlow({ subject: null });
+                    }}
                     courseId={course.id}
                     entrySemester={entrySemester}
                     totalWorkload={totalWorkload}

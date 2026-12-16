@@ -1,4 +1,10 @@
-import type { AcademicState, CurriculumModel, FlowEdge, FlowSubject } from '#/lib/curriculum/types';
+import type {
+    AcademicState,
+    CurriculumModel,
+    FlowEdge,
+    FlowSubject,
+    StateOf
+} from '#/lib/curriculum/types';
 import type { Classroom } from '#/queries/classrooms';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
@@ -47,16 +53,17 @@ export function academicState(
     history: Classroom[] | undefined,
     currentPeriod: number | null,
     manual: ReadonlySet<string> = new Set()
-): (subject: FlowSubject) => AcademicState {
+): StateOf {
     if (!history) return () => 'unknown';
     const approved = new Set([...approvedCodes(history), ...manual]);
     const taken = takenCodes(history, approved);
-    return (subject) => {
+    const state = (subject: FlowSubject): AcademicState => {
         if (covered(approved, subject)) return 'completed';
         if (covered(taken, subject)) return 'enrolled';
         if (currentPeriod !== null && subject.period <= currentPeriod) return 'overdue';
         return 'pending';
     };
+    return Object.assign(state, { approved, taken });
 }
 
 export function initialMobilePeriod(periods: number[], ownCourse: boolean, current: number | null) {

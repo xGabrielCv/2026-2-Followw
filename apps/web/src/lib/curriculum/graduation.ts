@@ -1,4 +1,4 @@
-import type { AcademicState, CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
+import type { CurriculumModel, FlowSubject, StateOf } from '#/lib/curriculum/types';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { normalizeCurriculum } from '#/lib/curriculum/model';
@@ -140,11 +140,12 @@ export function dependencyChains(model: CurriculumModel): Map<string, number> {
 
 export function planGraduation(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     scenario: Scenario
 ): GraduationPlan {
     const chain = dependencyChains(model);
-    const done = new Set<string>(scenario.completedCodes);
+    // o histórico fora do fluxo (optativas, códigos novos) também cumpre pré-requisitos
+    const done = new Set<string>([...(state.approved ?? []), ...(scenario.completedCodes ?? [])]);
     const enrolled: FlowSubject[] = [];
     for (const subject of model.subjects) {
         const current = state(subject);
@@ -152,8 +153,8 @@ export function planGraduation(
         else if (current === 'enrolled') enrolled.push(subject);
     }
     if (scenario.enrolledPass !== false)
-        for (const subject of enrolled)
-            if (!scenario.failures.includes(subject.code)) done.add(subject.code);
+        for (const code of [...(state.taken ?? []), ...enrolled.map((subject) => subject.code)])
+            if (!scenario.failures.includes(code)) done.add(code);
     const completeEquivalences = () => {
         let changed = true;
         while (changed) {

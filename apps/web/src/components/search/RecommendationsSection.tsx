@@ -16,6 +16,7 @@ import {
     DialogTitle,
     DialogTrigger
 } from '#/components/ui/dialog';
+import { titleCase } from '#/lib/profile';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import {
     classroomHistory,
@@ -28,8 +29,15 @@ import { withClassrooms } from '#/queries/subjects';
 
 export function RecommendationReasons({ subject }: { subject: CatalogSubject }) {
     const reasons = subject.recommendation?.reasons ?? [];
+    const replaces = subject.recommendation?.replaces;
     return (
         <ul aria-label="Critérios atendidos" className="flex flex-col gap-2 text-sm">
+            {replaces && (
+                <li>
+                    Vale por {replaces.code} ({titleCase(replaces.name)}), da sua matriz, por
+                    equivalência cadastrada no SIGAA.
+                </li>
+            )}
             {reasons.map((reason) => (
                 <li key={reason.code} className="flex items-center gap-2">
                     <Badge className="size-5 rounded-full bg-primary/10 p-0 text-primary">

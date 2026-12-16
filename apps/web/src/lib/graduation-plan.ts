@@ -1,4 +1,4 @@
-import type { AcademicState, CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
+import type { AcademicState, CurriculumModel, FlowSubject, StateOf } from '#/lib/curriculum/types';
 import type { UserProfile } from '#/queries/me';
 
 import {
@@ -37,11 +37,7 @@ export function fastestScenario(maxHours: number | null | undefined): Scenario {
     return { maxSubjects: 10, maxHours: maxHours && maxHours > 0 ? maxHours : null, failures: [] };
 }
 
-export function planFor(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
-    scenario: Scenario
-) {
+export function planFor(model: CurriculumModel, state: StateOf, scenario: Scenario) {
     return planGraduation(model, state, scenario);
 }
 
@@ -60,13 +56,13 @@ export interface SubjectStatus {
     unlocks: FlowSubject[];
 }
 
-const isDone = (state: (subject: FlowSubject) => AcademicState, subject: FlowSubject | undefined) =>
-    subject ? state(subject) === 'completed' : false;
+const isDone = (state: StateOf, subject: FlowSubject | undefined, code: string) =>
+    subject ? state(subject) === 'completed' : (state.approved?.has(code) ?? false);
 
 /** Tudo o que o assistente precisa saber sobre uma matéria do fluxo. */
 export function subjectStatus(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     code: string
 ): SubjectStatus | null {
     const subject = model.byCode.get(code);
@@ -80,7 +76,7 @@ export function subjectStatus(
                     return {
                         code: requirement.code,
                         name: target?.name ?? requirement.subject?.name ?? requirement.code,
-                        done: isDone(state, target)
+                        done: isDone(state, target, requirement.code)
                     };
                 });
                 return { codes, met: codes.every((item) => item.done) };
@@ -97,10 +93,7 @@ export function subjectStatus(
 }
 
 /** Matérias ainda não feitas cujo pré-requisito já está cumprido. */
-export function availableNow(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState
-): FlowSubject[] {
+export function availableNow(model: CurriculumModel, state: StateOf): FlowSubject[] {
     return model.subjects
         .filter((subject) => {
             const current = state(subject);
@@ -224,7 +217,7 @@ export interface LockGraduation {
  */
 export function lockGraduation(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     codes: readonly string[],
     current: string,
     scenario: Scenario = SCENARIOS[1].scenario
@@ -232,10 +225,17 @@ export function lockGraduation(
     const inFlow = codes.flatMap((code) => model.byCode.get(code) ?? []);
     const base = planGraduation(model, state, scenario);
     // a obrigatória trancada não conta como cursada: sai do "em curso" e volta ao plano
-    const afterState = (subject: FlowSubject) =>
-        inFlow.includes(subject) && state(subject) === 'enrolled'
-            ? ('pending' as const)
-            : state(subject);
+    const dropped = new Set(codes);
+    const afterState: StateOf = Object.assign(
+        (subject: FlowSubject) =>
+            inFlow.includes(subject) && state(subject) === 'enrolled'
+                ? ('pending' as const)
+                : state(subject),
+        {
+            approved: state.approved,
+            taken: new Set([...(state.taken ?? [])].filter((code) => !dropped.has(code)))
+        }
+    );
     const after = planGraduation(model, afterState, scenario);
     return {
         before: forecast(base, current),
@@ -250,7 +250,7 @@ export function lockGraduation(
 /** Terminar em até `semesters` semestres: o menor número de matérias por semestre que dá conta. */
 export function paceFor(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     semesters: number
 ): { maxSubjects: number; plan: GraduationPlan } | null {
     for (let maxSubjects = 1; maxSubjects <= 12; maxSubjects++) {
@@ -270,7 +270,7 @@ export interface FailureImpact {
 /** Reprovar nas matérias escolhidas: elas gastam o semestre e voltam ao plano. */
 export function failureImpact(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     codes: readonly string[],
     current: string,
     scenario: Scenario = SCENARIOS[1].scenario
@@ -294,12 +294,12 @@ export interface Unlock {
 }
 
 /** O que cada matéria em curso libera, supondo aprovação em todas as que estão em curso. */
-export function unlockedByEnrolled(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState
-): Unlock[] {
-    const passing = (subject: FlowSubject) =>
-        state(subject) === 'enrolled' ? ('completed' as const) : state(subject);
+export function unlockedByEnrolled(model: CurriculumModel, state: StateOf): Unlock[] {
+    const passing: StateOf = Object.assign(
+        (subject: FlowSubject) =>
+            state(subject) === 'enrolled' ? ('completed' as const) : state(subject),
+        { approved: state.taken, taken: state.taken }
+    );
     const before = new Set(availableNow(model, state).map((subject) => subject.code));
     const opened = availableNow(model, passing).filter((subject) => !before.has(subject.code));
     return model.subjects
@@ -325,10 +325,7 @@ export interface Progress {
 }
 
 /** Quanto do fluxo obrigatório já está concluído, em horas. */
-export function progressOf(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState
-): Progress {
+export function progressOf(model: CurriculumModel, state: StateOf): Progress {
     const total = model.subjects.reduce((sum, subject) => sum + (subject.hours ?? 0), 0);
     const done = model.subjects
         .filter((subject) => state(subject) === 'completed')
@@ -345,11 +342,7 @@ export function progressOf(
 }
 
 /** Pré-requisitos que ainda faltam até chegar na matéria, na ordem de cursar (a opção alternativa mais curta). */
-export function missingChain(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
-    code: string
-): FlowSubject[] {
+export function missingChain(model: CurriculumModel, state: StateOf, code: string): FlowSubject[] {
     const memo = new Map<string, FlowSubject[]>();
     const visiting = new Set<string>();
     const visit = (current: string): FlowSubject[] => {
@@ -392,7 +385,7 @@ export interface Recovery {
 /** Quantas matérias por semestre compensam as reprovações, sem atrasar a formatura. */
 export function recoveryPace(
     model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState,
+    state: StateOf,
     codes: readonly string[],
     current: string
 ): Recovery {

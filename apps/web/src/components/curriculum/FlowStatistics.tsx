@@ -202,7 +202,10 @@ function SubjectList({
                         <li key={subject.code}>
                             <Link
                                 to="/buscar"
-                                search={{ q: subject.code, category: 'classrooms' }}
+                                search={{
+                                    q: subject.offered_as?.[0]?.code ?? subject.code,
+                                    category: 'classrooms'
+                                }}
                                 className="block"
                             >
                                 <Badge
@@ -215,6 +218,11 @@ function SubjectList({
                                 >
                                     <span className="font-semibold">{subject.code}</span>
                                     {titleCase(subject.name)}
+                                    {subject.offered_as?.length ? (
+                                        <span className="opacity-80">
+                                            · turmas em {subject.offered_as[0].code}
+                                        </span>
+                                    ) : null}
                                 </Badge>
                             </Link>
                         </li>

@@ -1,14 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useHydrated } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import { DesktopDiagram, MobileDiagram } from '#/components/curriculum/Diagram';
+import { TileContent, tileClass, tileRow } from '#/components/curriculum/FlowTile';
 import { ManualCompletionContext } from '#/components/curriculum/ManualCompletion';
+import { MatrixPicker } from '#/components/curriculum/MatrixPicker';
 import { LoadingText } from '#/components/LoadingText';
 import { QueryState } from '#/components/QueryState';
-import { Button } from '#/components/ui/button';
 import { academicState, initialMobilePeriod, normalizeCurriculum } from '#/lib/curriculum/model';
+import { saveFile } from '#/lib/download';
 import { useOnline } from '#/lib/online';
+import { titleCase } from '#/lib/profile';
+import { cn } from '#/lib/shadcn';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
 import { useImportTranscriptSubjects } from '#/queries/documents';
@@ -18,6 +23,7 @@ import { useCompletedSubjects } from '#/queries/settings';
 export function CurriculumView({
     courseId,
     matrixId,
+    onMatrixChange,
     entrySemester,
     totalWorkload,
     currentPeriod,
@@ -28,6 +34,7 @@ export function CurriculumView({
 }: {
     courseId: number;
     matrixId?: number;
+    onMatrixChange?: (id?: number) => void;
     entrySemester: string;
     totalWorkload?: number | null;
     currentPeriod: number | null;
@@ -45,8 +52,10 @@ export function CurriculumView({
     const imported = useImportTranscriptSubjects();
     const online = useOnline();
     const hydrated = useHydrated();
-    const manual = ownCourse && loggedIn ? completion : null;
-    const manualCodes = manual?.codes;
+    const own = ownCourse && loggedIn ? completion : null;
+    const manualCodes = own?.codes;
+    // outra matriz é só consulta: mostra o aproveitamento, sem marcar nem atualizar nada
+    const manual = matrixId ? null : own;
     const state = useMemo(
         () => (loggedIn ? academicState(history.data, currentPeriod, manualCodes) : undefined),
         [history.data, currentPeriod, loggedIn, manualCodes]
@@ -58,10 +67,92 @@ export function CurriculumView({
     const initialPeriod = model
         ? initialMobilePeriod(model.periods, ownCourse, currentPeriod)
         : null;
+    const [downloading, setDownloading] = useState(false);
+    const [downloadFailed, setDownloadFailed] = useState(false);
+
+    async function download() {
+        if (!model || !matrix.data) return;
+        setDownloading(true);
+        setDownloadFailed(false);
+        try {
+            const { createCurriculumPng } = await import('#/lib/curriculum/export');
+            const blob = await createCurriculumPng({
+                model,
+                name: titleCase(matrix.data.matrix.split('/')[0] ?? ''),
+                matrix: `Matriz ${matrix.data.code} · ${matrix.data.valid_from}`,
+                state
+            });
+            saveFile(blob, `fluxograma-${courseId}-${matrix.data.valid_from}.png`);
+        } catch {
+            setDownloadFailed(true);
+        } finally {
+            setDownloading(false);
+        }
+    }
     return (
         <ManualCompletionContext value={manual && { ...manual, codes: manual.manualCodes }}>
             <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex max-h-64 shrink-0 flex-col gap-2 overflow-y-auto px-4 pb-3 text-sm empty:hidden desk:px-6">
+                    {hydrated && (
+                        <div className={cn(tileRow, 'shrink-0 empty:hidden')}>
+                            {onMatrixChange && (
+                                <MatrixPicker
+                                    courseId={courseId}
+                                    entrySemester={entrySemester}
+                                    totalWorkload={totalWorkload}
+                                    matrixId={matrixId}
+                                    onChange={onMatrixChange}
+                                />
+                            )}
+                            {model && model.subjects.length > 0 && (
+                                <button
+                                    type="button"
+                                    className={tileClass('pink')}
+                                    disabled={downloading}
+                                    onClick={() => void download()}
+                                >
+                                    <TileContent
+                                        tone="pink"
+                                        icon={Download}
+                                        title={
+                                            downloading ? 'Gerando imagem...' : 'Baixar fluxograma'
+                                        }
+                                        detail="Imagem PNG da matriz exibida"
+                                    />
+                                </button>
+                            )}
+                            {model && manual && (
+                                <button
+                                    type="button"
+                                    className={tileClass('cyan')}
+                                    disabled={!online || imported.isPending}
+                                    onClick={() => imported.mutate()}
+                                >
+                                    <TileContent
+                                        tone="cyan"
+                                        icon={RefreshCw}
+                                        title={
+                                            imported.isPending
+                                                ? 'Consultando histórico...'
+                                                : 'Atualizar aproveitamentos'
+                                        }
+                                        detail="Lê de novo o histórico do SIGAA"
+                                    />
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {downloadFailed && <p role="alert">Não foi possível baixar o fluxograma.</p>}
+                    {imported.isSuccess && manual && (
+                        <output className="text-muted-foreground">
+                            {imported.data === 1
+                                ? '1 componente localizado.'
+                                : `${imported.data} componentes localizados.`}
+                        </output>
+                    )}
+                    {imported.isError && manual && (
+                        <p role="alert">Não foi possível atualizar os aproveitamentos.</p>
+                    )}
                     <QueryState
                         query={matrix}
                         loading="Carregando matriz..."
@@ -79,30 +170,6 @@ export function CurriculumView({
                             error="Histórico indisponível. Os estados acadêmicos não puderam ser determinados."
                             stale="Não foi possível atualizar o histórico. Exibindo os estados salvos."
                         />
-                    )}
-                    {hydrated && model && manual && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!online || imported.isPending}
-                                onClick={() => imported.mutate()}
-                            >
-                                {imported.isPending
-                                    ? 'Consultando histórico...'
-                                    : 'Atualizar aproveitamentos'}
-                            </Button>
-                            {imported.isSuccess && (
-                                <output className="text-muted-foreground">
-                                    {imported.data === 1
-                                        ? '1 componente localizado.'
-                                        : `${imported.data} componentes localizados.`}
-                                </output>
-                            )}
-                            {imported.isError && (
-                                <p role="alert">Não foi possível atualizar os aproveitamentos.</p>
-                            )}
-                        </div>
                     )}
                     {model && ownCourse && currentPeriod === null && (
                         <output>Período atual indisponível; atrasos não foram calculados.</output>

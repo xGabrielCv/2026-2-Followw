@@ -1,10 +1,11 @@
 import { GraduationCap } from 'lucide-react';
 import { useId, useMemo, useSyncExternalStore } from 'react';
 
-import type { AcademicState, CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
+import type { CurriculumModel, StateOf } from '#/lib/curriculum/types';
 import type { CourseCurriculum } from '#/queries/curriculum';
 import type { UserProfile } from '#/queries/me';
 
+import { OfferedAs } from '#/components/curriculum/OfferedAs';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
 import { planningModel, planGraduation, SCENARIOS } from '#/lib/curriculum/graduation';
@@ -28,7 +29,7 @@ export function GraduationPlanner({
     completedCodes
 }: {
     model: CurriculumModel;
-    state: (subject: FlowSubject) => AcademicState;
+    state: StateOf;
     // semestre regular em andamento
     semester?: string;
     registration: string;
@@ -299,6 +300,7 @@ export function GraduationPlanner({
                                     <span className="text-xs text-muted-foreground">
                                         {subject.code}
                                     </span>
+                                    <OfferedAs subject={subject} />
                                 </li>
                             ))}
                             {term.failed.map((subject) => (

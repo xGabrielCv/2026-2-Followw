@@ -8,6 +8,7 @@ import type { PublicCourse } from '#/queries/courses';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { CourseSummary } from '#/components/curriculum/CourseSummary';
+import { MatrixPicker } from '#/components/curriculum/MatrixPicker';
 import { apiClient } from '#/queries/client';
 import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
@@ -98,13 +99,17 @@ test('permite consultar outra habilitação da mesma vigência', () => {
         alternatives: [option]
     });
     let chosen: number | undefined;
-    const page = renderSummary({
-        course,
-        entrySemester: '2026.2',
-        onMatrixChange: (id) => {
-            chosen = id;
-        }
-    });
+    const page = dom.testing.render(
+        <QueryClientProvider client={client}>
+            <MatrixPicker
+                courseId={course.id}
+                entrySemester="2026.2"
+                onChange={(id) => {
+                    chosen = id;
+                }}
+            />
+        </QueryClientProvider>
+    );
     const select = page.getByRole('combobox', { name: 'Matriz para consulta' });
     dom.testing.fireEvent.change(select, { target: { value: '3' } });
     expect(chosen).toBe(3);

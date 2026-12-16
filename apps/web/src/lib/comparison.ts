@@ -55,7 +55,9 @@ export interface Insights {
 export function insights(
     history: readonly Classroom[],
     data: Comparison,
-    scope: 'course' | 'unb'
+    scope: 'course' | 'unb',
+    // o que falta na matriz do aluno; sem ela, tudo o que ele nunca cursou
+    pending?: ReadonlySet<string>
 ): Insights {
     const mine = myResults(history);
     const taken = new Set([...mine.approved, ...mine.failed]);
@@ -73,7 +75,7 @@ export function insights(
             .toSorted((a, b) => b.rates.failed - a.rates.failed)
             .slice(0, 5),
         hardestAhead: data.subjects
-            .filter((item) => !started.has(item.code))
+            .filter((item) => (pending ? pending.has(item.code) : !started.has(item.code)))
             .toSorted((a, b) => b.rates.failed - a.rates.failed)
             .slice(0, 5),
         covered: takenRates.length

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useHydrated } from '@tanstack/react-router';
-import { Award, BarChart3, ChevronRight, Download, ExternalLink } from 'lucide-react';
+import { Award, BarChart3, Download, ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 
 import type {
@@ -9,6 +9,7 @@ import type {
     PasCycleEntry
 } from '#/queries/indicators';
 
+import { TileContent, tileClass, tileRow } from '#/components/curriculum/FlowTile';
 import { Button } from '#/components/ui/button';
 import {
     Dialog,
@@ -39,6 +40,8 @@ export interface CourseIndicatorsDrawerProps {
     courseName: string;
     degree?: string | null;
     modality?: string | null;
+    /** mais um atalho na mesma linha */
+    extra?: React.ReactNode;
 }
 
 function slugifyCourse(name: string, fallbackId: number): string {
@@ -56,22 +59,24 @@ export function CourseIndicatorsDrawer({
     courseId,
     courseName,
     degree,
-    modality
+    modality,
+    extra
 }: CourseIndicatorsDrawerProps) {
     const hydrated = useHydrated();
     const { data } = useQuery(courseIndicatorsQueryOptions(courseId, degree, modality));
-    if (!hydrated || !data) return null;
+    const alone = extra ? <div className={cn('mt-3', tileRow)}>{extra}</div> : null;
+    if (!hydrated || !data) return alone;
 
     const history = data.pas_history ?? [];
     const metricsHistory = data.historical_metrics ?? [];
     const hasPas = history.length > 0;
     const hasDpo = metricsHistory.length > 0 || data.latest_metrics != null;
-    if (!hasPas && !hasDpo) return null;
+    if (!hasPas && !hasDpo) return alone;
 
     const slugBase = slugifyCourse(courseName, courseId);
 
     return (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className={cn('mt-3', tileRow)}>
             {hasPas && (
                 <CoursePasDialog
                     courseName={courseName}
@@ -87,6 +92,7 @@ export function CourseIndicatorsDrawer({
                 latestMetrics={data.latest_metrics ?? metricsHistory[0] ?? null}
                 metricsHistory={metricsHistory}
             />
+            {extra}
         </div>
     );
 }
@@ -140,18 +146,13 @@ function CoursePasDialog({
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen(true)}
-                className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-left text-xs transition-colors outline-none hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
+                className={tileClass('green')}
             >
-                <Award className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                    <span className="font-semibold text-foreground">
-                        Nota de corte PAS ({data.pas_cycle ?? history[0]?.ciclo})
-                    </span>
-                    <span className="ml-1.5 text-muted-foreground">{pasSummaryText}</span>
-                </span>
-                <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
+                <TileContent
+                    tone="green"
+                    icon={Award}
+                    title={`Nota de corte PAS (${data.pas_cycle ?? history[0]?.ciclo})`}
+                    detail={pasSummaryText}
                 />
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
@@ -430,16 +431,13 @@ function CourseStatisticsDialog({
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen(true)}
-                className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-info/25 bg-info/5 px-3 py-2 text-left text-xs transition-colors outline-none hover:border-info/50 focus-visible:ring-2 focus-visible:ring-ring"
+                className={tileClass('blue')}
             >
-                <BarChart3 className="size-4 shrink-0 text-info" aria-hidden="true" />
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                    <span className="font-semibold text-foreground">Estatísticas do curso</span>
-                    <span className="ml-1.5 text-muted-foreground">{summarySubtitle}</span>
-                </span>
-                <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
+                <TileContent
+                    tone="blue"
+                    icon={BarChart3}
+                    title="Estatísticas do curso"
+                    detail={summarySubtitle}
                 />
             </button>
             <Dialog open={open} onOpenChange={setOpen}>

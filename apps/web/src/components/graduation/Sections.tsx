@@ -7,6 +7,7 @@ import type { GraduationPlan, Scenario } from '#/lib/curriculum/graduation';
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 import type { UserProfile } from '#/queries/me';
 
+import { OfferedAs } from '#/components/curriculum/OfferedAs';
 import { ListCard } from '#/components/ListCard';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
@@ -101,7 +102,10 @@ export function TermList({ plan, current }: { plan: GraduationPlan; current: str
                                     key={subject.code}
                                     className="flex justify-between gap-2 py-1.5"
                                 >
-                                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                                    <span className="min-w-0 wrap-anywhere">
+                                        {name(subject)}
+                                        <OfferedAs subject={subject} />
+                                    </span>
                                     <span className="shrink-0 text-xs text-muted-foreground">
                                         {subject.code}
                                     </span>
@@ -1269,7 +1273,10 @@ export function SubjectList({
         <ul className="divide-y divide-border text-sm">
             {subjects.map((subject) => (
                 <li key={subject.code} className="flex justify-between gap-2 py-1.5">
-                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                    <span className="min-w-0 wrap-anywhere">
+                        {name(subject)}
+                        {state(subject) !== 'completed' && <OfferedAs subject={subject} />}
+                    </span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                         {STATE_TEXT[state(subject)]}
                     </span>

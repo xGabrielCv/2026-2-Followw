@@ -1884,6 +1884,8 @@ export interface components {
             valid_from: string;
             /** Matrix */
             matrix: string;
+            /** Active */
+            active?: boolean;
             /** Shift */
             shift: ("D" | "N") | null;
             /** Alternatives */
@@ -2056,6 +2058,8 @@ export interface components {
             valid_from: string;
             /** Matrix */
             matrix: string;
+            /** Active */
+            active?: boolean;
             /** Shift */
             shift: ("D" | "N") | null;
         };
@@ -2071,6 +2075,8 @@ export interface components {
             curriculum_prerequisites?: components["schemas"]["CatalogRequirements"] | null;
             curriculum_corequisites?: components["schemas"]["CatalogRequirements"] | null;
             offered_equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            /** Offered As */
+            offered_as?: components["schemas"]["SubjectReference"][];
             /** Code */
             code: string;
             /** Name */
@@ -2148,6 +2154,8 @@ export interface components {
             equivalences: string[][];
             /** Courses */
             courses: number[];
+            /** Required In */
+            required_in?: number[];
             /** Only In */
             only_in?: {
                 [key: string]: string[][];
@@ -3832,6 +3840,7 @@ export interface components {
         SubjectRecommendation: {
             /** Reasons */
             reasons: components["schemas"]["SubjectReason"][];
+            replaces?: components["schemas"]["SubjectReference"] | null;
         };
         /** SubjectReference */
         SubjectReference: {

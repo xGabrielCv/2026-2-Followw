@@ -63,9 +63,9 @@ export interface CourseMatch {
     course: EquivalenceCourse;
     credits: Array<{ subject: EquivalenceSubject; credit: Credit }>;
     hours: number;
-    /** matérias e horas da matriz inteira do curso, para saber quanto do curso o histórico cobre */
+    /** obrigatórias da matriz do curso; as optativas somadas não são carga a cumprir */
     total: { subjects: number; hours: number };
-    /** fração das horas da matriz que o histórico cobre (0 a 1) */
+    /** fração das horas obrigatórias que o histórico cobre (0 a 1) */
     share: number;
 }
 
@@ -97,7 +97,7 @@ export function matchCourses(
     const courses = new Map(graph.courses.map((course) => [course.id, course]));
     const totals = new Map<number, { subjects: number; hours: number }>();
     for (const subject of graph.subjects)
-        for (const id of subject.courses) {
+        for (const id of subject.required_in ?? []) {
             const total = totals.get(id) ?? { subjects: 0, hours: 0 };
             total.subjects += 1;
             total.hours += subject.hours ?? 0;
@@ -122,8 +122,12 @@ export function matchCourses(
             matches.set(id, entry);
         }
     }
-    for (const entry of matches.values())
-        entry.share = entry.total.hours > 0 ? Math.min(1, entry.hours / entry.total.hours) : 0;
+    for (const entry of matches.values()) {
+        const covered = entry.credits
+            .filter(({ subject }) => subject.required_in?.includes(entry.course.id))
+            .reduce((sum, { subject }) => sum + (subject.hours ?? 0), 0);
+        entry.share = entry.total.hours > 0 ? Math.min(1, covered / entry.total.hours) : 0;
+    }
     return [...matches.values()].toSorted(
         (a, b) => b.hours - a.hours || a.course.name.localeCompare(b.course.name)
     );

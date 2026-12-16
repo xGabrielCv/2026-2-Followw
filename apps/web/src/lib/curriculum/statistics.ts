@@ -1,4 +1,4 @@
-import type { AcademicState, CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
+import type { AcademicState, CurriculumModel, FlowSubject, StateOf } from '#/lib/curriculum/types';
 import type { Classroom } from '#/queries/classrooms';
 import type { components } from '#/queries/schema.gen';
 
@@ -40,10 +40,7 @@ const prerequisitesMet = (subject: FlowSubject, done: ReadonlySet<string>) =>
     );
 
 /** Números do fluxo obrigatório a partir do estado de cada matéria. */
-export function flowStatistics(
-    model: CurriculumModel,
-    state: (subject: FlowSubject) => AcademicState
-): FlowStatistics {
+export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStatistics {
     const states = new Map(model.subjects.map((subject) => [subject.code, state(subject)]));
     const withState = (wanted: AcademicState) =>
         model.subjects.filter((subject) => states.get(subject.code) === wanted);
@@ -74,7 +71,9 @@ export function flowStatistics(
         completed: tally(withState('completed')),
         enrolled: tally(withState('enrolled')),
         overdue: withState('overdue'),
-        available: open.filter((subject) => prerequisitesMet(subject, done)),
+        available: open.filter((subject) =>
+            prerequisitesMet(subject, new Set([...done, ...(state.approved ?? [])]))
+        ),
         periods: model.periods.map((period) => {
             const items = model.subjects.filter((subject) => subject.period === period);
             const count = (wanted: AcademicState) =>

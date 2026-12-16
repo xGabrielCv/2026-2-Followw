@@ -20,12 +20,18 @@ const palette = [
 export function Connections({
     model,
     geometry,
-    visibleEdges
+    visibleEdges,
+    colorOf
 }: {
     model: CurriculumModel;
     geometry: FlowGeometry;
     visibleEdges: Set<string> | null;
+    /** fora da página (imagem baixada) as classes não valem: a cor vai no próprio elemento */
+    colorOf?: (token: string) => string;
 }) {
+    const paint = (index: number) =>
+        colorOf ? { style: { color: colorOf(`--flow-${index + 1}`) } } : {};
+    const background = colorOf?.('--background') ?? 'var(--background)';
     const marker = useId().replaceAll(':', '');
     const routes = useMemo(
         () => geometry.edges.filter(({ edge }) => !visibleEdges || visibleEdges.has(edge.id)),
@@ -45,6 +51,7 @@ export function Connections({
                         key={color}
                         id={`${marker}-${index}`}
                         className={color}
+                        {...paint(index)}
                         markerWidth="5"
                         markerHeight="5"
                         refX="4"
@@ -59,14 +66,10 @@ export function Connections({
                 <g
                     key={`${color}:${pathData(points)}`}
                     className={palette[color]}
+                    {...paint(color)}
                     data-route-segment="true"
                 >
-                    <path
-                        d={pathData(points)}
-                        fill="none"
-                        stroke="var(--background)"
-                        strokeWidth="5"
-                    />
+                    <path d={pathData(points)} fill="none" stroke={background} strokeWidth="5" />
                     <path d={pathData(points)} fill="none" stroke="currentColor" strokeWidth="1" />
                 </g>
             ))}
@@ -74,6 +77,7 @@ export function Connections({
                 <circle
                     key={`${color}:${x}:${y}`}
                     className={palette[color]}
+                    {...paint(color)}
                     cx={x}
                     cy={y}
                     r="2"
@@ -89,6 +93,7 @@ export function Connections({
                             <path
                                 key={`${startArrow}:${pathData(points)}`}
                                 className={palette[color]}
+                                {...paint(color)}
                                 d={pathData(points)}
                                 fill="none"
                                 stroke="currentColor"

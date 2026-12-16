@@ -22,7 +22,8 @@ export interface CourseSummaryProps {
     fetchCourse?: boolean;
     estimate?: boolean;
     matrixId?: number;
-    onMatrixChange?: (id?: number) => void;
+    /** atalho extra, na mesma linha dos indicadores */
+    shortcut?: React.ReactNode;
 }
 
 /** Erros e carregamento ficam com a página; aqui só o que já estiver em cache. */
@@ -33,7 +34,7 @@ export function CourseSummary({
     unit: providedUnit,
     fetchCourse = true,
     matrixId,
-    onMatrixChange,
+    shortcut,
     estimate = false
 }: CourseSummaryProps) {
     const listed = useQuery({
@@ -61,25 +62,6 @@ export function CourseSummary({
                 {unit?.code && meta && ' · '}
                 {meta}
             </p>
-            {onMatrixChange && matrix.data?.alternatives?.length ? (
-                <label className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
-                    Matriz para consulta
-                    <select
-                        className="w-full min-w-0 rounded-lg border bg-background p-2 text-sm text-foreground"
-                        value={matrixId ?? ''}
-                        onChange={(event) =>
-                            onMatrixChange(Number(event.target.value) || undefined)
-                        }
-                    >
-                        <option value="">Automática · {matrix.data.code}</option>
-                        {matrix.data.alternatives.map((option) => (
-                            <option key={option.sigaa_id} value={option.sigaa_id}>
-                                {option.code} · {option.matrix}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            ) : null}
             <h2 className="mt-1 text-xl leading-tight font-semibold tracking-tight text-balance">
                 {course.name}
             </h2>
@@ -115,6 +97,7 @@ export function CourseSummary({
                 courseName={course.name}
                 degree={curriculum?.degree}
                 modality={curriculum?.modality}
+                extra={shortcut}
             />
             {estimate && curriculum && <EstimatedCourseProgress curriculum={curriculum} />}
         </section>

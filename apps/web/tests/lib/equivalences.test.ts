@@ -7,7 +7,8 @@ const subject = (code: string, equivalences: string[][], courses: number[], hour
     name: code,
     hours,
     equivalences,
-    courses
+    courses,
+    required_in: courses
 });
 
 const graph: EquivalenceMap = {
@@ -65,6 +66,21 @@ test('cursos ordenados pelas horas que o histórico cobre', () => {
     expect(
         matches[1]?.credits.map((item) => item.subject.code).toSorted((a, b) => a.localeCompare(b))
     ).toEqual(['CALC1', 'CIC1']);
+});
+
+test('optativas não entram no total nem no percentual do curso', () => {
+    const optional: EquivalenceMap = {
+        courses: graph.courses,
+        subjects: [
+            subject('OBR', [], [1], 60),
+            subject('OBR2', [], [1], 60),
+            { ...subject('OPT', [], [1], 600), required_in: [] }
+        ]
+    };
+    const [match] = matchCourses(optional, buildCredits(optional.subjects, ['OBR', 'OPT']));
+    expect(match?.total.hours).toBe(120);
+    expect(match?.share).toBe(0.5);
+    expect(match?.hours).toBe(660);
 });
 
 test('equivalência específica vale só no curso dono da matriz', () => {

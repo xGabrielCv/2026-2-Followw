@@ -110,7 +110,11 @@ export function AddClasses({
                     ? [
                           ...curriculum.data.periods.flatMap((period) => period.subjects),
                           ...curriculum.data.complementary
-                      ].map((subject) => subject.code)
+                      ].flatMap((subject) => [
+                          subject.code,
+                          // matriz antiga: as turmas saem no código que hoje vale pela matéria
+                          ...(subject.offered_as ?? []).map((other) => other.code)
+                      ])
                     : []
             ),
         [curriculum.data]

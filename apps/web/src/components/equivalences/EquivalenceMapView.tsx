@@ -170,7 +170,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         label: 'Melhor outro curso',
                         value: best ? `${Math.round(best.share * 100)}%` : '—',
                         hint: best
-                            ? `${titleCase(best.course.name)}: ${hours(best.hours)} de ${hours(best.total.hours)}`
+                            ? `${titleCase(best.course.name)}, das ${hours(best.total.hours)} obrigatórias`
                             : 'nenhum curso encontrado'
                     },
                     {
@@ -204,10 +204,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         que valem&quot;). Por isso o segundo número pode passar do primeiro.
                     </p>
                     <p>
-                        O percentual de cada curso é a parte das horas da matriz dele que o seu
-                        histórico cobre. Em cadeia, a equivalência de uma equivalência também conta;
-                        as marcadas como &quot;a confirmar&quot; só aparecem num sentido do
-                        cadastro.
+                        O percentual de cada curso é a parte das horas obrigatórias da matriz atual
+                        dele que o seu histórico cobre. Em cadeia, a equivalência de uma
+                        equivalência também conta; as marcadas como &quot;a confirmar&quot; só
+                        aparecem num sentido do cadastro.
                     </p>
                     {chained > 0 && (
                         <p>
@@ -292,14 +292,14 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                 }
                             >
                                 <option value="horas">Mais horas aproveitadas</option>
-                                <option value="percentual">Maior parte da matriz</option>
+                                <option value="percentual">Maior parte das obrigatórias</option>
                                 <option value="materias">Mais matérias</option>
                                 <option value="nome">Nome do curso</option>
                             </select>
                         </label>
                         <label className="col-span-2 flex flex-col gap-1">
                             <span className="text-xs text-muted-foreground">
-                                Aproveitamento mínimo da matriz
+                                Mínimo das obrigatórias aproveitado
                             </span>
                             <select
                                 className={field}
@@ -344,7 +344,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                 </span>
                                 <span
                                     className="mt-1.5 flex items-center gap-2 text-xs tabular-nums"
-                                    aria-label={`${Math.round(match.share * 100)}% da matriz`}
+                                    aria-label={`${Math.round(match.share * 100)}% das obrigatórias`}
                                 >
                                     <span
                                         className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
@@ -355,7 +355,8 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                             style={{ width: `${Math.round(match.share * 100)}%` }}
                                         />
                                     </span>
-                                    {Math.round(match.share * 100)}% de {hours(match.total.hours)}
+                                    {Math.round(match.share * 100)}% de {hours(match.total.hours)}{' '}
+                                    obrigatórias
                                 </span>
                             </summary>
                             <ListCard>
