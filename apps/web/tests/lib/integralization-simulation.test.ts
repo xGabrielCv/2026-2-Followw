@@ -30,9 +30,10 @@ test('aprovação soma horas, reprovação e trancamento mantêm integralizaçã
         B: { outcome: 'failed', category: 'mandatory' },
         C: { outcome: 'withdrawn', category: 'mandatory' }
     });
-    expect(result).toMatchObject({ current: 50, future: 56, added: 60 });
+    expect(result).toMatchObject({ current: 50, official: 50, added: 60 });
+    expect(result?.future).toBeCloseTo(56);
 });
-test('limita cada categoria à pendência, exclui módulo livre e não ultrapassa cem', () => {
+test('limita cada categoria à pendência, ignora módulo livre sem teto e não ultrapassa cem', () => {
     const result = simulateIntegralization(
         user,
         [item('A', 600), item('B', 200), item('C', 200), item('D', 100)],

@@ -1,6 +1,12 @@
 import type { Classroom } from '#/queries/classrooms';
 import type { components } from '#/queries/schema.gen';
 
+import {
+    creditedHours,
+    curriculumProgress,
+    freeRoom,
+    integralizationPercent
+} from '#/lib/integralization';
 import { approvedCodes } from '#/queries/subjects';
 
 type UserProfile = components['schemas']['UserProfile'];
@@ -83,18 +89,11 @@ export function unitLabel(unit: { code?: string | null; name: string }): string 
     return unit.code ? `${unit.code} · ${name}` : name;
 }
 
-export function curriculumProgress(workload: UserProfile['workload']) {
-    if (!workload) return null;
-    const { total, pending_mandatory, pending_optional, pending_complementary } = workload;
-    const values = [total, pending_mandatory, pending_optional, pending_complementary];
-    const pending = pending_mandatory + pending_optional + pending_complementary;
-    if (values.some((hours) => !Number.isFinite(hours) || hours < 0) || pending > total)
-        return null;
-    return { total, pending, completed: total - pending };
-}
+export { curriculumProgress };
 
 // turmas do semestre atual ainda em curso, uma por disciplina e com carga válida
 function currentSubjects(classrooms: readonly Classroom[]) {
+    const approved = approvedCodes([...classrooms]);
     const subjects = new Map<string, Classroom['subject'] & { hours: number }>();
     for (const classroom of classrooms) {
         const { subject } = classroom;
@@ -105,6 +104,8 @@ function currentSubjects(classrooms: readonly Classroom[]) {
             hours == null ||
             !Number.isFinite(hours) ||
             hours <= 0 ||
+            // já aprovada: o SIGAA é quem abate essas horas, não somamos de novo
+            approved.has(subject.code) ||
             subjects.has(subject.code)
         )
             continue;
@@ -127,13 +128,13 @@ export function projectedIntegralization(
     )
         return null;
 
-    const hours =
-        Math.min(mandatory, workload.pending_mandatory) +
-        Math.min(optional, workload.pending_optional);
-    if (hours === 0) return null;
-    const current = Math.max(0, Math.min(100, integralization));
-    const projected = ((progress.completed + hours) / progress.total) * 100;
-    return projected > current ? projected : null;
+    const credited = creditedHours(
+        workload,
+        { mandatory, optional, complementary: 0, free: 0 },
+        null
+    );
+    const added = credited.mandatory + credited.optional;
+    return added > 0 ? integralizationPercent(progress, added) : null;
 }
 
 /**
@@ -152,17 +153,7 @@ export function projectedCategoryHours(
             hours[subject.kind] += subject.hours;
         else if (subject.kind === 'free') free += subject.hours;
     }
-    if (electiveLimit != null && electiveLimit > 0 && free > 0) {
-        const approved = approvedCodes([...classrooms]);
-        const done = new Map<string, number>();
-        for (const classroom of classrooms) {
-            const { code, hours: subjectHours, kind } = classroom.subject;
-            if (!classroom.current && kind === 'free' && approved.has(code) && subjectHours)
-                done.set(code, subjectHours);
-        }
-        const used = [...done.values()].reduce((sum, value) => sum + value, 0);
-        hours.optional += Math.min(free, Math.max(0, electiveLimit - used));
-    }
+    hours.optional += Math.min(free, freeRoom(classrooms, electiveLimit) ?? 0);
     return hours;
 }
 

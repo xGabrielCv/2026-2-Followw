@@ -7,12 +7,14 @@ import type { components } from '#/queries/schema.gen';
 import { ListCard, Meter } from '#/components/ListCard';
 import { Card } from '#/components/ui/card';
 import { PersonPhoto } from '#/components/ui/person-photo';
+import { integralizationPercent, shownPercent } from '#/lib/integralization';
 import {
     academicIndexes,
     creditsLabel,
     titleCase,
     truncateProfileBio,
     projectedCategoryHours,
+    curriculumProgress,
     projectedIntegralization
 } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
@@ -101,6 +103,11 @@ export function ProgressSection({
     if (integralization == null && !workload) return null;
     const forecast = projectedCategoryHours(classrooms, user.elective_max_workload ?? null);
     const projected = projectedIntegralization(user, forecast);
+    const progress = curriculumProgress(workload);
+    // o SIGAA exibe um inteiro; para quem está perto de um requisito, o exato faz diferença
+    const exact = progress?.total
+        ? `Pelas cargas horárias: ${shownPercent(integralizationPercent(progress)).toLocaleString('pt-BR')}%`
+        : undefined;
 
     const items = workload && [
         {
@@ -128,10 +135,13 @@ export function ProgressSection({
         <ProfileSection title="Progresso">
             <ListCard>
                 {integralization != null && (
-                    <Meter label="Integralização" value={integralization} />
+                    <Meter label="Integralização" value={integralization} detail={exact} />
                 )}
                 {projected !== null && (
-                    <Meter label="Estimativa ao concluir as turmas atuais" value={projected} />
+                    <Meter
+                        label="Estimativa ao concluir as turmas atuais"
+                        value={shownPercent(projected)}
+                    />
                 )}
                 {items && (
                     <dl className="flex flex-col gap-3 py-3">

@@ -13,6 +13,7 @@ import {
     SelectTrigger,
     SelectValue
 } from '#/components/ui/select';
+import { shownPercent } from '#/lib/integralization';
 import { integralizationSubjects, simulateIntegralization } from '#/lib/integralization-simulation';
 import { nextRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
@@ -53,7 +54,8 @@ export function IntegralizationSimulator({
     const result = simulateIntegralization(
         user,
         items,
-        Object.fromEntries(items.map((item) => [item.subject.code, choice(item)]))
+        Object.fromEntries(items.map((item) => [item.subject.code, choice(item)])),
+        classrooms
     );
     return (
         <div className="my-4 flex flex-col gap-4">
@@ -73,13 +75,18 @@ export function IntegralizationSimulator({
                             <div>
                                 <dt className="text-muted-foreground">Integralização atual</dt>
                                 <dd className="text-2xl font-semibold text-info">
-                                    {percent.format(result.current)}%
+                                    {percent.format(shownPercent(result.current))}%
                                 </dd>
+                                {result.official !== null && (
+                                    <dd className="text-xs text-muted-foreground">
+                                        O SIGAA exibe {result.official}%
+                                    </dd>
+                                )}
                             </div>
                             <div>
                                 <dt className="text-muted-foreground">Integralização futura</dt>
                                 <dd className="text-2xl font-semibold text-success">
-                                    {percent.format(result.future)}%
+                                    {percent.format(shownPercent(result.future))}%
                                 </dd>
                             </div>
                         </dl>
@@ -102,8 +109,8 @@ export function IntegralizationSimulator({
                 <p className="text-xs text-muted-foreground">
                     Estimativa, não atualização oficial. Reprovação, trancamento e resultado
                     indefinido não acrescentam horas. Horas são limitadas às pendências de cada
-                    categoria; módulo livre não é somado. Confira equivalências e aproveitamentos no
-                    SIGAA.
+                    categoria; módulo livre conta como optativa só até o teto de eletivas da matriz.
+                    Confira equivalências e aproveitamentos no SIGAA.
                 </p>
             </Card>
             <section
