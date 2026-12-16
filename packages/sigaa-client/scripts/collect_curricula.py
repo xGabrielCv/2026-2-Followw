@@ -5,6 +5,7 @@ import asyncio
 import csv
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 from _collect import (
     DATA_DIR,
@@ -46,6 +47,37 @@ COMPONENT_COLUMNS = (
     "subject_codes",
 )
 DELAY = 0.3
+# o que fazer com as matrizes inativas: reler todas, buscar só as que faltam ou não buscar
+INACTIVE_MODES = ("refresh", "missing", "keep")
+
+
+class Stored(NamedTuple):
+    """Matriz já gravada nos CSVs, reaproveitada sem ser relida no SIGAA."""
+
+    matrix: dict[str, str]
+    components: list[dict[str, str]]
+
+
+def read_stored(directory: Path) -> dict[tuple[int, int], Stored]:
+    matrices = directory / "curricula.csv"
+    components = directory / "curriculum_components.csv"
+    if not matrices.is_file() or not components.is_file():
+        return {}
+    with matrices.open(encoding="utf-8", newline="") as file:
+        stored = {
+            (int(row["course_sigaa_id"]), int(row["sigaa_id"])): Stored(row, [])
+            for row in csv.DictReader(file)
+        }
+    with components.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            key = (int(row["course_sigaa_id"]), int(row["curriculum_sigaa_id"]))
+            if key in stored:
+                stored[key].components.append(row)
+    return stored
+
+
+def _with_status(item: Stored, active: bool) -> Stored:
+    return item._replace(matrix=item.matrix | {"active": str(active).lower()})
 
 
 def select_curricula(
@@ -72,7 +104,12 @@ async def collect_curricula(
     latest_only: bool = False,
     only: list[int] | None = None,
     workers: int = WORKERS,
-) -> list[Curriculum]:
+    stored: dict[tuple[int, int], Stored] | None = None,
+    inactive: str = "refresh",
+    only_inactive: bool = False,
+) -> list[Curriculum | Stored]:
+    """`stored` é o que os CSVs já têm: nada dali se perde, mesmo sem ser relido."""
+    stored = {} if latest_only else stored or {}
     year = year if year is not None else date.today().year
     with courses_path.open(encoding="utf-8", newline="") as file:
         courses = {int(row["id"]): row["name"] for row in csv.DictReader(file)}
@@ -86,17 +123,34 @@ async def collect_curricula(
 
     async def collect_course(
         client: SigaaPublicClient, course_id: int
-    ) -> list[Curriculum]:
-        async def step() -> list[Curriculum]:
-            summaries = select_curricula(
-                await client.curricula.list_curricula(course_id), year, latest_only
+    ) -> list[Curriculum | Stored]:
+        async def step() -> list[Curriculum | Stored]:
+            listed = await client.curricula.list_curricula(course_id)
+            collected: list[Curriculum | Stored] = []
+            for summary in select_curricula(listed, year, latest_only):
+                saved = stored.get((course_id, summary.sigaa_id))
+                if summary.active:
+                    read = not (only_inactive and saved)
+                else:
+                    read = inactive == "refresh" or (
+                        inactive == "missing" and not saved
+                    )
+                if read:
+                    collected.append(
+                        await client.curricula.get_curriculum(
+                            course_id, summary.sigaa_id
+                        )
+                    )
+                    await asyncio.sleep(DELAY)
+                elif saved:
+                    collected.append(_with_status(saved, summary.active))
+            # o que saiu da lista do SIGAA continua no histórico, como inativa
+            gone = {(course_id, item.sigaa_id) for item in listed}
+            collected.extend(
+                _with_status(item, False)
+                for key, item in stored.items()
+                if key[0] == course_id and key not in gone
             )
-            collected = []
-            for summary in summaries:
-                collected.append(
-                    await client.curricula.get_curriculum(course_id, summary.sigaa_id)
-                )
-                await asyncio.sleep(DELAY)
             return collected
 
         try:
@@ -120,10 +174,19 @@ async def collect_curricula(
     return results
 
 
-def write_csvs(curricula: list[Curriculum], directory: Path) -> None:
+def write_csvs(curricula: list[Curriculum | Stored], directory: Path) -> None:
     matrices = []
     components = []
     for item in curricula:
+        if isinstance(item, Stored):
+            matrices.append(
+                {column: item.matrix.get(column) for column in MATRIX_COLUMNS}
+            )
+            components.extend(
+                {column: row.get(column) for column in COMPONENT_COLUMNS}
+                for row in item.components
+            )
+            continue
         matrices.append(item.model_dump() | {"active": str(item.active).lower()})
         groups = [
             (group.period, "required", group.required)
@@ -157,6 +220,15 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
     parser.add_argument("--year", type=int, default=date.today().year)
     parser.add_argument("--latest-only", action="store_true")
+    parser.add_argument(
+        "--inactive",
+        choices=INACTIVE_MODES,
+        default="refresh",
+        help="matrizes inativas: reler todas, buscar só as que faltam ou não buscar.",
+    )
+    parser.add_argument(
+        "--only-inactive", action="store_true", help="relê só as matrizes inativas."
+    )
     parser.add_argument("--course", type=int, action="append")
     parser.add_argument("--workers", type=int, default=WORKERS)
     args = parser.parse_args()
@@ -175,6 +247,9 @@ def main() -> None:
             latest_only=args.latest_only,
             only=args.course,
             workers=args.workers,
+            stored=read_stored(args.output_dir),
+            inactive=args.inactive,
+            only_inactive=args.only_inactive,
         )
     )
     write_csvs(curricula, args.output_dir)

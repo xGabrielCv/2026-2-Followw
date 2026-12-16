@@ -31,14 +31,25 @@ CEILANDIA = Unit(id=518, name="CEILANDIA")
 def test_unidades_preservam_sigla_e_referencias_ausentes_na_lista(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     script = importlib.import_module("collect_units")
-    previous = [{"id": "673", "code": "FCTE", "name": "ANTIGO"}, {"id": "518", "code": "FCE", "name": "CEILANDIA"}]
-    rows = script.merge_units(previous, [Unit(id=673, name="GAMA ATUALIZADO"), Unit(id=999, name="NOVA")])
-    assert rows == [{"id": "518", "code": "FCE", "name": "CEILANDIA"}, {"id": 673, "code": "FCTE", "name": "GAMA ATUALIZADO"}, {"id": 999, "code": "", "name": "NOVA"}]
+    previous = [
+        {"id": "673", "code": "FCTE", "name": "ANTIGO"},
+        {"id": "518", "code": "FCE", "name": "CEILANDIA"},
+    ]
+    rows = script.merge_units(
+        previous, [Unit(id=673, name="GAMA ATUALIZADO"), Unit(id=999, name="NOVA")]
+    )
+    assert rows == [
+        {"id": "518", "code": "FCE", "name": "CEILANDIA"},
+        {"id": 673, "code": "FCTE", "name": "GAMA ATUALIZADO"},
+        {"id": 999, "code": "", "name": "NOVA"},
+    ]
     with pytest.raises(ValueError):
         script.merge_units(previous, [])
 
 
-async def test_contagem_institucional_grava_so_total_sem_endereco(monkeypatch, tmp_path):
+async def test_contagem_institucional_grava_so_total_sem_endereco(
+    monkeypatch, tmp_path
+):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     helpers = importlib.import_module("_collect")
     target = tmp_path / "calls"
@@ -103,6 +114,70 @@ def test_coleta_todas_as_matrizes_inclusive_as_antigas_e_inativas(curricula_scri
     assert curricula_script.select_curricula([item(10, 2027)], 2026, True) == [
         item(10, 2027)
     ]
+
+
+@pytest.mark.parametrize(
+    "inactive,only_inactive,read",
+    [
+        ("refresh", False, [1, 2, 3]),
+        ("missing", False, [1, 3]),
+        ("keep", False, [1]),
+        ("refresh", True, [2, 3]),
+    ],
+)
+async def test_inativa_guardada_so_e_relida_quando_pedido(
+    curricula_script, monkeypatch, tmp_path, inactive, only_inactive, read
+):
+    def summary(id, active):
+        return CurriculumSummary(
+            sigaa_id=id,
+            course_sigaa_id=1,
+            code=str(id),
+            created_year=2020,
+            active=active,
+            shift="D",
+        )
+
+    fetched = []
+
+    class Listed:
+        async def list_curricula(self, course_id):
+            return [summary(1, True), summary(2, False), summary(3, False)]
+
+        async def get_curriculum(self, course_id, sigaa_id):
+            fetched.append(sigaa_id)
+            return sigaa_id
+
+    def saved(id, active):
+        return curricula_script.Stored(
+            {"sigaa_id": str(id), "course_sigaa_id": "1", "active": active}, []
+        )
+
+    monkeypatch.setattr(FakeClient, "curricula", Listed(), raising=False)
+    monkeypatch.setattr(curricula_script, "DELAY", 0)
+    courses = tmp_path / "courses.csv"
+    courses.write_text("id,name\n1,Curso\n", encoding="utf-8")
+    # 1 (era ativa), 2 (desativada desde a coleta) e 9 (saiu da lista) já estão nos CSVs
+    stored = {(1, i): saved(i, "true") for i in (1, 2, 9)}
+    result = await curricula_script.collect_curricula(
+        courses,
+        year=2026,
+        stored=stored,
+        inactive=inactive,
+        only_inactive=only_inactive,
+    )
+    assert sorted(fetched) == read
+    kept = {
+        item.matrix["sigaa_id"]: item.matrix["active"]
+        for item in result
+        if isinstance(item, curricula_script.Stored)
+    }
+    expected = {"9": "false"}
+    if 1 not in read:
+        expected["1"] = "true"
+    if 2 not in read:
+        expected["2"] = "false"
+    assert kept == expected
 
 
 def test_falha_na_coleta_de_curriculos_nao_substitui_dataset(

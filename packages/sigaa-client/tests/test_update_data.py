@@ -52,7 +52,7 @@ def test_ferias_entram_na_coleta_e_sobrevivem_a_rodada_sem_oferta(
     monkeypatch.setattr(update_data, "refresh_calendar", calendar)
     monkeypatch.setattr(update_data, "collect_offer", calls.append)
     monkeypatch.setattr(update_data, "collect_professors", lambda: None)
-    monkeypatch.setattr(update_data, "refresh_structure", lambda _: None)
+    monkeypatch.setattr(update_data, "refresh_structure", lambda *_: None)
     monkeypatch.setattr(update_data, "run", lambda *args: None)
     monkeypatch.setattr(update_data, "CLASSROOMS", base)
     monkeypatch.setattr(update_data, "LOCAL", tmp_path)
@@ -70,16 +70,26 @@ def test_atualizacao_das_matrizes_e_semanal_sem_cadastrar_semestre(
     from datetime import UTC, datetime, timedelta
 
     calls = []
-    monkeypatch.setattr(update_data, "STRUCTURE_UPDATED", tmp_path / "updated")
+    for name in ("STRUCTURE_UPDATED", "OLD_STRUCTURE_UPDATED"):
+        monkeypatch.setattr(update_data, name, tmp_path / name)
     monkeypatch.setattr(update_data, "LOCAL", tmp_path)
-    monkeypatch.setattr(update_data, "run", lambda *args: calls.append(args))
-    now = datetime(2033, 11, 10, tzinfo=UTC)
-    update_data.refresh_structure(now)
-    update_data.refresh_structure(now + timedelta(hours=8))
-    assert len(calls) == 1
-    assert calls[0][-1].name == "collect_curricula.py"
-    update_data.refresh_structure(now + timedelta(days=1))
-    assert len(calls) == 2
+    monkeypatch.setattr(update_data, "run", lambda *args: calls.append(args[2:]))
+    start = datetime(2033, 11, 10, tzinfo=UTC)
+
+    def at(old_days=7, **elapsed):
+        calls.clear()
+        update_data.refresh_structure(start + timedelta(**elapsed), old_days)
+        return calls[0] if calls else None
+
+    assert at() == ("--inactive", "refresh")  # primeira vez: tudo
+    assert at(hours=8) is None
+    assert at(days=1) == ("--inactive", "missing")  # no dia a dia, só as ativas
+    assert at(days=7) == ("--inactive", "refresh")  # inativas, uma vez por semana
+    assert at(days=8) == ("--inactive", "missing")
+    # intervalo vencido sem a diária ter vencido: relê só as inativas
+    assert at(old_days=1, days=8, hours=1) == ("--only-inactive",)
+    assert at(old_days=30, days=9, hours=2) == ("--inactive", "missing")
+    assert at(old_days=0, days=60) == ("--inactive", "keep")  # desligado
 
 
 async def test_calendario_coletado_futuro_e_usado_e_falha_preserva_arquivo(
@@ -213,7 +223,7 @@ def test_rodada_agendada_reutiliza_docentes_recentes_e_manual_forca_coleta(
         "STATE": tmp_path / "update.json",
         "PROFESSORS": professors,
         "PROFESSORS_UPDATED": marker,
-        "refresh_structure": lambda _: None,
+        "refresh_structure": lambda *_: None,
         "collect_offer": lambda _: True,
         "prune_offer": lambda _: None,
         "collect_professors": lambda: calls.append("docentes"),

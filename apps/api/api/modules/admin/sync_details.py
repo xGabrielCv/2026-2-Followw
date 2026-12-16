@@ -69,6 +69,13 @@ def _file_row(path: Path) -> list[str]:
     ]
 
 
+def _old_curricula_read() -> str:
+    try:
+        return _when(datetime.fromisoformat(sources.OLD_CURRICULA_MARKER.read_text()))
+    except OSError, ValueError:
+        return "ainda não"
+
+
 async def _catalog(session: AsyncSession) -> SourceDetails:
     count = lambda model: session.scalar(select(func.count()).select_from(model))
     semesters = (
@@ -80,10 +87,15 @@ async def _catalog(session: AsyncSession) -> SourceDetails:
         )
     ).all()
     files = [_file_row(path) for path in sources.catalog_files()]
+    inactive = await session.scalar(
+        select(func.count()).select_from(Curriculum).where(Curriculum.active.is_(False))
+    )
     return SourceDetails(
         facts=[
             Fact(label="Cursos", value=_n(await count(Course))),
             Fact(label="Currículos", value=_n(await count(Curriculum))),
+            Fact(label="Currículos inativos", value=_n(inactive)),
+            Fact(label="Inativos relidos em (UTC)", value=_old_curricula_read()),
             Fact(label="Disciplinas", value=_n(await count(Subject))),
             Fact(label="Docentes", value=_n(await count(Professor))),
             Fact(label="Turmas guardadas", value=_n(await count(Classroom))),

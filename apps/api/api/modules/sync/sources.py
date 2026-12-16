@@ -28,6 +28,9 @@ SCRIPT = ROOT / "scripts" / "update_data.py"
 TAMBURETEI_SCRIPT = ROOT / "scripts" / "sync_tamburetei.py"
 DPO_SCRIPT = ROOT / "scripts" / "sync_dpo.py"
 DATA = ROOT / "packages" / "sigaa-client" / "data"
+# gravados pelo scripts/update_data.py quando relê as matrizes ativas e as inativas
+CURRICULA_MARKER = ROOT / ".local" / "catalog-structure.updated"
+OLD_CURRICULA_MARKER = ROOT / ".local" / "catalog-old-structure.updated"
 PROFESSORS = ROOT / ".local" / "data" / "professors.csv"
 # Marca deixada pelo script de atualização; evita refazer na subida o que acabou de ser feito.
 MARKER = ROOT / ".local" / "update.json"
@@ -203,6 +206,7 @@ async def run_catalog(
     *,
     scheduled: bool = False,
     share: str | None = None,
+    old_curricula_days: int | None = None,
 ) -> Outcome:
     """Roda o coletor público fora do processo da API: não bloqueia pedidos nem trava o loop."""
     if not SCRIPT.exists():
@@ -214,6 +218,7 @@ async def run_catalog(
         "offers": ["--offers-only"],
         "subjects": ["--subjects-only"],
         "curricula": ["--curricula-only"],
+        "old_curricula": ["--old-curricula-only"],
         "units": ["--units-only"],
         "calendar": ["--calendar-only"],
     }
@@ -236,6 +241,11 @@ async def run_catalog(
                     *arguments[resource],
                     *(["--scheduled"] if scheduled else []),
                     *(["--refresh-share", share] if share else []),
+                    *(
+                        ["--old-curricula-days", str(old_curricula_days)]
+                        if old_curricula_days is not None
+                        else []
+                    ),
                 ],
                 cwd=ROOT,
                 env={

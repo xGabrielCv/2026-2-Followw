@@ -3,15 +3,16 @@ import { call, confirmation, el, hasPermission, notice, openDrawer, when } from 
 import { pageHeader, sectionNav } from './dashboard-ui.js';
 
 const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem mudanças', failed: 'Falhou', skipped: 'Ignorado', cancelled: 'Cancelado' };
-const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas e equivalências (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
+const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas e equivalências (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos atuais (matrizes ativas)'], ['old_curricula', 'Currículos antigos (matrizes inativas)'], ['units', 'Unidades']];
 // O que cada opção do catálogo faz, em palavras simples (aparece embaixo da lista).
 const RESOURCE_HELP = {
-    all: 'A mesma rodada dos horários automáticos: calendário, turmas do semestre atual e do próximo, matérias novas e, uma vez por semana, docentes e currículos. A releitura das equivalências tem cartão próprio.',
+    all: 'A mesma rodada dos horários automáticos: calendário, turmas do semestre atual e do próximo, matérias novas e, os currículos ativos uma vez por dia; docentes e currículos inativos uma vez por semana (o intervalo das inativas é ajustável em Configuração). A releitura das equivalências tem cartão próprio.',
     offers: 'Só as turmas ofertadas (horários, vagas, professores) do semestre atual e do próximo. É a opção mais rápida para ver vagas atualizadas.',
     calendar: 'Só as datas do calendário acadêmico publicadas pela Secretaria de Administração Acadêmica (SAA).',
     subjects: 'Relê todas as disciplinas de uma vez, com pré-requisitos e equivalências (o Mapa de equivalências). É a opção mais demorada.',
     professors: 'Só a lista de docentes do SIGAA público.',
-    curricula: 'Só as estruturas curriculares (fluxos) dos cursos.',
+    curricula: 'Só as estruturas curriculares (fluxos) ativas; de inativa, busca apenas a que ainda não está guardada.',
+    old_curricula: 'Relê só as estruturas curriculares inativas. Funciona mesmo com a releitura automática delas desligada.',
     units: 'Só a lista de departamentos, faculdades e institutos.',
 };
 const SOURCE_LABELS = { catalog: 'Catálogo', equivalences: 'Disciplinas e equivalências', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO' };
@@ -90,6 +91,7 @@ function settingsForm(settings, render) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const body = {
+            old_curricula_interval_days: Number(data.get('old_curricula_interval_days')),
             scheduler_enabled: settings.scheduler_enabled,
             catalog_enabled: data.get('catalog_enabled') === 'on',
             equivalences_enabled: data.get('equivalences_enabled') === 'on',
@@ -98,6 +100,7 @@ function settingsForm(settings, render) {
             transport_enabled: data.get('transport_enabled') === 'on',
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
             dpo_enabled: data.get('dpo_enabled') === 'on',
+            old_curricula_enabled: data.get('old_curricula_enabled') === 'on',
             catalog_times: String(data.get('catalog_times')).split(',').map((value) => value.trim()).filter(Boolean),
             restaurant_time: String(data.get('restaurant_time')).trim(),
             transport_time: String(data.get('transport_time')).trim(),
@@ -127,6 +130,13 @@ function settingsForm(settings, render) {
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,
             el('input', { name: key, type: 'number', min, max, step: 1, required: true, value: settings[key] }),
             el('small', { class: 'muted' }, `Entre ${fmt(min)} e ${fmt(max)}`)))),
+    el('h4', {}, 'Matrizes curriculares inativas'),
+    el('p', { class: 'muted' }, 'As matrizes ativas são relidas todo dia. As inativas quase não mudam: têm intervalo próprio e, desligadas, ficam como já estão guardadas.'),
+    el('div', { class: 'grid g2' },
+        toggle('old_curricula_enabled', 'Reler as matrizes inativas automaticamente'),
+        el('label', {}, 'Intervalo entre releituras das inativas (dias)',
+            el('input', { name: 'old_curricula_interval_days', type: 'number', min: 1, max: 365, step: 1, required: true, value: settings.old_curricula_interval_days }),
+            el('small', { class: 'muted' }, 'De 1 a 365. O padrão é 7 (uma vez por semana).'))),
     el('button', { type: 'submit', class: 'primary' }, 'Salvar configuração'));
 }
 

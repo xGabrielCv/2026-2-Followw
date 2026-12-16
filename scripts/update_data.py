@@ -3,7 +3,7 @@ novos que elas citam e o catálogo de docentes. Depois carrega só o que mudou n
 
 Os CSVs mantêm o semestre atual, o próximo e as férias entre eles. Cada atualização muda
 apenas as linhas alteradas e o tamanho não cresce com o tempo. Períodos de aulas publicados
-pela SAA complementam o calendário embutido; matrizes dos cursos conhecidos são revistas todo dia.
+pela SAA complementam o calendário embutido; matrizes ativas são revistas todo dia e as inativas, por padrão, uma vez por semana.
 
     uv run python scripts/update_data.py                # tudo
     uv run python scripts/update_data.py --offer 2027.1 # só as turmas de um semestre
@@ -40,6 +40,8 @@ PROFESSORS = LOCAL / "data" / "professors.csv"
 STATE = LOCAL / "update.json"
 CALENDAR = LOCAL / "data" / "academic_calendar.json"
 STRUCTURE_UPDATED = LOCAL / "catalog-structure.updated"
+OLD_STRUCTURE_UPDATED = LOCAL / "catalog-old-structure.updated"
+OLD_CURRICULA_DAYS = 7
 PROFESSORS_UPDATED = LOCAL / "catalog-professors.updated"
 API = ROOT / "apps" / "api"
 _institutional_calls = 0
@@ -109,13 +111,27 @@ def recently_updated(
         return False
 
 
-def refresh_structure(now: datetime) -> None:
-    # Uma vez por dia; a folga cobre a rodada que começa alguns minutos antes da anterior.
-    if recently_updated(STRUCTURE_UPDATED, now, timedelta(hours=20)):
-        return
-    run(sys.executable, SCRIPTS / "collect_curricula.py")
+def refresh_structure(now: datetime, old_days: int = OLD_CURRICULA_DAYS) -> None:
+    """Matrizes ativas todo dia; inativas a cada `old_days` dias (0: só as que faltam ficam de fora)."""
+    # A folga cobre a rodada que começa antes do horário da anterior.
+    daily = not recently_updated(STRUCTURE_UPDATED, now, timedelta(hours=20))
+    old = old_days > 0 and not recently_updated(
+        OLD_STRUCTURE_UPDATED, now, timedelta(days=old_days, hours=-4)
+    )
+    if daily:
+        mode = "refresh" if old else "missing" if old_days else "keep"
+        collect_structure(now, "--inactive", mode)
+    elif old:
+        collect_structure(now, "--only-inactive")
+
+
+def collect_structure(now: datetime, *options: str) -> None:
+    run(sys.executable, SCRIPTS / "collect_curricula.py", *options)
     LOCAL.mkdir(exist_ok=True)
-    STRUCTURE_UPDATED.write_text(now.isoformat(), encoding="ascii")
+    if "--only-inactive" not in options:
+        STRUCTURE_UPDATED.write_text(now.isoformat(), encoding="ascii")
+    if "--only-inactive" in options or "refresh" in options:
+        OLD_STRUCTURE_UPDATED.write_text(now.isoformat(), encoding="ascii")
 
 
 def regular_semesters(today: date) -> tuple[str, str]:
@@ -275,6 +291,13 @@ def main() -> None:
         "--refresh-share", help="com --subjects-only, relê só a fatia K/N."
     )
     parser.add_argument("--curricula-only", action="store_true")
+    parser.add_argument("--old-curricula-only", action="store_true")
+    parser.add_argument(
+        "--old-curricula-days",
+        type=int,
+        default=OLD_CURRICULA_DAYS,
+        help="intervalo para reler as matrizes inativas; 0 não relê.",
+    )
     parser.add_argument("--units-only", action="store_true")
     parser.add_argument("--calendar-only", action="store_true")
     parser.add_argument(
@@ -306,6 +329,7 @@ def main() -> None:
             args.offers_only,
             args.subjects_only,
             args.curricula_only,
+            args.old_curricula_only,
             args.units_only,
         )
     )
@@ -336,7 +360,7 @@ def main() -> None:
             lambda: run(sys.executable, SCRIPTS / "collect_units.py"), "units.csv"
         )
         optional_step(
-            lambda: refresh_structure(datetime.now(UTC)),
+            lambda: refresh_structure(datetime.now(UTC), args.old_curricula_days),
             "courses.csv",
             "curricula.csv",
             "curriculum_components.csv",
@@ -345,8 +369,16 @@ def main() -> None:
     if everything:
         prune_offer(set(offers))
     if args.curricula_only:
-        run(sys.executable, SCRIPTS / "collect_curricula.py")
-    if collected or args.subjects_only or everything or args.curricula_only:
+        # "Sincronizar agora" das matrizes atuais; as antigas têm a própria opção.
+        collect_structure(
+            datetime.now(UTC),
+            "--inactive",
+            "missing" if args.old_curricula_days else "keep",
+        )
+    if args.old_curricula_only:
+        collect_structure(datetime.now(UTC), "--only-inactive")
+    curricula = args.curricula_only or args.old_curricula_only
+    if collected or args.subjects_only or everything or curricula:
         # Componentes novos citados pelas turmas. A releitura dos já conhecidos (equivalências e
         # requisitos) é a fonte própria do agendador; na rotina rodada à mão ela vem junto, em fatias.
         extra = ["--refresh"] if args.subjects_only else []

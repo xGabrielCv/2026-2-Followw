@@ -35,7 +35,14 @@ Source = Literal[
     "catalog", "equivalences", "restaurant", "tamburetei", "transport", "dpo"
 ]
 Resource = Literal[
-    "all", "professors", "offers", "subjects", "curricula", "units", "calendar"
+    "all",
+    "professors",
+    "offers",
+    "subjects",
+    "curricula",
+    "old_curricula",
+    "units",
+    "calendar",
 ]
 
 

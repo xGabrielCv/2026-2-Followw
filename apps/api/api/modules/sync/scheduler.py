@@ -188,7 +188,12 @@ class SyncScheduler:
         try:
             outcome = (
                 await sources.run_catalog(
-                    settings.timeout_seconds, resource, scheduled=trigger == "schedule"
+                    settings.timeout_seconds,
+                    resource,
+                    scheduled=trigger == "schedule",
+                    old_curricula_days=settings.old_curricula_interval_days
+                    if settings.old_curricula_enabled
+                    else 0,
                 )
                 if source == "catalog"
                 and (resource != "all" or source not in self.executors)

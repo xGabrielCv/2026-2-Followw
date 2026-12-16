@@ -45,6 +45,9 @@ class SyncSettings(BaseModel):
     catalog_times: list[HHMM] = Field(
         default=["00:00", "08:00", "16:00"], min_length=1, max_length=6
     )
+    # Matrizes inativas quase não mudam: relidas de tempos em tempos, dentro da rotina do catálogo.
+    old_curricula_enabled: bool = True
+    old_curricula_interval_days: int = Field(default=7, ge=1, le=365)
     # Releitura das disciplinas (requisitos e equivalências): todas, em fatias diárias.
     equivalences_enabled: bool = True
     equivalences_time: HHMM = "03:00"
