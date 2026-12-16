@@ -217,12 +217,20 @@ function heat(percent: number, hasSubjects: boolean): string {
 }
 
 type Metric = 'materias' | 'horas';
-type Show = 'todos' | 'pendentes' | 'atrasadas';
+type Show = 'todos' | 'pendentes' | 'atrasadas' | 'liberadas';
+type Which = 'todas' | 'faltam' | 'podeCursar' | 'cursando';
+const WHICH_LABELS: Record<Which, string> = {
+    todas: 'Todas as matérias',
+    faltam: 'Só as que faltam',
+    podeCursar: 'Só as que dá para cursar agora',
+    cursando: 'Só as que estou cursando'
+};
 
 /** Cada período do fluxo como uma célula: quanto dele já foi feito, e o que falta lá dentro. */
 export function FlowHeatSection({ data }: { data: Ready }) {
     const [metric, setMetric] = useState<Metric>('materias');
     const [show, setShow] = useState<Show>('todos');
+    const [which, setWhich] = useState<Which>('todas');
     const { model, state } = data.planning;
     const periods = useMemo(() => {
         const groups = new Map<number, FlowSubject[]>();
@@ -239,6 +247,14 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                 const running = subjects
                     .filter((subject) => state(subject) === 'enrolled')
                     .reduce((sum, subject) => sum + weight(subject), 0);
+                const open = subjects.filter((subject) => {
+                    const current = state(subject);
+                    return (
+                        current !== 'completed' &&
+                        current !== 'enrolled' &&
+                        Boolean(subjectStatus(model, state, subject.code)?.canTake)
+                    );
+                });
                 return {
                     period,
                     subjects,
@@ -246,13 +262,38 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                     done,
                     running,
                     percent: total > 0 ? Math.floor((done * 100) / total) : 0,
-                    late: subjects.filter((subject) => state(subject) === 'overdue').length
+                    late: subjects.filter((subject) => state(subject) === 'overdue').length,
+                    open: open.length
                 };
             });
     }, [model, state, metric]);
     const visible = periods.filter((item) =>
-        show === 'atrasadas' ? item.late > 0 : show === 'pendentes' ? item.done < item.total : true
+        show === 'atrasadas'
+            ? item.late > 0
+            : show === 'pendentes'
+              ? item.done < item.total
+              : show === 'liberadas'
+                ? item.open > 0
+                : true
     );
+    const keep = (subject: FlowSubject) => {
+        const current = state(subject);
+        if (which === 'faltam') return current !== 'completed';
+        if (which === 'cursando') return current === 'enrolled';
+        if (which === 'podeCursar')
+            return (
+                current !== 'completed' &&
+                current !== 'enrolled' &&
+                Boolean(subjectStatus(model, state, subject.code)?.canTake)
+            );
+        return true;
+    };
+    const totals = periods.reduce(
+        (sum, item) => ({ done: sum.done + item.done, total: sum.total + item.total }),
+        { done: 0, total: 0 }
+    );
+    const closed = periods.filter((item) => item.total > 0 && item.done >= item.total).length;
+    const nextToClose = periods.find((item) => item.total > 0 && item.done < item.total);
     const unit =
         metric === 'horas' ? (value: number) => hours(value) : (value: number) => `${value}`;
     return (
@@ -267,14 +308,37 @@ export function FlowHeatSection({ data }: { data: Ready }) {
             <TabFilter
                 label="Mostrar"
                 value={show}
-                options={['todos', 'pendentes', 'atrasadas']}
+                options={['todos', 'pendentes', 'atrasadas', 'liberadas']}
                 labels={{
                     todos: 'Todos os períodos',
                     pendentes: 'Só com pendências',
-                    atrasadas: 'Só com atrasadas'
+                    atrasadas: 'Só com atrasadas',
+                    liberadas: 'Só com matéria liberada'
                 }}
                 onChange={setShow}
             />
+            <TabFilter
+                label="Matérias dentro do período"
+                value={which}
+                options={['todas', 'faltam', 'podeCursar', 'cursando']}
+                labels={WHICH_LABELS}
+                onChange={setWhich}
+            />
+            <Card size="sm" className="gap-0.5 p-3 text-sm">
+                <span>
+                    <strong className="tabular-nums">
+                        {totals.total > 0 ? Math.floor((totals.done * 100) / totals.total) : 0}%
+                    </strong>{' '}
+                    do fluxo obrigatório feito ({unit(totals.done)} de {unit(totals.total)}
+                    {metric === 'horas' ? '' : ' matérias'}).
+                </span>
+                <span className="text-xs text-muted-foreground">
+                    {plural(closed, 'período fechado', 'períodos fechados')} de {periods.length}
+                    {nextToClose
+                        ? ` · o próximo a fechar é o ${nextToClose.period}º (faltam ${unit(nextToClose.total - nextToClose.done)})`
+                        : ' · todos fechados'}
+                </span>
+            </Card>
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6" aria-hidden="true">
                 {periods.map((item) => (
                     <div
@@ -286,12 +350,18 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                     >
                         <span className="text-[10px] text-muted-foreground">{item.period}º</span>
                         <span className="text-sm font-semibold tabular-nums">{item.percent}%</span>
+                        {item.late > 0 && (
+                            <span className="text-[10px] font-medium text-destructive">
+                                {item.late} atras.
+                            </span>
+                        )}
                     </div>
                 ))}
             </div>
             <p className="px-1 text-xs text-muted-foreground">
                 Verde: período quase ou totalmente feito. Amarelo: em andamento. Vermelho: ainda não
-                começou. Toque num período para ver as matérias.
+                começou. Toque num período para ver as matérias; os filtros acima escolhem quais
+                períodos e quais matérias aparecem.
             </p>
             {visible.length === 0 && <Note>Nenhum período com esse filtro.</Note>}
             {visible.map((item) => (
@@ -309,10 +379,19 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                             {item.late > 0
                                 ? ` · ${plural(item.late, 'atrasada', 'atrasadas')}`
                                 : ''}
+                            {item.open > 0
+                                ? ` · ${item.open} liberada${item.open > 1 ? 's' : ''}`
+                                : ''}
                         </span>
                     </summary>
+                    {item.subjects.filter(keep).length === 0 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                            Nenhuma matéria deste período com o filtro escolhido.
+                        </p>
+                    )}
                     <ul className="mt-2 divide-y divide-border">
                         {item.subjects
+                            .filter(keep)
                             .toSorted((a, b) => a.name.localeCompare(b.name))
                             .map((subject) => {
                                 const current = state(subject);
