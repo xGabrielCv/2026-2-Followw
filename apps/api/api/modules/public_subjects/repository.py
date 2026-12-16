@@ -7,11 +7,14 @@ from sqlalchemy.orm import aliased, selectinload, undefer
 
 from api.db.models import Classroom, ClassroomProfessor, Professor, Subject
 from api.db.search import all_terms, contains_term, lookup_sql
+from api.equivalences import matches_curriculum_equivalence
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_subjects.sharing import shared_statistics
 
 
-def _matches_query(q: str, semester: str | None) -> ColumnElement[bool]:
+def _matches_query(
+    q: str, semester: str | None, curriculum_id: UUID | None = None
+) -> ColumnElement[bool]:
     source = aliased(Subject)
 
     def match(term: str) -> ColumnElement[bool]:
@@ -26,6 +29,10 @@ def _matches_query(q: str, semester: str | None) -> ColumnElement[bool]:
                 )
             ),
         ]
+        if curriculum_id is not None:
+            conditions.extend(
+                matches_curriculum_equivalence(term.upper(), curriculum_id)
+            )
         if semester is not None:
             conditions.append(
                 exists(
@@ -201,6 +208,7 @@ class SubjectCatalogRepository:
         codes: set[str] | None = None,
         unit_id: int | None = None,
         semester: str | None = None,
+        curriculum_id: UUID | None = None,
     ) -> list[Subject]:
         """Cada componente com as turmas de `semester` (o regular ativo mais recente, se omitido)."""
         semester = semester or await self.latest_semester()
@@ -212,7 +220,7 @@ class SubjectCatalogRepository:
         if unit_id is not None:
             query = query.where(Subject.unit_id == unit_id)
         if q is not None:
-            query = query.where(_matches_query(q, semester))
+            query = query.where(_matches_query(q, semester, curriculum_id))
         offered = selectinload(
             Subject.classrooms.and_(
                 Classroom.semester == semester, Classroom.offer_active.is_(True)

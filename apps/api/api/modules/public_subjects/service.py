@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +10,7 @@ from api.account import Account
 from api.db.main import DatabaseDep
 from api.db.models import Subject
 from api.db.units import find_unit_id
+from api.equivalences import effective_equivalences, load_curriculum_equivalences
 from api.modules.me.profile import enrollment
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.modules.recommendations.ranking import (
@@ -179,22 +181,25 @@ async def _search(
     repository = SubjectCatalogRepository(session)
     unit_id = await find_unit_id(session, unit)
     semester = semester or await repository.latest_semester()
+    # A matriz vem antes da busca: ela pode ter equivalências só dela.
+    curriculum = curriculum_id = None
+    if profile is not None:
+        found = resolved or await enrollment(
+            session, profile, create_missing=create_missing
+        )
+        curriculum_id = found.curriculum_id
+        if curriculum_id is not None:
+            curriculum = await RecommendationRepository(session).components(
+                curriculum_id
+            )
     subjects = await repository.list_subjects(
         q=q,
         code=code,
         unit_id=unit_id,
         semester=semester,
+        curriculum_id=curriculum_id,
     )
-    curriculum = None
-    if profile is not None:
-        found = resolved or await enrollment(
-            session, profile, create_missing=create_missing
-        )
-        if found.curriculum_id is not None:
-            curriculum = await RecommendationRepository(session).components(
-                found.curriculum_id
-            )
-    return await _catalog(session, curriculum, subjects, semester)
+    return await _catalog(session, curriculum, subjects, semester, curriculum_id)
 
 
 async def _recommended(session: AsyncSession, ranking: Ranking) -> list[CatalogSubject]:
@@ -213,7 +218,9 @@ async def _recommended(session: AsyncSession, ranking: Ranking) -> list[CatalogS
                 )
             }
         )
-        for subject in await _catalog(session, ranking.curriculum, subjects, semester)
+        for subject in await _catalog(
+            session, ranking.curriculum, subjects, semester, ranking.curriculum_id
+        )
     ]
 
 
@@ -222,12 +229,16 @@ async def _catalog(
     curriculum: dict[str, Component] | None,
     subjects: list[Subject],
     semester: str | None = None,
+    curriculum_id: UUID | None = None,
 ) -> list[CatalogSubject]:
     repository = SubjectCatalogRepository(session)
     unlocks = await repository.unlocked_subjects(
         {subject.code for subject in subjects}, semester
     )
-    codes = requirement_codes(subjects)
+    specific = await load_curriculum_equivalences(
+        session, curriculum_id, {subject.code for subject in subjects}
+    )
+    codes = requirement_codes(subjects, specific.values())
     names = await repository.subject_names(codes)
     offered = {
         normalize(code)
@@ -241,8 +252,12 @@ async def _catalog(
             unit=unit_ref(subject.unit),
             prerequisites=named_requirements(subject.prerequisites, names),
             corequisites=named_requirements(subject.corequisites, names),
-            equivalences=named_requirements(subject.equivalences, names),
-            **displayed_requirements(subject, names, curriculum, offered),
+            equivalences=named_requirements(
+                (resolved_rules := effective_equivalences(subject, specific)), names
+            ),
+            **displayed_requirements(
+                subject, names, curriculum, offered, equivalences=resolved_rules
+            ),
             classrooms=[
                 SubjectClassroom.model_validate(classroom)
                 for classroom in sorted(subject.classrooms, key=lambda c: c.number)

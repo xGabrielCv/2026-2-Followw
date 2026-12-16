@@ -1,13 +1,16 @@
+import csv
 import re
 from collections import deque
 from pathlib import Path
 
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Requirements, Subject
+from api.db.models import Curriculum, CurriculumEquivalence, Requirements, Subject
 from api.db.seed import DATA_DIR, read_csv, required, upsert
 
 SUBJECTS_CSV = DATA_DIR / "subjects.csv"
+CURRICULUM_EQUIVALENCES_CSV = DATA_DIR / "curriculum_equivalences.csv"
 REQUIREMENTS = ("prerequisites", "corequisites", "equivalences")
 
 _TOKEN = re.compile(r"[()]|[^\s()]+")
@@ -40,6 +43,65 @@ async def seed_subjects(session: AsyncSession, path: Path = SUBJECTS_CSV) -> Non
         ("code",),
         ("name", "hours", "unit_id", *REQUIREMENTS),
     )
+
+
+def read_curriculum_equivalences(
+    path: Path = CURRICULUM_EQUIVALENCES_CSV,
+) -> list[dict[str, object]]:
+    """Equivalências específicas ativas, agrupadas por `(curriculum_sigaa_id, subject_code)`."""
+    merged: dict[tuple[int, str], list[tuple[str, ...]]] = {}
+    with path.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            if (row.get("end_semester") or "").strip():
+                continue
+            equivalences = parse_requirements(required(row, "equivalences", path))
+            if equivalences is None:
+                continue
+            key = (
+                int(required(row, "curriculum_sigaa_id", path)),
+                required(row, "subject_code", path).upper(),
+            )
+            terms = merged.setdefault(key, [])
+            for term in equivalences:
+                pair = tuple(term)
+                if pair not in terms:
+                    terms.append(pair)
+    return [
+        {
+            "curriculum_sigaa_id": curriculum_sigaa_id,
+            "subject_code": subject_code,
+            "equivalences": [list(term) for term in terms],
+        }
+        for (curriculum_sigaa_id, subject_code), terms in merged.items()
+    ]
+
+
+async def seed_curriculum_equivalences(
+    session: AsyncSession, path: Path = CURRICULUM_EQUIVALENCES_CSV
+) -> None:
+    """Currículos e componentes precisam estar gravados. Sem o arquivo, nada muda."""
+    if not path.is_file():
+        return
+    raw = read_curriculum_equivalences(path)
+    curricula = dict(
+        (await session.execute(select(Curriculum.sigaa_id, Curriculum.id))).all()
+    )
+    subjects = set(await session.scalars(select(Subject.code)))
+    payload = [
+        {
+            "curriculum_id": curricula[int(str(item["curriculum_sigaa_id"]))],
+            "subject_code": item["subject_code"],
+            "equivalences": item["equivalences"],
+        }
+        for item in raw
+        if int(str(item["curriculum_sigaa_id"])) in curricula
+        and item["subject_code"] in subjects
+    ]
+    await session.execute(delete(CurriculumEquivalence))
+    for start in range(0, len(payload), 1000):
+        await session.execute(
+            insert(CurriculumEquivalence), payload[start : start + 1000]
+        )
 
 
 def parse_requirements(expression: str) -> Requirements | None:

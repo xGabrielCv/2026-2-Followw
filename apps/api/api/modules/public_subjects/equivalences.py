@@ -3,11 +3,17 @@
 Nada daqui é do aluno: o app cruza este grafo com o histórico no próprio aparelho.
 """
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Course, Curriculum, CurriculumComponent, Subject
+from api.db.models import (
+    Course,
+    Curriculum,
+    CurriculumComponent,
+    CurriculumEquivalence,
+    Subject,
+)
 
 
 class EquivalenceCourse(BaseModel):
@@ -29,6 +35,8 @@ class EquivalenceSubject(BaseModel):
     equivalences: list[list[str]]
     # Cursos que têm a matéria numa matriz ativa.
     courses: list[int]
+    # Regras que o SIGAA só aceita na matriz daquele curso, por id do curso.
+    only_in: dict[int, list[list[str]]] = Field(default_factory=dict)
 
 
 class EquivalenceMap(BaseModel):
@@ -66,10 +74,33 @@ async def equivalence_map(session: AsyncSession) -> EquivalenceMap:
     courses_of: dict[str, set[int]] = {}
     for code, course_id in pairs:
         courses_of.setdefault(code, set()).add(course_id)
+    specific_rows = (
+        await session.execute(
+            select(
+                CurriculumEquivalence.subject_code,
+                Curriculum.course_id,
+                CurriculumEquivalence.equivalences,
+            )
+            .join(Curriculum, Curriculum.id == CurriculumEquivalence.curriculum_id)
+            .where(Curriculum.active.is_(True))
+            .order_by(CurriculumEquivalence.subject_code, Curriculum.course_id)
+        )
+    ).all()
+    only_in: dict[str, dict[int, list[list[str]]]] = {}
+    for code, course_id, value in specific_rows:
+        known = only_in.setdefault(code, {}).setdefault(course_id, [])
+        known.extend(group for group in _groups(value) if group not in known)
     # Entra quem tem equivalência, quem é citado numa e quem está em alguma matriz ativa: assim a
     # mesma matéria cursada em outro curso também aparece.
     involved = {code for code, found in groups.items() if found} | set(courses_of)
     involved |= {item for found in groups.values() for group in found for item in group}
+    involved |= {
+        item
+        for rules in only_in.values()
+        for found in rules.values()
+        for group in found
+        for item in group
+    }
     used = {course for items in courses_of.values() for course in items}
     courses = (
         await session.execute(
@@ -93,6 +124,7 @@ async def equivalence_map(session: AsyncSession) -> EquivalenceMap:
                 hours=info[code][1] if code in info else None,
                 equivalences=groups.get(code, []),
                 courses=sorted(courses_of.get(code, ())),
+                only_in=only_in.get(code, {}),
             )
             for code in sorted(involved)
         ],

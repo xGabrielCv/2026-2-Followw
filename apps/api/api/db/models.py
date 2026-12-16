@@ -119,6 +119,26 @@ class CurriculumComponent(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     kind: Mapped[str] = mapped_column()
 
 
+class CurriculumEquivalence(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Equivalência que o SIGAA só aceita para uma matriz. Catálogo público: nada de aluno."""
+
+    __tablename__ = "curriculum_equivalences"
+    __table_args__ = (
+        UniqueConstraint(
+            "curriculum_id", "subject_code", name="uq_curriculum_equivalence"
+        ),
+    )
+
+    curriculum_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("curricula.id", ondelete="CASCADE")
+    )
+    subject_code: Mapped[str] = mapped_column(
+        ForeignKey("subjects.code", ondelete="CASCADE")
+    )
+    # Expressão em OU de Es, no mesmo formato de `Subject.equivalences`.
+    equivalences: Mapped[Requirements] = mapped_column(JSONB)
+
+
 class Professor(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Docente do catálogo (pelo `siape`) ou, sem ele, visto só numa turma."""
 

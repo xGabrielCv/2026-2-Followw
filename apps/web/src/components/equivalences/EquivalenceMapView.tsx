@@ -37,7 +37,8 @@ function why(credit: Credit, names: ReadonlyMap<string, string>): string {
     if (credit.kind === 'igual') return 'a mesma matéria que você já fez';
     if (credit.kind === 'inversa')
         return `${from} cita esta como equivalente, mas o cadastro não volta: confira`;
-    return credit.depth > 1 ? `equivale, em cadeia, a ${from}` : `equivale a ${from}`;
+    const rule = credit.depth > 1 ? `equivale, em cadeia, a ${from}` : `equivale a ${from}`;
+    return credit.onlyHere ? `${rule} (só na matriz deste curso)` : rule;
 }
 
 export function EquivalenceMapView({ data, graph }: { data: Ready; graph: EquivalenceMap }) {

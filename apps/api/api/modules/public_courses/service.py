@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.academic_calendar import parse_semester
 from api.db.main import DatabaseDep
-from api.db.models import Course, Curriculum, Subject
+from api.db.models import Course, Curriculum, Requirements, Subject
 from api.db.units import find_unit_id
+from api.equivalences import effective_equivalences, load_curriculum_equivalences
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.schemas import (
@@ -250,7 +251,12 @@ async def _load(
     catalog = SubjectCatalogRepository(session)
     matrix = {normalize(component.subject_code) for component, _ in components}
     reverse = await catalog.reverse_equivalences(matrix)
-    codes = requirement_codes(subject for _, subject in components if subject)
+    specific = await load_curriculum_equivalences(
+        session, selected.id, {component.subject_code for component, _ in components}
+    )
+    codes = requirement_codes(
+        (subject for _, subject in components if subject), specific.values()
+    )
     codes |= {code for items in reverse.values() for code in items}
     names = await catalog.subject_names(codes)
     offered = {
@@ -259,7 +265,9 @@ async def _load(
     periods: dict[int, list[CurriculumSubject]] = {0: []}
     complementary = []
     for component, subject in components:
-        item = _subject(component.subject_code, subject, names, matrix, offered)
+        item = _subject(
+            component.subject_code, subject, names, matrix, offered, specific
+        )
         if extra := reverse.get(normalize(component.subject_code)):
             item = _with_reverse(item, extra, names)
         if component.kind == "complementary":
@@ -357,9 +365,11 @@ def _subject(
     names: dict[str, str],
     matrix: Container[str],
     offered: set[str],
+    specific: dict[str, Requirements],
 ) -> CurriculumSubject:
     if subject is None:
         return CurriculumSubject(code=code)
+    resolved = effective_equivalences(subject, specific)
     return CurriculumSubject(
         code=code,
         name=subject.name,
@@ -367,8 +377,10 @@ def _subject(
         unit=unit_ref(subject.unit),
         prerequisites=named_requirements(subject.prerequisites, names),
         corequisites=named_requirements(subject.corequisites, names),
-        equivalences=named_requirements(subject.equivalences, names),
-        **displayed_requirements(subject, names, matrix, offered),
+        equivalences=named_requirements(resolved, names),
+        **displayed_requirements(
+            subject, names, matrix, offered, equivalences=resolved
+        ),
     )
 
 

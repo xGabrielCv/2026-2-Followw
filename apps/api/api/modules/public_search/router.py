@@ -49,4 +49,5 @@ async def search(
 ) -> SearchResult:
     result = await service.search(q, type, unit, account, semester)
     no_store(response)
+    response.headers["Vary"] = "Cookie, Authorization"
     return result

@@ -13,6 +13,8 @@ export interface Credit {
     from: string[];
     /** 0 para a própria matéria; 1 para equivalência direta; 2 ou mais passa por outra equivalência */
     depth: number;
+    /** vale só na matriz do curso em que aparece */
+    onlyHere?: boolean;
 }
 
 /**
@@ -67,6 +69,26 @@ export interface CourseMatch {
     share: number;
 }
 
+/** O crédito que só existe pela equivalência específica da matriz do curso. */
+function courseCredit(
+    subject: EquivalenceSubject,
+    course: number,
+    credits: ReadonlyMap<string, Credit>
+): Credit | undefined {
+    const group = subject.only_in?.[course]?.find((codes) =>
+        codes.every((code) => credits.has(code))
+    );
+    if (!group) return undefined;
+    const sources = group.flatMap((code) => credits.get(code) ?? []);
+    return {
+        code: subject.code,
+        kind: 'direta',
+        from: [...new Set(sources.flatMap((source) => source.from))],
+        depth: 1 + Math.max(0, ...sources.map((source) => source.depth)),
+        onlyHere: true
+    };
+}
+
 /** Para cada curso, as matérias da matriz que o seu histórico já cobre. */
 export function matchCourses(
     graph: EquivalenceMap,
@@ -83,11 +105,11 @@ export function matchCourses(
         }
     const matches = new Map<number, CourseMatch>();
     for (const subject of graph.subjects) {
-        const credit = credits.get(subject.code);
-        if (!credit) continue;
+        const general = credits.get(subject.code);
         for (const id of subject.courses) {
             const course = courses.get(id);
-            if (!course) continue;
+            const credit = general ?? courseCredit(subject, id, credits);
+            if (!course || !credit) continue;
             const entry = matches.get(id) ?? {
                 course,
                 credits: [],

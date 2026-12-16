@@ -2127,6 +2127,10 @@ export interface components {
             equivalences: string[][];
             /** Courses */
             courses: number[];
+            /** Only In */
+            only_in?: {
+                [key: string]: string[][];
+            };
         };
         /**
          * ExternalOutcomeRates

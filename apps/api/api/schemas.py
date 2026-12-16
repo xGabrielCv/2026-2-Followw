@@ -111,6 +111,8 @@ def displayed_requirements(
     names: dict[str, str],
     curriculum: Container[str] | None,
     offered: set[str],
+    *,
+    equivalences: Requirements | None = None,
 ) -> dict[str, CatalogRequirements | None]:
     """Campos de `DisplayedRequirements`; `curriculum` e `offered` normalizados."""
     return {
@@ -121,7 +123,9 @@ def displayed_requirements(
             subject.corequisites, names, curriculum, offered
         ),
         "offered_equivalences": _requirements_within(
-            subject.equivalences, names, offered
+            subject.equivalences if equivalences is None else equivalences,
+            names,
+            offered,
         ),
     }
 
@@ -156,8 +160,11 @@ def _requirements_within(
     return named_requirements(groups_within(requirements, codes), names)
 
 
-def requirement_codes(subjects: Iterable[Subject]) -> set[str]:
-    return {
+def requirement_codes(
+    subjects: Iterable[Subject],
+    extra: Iterable[Requirements | None] = (),
+) -> set[str]:
+    base = {
         code
         for subject in subjects
         for requirements in (
@@ -167,6 +174,9 @@ def requirement_codes(subjects: Iterable[Subject]) -> set[str]:
         )
         for group in requirements or []
         for code in group
+    }
+    return base | {
+        code for requirements in extra for group in requirements or [] for code in group
     }
 
 

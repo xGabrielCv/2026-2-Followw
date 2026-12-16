@@ -66,3 +66,18 @@ test('cursos ordenados pelas horas que o histórico cobre', () => {
         matches[1]?.credits.map((item) => item.subject.code).toSorted((a, b) => a.localeCompare(b))
     ).toEqual(['CALC1', 'CIC1']);
 });
+
+test('equivalência específica vale só no curso dono da matriz', () => {
+    const special: EquivalenceMap = {
+        courses: graph.courses,
+        subjects: [
+            subject('MD2', [], [1], 60),
+            { ...subject('DISC', [], [1, 2], 60), only_in: { '2': [['MD2']] } }
+        ]
+    };
+    const matches = matchCourses(special, buildCredits(special.subjects, ['MD2']));
+    const only = (id: number) =>
+        matches.find((match) => match.course.id === id)?.credits.map((item) => item.subject.code);
+    expect(only(1)).toEqual(['MD2']);
+    expect(only(2)).toEqual(['DISC']);
+});

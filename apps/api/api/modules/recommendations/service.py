@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from typing import NamedTuple
+from uuid import UUID
 
 from fastapi import HTTPException
 from sigaa_client import Grade, UserLevel
@@ -42,6 +43,7 @@ class Ranking(NamedTuple):
     semester: str | None
     items: list[Recommendation]
     curriculum: dict[str, Component]
+    curriculum_id: UUID | None = None
 
 
 class RecommendationService:
@@ -113,8 +115,9 @@ async def _ranking(
         _until(history, reference),
         completed,
         calendar=cal,
+        curriculum_id=found.curriculum_id,
     )
-    return Ranking(reference, items, curriculum)
+    return Ranking(reference, items, curriculum, found.curriculum_id)
 
 
 def _until(history: Sequence[HistoryItem], reference: str | None) -> list[HistoryItem]:
@@ -146,6 +149,7 @@ async def _rank(
     manual: frozenset[str] = frozenset(),
     *,
     calendar: academic_calendar.AcademicCalendar | None = None,
+    curriculum_id: UUID | None = None,
 ) -> list[Recommendation]:
     if not curriculum:
         return []
@@ -162,7 +166,7 @@ async def _rank(
         for code in await ClassroomRepository(session).offered_subject_codes(reference)
     }
     subjects = RecommendationRepository(session)
-    catalog = await subjects.catalog(set(curriculum))
+    catalog = await subjects.catalog(set(curriculum), curriculum_id)
     requirements = {
         normalize(code)
         for subject in catalog.values()
@@ -170,7 +174,7 @@ async def _rank(
         for group in rules or []
         for code in group
     }
-    catalog.update(await subjects.catalog(requirements - catalog.keys()))
+    catalog.update(await subjects.catalog(requirements - catalog.keys(), curriculum_id))
     # `X ≡ (A)` com X cursada vale A, ainda que A não cite X de volta.
     reverse = await SubjectCatalogRepository(session).reverse_equivalences(
         set(curriculum)

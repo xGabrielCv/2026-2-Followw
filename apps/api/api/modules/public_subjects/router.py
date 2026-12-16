@@ -250,4 +250,5 @@ async def search_subjects(
         history=tuple(_history_item(value) for value in history),
     )
     no_store(response)
+    response.headers["Vary"] = "Cookie, Authorization"
     return subjects
