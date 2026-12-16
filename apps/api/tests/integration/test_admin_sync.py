@@ -50,6 +50,7 @@ def agendador(client, monkeypatch, tmp_path):
             "restaurant": fonte,
             "tamburetei": fonte,
             "transport": fonte,
+            "dpo": fonte,
         },
     )
     monkeypatch.setattr(modulo, "_scheduler", instancia)
@@ -103,7 +104,9 @@ def test_visao_mostra_padroes_e_so_as_fontes_conhecidas(roles, agendador):
         "restaurant",
         "transport",
         "tamburetei",
+        "dpo",
     ]
+    assert dados["settings"]["dpo_time"] == "01:00"
     assert dados["history"] == []
 
 
@@ -485,3 +488,86 @@ def test_horario_do_circular_e_semestre_atrasado_funcionam(roles, agendador):
     dias = list(academic_calendar.class_days("2032.2", calendar=cal))
     assert dias[0] == date(2033, 1, 10)
     assert dias[-1] == date(2033, 5, 12)
+
+
+def test_painel_liga_e_desliga_o_agendador_e_registra(roles, agendador, database):
+    from sqlalchemy import select
+
+    from api.db.models import AdminLog
+
+    client, cookies, _ = roles
+    como(client, cookies["owner"])
+    desligar = client.post(
+        "/admin/api/sync/scheduler", json={"enabled": False}, headers=HEADERS
+    )
+    assert desligar.status_code == 200, desligar.text
+    dados = client.get("/admin/api/sync", headers=HEADERS).json()
+    assert dados["settings"]["scheduler_enabled"] is False
+    assert dados["scheduler_enabled"] is False
+    # o processo de testes não tem agendador: o painel avisa em vez de fingir que ligou
+    assert dados["scheduler_process"] is False
+    assert (
+        client.post(
+            "/admin/api/sync/scheduler", json={"enabled": True, "x": 1}, headers=HEADERS
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/admin/api/sync/scheduler", json={"enabled": True}, headers=HEADERS
+        ).json()["scheduler_enabled"]
+        is True
+    )
+    with database() as session:
+        acoes = list(session.scalars(select(AdminLog.action)))
+    assert acoes.count("sync.scheduler") == 2
+
+
+def test_moderador_nao_mexe_no_agendador(roles, agendador):
+    client, cookies, _ = roles
+    como(client, cookies["moderator"])
+    assert (
+        client.post(
+            "/admin/api/sync/scheduler", json={"enabled": False}, headers=HEADERS
+        ).status_code
+        == 403
+    )
+
+
+def test_detalhes_das_fontes_mostram_anos_do_dpo_e_numeros_do_catalogo(
+    roles, agendador, tmp_path, monkeypatch
+):
+    semente = tmp_path / "semente.json"
+    semente.write_text(
+        json.dumps(
+            {
+                "edicoes": {
+                    "2016": {
+                        "origem": "pdf",
+                        "cursos": [
+                            {
+                                "nome": "A",
+                                "grau": "B",
+                                "turno": "Integral",
+                                "formados": [0, 0, 3],
+                            }
+                        ],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("DPO_SEED_PATH", str(semente))
+    client, cookies, _ = roles
+    como(client, cookies["administrator"])
+    detalhes = client.get("/admin/api/sync/details", headers=HEADERS)
+    assert detalhes.status_code == 200, detalhes.text
+    dados = detalhes.json()
+    assert set(dados) == {"catalog", "restaurant", "transport", "tamburetei", "dpo"}
+    (edicoes,) = dados["dpo"]["tables"]
+    assert edicoes["rows"] == [
+        ["2016", "PDF (lido uma vez)", "Fechada", "1", "formados", "Semente do projeto"]
+    ]
+    rotulos = [fato["label"] for fato in dados["catalog"]["facts"]]
+    assert "Disciplinas com equivalência (mapa de equivalências)" in rotulos

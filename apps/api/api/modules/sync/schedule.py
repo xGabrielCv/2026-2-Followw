@@ -21,7 +21,8 @@ SOURCES = {
     "catalog": "Catálogo do SIGAA público (turmas, matérias e docentes)",
     "restaurant": "Cardápio do RU",
     "transport": "Circular Darcy Ribeiro (Prefeitura da UnB)",
-    "tamburetei": "Dados públicos Tamburetei UnB (PAS e indicadores DPO)",
+    "tamburetei": "Dados públicos Tamburetei UnB (PAS e taxas por matéria)",
+    "dpo": "Anuário Estatístico do DPO/UnB (números por curso)",
 }
 HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 MIN_GAP = timedelta(hours=1)
@@ -36,6 +37,8 @@ def parse_time(value: str) -> time:
 class SyncSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    # Interruptor geral: desligado, nenhum horário dispara sozinho (o manual continua).
+    scheduler_enabled: bool = True
     catalog_enabled: bool = True
     # Horários do catálogo em America/Sao_Paulo; padrão: 00:00, 08:00 e 16:00.
     catalog_times: list[HHMM] = Field(
@@ -47,6 +50,9 @@ class SyncSettings(BaseModel):
     transport_time: HHMM = "06:00"
     tamburetei_enabled: bool = True
     tamburetei_time: HHMM = "00:00"
+    # O Anuário sai uma vez por ano (e a preliminar muda pouco): uma conferência por dia basta.
+    dpo_enabled: bool = True
+    dpo_time: HHMM = "01:00"
     timeout_seconds: int = Field(default=5400, ge=60, le=7200)
     backoff_minutes: int = Field(default=15, ge=5, le=120)
     max_backoff_hours: int = Field(default=6, ge=1, le=24)
@@ -75,6 +81,8 @@ class SyncSettings(BaseModel):
             return self.catalog_times
         if source == "tamburetei":
             return [self.tamburetei_time]
+        if source == "dpo":
+            return [self.dpo_time]
         return [self.restaurant_time]
 
     def enabled_for(self, source: str) -> bool:
@@ -84,6 +92,8 @@ class SyncSettings(BaseModel):
             return self.catalog_enabled
         if source == "tamburetei":
             return self.tamburetei_enabled
+        if source == "dpo":
+            return self.dpo_enabled
         return self.restaurant_enabled
 
 

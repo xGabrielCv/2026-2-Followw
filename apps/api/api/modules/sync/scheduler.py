@@ -55,6 +55,7 @@ class SyncScheduler:
             "tamburetei": lambda settings: sources.run_tamburetei(
                 settings.timeout_seconds
             ),
+            "dpo": lambda settings: sources.run_dpo(settings.timeout_seconds),
         }
 
     async def start(self, tick_seconds: float | None = None) -> None:
@@ -108,6 +109,8 @@ class SyncScheduler:
         for source in requested:
             if (task := self._running.get(source)) and not task.cancelling():
                 task.cancel()
+        if not settings.scheduler_enabled:
+            return started
         for source in SOURCES:
             if (
                 not settings.enabled_for(source)
@@ -138,6 +141,8 @@ class SyncScheduler:
                 legacy = sources.legacy_last_update()
             elif source == "tamburetei":
                 legacy = sources.tamburetei_last_update()
+            elif source == "dpo":
+                legacy = sources.dpo_last_update()
             await service.ensure_state(
                 session,
                 source,

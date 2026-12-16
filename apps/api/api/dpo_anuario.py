@@ -95,6 +95,49 @@ def load() -> dict[str, Any]:
     return data
 
 
+_FIELDS = (
+    ("ingressantes", "ingresso"),
+    ("formados", "formados"),
+    ("ativos", "ativos"),
+    ("trancados", "trancados"),
+    ("desligados", "desligamentos"),
+)
+
+
+def editions_overview() -> list[dict[str, Any]]:
+    """Por ano: de onde veio (PDF lido uma vez, página web), se é preliminar e o que trouxe."""
+    seed_path, path = resolve_seed(), resolve_path()
+    _, seed = _read(seed_path)
+    _, local = _read(path)
+    seed_editions = seed.get("edicoes") if isinstance(seed.get("edicoes"), dict) else {}
+    local_editions = (
+        local.get("edicoes") if isinstance(local.get("edicoes"), dict) else {}
+    )
+    result = []
+    for year in sorted({*seed_editions, *local_editions}, key=int):
+        edition = local_editions.get(year) or seed_editions.get(year)
+        courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
+        published = [
+            label
+            for field, label in _FIELDS
+            if any(_published(row, field) for row in courses)
+        ]
+        if "desligamentos" in published and not movement_published(courses):
+            published.remove("desligamentos")
+        result.append(
+            {
+                "ano": int(year),
+                "origem": "pdf" if edition.get("origem") == "pdf" else "web",
+                "arquivo": "baixado" if year in local_editions else "semente",
+                "preliminar": bool(edition.get("preliminar")),
+                "cursos": len(courses),
+                "campos": published,
+                "fonte": str(edition.get("fonte") or ""),
+            }
+        )
+    return result
+
+
 def available() -> bool:
     return bool(load().get("edicoes"))
 
@@ -206,17 +249,83 @@ def _editions() -> list[tuple[int, dict[str, Any]]]:
     return sorted(editions)
 
 
+_SERIES_CACHE: tuple[Any, dict[str, dict[int, dict[str, Any]]]] | None = None
+
+
+def _joint(row: dict[str, Any]) -> bool:
+    entrants = _total(row, "ingressantes")
+    return (
+        _published(row, "ingressantes")
+        and entrants < _MIN_ENTRANTS_FOR_RATIO
+        and _total(row, "formados") > 0
+    )
+
+
+def _areas(courses: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Ingresso conjunto: cada curso aponta para a linha ABI (área básica) da mesma família.
+
+    A família é o nome da ABI (ex.: "Engenharia") e os cursos com esse começo de nome que não
+    têm ingresso próprio. Os números da área somam a ABI e todos esses cursos.
+    """
+    result: dict[str, dict[str, Any]] = {}
+    for abi in (row for row in courses if row.get("grau") == "ABI"):
+        family = _norm(abi.get("nome"))
+        if not family or _total(abi, "ingressantes") <= 0:
+            continue
+        members = [
+            row
+            for row in courses
+            if row is not abi
+            and row.get("grau") != "ABI"
+            and (
+                _norm(row.get("nome")) == family
+                or _norm(row.get("nome")).startswith(family + " ")
+            )
+            and _joint(row)
+        ]
+        if not members:
+            continue
+        rows = [abi, *members]
+        entrants = _total(abi, "ingressantes")
+        graduates = sum(_total(row, "formados") for row in rows)
+        enrolled = (
+            sum(_pair(row, "ativos")[1] or _pair(row, "ativos")[0] for row in rows)
+            if all(_published(row, "ativos") for row in rows)
+            else None
+        )
+        area = {
+            "area": str(abi.get("nome")),
+            "cursos_area": len(members),
+            "ingressantes_area": entrants,
+            "concluintes_area": graduates,
+            "matriculados_area": enrolled,
+            "taxa_sucesso_area": round(graduates / entrants * 100, 2)
+            if entrants >= _MIN_ENTRANTS_FOR_RATIO and graduates <= 2 * entrants
+            else None,
+        }
+        for row in members:
+            result[course_key(row)] = area
+    return result
+
+
 def series_by_key() -> dict[str, dict[int, dict[str, Any]]]:
-    """Por curso (nome|grau|turno), o que cada ano publicou."""
+    """Por curso (nome|grau|turno), o que cada ano publicou. Calculado uma vez por versão dos dados."""
+    global _SERIES_CACHE
+    load()
+    if _SERIES_CACHE is not None and _SERIES_CACHE[0] == _CACHE_KEY:
+        return _SERIES_CACHE[1]
     result: dict[str, dict[int, dict[str, Any]]] = {}
     for year, edition in _editions():
         courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
         movement = movement_published(courses)
         preliminary = bool(edition.get("preliminar"))
+        areas = _areas(courses)
         for row in courses:
-            result.setdefault(course_key(row), {})[year] = year_numbers(
-                row, preliminary=preliminary, movement=movement
-            )
+            numbers = year_numbers(row, preliminary=preliminary, movement=movement)
+            if area := areas.get(course_key(row)):
+                numbers.update(area)
+            result.setdefault(course_key(row), {})[year] = numbers
+    _SERIES_CACHE = (_CACHE_KEY, result)
     return result
 
 

@@ -655,3 +655,40 @@ async def test_falha_de_um_componente_nao_derruba_a_coleta(
 def test_lista_longa_de_codigos_e_resumida(subjects_script):
     codes = [f"X{index:04}" for index in range(subjects_script.SAMPLE + 5)]
     assert subjects_script._sample(codes).endswith("X0019 e mais 5")
+
+
+async def test_rodizio_rele_so_a_fatia_e_mantem_o_resto(subjects_script, subjects):
+    codes = [f"FGA{n:04d}" for n in range(1, 41)]
+    fake = subjects(
+        FakeSubjects(
+            catalog=codes,
+            requirements={code: {"equivalences": "( MAT0025 )"} for code in codes},
+        )
+    )
+    antigas = [{"code": code, "name": "ANTIGO"} for code in codes]
+    fatia = (2, 7)
+    dentro = {code for code in codes if subjects_script.in_share(code, fatia)}
+    assert 0 < len(dentro) < len(codes)
+
+    rows = await subjects_script.resolve(antigas, codes, {}, {}, share=fatia)
+
+    nomes = {row["code"]: row["name"] for row in rows}
+    # só a fatia foi relida (com a equivalência nova); o resto ficou como estava
+    assert {code for code, name in nomes.items() if name != "ANTIGO"} >= dentro
+    assert all(nomes[code] == "ANTIGO" for code in set(codes) - dentro)
+    assert fake.searches
+
+
+def test_fatia_da_rotina_muda_a_cada_rodada_e_fecha_a_semana():
+    import importlib.util
+    from datetime import UTC, datetime, timedelta
+
+    path = Path(__file__).resolve().parents[4] / "scripts" / "update_data.py"
+    if not path.exists():
+        pytest.skip("script de atualização fora deste checkout")
+    spec = importlib.util.spec_from_file_location("update_data_fatia", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    inicio = datetime(2026, 12, 14, tzinfo=UTC)
+    fatias = {module.subject_share(inicio + timedelta(hours=8 * n)) for n in range(21)}
+    assert len(fatias) == 21

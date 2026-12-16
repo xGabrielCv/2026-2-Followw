@@ -248,6 +248,15 @@ def load_database(professors: bool) -> dict:
     return json.loads(result.stdout)
 
 
+# 21 fatias = 3 rodadas por dia durante 7 dias.
+SUBJECT_SHARES = 21
+
+
+def subject_share(now: datetime) -> str:
+    """Fatia da rodada atual: muda a cada 8 horas e volta ao começo depois de uma semana."""
+    return f"{int(now.timestamp() // (8 * 3600)) % SUBJECT_SHARES}/{SUBJECT_SHARES}"
+
+
 def main() -> None:
     global _institutional_calls, _calls_measured
     _institutional_calls, _calls_measured = 0, False
@@ -314,12 +323,12 @@ def main() -> None:
     if args.curricula_only:
         run(sys.executable, SCRIPTS / "collect_curricula.py")
     if collected or args.subjects_only or everything or args.curricula_only:
-        # Componentes novos citados pelas turmas; os que já estão no CSV não são refeitos.
-        run(
-            sys.executable,
-            SCRIPTS / "collect_subjects.py",
-            *(["--refresh"] if args.subjects_only else []),
-        )
+        # Componentes novos citados pelas turmas. Na rotina completa, uma fatia dos já conhecidos é
+        # relida a cada rodada (equivalências e requisitos em dia em ~1 semana sem pesar no SIGAA).
+        extra = ["--refresh"] if args.subjects_only else []
+        if everything and not args.subjects_only:
+            extra = ["--refresh-share", subject_share(datetime.now(UTC))]
+        run(sys.executable, SCRIPTS / "collect_subjects.py", *extra)
     if refresh_professors:
         collect_professors()
     metrics = {} if args.no_load else load_database(professors=refresh_professors)

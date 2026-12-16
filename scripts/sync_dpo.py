@@ -120,12 +120,12 @@ def _movement_group(name: str) -> str:
     key = re.sub(r"[^a-z]", "", name.lower().replace("ã", "a").replace("á", "a"))
     if key.startswith(("registrado", "ativos")):
         return "base"
-    if key.startswith(("abandono", "deslig", "outros")):
+    # "Outros" das edições antigas inclui transferência e mudança de curso (nota da tabela 3.16);
+    # a edição de 2025 separou isso em "Transferidos". Para a série ficar comparável, os dois contam.
+    if key.startswith(("abandono", "deslig", "outros", "transf")):
         return "desligados"
     if key.startswith("tranc"):
         return "trancados"
-    if key.startswith("transf"):
-        return "transferidos"
     return "total"
 
 
@@ -272,7 +272,6 @@ def sync(
     now = today or datetime.now(UTC)
     # edição publicada no ano seguinte ao dos dados: procura até a do ano que vem
     wanted = years or list(range(FIRST_WEB_EDITION - 1, now.year + 1))
-    changed = False
     with httpx.Client(
         timeout=60.0,
         follow_redirects=True,
@@ -301,19 +300,24 @@ def sync(
                 "preliminar": "preliminar" in (title_of(page) or "").lower(),
                 "cursos": list(courses.values()),
             }
-            changed = True
             print(f"[dpo] {year}: {len(courses)} cursos ({url}).")
     if not editions:
         print("[dpo] nada baixado.", file=sys.stderr)
         return 1
     payload: dict[str, Any] = {"schema_version": SCHEMA_VERSION, "edicoes": editions}
     digest = canonical_hash(payload)
-    if target.exists() and previous.get("content_hash") == digest and not changed:
-        print("[dpo] sem mudança.")
-        return 0
+    newest = editions[max(editions, key=int)]
+    summary = {
+        "status": "unchanged",
+        "records": len(newest.get("cursos") or []),
+        "content_hash": digest,
+        "anos": sorted(editions, key=int),
+    }
     if previous.get("content_hash") == digest:
         print("[dpo] sem mudança.")
+        print(json.dumps(summary, ensure_ascii=False))
         return 0
+    summary["status"] = "updated"
     payload["content_hash"] = digest
     payload["updated_at"] = now.isoformat(timespec="seconds")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -322,6 +326,7 @@ def sync(
         json.dump(payload, file, ensure_ascii=False, separators=(",", ":"))
     os.replace(temp, target)
     print(f"[dpo] gravado em {target}.")
+    print(json.dumps(summary, ensure_ascii=False))
     return 0
 
 

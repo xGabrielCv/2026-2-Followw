@@ -487,3 +487,15 @@ async def test_falha_ao_persistir_ru_registra_falha_e_backoff_preservando_ultimo
         for row in session.scalars(select(RestaurantMenu)):
             if todos_campi or row.campus == Campus.DARCY_RIBEIRO.value:
                 assert (row.id, row.synced_at) == cache_anterior[row.campus]
+
+
+async def test_agendador_desligado_no_painel_nao_dispara_nada(async_database):
+    fonte = Fonte(Outcome("success", 1, "x"))
+    s = agendador(async_database, fonte)
+    await configurar(async_database, scheduler_enabled=False)
+    assert await s.tick() == []
+    assert fonte.chamadas == 0
+    # a execução manual continua valendo
+    assert await s.trigger("catalog") == "started"
+    await aguardar(s)
+    assert fonte.chamadas == 1

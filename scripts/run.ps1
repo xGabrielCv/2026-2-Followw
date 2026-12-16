@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Verifica e instala as dependências do Followw e sobe tudo no localhost.
 
@@ -355,13 +355,21 @@ $dataDir = Join-Path $Root 'packages\sigaa-client\data'
 if (-not $Offline) {
     Invoke-Checked uv @('run', '--no-sync', 'python', 'scripts/bootstrap_data.py')
     if (-not $SkipDataUpdate) {
-        # Atualiza localmente os dados públicos do Tamburetei UnB (PAS e DPO) no máximo 1x/dia.
+        # Atualiza localmente os dados públicos do Tamburetei UnB (PAS e taxas) no máximo 1x/dia.
         try {
             & uv run --no-sync python scripts/sync_tamburetei.py --if-stale-hours 24 | Out-Null
-            if ($LASTEXITCODE -eq 0) { Ok 'dados públicos Tamburetei (PAS e DPO) verificados' }
+            if ($LASTEXITCODE -eq 0) { Ok 'dados públicos Tamburetei (PAS e taxas) verificados' }
             else { Warn 'não foi possível atualizar os dados públicos do Tamburetei agora; último snapshot local mantido' }
         } catch {
             Warn 'não foi possível atualizar os dados públicos do Tamburetei agora; último snapshot local mantido'
+        }
+        # Anuário do DPO: edições fechadas não são baixadas de novo; só a preliminar e a do ano seguinte.
+        try {
+            & uv run --no-sync python scripts/sync_dpo.py | Out-Null
+            if ($LASTEXITCODE -eq 0) { Ok 'Anuário do DPO verificado' }
+            else { Warn 'Anuário do DPO indisponível agora; a cópia local continua valendo' }
+        } catch {
+            Warn 'Anuário do DPO indisponível agora; a cópia local continua valendo'
         }
     }
 }
@@ -406,10 +414,11 @@ foreach ($port in $ApiPort, $WebPort) {
 
 # A atualização dos dados públicos agora é do agendador da API (00h, 08h e 16h de Brasília, mais uma
 # verificação do RU às 6h). Na subida ele só sincroniza se o último sucesso for velho; vários processos
-# nunca executam a mesma rodada. Offline ou -SkipDataUpdate desligam o agendador.
-if ($Offline -or $SkipDataUpdate) {
+# nunca executam a mesma rodada. Só -Offline desliga o agendador: -SkipDataUpdate pula apenas a
+# conferência da subida. Ligar e desligar no dia a dia é pelo painel (Sincronização e catálogos).
+if ($Offline) {
     $env:SYNC_SCHEDULER_ENABLED = 'false'
-    Warn 'agendador de sincronização desligado nesta execução'
+    Warn 'agendador de sincronização desligado nesta execução (modo offline)'
 } else {
     Remove-Item Env:\SYNC_SCHEDULER_ENABLED -ErrorAction SilentlyContinue
 }

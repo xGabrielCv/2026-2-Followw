@@ -6,6 +6,7 @@ requisitos dos acrescentados são seguidos até não aparecer código novo.
 
 import argparse
 import asyncio
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
@@ -149,17 +150,22 @@ async def resolve(
     unit_ids: Mapping[str, int],
     workers: int = WORKERS,
     refresh: bool = False,
+    share: tuple[int, int] | None = None,
 ) -> list[Row]:
     """Ponto fixo: catálogo, depois matrizes, até os requisitos não citarem código novo.
 
     Sem `refresh`, busca apenas referências ainda sem linha. Com ele, coleta tudo de
-    novo e fica com a linha antiga de quem o SIGAA não devolver.
+    novo e fica com a linha antiga de quem o SIGAA não devolver. `share=(k, n)` relê só
+    a fatia k de n das linhas existentes (rodízio das equivalências, sem martelar o SIGAA).
     """
     previous = {str(row["code"]): row for row in rows}
     if refresh:
         found, missing = {}, set(wanted) | previous.keys()
     else:
         found = dict(previous)
+        if share is not None:
+            part = {code for code in previous if in_share(code, share)}
+            found = {code: row for code, row in previous.items() if code not in part}
         missing = (set(wanted) | referenced_codes(found.values())) - found.keys()
     attempted: set[str] = set()
     unmatched: set[str] = set()
@@ -203,6 +209,20 @@ async def resolve(
     return [found[code] for code in sorted(found)]
 
 
+def in_share(code: str, share: tuple[int, int]) -> bool:
+    """Fatia estável do código: o mesmo código cai sempre na mesma fatia."""
+    index, total = share
+    return zlib.crc32(code.encode()) % total == index
+
+
+def parse_share(value: str) -> tuple[int, int]:
+    index, _, total = value.partition("/")
+    parsed = (int(index), int(total))
+    if not 0 <= parsed[0] < parsed[1] <= 100:
+        raise argparse.ArgumentTypeError("Use K/N com 0 <= K < N <= 100.")
+    return parsed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=OUTPUT)
@@ -210,6 +230,11 @@ def main() -> None:
         "--refresh",
         action="store_true",
         help="coleta de novo os componentes que já estão no CSV.",
+    )
+    parser.add_argument(
+        "--refresh-share",
+        type=parse_share,
+        help="relê só a fatia K/N dos componentes já conhecidos (ex.: 3/21).",
     )
     parser.add_argument("--workers", type=int, default=WORKERS)
     args = parser.parse_args()
@@ -228,6 +253,7 @@ def main() -> None:
             read_unit_ids(UNITS),
             args.workers,
             args.refresh,
+            args.refresh_share,
         )
     )
     if not rows:

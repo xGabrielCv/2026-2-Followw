@@ -1,0 +1,269 @@
+"""O que cada fonte de dados públicos tem agora: anos, contagens e arquivos, para o painel.
+
+Só números agregados e nomes de arquivos de dados públicos; nada de caminho completo nem conteúdo.
+"""
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api import dpo_anuario, tamburetei
+from api.db.models import (
+    Classroom,
+    Course,
+    Curriculum,
+    Professor,
+    RestaurantMenu,
+    Subject,
+)
+from api.modules.sync import sources
+
+
+class Fact(BaseModel):
+    label: str
+    value: str
+
+
+class Table(BaseModel):
+    title: str
+    columns: list[str]
+    rows: list[list[str]]
+
+
+class SourceDetails(BaseModel):
+    facts: list[Fact] = []
+    tables: list[Table] = []
+    note: str | None = None
+
+
+def _n(value: int | None) -> str:
+    return "—" if value is None else f"{value:,}".replace(",", ".")
+
+
+def _when(value: Any) -> str:
+    if not value:
+        return "—"
+    try:
+        moment = (
+            value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+        )
+    except ValueError:
+        return "—"
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).isoformat(timespec="minutes")
+
+
+def _file_row(path: Path) -> list[str]:
+    stat = path.stat()
+    return [
+        path.name,
+        f"{stat.st_size / 1024:,.0f} KB".replace(",", "."),
+        _when(datetime.fromtimestamp(stat.st_mtime, UTC)),
+    ]
+
+
+async def _catalog(session: AsyncSession) -> SourceDetails:
+    count = lambda model: session.scalar(select(func.count()).select_from(model))
+    with_equivalences = await session.scalar(
+        select(func.count())
+        .select_from(Subject)
+        .where(Subject.equivalences.is_not(None))
+    )
+    semesters = (
+        await session.execute(
+            select(Classroom.semester, func.count())
+            .group_by(Classroom.semester)
+            .order_by(Classroom.semester.desc())
+            .limit(8)
+        )
+    ).all()
+    files = [_file_row(path) for path in sources.catalog_files()]
+    return SourceDetails(
+        facts=[
+            Fact(label="Cursos", value=_n(await count(Course))),
+            Fact(label="Currículos", value=_n(await count(Curriculum))),
+            Fact(label="Disciplinas", value=_n(await count(Subject))),
+            Fact(
+                label="Disciplinas com equivalência (mapa de equivalências)",
+                value=_n(with_equivalences),
+            ),
+            Fact(label="Docentes", value=_n(await count(Professor))),
+            Fact(label="Turmas guardadas", value=_n(await count(Classroom))),
+        ],
+        tables=[
+            Table(
+                title="Turmas por semestre",
+                columns=["Semestre", "Turmas"],
+                rows=[[semester, _n(total)] for semester, total in semesters],
+            ),
+            Table(
+                title="Arquivos do catálogo (CSV lidos pelo banco)",
+                columns=["Arquivo", "Tamanho", "Atualizado (UTC)"],
+                rows=files,
+            ),
+        ],
+        note=(
+            "O mapa de equivalências sai das disciplinas do catálogo. A rotina pega as disciplinas "
+            "novas a cada execução e relê uma parte das antigas, de modo que todas são conferidas "
+            "em cerca de uma semana; \u201cDisciplinas (rever todas)\u201d relê tudo de uma vez."
+        ),
+    )
+
+
+async def _restaurant(session: AsyncSession) -> SourceDetails:
+    rows = (
+        await session.execute(
+            select(
+                RestaurantMenu.campus,
+                func.count(),
+                func.min(RestaurantMenu.date),
+                func.max(RestaurantMenu.date),
+                func.max(RestaurantMenu.synced_at),
+            ).group_by(RestaurantMenu.campus)
+        )
+    ).all()
+    return SourceDetails(
+        tables=[
+            Table(
+                title="Cardápios guardados por campus",
+                columns=["Campus", "Dias", "De", "Até", "Última leitura (UTC)"],
+                rows=[
+                    [campus, _n(days), str(first), str(last), _when(synced)]
+                    for campus, days, first, last, synced in rows
+                ],
+            )
+        ]
+    )
+
+
+def _tamburetei() -> SourceDetails:
+    meta_path = sources.TAMBURETEI_META
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        meta = {}
+    snapshot = tamburetei._load_snapshot()
+    years = sorted(
+        {
+            int(item["ano"])
+            for course in snapshot.get("courses") or []
+            if isinstance(course, dict)
+            for item in course.get("metricas_historicas") or []
+            if isinstance(item, dict) and str(item.get("ano", "")).isdigit()
+        }
+    )
+    cycles = [
+        str(cycle.get("ciclo"))
+        for cycle in snapshot.get("pas_cycles") or []
+        if isinstance(cycle, dict) and cycle.get("ciclo")
+    ]
+    subjects = [s for s in snapshot.get("subjects") or [] if isinstance(s, dict)]
+    with_rates = sum(1 for s in subjects if tamburetei._subject_external_rates(s))
+    return SourceDetails(
+        facts=[
+            Fact(label="Última conferência", value=_when(meta.get("checked_at"))),
+            Fact(label="Última mudança real", value=_when(meta.get("updated_at"))),
+            Fact(label="Cursos no catálogo", value=_n(meta.get("courses"))),
+            Fact(label="Matérias", value=_n(len(subjects))),
+            Fact(
+                label="Matérias com taxa de aprovação publicada", value=_n(with_rates)
+            ),
+            Fact(label="Ciclos do PAS", value=", ".join(cycles) or "—"),
+            Fact(
+                label="Anos dos indicadores do curso (só reserva)",
+                value=f"{years[0]} a {years[-1]}" if years else "—",
+            ),
+            Fact(
+                label="Formato", value="JSON local, lido uma vez e guardado em memória"
+            ),
+        ],
+        note=(
+            "Do Tamburetei vêm as notas do PAS, o catálogo de cursos e as taxas de aprovação por "
+            "matéria. Os números por curso vêm do Anuário do DPO; o Tamburetei só completa um ano "
+            "que o DPO ainda não publicou."
+        ),
+    )
+
+
+def _dpo() -> SourceDetails:
+    editions = dpo_anuario.editions_overview()
+    closed = [item["ano"] for item in editions if not item["preliminar"]]
+    preliminary = [item["ano"] for item in editions if item["preliminar"]]
+    newest = max((item["ano"] for item in editions), default=None)
+    return SourceDetails(
+        facts=[
+            Fact(
+                label="Anos disponíveis",
+                value=f"{editions[0]['ano']} a {newest}" if editions else "—",
+            ),
+            Fact(label="Último ano fechado", value=str(max(closed)) if closed else "—"),
+            Fact(
+                label="Edição preliminar",
+                value=", ".join(map(str, preliminary)) or "nenhuma",
+            ),
+            Fact(
+                label="Próxima edição procurada",
+                value=f"ano-base {newest + 1}" if newest else "—",
+            ),
+            Fact(
+                label="Última gravação do arquivo baixado",
+                value=_when(dpo_anuario.updated_at()),
+            ),
+            Fact(
+                label="Formato",
+                value="JSON por ano (semente versionada + arquivo baixado)",
+            ),
+        ],
+        tables=[
+            Table(
+                title="Edições do Anuário",
+                columns=[
+                    "Ano",
+                    "Origem",
+                    "Situação",
+                    "Cursos",
+                    "O que traz",
+                    "Arquivo",
+                ],
+                rows=[
+                    [
+                        str(item["ano"]),
+                        "PDF (lido uma vez)"
+                        if item["origem"] == "pdf"
+                        else "Página web",
+                        "Preliminar" if item["preliminar"] else "Fechada",
+                        _n(item["cursos"]),
+                        ", ".join(item["campos"]) or "—",
+                        "Semente do projeto"
+                        if item["arquivo"] == "semente"
+                        else "Baixado",
+                    ]
+                    for item in reversed(editions)
+                ],
+            )
+        ],
+        note=(
+            "As edições em PDF (até 2019) foram extraídas uma vez e guardadas em JSON; nunca são "
+            "relidas. Edição fechada não é baixada de novo; a preliminar é conferida e substituída "
+            "quando o DPO publica a final. Anos de PDF não trazem desligamentos, então ficam sem "
+            "evasão."
+        ),
+    )
+
+
+async def details(session: AsyncSession) -> dict[str, SourceDetails]:
+    return {
+        "catalog": await _catalog(session),
+        "restaurant": await _restaurant(session),
+        "transport": SourceDetails(
+            note="Horários do Circular lidos da página da Prefeitura da UnB e guardados no banco."
+        ),
+        "tamburetei": _tamburetei(),
+        "dpo": _dpo(),
+    }

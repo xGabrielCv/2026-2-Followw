@@ -3,7 +3,18 @@ import { call, confirmation, el, hasPermission, notice, when } from './dashboard
 import { pageHeader, sectionNav } from './dashboard-ui.js';
 
 const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem mudanças', failed: 'Falhou', skipped: 'Ignorado', cancelled: 'Cancelado' };
-const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
+const RESOURCES = [['all', 'Rotina do catálogo'], ['offers', 'Turmas públicas'], ['calendar', 'Calendário da SAA'], ['subjects', 'Disciplinas e equivalências (rever todas)'], ['professors', 'Professores'], ['curricula', 'Currículos'], ['units', 'Unidades']];
+// O que cada opção do catálogo faz, em palavras simples (aparece embaixo da lista).
+const RESOURCE_HELP = {
+    all: 'A mesma rodada dos horários automáticos: calendário, turmas do semestre atual e do próximo, matérias novas, uma parte das equivalências e, uma vez por semana, docentes e currículos.',
+    offers: 'Só as turmas ofertadas (horários, vagas, professores) do semestre atual e do próximo. É a opção mais rápida para ver vagas atualizadas.',
+    calendar: 'Só as datas do calendário acadêmico publicadas pela Secretaria de Administração Acadêmica (SAA).',
+    subjects: 'Relê todas as disciplinas de uma vez, com pré-requisitos e equivalências (o Mapa de equivalências). É a opção mais demorada.',
+    professors: 'Só a lista de docentes do SIGAA público.',
+    curricula: 'Só as estruturas curriculares (fluxos) dos cursos.',
+    units: 'Só a lista de departamentos, faculdades e institutos.',
+};
+const SOURCE_LABELS = { catalog: 'Catálogo', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO' };
 const TRIGGER = { schedule: 'Agendada', manual: 'Manual' };
 const NUMBERS = [
     ['timeout_seconds', 'Tempo limite do catálogo (segundos)', 60, 7200],
@@ -19,8 +30,26 @@ const date = (iso) => (iso ? when(iso) : '—');
 const TONE = { success: 'ok', unchanged: 'ok', failed: 'warn', cancelled: 'warn' };
 const fact = (label, value) => el('div', { class: 'fact' }, el('span', { 'data-help': '' }, label), el('strong', {}, value));
 
-function sourceCard(source, render) {
-    const resource = el('select', { 'aria-label': 'Recurso do catálogo', disabled: source.running }, RESOURCES.map(([value, label]) => el('option', { value }, label)));
+function detailsBlock(details) {
+    if (!details) return null;
+    const hasContent = details.facts?.length || details.tables?.some((table) => table.rows.length) || details.note;
+    if (!hasContent) return null;
+    return el('details', { class: 'group' },
+        el('summary', { 'data-help': 'O que esta fonte tem agora: anos, contagens e arquivos, sem precisar abrir o banco.' }, 'Ver os dados desta fonte'),
+        details.facts?.length ? el('div', { class: 'facts' }, details.facts.map((item) => el('div', { class: 'fact' }, el('span', {}, item.label), el('strong', {}, item.value)))) : null,
+        (details.tables || []).filter((table) => table.rows.length).map((table) => el('div', { class: 'table-scroll' },
+            el('table', {}, el('caption', {}, table.title),
+                el('thead', {}, el('tr', {}, table.columns.map((label) => el('th', {}, label)))),
+                el('tbody', {}, table.rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell)))))))),
+        details.note ? el('p', { class: 'muted' }, details.note) : null);
+}
+
+// A tela se atualiza sozinha durante uma execução: a escolha do recurso não pode voltar ao padrão.
+let chosenResource = 'all';
+
+function sourceCard(source, render, details) {
+    const resourceHelp = el('p', { class: 'muted' }, RESOURCE_HELP[chosenResource]);
+    const resource = el('select', { 'aria-label': 'Recurso do catálogo', disabled: source.running, onchange: (event) => { chosenResource = event.target.value; resourceHelp.textContent = RESOURCE_HELP[chosenResource] || ''; } }, RESOURCES.map(([value, label]) => el('option', { value, selected: value === chosenResource }, label)));
     const run = async () => {
         if (!await confirmation(`Sincronizar agora: ${source.label}?`, 'Roda em segundo plano e consulta só fontes públicas. O resultado aparece no histórico.')) return;
         try { await call(`/sync/${source.key}/run?resource=${source.key === 'catalog' ? resource.value : 'all'}`, { method: 'POST' }); notice('Sincronização iniciada em segundo plano.'); render(); }
@@ -43,6 +72,8 @@ function sourceCard(source, render) {
             fact('Última mudança real', date(source.last_change_at)),
             fact('Próxima execução', source.enabled ? date(source.next_run_at) : 'Desligada'),
             fact('Registros', fmt(source.records))),
+        detailsBlock(details),
+        source.key === 'catalog' ? resourceHelp : null,
         el('div', { class: 'toolbar bottom' },
             source.key === 'catalog' ? resource : null,
             hasPermission('operations') ? el('button', { class: 'primary', disabled: source.running, onclick: run }, source.key === 'catalog' ? 'Atualizar catálogo agora' : 'Sincronizar agora') : null,
@@ -56,14 +87,17 @@ function settingsForm(settings, render) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const body = {
+            scheduler_enabled: settings.scheduler_enabled,
             catalog_enabled: data.get('catalog_enabled') === 'on',
             restaurant_enabled: data.get('restaurant_enabled') === 'on',
             transport_enabled: data.get('transport_enabled') === 'on',
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
+            dpo_enabled: data.get('dpo_enabled') === 'on',
             catalog_times: String(data.get('catalog_times')).split(',').map((value) => value.trim()).filter(Boolean),
             restaurant_time: String(data.get('restaurant_time')).trim(),
             transport_time: String(data.get('transport_time')).trim(),
             tamburetei_time: String(data.get('tamburetei_time')).trim(),
+            dpo_time: String(data.get('dpo_time')).trim(),
         };
         for (const [key] of NUMBERS) body[key] = Number(data.get(key));
         if (!await confirmation('Salvar a configuração?', 'Os próximos horários são recalculados agora. Exige MFA recente.')) return;
@@ -79,8 +113,10 @@ function settingsForm(settings, render) {
         field('restaurant_time', 'Horário do RU (HH:MM)', { value: settings.restaurant_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         toggle('transport_enabled', 'Circular Darcy Ribeiro'),
         field('transport_time', 'Horário do Circular (HH:MM)', { value: settings.transport_time || '06:00', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
-        toggle('tamburetei_enabled', 'Dados públicos Tamburetei (PAS/DPO) ligados'),
+        toggle('tamburetei_enabled', 'Dados públicos Tamburetei (PAS e taxas) ligados'),
         field('tamburetei_time', 'Horário do Tamburetei (HH:MM)', { value: settings.tamburetei_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
+        toggle('dpo_enabled', 'Anuário do DPO ligado'),
+        field('dpo_time', 'Horário do Anuário do DPO (HH:MM)', { value: settings.dpo_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,
             el('input', { name: key, type: 'number', min, max, step: 1, required: true, value: settings[key] }),
             el('small', { class: 'muted' }, `Entre ${fmt(min)} e ${fmt(max)}`)))),
@@ -93,12 +129,12 @@ function historyTable(page, state, render) {
     const pages = Math.max(1, Math.ceil(page.total / page.page_size));
     return el('div', { class: 'panel' },
         el('div', { class: 'toolbar' }, el('h3', { class: 'grow' }, 'Histórico'),
-            select('source', [['', 'Todas as fontes'], ['catalog', 'Catálogo'], ['restaurant', 'Cardápio do RU'], ['tamburetei', 'Tamburetei (PAS/DPO)'], ['transport', 'Circular Darcy Ribeiro']]),
+            select('source', [['', 'Todas as fontes'], ...Object.entries(SOURCE_LABELS)]),
             select('status', [['', 'Todos os resultados'], ['running', 'Executando'], ['success', 'Atualizado'], ['unchanged', 'Sem mudanças'], ['failed', 'Falhou'], ['skipped', 'Ignorado'], ['cancelled', 'Cancelado']])),
         page.items.length
             ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Quando', 'Fonte', 'Origem', 'Resultado', 'Registros', 'Detalhe'].map((label) => el('th', {}, label)))),
                 el('tbody', {}, page.items.map((run) => el('tr', {},
-                    el('td', {}, date(run.started_at)), el('td', {}, run.source === 'catalog' ? `Catálogo · ${RESOURCES.find(([key]) => key === run.resource)?.[1] || 'completo'}` : run.source === 'tamburetei' ? 'Tamburetei (PAS/DPO)' : run.source === 'transport' ? 'Circular Darcy Ribeiro' : 'Cardápio do RU'),
+                    el('td', {}, date(run.started_at)), el('td', {}, run.source === 'catalog' ? `Catálogo · ${RESOURCES.find(([key]) => key === run.resource)?.[1] || 'completo'}` : SOURCE_LABELS[run.source] || run.source),
                     el('td', {}, TRIGGER[run.trigger] || run.trigger), el('td', {}, STATUS[run.status] || run.status, run.changed ? ' (houve mudança)' : ''),
                     el('td', { class: 'num' }, fmt(run.records)), el('td', {}, run.error || '', Object.keys(run.metrics || {}).length ? el('details', {}, el('summary', {}, 'Medições da carga'), el('p', { class: 'muted' }, `Antes: ${fmt(run.metrics.before)} · Depois: ${fmt(run.metrics.after)} · Inseridos: ${fmt(run.metrics.inserted)} · Alterados: ${fmt(run.metrics.changed)} · Inalterados: ${fmt(run.metrics.unchanged)} · Vínculos removidos: ${fmt(run.metrics.removed)} · Carga: ${fmt(run.metrics.duration_ms)} ms`), el('p', { class: 'muted' }, `Banco: ${fmt(run.metrics.database_bytes_before)} → ${fmt(run.metrics.database_bytes_after)} bytes · Índices: ${fmt(run.metrics.index_bytes_before)} → ${fmt(run.metrics.index_bytes_after)} bytes`)) : null))))))
             : el('p', { class: 'muted' }, 'Nenhuma execução registrada com este filtro.'),
@@ -181,15 +217,36 @@ function calendarPanel(calendar, active, render) {
             } }, 'Salvar calendário'))));
 }
 
+function schedulerPanel(overview, render) {
+    const on = overview.scheduler_enabled;
+    const canChange = hasPermission('configure') && overview.scheduler_process;
+    const toggle = el('input', { type: 'checkbox', checked: overview.settings.scheduler_enabled, disabled: !canChange, onchange: async (event) => {
+        const enabled = event.target.checked;
+        const ok = await confirmation(enabled ? 'Ligar o agendador?' : 'Desligar o agendador?',
+            enabled ? 'As fontes voltam a se atualizar sozinhas nos horários configurados. Exige MFA recente.' : 'Nenhuma fonte se atualiza sozinha até você ligar de novo; o botão "Sincronizar agora" continua funcionando. Exige MFA recente.');
+        if (!ok) { event.target.checked = !enabled; return; }
+        try { await call('/sync/scheduler', { method: 'POST', body: JSON.stringify({ enabled }) }); notice(enabled ? 'Agendador ligado.' : 'Agendador desligado.'); render(); }
+        catch (error) { event.target.checked = !enabled; notice(error.message, true); }
+    } });
+    return el('section', { class: 'panel' },
+        el('div', { class: 'toolbar' },
+            el('h3', { class: 'grow', 'data-help': 'O agendador é o relógio interno da API: nos horários de cada fonte ele dispara a atualização sozinho, em segundo plano. Desligado, nada roda sozinho; o botão "Sincronizar agora" continua funcionando.' }, 'Agendador'),
+            el('span', { class: `badge ${on ? 'ok' : 'warn'}` }, on ? 'Ligado' : 'Desligado')),
+        el('p', { class: 'muted' }, 'É ele que mantém turmas, matérias, cardápio, Circular, Tamburetei e Anuário do DPO em dia, cada um no seu horário (abaixo, em Configuração). Com vários processos da API, só um executa cada rodada.'),
+        !overview.scheduler_process ? el('p', { class: 'notice' }, 'Este processo foi iniciado em modo offline (ou de testes): o agendador não pode ser ligado agora. Suba o Followw sem -Offline.') : null,
+        el('label', { class: 'switch' }, el('span', { 'data-help': 'Liga ou desliga todas as atualizações automáticas de uma vez, sem perder os horários.' }, 'Atualizações automáticas ligadas'), toggle));
+}
+
 export async function syncView(render) {
     clearTimeout(refreshTimer);
     const query = new URLSearchParams({ page: String(historyState.page), page_size: '15' });
     for (const key of ['source', 'status']) if (historyState[key]) query.set(key, historyState[key]);
-    const [overview, history, resources, calendar] = await Promise.all([
+    const [overview, history, resources, calendar, details] = await Promise.all([
         call('/sync'),
         call(`/sync/history?${query}`),
         call('/sync/resources'),
         hasPermission('configure') ? call('/calendar').catch(() => null) : Promise.resolve(null),
+        call('/sync/details').catch(() => ({})),
     ]);
     if (overview.sources.some((source) => source.running)) {
         const refresh = () => {
@@ -202,7 +259,7 @@ export async function syncView(render) {
         };
         refreshTimer = setTimeout(refresh, 5000);
     }
-    const sources = el('div', { class: 'grid g2 top' }, overview.sources.map((source) => sourceCard(source, render)));
+    const sources = el('div', { class: 'grid g2 top' }, overview.sources.map((source) => sourceCard(source, render, details[source.key])));
     const calendarSection = calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render);
     const activity = el('section', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
         el('p', { class: 'muted' }, 'Só números somados: a última atividade aparece em hora cheia e nada liga um item a quem o publicou.'),
@@ -210,10 +267,11 @@ export async function syncView(render) {
             el('tbody', {}, resources.map((item) => el('tr', {}, el('td', {}, item.label), el('td', {}, item.last_activity_hour ? new Date(item.last_activity_hour).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'), el('td', { class: 'num' }, fmt(item.last_24_hours)), el('td', { class: 'num' }, fmt(item.total))))))));
     const settings = hasPermission('configure') ? settingsForm(overview.settings, render) : null;
     const historySection = historyTable(history, historyState, render);
+    const scheduler = schedulerPanel(overview, render);
     return [
         pageHeader('Sincronização e catálogos', 'Atualização dos dados públicos da UnB. Se uma fonte falhar, o último dado válido continua valendo.', el('button', { onclick: render }, 'Atualizar')),
-        !overview.scheduler_enabled ? el('p', { class: 'notice' }, 'O agendador está desligado nesta execução (por exemplo, -Offline ou -SkipDataUpdate): os horários não disparam sozinhos. A execução manual continua funcionando.') : null,
-        sectionNav([['Fontes', sources], ['Calendário', calendarSection], ['Atividade', activity], ['Configuração', settings], ['Histórico', historySection]]),
+        sectionNav([['Agendador', scheduler], ['Fontes', sources], ['Calendário', calendarSection], ['Atividade', activity], ['Configuração', settings], ['Histórico', historySection]]),
+        scheduler,
         sources,
         calendarSection,
         activity,

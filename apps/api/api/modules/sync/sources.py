@@ -26,6 +26,7 @@ from api.modules.sync.service import Outcome
 ROOT = Path(__file__).resolve().parents[5]
 SCRIPT = ROOT / "scripts" / "update_data.py"
 TAMBURETEI_SCRIPT = ROOT / "scripts" / "sync_tamburetei.py"
+DPO_SCRIPT = ROOT / "scripts" / "sync_dpo.py"
 DATA = ROOT / "packages" / "sigaa-client" / "data"
 PROFESSORS = ROOT / ".local" / "data" / "professors.csv"
 # Marca deixada pelo script de atualização; evita refazer na subida o que acabou de ser feito.
@@ -64,6 +65,19 @@ def tamburetei_last_update() -> datetime | None:
         value = json.loads(meta_path.read_text(encoding="utf-8"))["checked_at"]
         moment = datetime.fromisoformat(value)
     except OSError, ValueError, KeyError, TypeError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def dpo_last_update() -> datetime | None:
+    from api import dpo_anuario
+
+    value = dpo_anuario.updated_at()
+    try:
+        moment = datetime.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+    if moment is None:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
@@ -115,7 +129,7 @@ async def _kill_tree(process: subprocess.Popen) -> None:
 
 
 CATALOG_STAGES = {
-    "calendar": "Calend?rio acad?mico",
+    "calendar": "Calendário acadêmico",
     "collect_units": "Unidades",
     "collect_curricula": "Estruturas curriculares",
     "collect_classrooms": "Ofertas de turmas",
@@ -288,18 +302,19 @@ async def run_restaurant(
     return Outcome("success", records=days_total, content_hash=digest.hexdigest())
 
 
-async def run_tamburetei(timeout: int) -> Outcome:
-    """Atualiza localmente os dados públicos do Tamburetei UnB (DPO + PAS) com diff e 2 backups."""
-    if not TAMBURETEI_SCRIPT.exists():
+async def _run_script(
+    script: Path, timeout: int, label: str, max_output: int = 1024 * 1024
+) -> Outcome:
+    """Roda um script de dados públicos fora da API e lê o resumo JSON da última linha."""
+    if not script.exists():
         return Outcome(
-            "skipped", error="Script de sincronização Tamburetei indisponível aqui."
+            "skipped", error=f"Script de sincronização {label} indisponível aqui."
         )
-    capped_timeout = min(timeout, 300)
     with tempfile.TemporaryFile() as output:
         creation = asyncio.create_task(
             asyncio.to_thread(
                 subprocess.Popen,
-                [sys.executable, str(TAMBURETEI_SCRIPT)],
+                [sys.executable, str(script)],
                 cwd=ROOT,
                 env={**os.environ, "PYTHONUTF8": "1"},
                 stdout=output,
@@ -314,20 +329,19 @@ async def run_tamburetei(timeout: int) -> Outcome:
             process = await creation
             await _kill_tree(process)
             raise
-        deadline = time.monotonic() + capped_timeout
+        deadline = time.monotonic() + timeout
         try:
             while process.poll() is None:
                 if time.monotonic() >= deadline:
                     await _kill_tree(process)
                     return Outcome(
-                        "failed",
-                        error=f"Excedeu o limite de {capped_timeout} segundos.",
+                        "failed", error=f"Excedeu o limite de {timeout} segundos."
                     )
-                if os.fstat(output.fileno()).st_size > 1024 * 1024:
+                if os.fstat(output.fileno()).st_size > max_output:
                     await _kill_tree(process)
                     return Outcome(
                         "failed",
-                        error="Sincronização Tamburetei excedeu o limite de saída.",
+                        error=f"Sincronização {label} excedeu o limite de saída.",
                     )
                 await asyncio.sleep(0.2)
         except asyncio.CancelledError:
@@ -337,15 +351,26 @@ async def run_tamburetei(timeout: int) -> Outcome:
         raw_out = output.read().decode("utf-8", errors="replace")
         if process.returncode != 0:
             return Outcome(
-                "failed",
-                error=f"Falha na sincronização Tamburetei: {summarize(raw_out)}",
+                "failed", error=f"Falha na sincronização {label}: {summarize(raw_out)}"
             )
     try:
         lines = [line.strip() for line in raw_out.splitlines() if line.strip()]
         summary = json.loads(lines[-1]) if lines else {}
     except ValueError:
         summary = {}
+    if not isinstance(summary, dict):
+        summary = {}
     records = summary.get("records") if isinstance(summary.get("records"), int) else 0
     content_hash = str(summary["content_hash"]) if summary.get("content_hash") else None
     status = "unchanged" if summary.get("status") == "unchanged" else "success"
     return Outcome(status, records=records, content_hash=content_hash)
+
+
+async def run_tamburetei(timeout: int) -> Outcome:
+    """Atualiza localmente os dados públicos do Tamburetei UnB (PAS e taxas) com diff e backups."""
+    return await _run_script(TAMBURETEI_SCRIPT, min(timeout, 300), "Tamburetei")
+
+
+async def run_dpo(timeout: int) -> Outcome:
+    """Confere o Anuário do DPO: baixa só a edição nova ou a preliminar que mudou."""
+    return await _run_script(DPO_SCRIPT, min(timeout, 600), "DPO")

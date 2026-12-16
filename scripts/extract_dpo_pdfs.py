@@ -448,7 +448,9 @@ def drop_thin_fields(merged: dict[int, dict[str, dict]]) -> dict[int, dict[str, 
         for f in fields:
             if best[f] and count[(year, f)] < MIN_COVERAGE * best[f]:
                 if count[(year, f)]:
-                    print(f"  {year}: {f} cobre {count[(year, f)]}/{best[f]} cursos, descartado")
+                    print(
+                        f"  {year}: {f} cobre {count[(year, f)]}/{best[f]} cursos, descartado"
+                    )
                 for row in rows.values():
                     row.pop(f, None)
     return {
@@ -495,7 +497,9 @@ def main(folder: Path) -> int:
     web = ROOT / ".local" / "data" / "dpo" / "anuario.json"
     if web.exists():
         # Edições web já fechadas entram na semente: o app funciona sem rede nem sync.
-        for year, edition in json.loads(web.read_text(encoding="utf-8"))["edicoes"].items():
+        for year, edition in json.loads(web.read_text(encoding="utf-8"))[
+            "edicoes"
+        ].items():
             if not edition.get("preliminar"):
                 editions[year] = {**edition, "origem": "web"}
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -23,13 +23,15 @@ from api.db.models import (
 )
 from api.modules.admin import auth
 from api.modules.admin.service import log
+from api.modules.admin.sync_details import SourceDetails
+from api.modules.admin.sync_details import details as source_details
 from api.modules.sync import service, sources
 from api.modules.sync.models import SyncRun, SyncState
 from api.modules.sync.schedule import BRASILIA, SOURCES, SyncSettings
 from api.modules.sync.scheduler import get_scheduler
 
 router = APIRouter()
-Source = Literal["catalog", "restaurant", "tamburetei", "transport"]
+Source = Literal["catalog", "restaurant", "tamburetei", "transport", "dpo"]
 Resource = Literal[
     "all", "professors", "offers", "subjects", "curricula", "units", "calendar"
 ]
@@ -71,7 +73,10 @@ class Overview(BaseModel):
     settings: SyncSettings
     sources: list[SourceState]
     history: list[RunView]
+    # Efetivo: o processo permite (não está offline/testes) e o interruptor do painel está ligado.
     scheduler_enabled: bool
+    # O processo foi iniciado sem agendador (modo offline ou testes): o painel não liga.
+    scheduler_process: bool = True
 
 
 class Activity(BaseModel):
@@ -122,6 +127,11 @@ def _run_view(row: SyncRun) -> RunView:
 @router.get("", dependencies=[auth.require_permission("operations")])
 async def overview(db: DatabaseDep) -> Overview:
     scheduler = get_scheduler()
+    process = (
+        runtime_settings.sync_scheduler_enabled
+        if runtime_settings.sync_scheduler_enabled is not None
+        else runtime_settings.environment != "testing"
+    )
 
     async def read(session: AsyncSession) -> Overview:
         settings = await service.load_settings(session)
@@ -138,12 +148,43 @@ async def overview(db: DatabaseDep) -> Overview:
                 for key in SOURCES
             ],
             history=[_run_view(row) for row in runs],
-            scheduler_enabled=runtime_settings.sync_scheduler_enabled
-            if runtime_settings.sync_scheduler_enabled is not None
-            else runtime_settings.environment != "testing",
+            scheduler_enabled=process and settings.scheduler_enabled,
+            scheduler_process=process,
         )
 
     return await db.read(read)
+
+
+@router.get("/details", dependencies=[auth.require_permission("operations")])
+async def details(db: DatabaseDep) -> dict[str, SourceDetails]:
+    """O que cada fonte tem agora (anos, contagens, arquivos), sem abrir o banco."""
+    return await db.read(source_details)
+
+
+@router.post("/scheduler", dependencies=[auth.require_permission("configure")])
+async def toggle_scheduler(
+    body: dict[str, bool], request: Request, db: DatabaseDep
+) -> SyncSettings:
+    """Liga ou desliga o agendador sem mexer nos horários de cada fonte."""
+    if set(body) != {"enabled"}:
+        raise HTTPException(422, "Envie só o campo enabled.")
+
+    async def write(session: AsyncSession) -> SyncSettings:
+        current = await service.load_settings(session)
+        updated = current.model_copy(update={"scheduler_enabled": body["enabled"]})
+        await service.save_settings(session, updated)
+        for source in SOURCES:
+            await service.ensure_state(session, source, datetime.now(UTC), updated)
+            await service.reschedule(session, updated, source)
+        await log(
+            session,
+            "sync.scheduler",
+            detail="ligado" if body["enabled"] else "desligado",
+            actor=request.state.admin,
+        )
+        return updated
+
+    return await db.write(write)
 
 
 @router.get("/history", dependencies=[auth.require_permission("operations")])
