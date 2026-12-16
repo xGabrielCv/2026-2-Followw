@@ -76,6 +76,8 @@ services:
       SIGAA_HTTP_KEEPALIVE_CONNECTIONS: ${SIGAA_HTTP_KEEPALIVE_CONNECTIONS:-32}
       SIGAA_MAX_CONCURRENT_REQUESTS: ${SIGAA_MAX_CONCURRENT_REQUESTS:-32}
       TAMBURETEI_DATA_DIR: /data/tamburetei
+      DPO_DATA_DIR: /data/dpo
+      FOLLOWW_RUNTIME_DIR: /data/runtime
       CAMPUS_TRANSPORT_DATA_DIR: /data/campus-transport
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
@@ -101,6 +103,7 @@ services:
     volumes:
       - materials:/data/materials
       - tamburetei:/data/tamburetei
+      - dpo:/data/dpo
       - campus_transport:/data/campus-transport
     tmpfs: ["/tmp"]
     networks: [internal, egress]
@@ -175,6 +178,7 @@ volumes:
   pgdata:
   materials:
   tamburetei:
+  dpo:
   campus_transport:
   clamav_db:
   caddy_data:

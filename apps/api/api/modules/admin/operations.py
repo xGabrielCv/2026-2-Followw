@@ -1,7 +1,8 @@
 """Operações seguras do painel: atividade ao vivo, infraestrutura, caches públicos e manutenção.
 
-Nada aqui executa comando, SQL livre ou controla o servidor. Reiniciar processos ou contêineres exige um
-orquestrador separado e restrito (ainda não existe): por isso não há botão de reiniciar.
+Nada aqui executa comando livre nem SQL. A única ação sobre o servidor é **parar** o Followw por
+completo (Owner, MFA recente e confirmação textual), pedido do dono em 15/12/2026; reiniciar continua
+fora do painel: quem reinicia é o supervisor 24/7 ou a pessoa no servidor.
 """
 
 import os
@@ -13,7 +14,15 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api import http_pool, maintenance, metrics, rate_limit, resilience, session_lock
+from api import (
+    http_pool,
+    maintenance,
+    metrics,
+    rate_limit,
+    resilience,
+    runtime_mode,
+    session_lock,
+)
 from api.core.config import settings
 from api.db.main import DatabaseDep
 from api.db.models import SystemFlag, SystemText
@@ -109,9 +118,38 @@ async def live(_: Operations, db: DatabaseDep) -> dict:
         "environment": settings.environment,
         "restart": {
             "available": False,
-            "reason": "Exige um orquestrador separado e restrito (Docker), ainda não implantado.",
+            "reason": "No modo 24/7 o supervisor reinicia sozinho se algo cair; no modo normal, suba de novo pelo script.",
         },
+        "runtime": runtime_mode.status(),
     }
+
+
+class StopRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
+
+
+@router.get("/runtime")
+async def runtime(_: Operations) -> dict:
+    return runtime_mode.status()
+
+
+@router.post("/shutdown", status_code=202)
+async def shutdown(actor: Owner, db: DatabaseDep, body: StopRequest) -> dict:
+    """Para web, API e banco (como o script de parada). Não reinicia: subir de novo é no servidor."""
+    if body.confirm != "PARAR":
+        raise HTTPException(422, "Digite PARAR para confirmar.")
+    state = runtime_mode.status()
+    if not state["can_stop"]:
+        raise HTTPException(
+            409, "Em contêiner, pare pelo Docker (docker compose stop)."
+        )
+
+    async def audit(session: AsyncSession) -> None:
+        await log(session, "operations.shutdown", detail=state["mode"], actor=actor)
+
+    await db.write(audit)
+    return {"status": "stopping", "by": runtime_mode.request_stop()}
 
 
 async def _live_db_and_banner(

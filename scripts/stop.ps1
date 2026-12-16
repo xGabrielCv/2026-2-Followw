@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Para o Followw por completo: front, API, atualização em segundo plano e o PostgreSQL local.
 
@@ -28,6 +28,10 @@ function Test-ProjectProcess([int]$ProcessId) {
 }
 
 Step 'Parando o Followw'
+# Avisa o supervisor 24/7 (infinito.ps1), se houver, para não subir tudo de novo.
+$Runtime = Join-Path $Root '.local\runtime'
+New-Item -ItemType Directory -Force $Runtime | Out-Null
+Set-Content -Encoding ascii (Join-Path $Runtime 'parar') ((Get-Date).ToUniversalTime().ToString('s') + 'Z')
 $stopped = 0
 # Quem escuta nas portas do app: o servidor do front, a API e o CloudBeaver local.
 foreach ($port in $WebPort, $ApiPort, 8978) {
@@ -59,4 +63,11 @@ if (Test-Path (Join-Path $PgData 'postmaster.pid')) {
 } else {
     Ok 'banco de dados já estava parado'
 }
+# Sem supervisor vivo, o aviso já cumpriu o papel.
+$supervisorFile = Join-Path $Runtime 'supervisor.json'
+$supervisorAlive = $false
+if (Test-Path $supervisorFile) {
+    try { $supervisorAlive = [bool](Get-Process -Id ((Get-Content $supervisorFile -Raw | ConvertFrom-Json).pid) -ErrorAction Stop) } catch { $supervisorAlive = $false }
+}
+if (-not $supervisorAlive) { Remove-Item -LiteralPath (Join-Path $Runtime 'parar'), $supervisorFile -ErrorAction SilentlyContinue }
 Write-Host "`n    Followw parado. Para subir de novo: .\scripts\run.ps1 (ou .\scripts\restart.ps1)`n" -ForegroundColor Green

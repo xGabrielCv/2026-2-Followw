@@ -342,3 +342,92 @@ def test_mensagem_de_manutencao_e_banner_operacional_publico_com_expiracao(roles
         headers=HEADERS,
     )
     assert client.get("/public/config").json()["banner"] is None
+
+
+def test_so_o_owner_para_o_followw_digitando_parar_e_fica_na_auditoria(
+    roles, monkeypatch, tmp_path
+):
+    from api import runtime_mode
+
+    monkeypatch.setenv("FOLLOWW_RUNTIME_DIR", str(tmp_path))
+    pedidos = []
+    monkeypatch.setattr(
+        runtime_mode, "request_stop", lambda: pedidos.append(1) or "script"
+    )
+    client, cookies, _ = roles
+    for cargo in ("moderator", "administrator"):
+        como(client, cookies[cargo])
+        assert (
+            client.post(
+                "/admin/api/operations/shutdown",
+                json={"confirm": "PARAR"},
+                headers=HEADERS,
+            ).status_code
+            == 403
+        )
+    como(client, cookies["owner"])
+    errado = client.post(
+        "/admin/api/operations/shutdown", json={"confirm": "parar"}, headers=HEADERS
+    )
+    assert errado.status_code == 422 and pedidos == []
+    certo = client.post(
+        "/admin/api/operations/shutdown", json={"confirm": "PARAR"}, headers=HEADERS
+    )
+    assert certo.status_code == 202 and certo.json() == {
+        "status": "stopping",
+        "by": "script",
+    }
+    assert pedidos == [1]
+    log = client.get("/admin/api/log", headers=HEADERS).json()["items"]
+    assert any(e["action"] == "operations.shutdown" for e in log)
+
+
+def test_painel_mostra_o_modo_24_7_e_os_reinicios_do_supervisor(
+    roles, monkeypatch, tmp_path
+):
+    import json
+    import os
+
+    monkeypatch.setenv("FOLLOWW_RUNTIME_DIR", str(tmp_path))
+    client, cookies, _ = roles
+    como(client, cookies["administrator"])
+    normal = client.get("/admin/api/operations/runtime", headers=HEADERS).json()
+    assert normal["mode"] == "normal" and normal["supervisor"] is None
+    (tmp_path / "supervisor.json").write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "started_at": "2026-12-15T10:00:00Z",
+                "restarts": 3,
+                "last_exit_code": 1,
+                "last_restart_at": "2026-12-15T11:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+    infinito = client.get("/admin/api/operations/live", headers=HEADERS).json()[
+        "runtime"
+    ]
+    assert infinito["mode"] == "infinito"
+    assert infinito["supervisor"]["restarts"] == 3
+
+
+def test_parada_com_supervisor_so_deixa_o_pedido(monkeypatch, tmp_path):
+    import json
+    import os
+
+    from api import runtime_mode
+
+    monkeypatch.setenv("FOLLOWW_RUNTIME_DIR", str(tmp_path))
+    (tmp_path / "supervisor.json").write_text(
+        json.dumps({"pid": os.getpid()}), encoding="utf-8"
+    )
+    chamadas = []
+    monkeypatch.setattr(
+        runtime_mode.subprocess, "Popen", lambda *a, **k: chamadas.append(a)
+    )
+    assert runtime_mode.request_stop() == "supervisor"
+    assert (tmp_path / "parar").exists() and chamadas == []
+    (tmp_path / "supervisor.json").unlink()
+    assert runtime_mode.request_stop() == "script"
+    assert len(chamadas) == 1

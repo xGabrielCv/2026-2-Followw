@@ -122,7 +122,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await expect(page.getByRole('heading', { name: 'Operações e atividade' })).toBeVisible();
     await expect(page.locator('#main')).toContainText('Pedidos agora');
     await expect(page.locator('#main')).toContainText('Modo de manutenção');
-    await expect(page.locator('#main')).toContainText('Não existe botão de reiniciar');
+    await expect(page.locator('#main')).toContainText('O painel não reinicia nada');
     await page.getByRole('button', { name: 'Sistema e armazenamento', exact: true }).click();
     // Cartões e links ficam em grupos fechados; abre todos.
     const openAll = page.getByRole('button', { name: 'Abrir ou fechar tudo' });
@@ -267,15 +267,17 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         .click();
     await expect(page.locator('#notice')).toContainText('Sincronização iniciada');
     await expect
-        .poll(async () =>
-            (await page.request.get('/api/admin/api/sync/history'))
-                .json()
-                .then((data) =>
+        .poll(
+            async () =>
+                (await page.request.get('/api/admin/api/sync/history')).json().then((data) =>
                     data.items.some(
                         (run: { resource: string; status: string }) =>
-                            run.resource === 'professors' && run.status === 'success'
+                            run.resource === 'professors' &&
+                            // a mesma lista de docentes de antes termina como "sem mudanças"
+                            ['success', 'unchanged'].includes(run.status)
                     )
-                )
+                ),
+            { timeout: 30_000 }
         )
         .toBe(true);
     await page.getByRole('button', { name: 'Registros técnicos', exact: true }).click();

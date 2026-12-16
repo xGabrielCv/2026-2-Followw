@@ -1,6 +1,8 @@
 # Trecho comum aos dois modos (HTTPS direto e Cloudflare Tunnel). Uso: `import followw <protocolo>`.
 # O endereço real do cliente é `{client_ip}`: no modo túnel vem do cabeçalho CF-Connecting-IP (só é
 # aceito de quem está na rede interna, ou seja, do cloudflared); no modo direto é o próprio `remote_ip`.
+# Fora do Docker (scripts/linux/run.sh --producao), defina API_UPSTREAM=127.0.0.1:8000 e
+# WEB_UPSTREAM=127.0.0.1:3000 no ambiente do Caddy.
 (followw) {
 	encode zstd gzip
 
@@ -22,20 +24,20 @@
 	# Endereços que só varredores pedem vão para a API, que pode bloquear a origem (aba "Rede").
 	@armadilhas path /.env /.env.* /.git/* /.aws/* /.ssh/* /.svn* /.htpasswd* /.DS_Store /wp-login.php /wp-admin* /wp-content/* /wp-includes/* /xmlrpc.php /phpmyadmin* /pma* /vendor/phpunit/* /cgi-bin/* /actuator* /server-status /boaform* /HNAP1*
 	handle @armadilhas {
-		reverse_proxy api:8000 {
+		reverse_proxy {$API_UPSTREAM:api:8000} {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Forwarded-Proto {args[0]}
 		}
 	}
 
 	handle_path /api/* {
-		reverse_proxy api:8000 {
+		reverse_proxy {$API_UPSTREAM:api:8000} {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Forwarded-Proto {args[0]}
 		}
 	}
 	handle {
-		reverse_proxy web:3000 {
+		reverse_proxy {$WEB_UPSTREAM:web:3000} {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Forwarded-Proto {args[0]}
 		}

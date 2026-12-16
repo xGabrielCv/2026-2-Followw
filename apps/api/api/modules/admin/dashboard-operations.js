@@ -1,4 +1,4 @@
-import { call, confirmation, el, hasPermission, notice } from './dashboard-core.js';
+import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
 import { bytes, chart, fmt, hbars, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 
 const ms = (n) => (n === null || n === undefined ? '—' : `${Number(n).toFixed(1).replace('.', ',')} ms`);
@@ -124,11 +124,38 @@ export async function operationsView(render) {
                 el('button', { class: live.maintenance ? 'primary' : 'danger', onclick: () => toggleMaintenance(!live.maintenance) }, live.maintenance ? 'Desligar manutenção' : 'Ligar manutenção'),
                 live.maintenance ? el('button', { type: 'button', onclick: () => toggleMaintenance(true) }, 'Atualizar mensagem') : null)
             : el('p', { class: 'muted' }, 'Só o Owner liga e desliga.'));
-    const restart = el('section', { class: 'panel' }, el('h3', {}, 'Reiniciar serviços'),
-        el('p', { class: 'muted' }, `${live.restart.reason} Não existe botão de reiniciar de propósito: o painel nunca recebe controle sobre o servidor.`));
+    const rt = live.runtime || {};
+    const sup = rt.supervisor;
+    const MODES = { infinito: 'Modo 24/7 (supervisor ligado)', normal: 'Modo normal', conteiner: 'Contêiner Docker' };
+    const stopApp = async () => {
+        if (!await confirmation('Parar o Followw?', 'Encerra o front, a API e o banco de dados, como o script de parada. O app fica fora do ar até alguém subir de novo no servidor; no modo 24/7 o supervisor também para e não reinicia. Exige MFA recente.', { text: 'PARAR', label: 'Parar agora' })) return;
+        try {
+            const result = await call('/operations/shutdown', { method: 'POST', body: JSON.stringify({ confirm: 'PARAR' }) });
+            notice(result.by === 'supervisor' ? 'Pedido enviado ao supervisor 24/7. Tudo para em alguns segundos.' : 'Parada iniciada. Tudo para em alguns segundos.');
+        } catch (error) { notice(error.message, true); }
+    };
+    const restart = el('section', { class: 'panel' },
+        el('div', { class: 'toolbar' },
+            el('h3', { class: 'grow', 'data-help': 'Como o Followw está rodando. No modo 24/7 um supervisor sobe tudo de novo sozinho se algo cair, e só para quando alguém pede.' }, 'Execução e parada'),
+            el('span', { class: `badge ${rt.mode === 'infinito' ? 'ok' : ''}` }, MODES[rt.mode] || rt.mode || '—')),
+        el('div', { class: 'facts' },
+            row('Sistema', rt.platform === 'windows' ? 'Windows' : rt.platform === 'linux' ? 'Linux' : (rt.platform || '—')),
+            row('Este processo da API subiu em', rt.process_started_at ? when(rt.process_started_at) : '—'),
+            sup ? row('Supervisor 24/7 ligado desde', sup.started_at ? when(sup.started_at) : '—') : null,
+            sup ? row('Reinícios automáticos', `${fmt(sup.restarts)}${sup.last_restart_at ? ` · último em ${when(sup.last_restart_at)} (código ${sup.last_exit_code})` : ''}`) : null,
+            rt.stop_requested ? row('Parada', 'pedida, em andamento') : null),
+        el('p', { class: 'muted' }, rt.mode === 'infinito'
+            ? 'Nada fica fora do ar por muito tempo: se a API, o front ou o banco caírem, o supervisor espera alguns segundos e sobe tudo de novo, com os mesmos dados.'
+            : rt.mode === 'conteiner'
+                ? 'Em contêiner, quem reinicia é o Docker (restart: unless-stopped). Para parar, use o Docker no servidor.'
+                : 'Modo normal: se algo cair, o app fica fora do ar até alguém subir de novo. Na VPS, use o modo 24/7 (scripts/linux/infinito.sh ou o serviço do systemd).'),
+        el('p', { class: 'muted' }, 'O painel não reinicia nada: subir de novo é sempre no servidor.'),
+        hasPermission('owner')
+            ? el('div', { class: 'toolbar' }, el('button', { class: 'danger', disabled: !rt.can_stop || rt.stop_requested, onclick: stopApp }, 'Parar o Followw'))
+            : el('p', { class: 'muted' }, 'Só o Owner pode parar o Followw.'));
     return [
         pageHeader('Operações e atividade', 'Como o servidor está agora. Conta pedidos, não pessoas, e zera quando o servidor reinicia.', el('button', { onclick: render }, 'Atualizar')),
-        sectionNav([['Agora', traffic], ['Infraestrutura', infrastructure], ['Sites da UnB', origins], ['Aviso no app', banner], ['Manutenção', maintenance]]),
+        sectionNav([['Agora', traffic], ['Infraestrutura', infrastructure], ['Sites da UnB', origins], ['Aviso no app', banner], ['Manutenção', maintenance], ['Execução', restart]]),
         now,
         traffic,
         infrastructure,

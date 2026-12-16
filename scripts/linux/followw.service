@@ -1,0 +1,23 @@
+# Serviço do systemd para o modo 24/7 (sobe sozinho quando a VPS liga).
+# Instale com: sudo scripts/linux/instalar-servico.sh  (preenche usuário e pasta)
+[Unit]
+Description=Followw UnB (modo 24/7)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USUARIO__
+WorkingDirectory=__PASTA__
+Environment=PATH=__PATH__
+ExecStart=__PASTA__/scripts/linux/infinito.sh --producao
+ExecStop=__PASTA__/scripts/linux/stop.sh
+# O supervisor já reinicia o app; o systemd só o traz de volta se ele mesmo morrer com erro.
+# Parar pelo painel termina com código 0 e não reinicia.
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=90
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target
