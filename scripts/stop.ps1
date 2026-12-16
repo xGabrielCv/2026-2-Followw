@@ -46,7 +46,7 @@ $processes.Values |
     } |
     ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null; $stopped++ }
 # Depois quem ainda escuta nas portas do app (filho órfão que perdeu o pai, por exemplo).
-foreach ($port in $WebPort, $ApiPort, 8978) {
+foreach ($port in $WebPort, $ApiPort, 8010, 8978) {
     $owners = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty OwningProcess -Unique
     foreach ($id in $owners) {

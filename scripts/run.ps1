@@ -33,6 +33,7 @@ param(
     [switch]$Demo,
     [int]$WebPort = 3000,
     [int]$ApiPort = 8000,
+    [int]$CourierPort = 8010,
     [int]$DbPort = 5432
 )
 
@@ -367,7 +368,7 @@ if (-not $Offline) {
 }
 if (-not (Test-Path (Join-Path $dataDir 'units.csv'))) { Fail 'Catálogo ausente. Execute uma vez com internet para importar os dados públicos de referência.' }
 # Os modelos entram no hash: tabela nova no código também roda o db-init, que só cria o que falta.
-$hash = (@(Get-ChildItem $dataDir -Filter *.csv | Sort-Object Name) + @(Get-Item (Join-Path $ApiDir 'api\db\models.py'), (Join-Path $ApiDir 'api\db\security.py'), (Join-Path $ApiDir 'api\modules\support\models.py'), (Join-Path $ApiDir 'api\modules\sync\models.py'), (Join-Path $ApiDir 'api\modules\logs\models.py'), (Join-Path $ApiDir 'api\db\updates.py')) |
+$hash = (@(Get-ChildItem $dataDir -Filter *.csv | Sort-Object Name) + @(Get-Item (Join-Path $ApiDir 'api\db\models.py'), (Join-Path $ApiDir 'api\db\security.py'), (Join-Path $ApiDir 'api\modules\support\models.py'), (Join-Path $ApiDir 'api\modules\sync\models.py'), (Join-Path $ApiDir 'api\modules\logs\models.py'), (Join-Path $ApiDir 'api\db\updates.py'), (Join-Path $ApiDir 'api\modules\seat_monitor\models.py')) |
     Get-FileHash -Algorithm SHA256 | ForEach-Object Hash) -join ''
 $seeded = if (Test-Path $SeedMarker) { Get-Content $SeedMarker -Raw } else { '' }
 if ($Reseed -or $seeded.Trim() -ne $hash) {
@@ -400,7 +401,7 @@ if (-not $SkipCloudBeaver -and -not (Test-Path (Join-Path $Local 'cloudbeaver\ru
     Step 'Instalando CloudBeaver (somente na primeira execução; pode demorar)'
     Invoke-Checked powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\install-cloudbeaver.ps1'))
 }
-foreach ($port in $ApiPort, $WebPort) {
+foreach ($port in $ApiPort, $WebPort, $CourierPort) {
     if (Test-Port $port) { Fail "A porta $port já está em uso. Feche o programa que a usa ou rode com outra porta." }
 }
 
@@ -423,6 +424,8 @@ if ($appPasswordLine) {
 Step 'Subindo a API e o front'
 $api = $null
 $web = $null
+$courier = $null
+$env:SEAT_COURIER_URL = "http://127.0.0.1:$CourierPort"
 $databaseManager = $null
 $managerInstalled = -not $SkipCloudBeaver -and (Test-Path (Join-Path $Local 'cloudbeaver\runtime.json'))
 if ($SkipCloudBeaver) { $env:CLOUDBEAVER_ENABLED = 'false' }
@@ -432,6 +435,10 @@ try {
         $env:CLOUDBEAVER_ENABLED = 'true'
         $databaseManager = Start-DatabaseManager
     }
+    # Carteiro do monitor de vagas: processo à parte, sem banco e sem log, com a própria chave.
+    $courier = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -ArgumentList @(
+        'run', '--no-sync', 'uvicorn', 'courier.app:create_app', '--factory', '--host', '127.0.0.1', '--port', $CourierPort, '--no-access-log', '--log-level', 'warning'
+    )
     $api = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'api.out.log') -RedirectStandardError (Join-Path $Local 'api.err.log') -ArgumentList @(
         'run', '--no-sync', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', $ApiPort, '--timeout-keep-alive', '65', '--no-access-log',
         # O front recarrega sozinho; a API também, para nunca rodar código antigo.
@@ -464,6 +471,7 @@ try {
     Step 'Encerrando'
     if ($databaseManager -and -not $databaseManager.HasExited) { taskkill /PID $databaseManager.Id /T /F | Out-Null }
     if ($web -and -not $web.HasExited) { taskkill /PID $web.Id /T /F | Out-Null }
+    if ($courier -and -not $courier.HasExited) { taskkill /PID $courier.Id /T /F | Out-Null }
     if ($api -and -not $api.HasExited) {
         # Derruba a árvore inteira: o uv deixa o Python como processo filho.
         taskkill /PID $api.Id /T /F | Out-Null

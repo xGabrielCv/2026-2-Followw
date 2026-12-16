@@ -81,6 +81,8 @@ services:
       CAMPUS_TRANSPORT_DATA_DIR: /data/campus-transport
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      SEAT_COURIER_URL: http://courier:8010
+      SEAT_COURIER_TOKEN: ${SEAT_COURIER_TOKEN:?defina SEAT_COURIER_TOKEN}
       # vários workers: cotas sensíveis e bloqueio da sessão SIGAA compartilhados pelo PostgreSQL
       RATE_LIMIT_BACKEND: postgres
       SESSION_LOCK_BACKEND: postgres
@@ -112,6 +114,28 @@ services:
     mem_limit: 1g
     cpus: 1.5
     stop_grace_period: 30s
+
+  # Carteiro do monitor de vagas: abre o endereço lacrado e entrega o aviso. Sem banco, sem log e
+  # sem os segredos da API; a chave dele fica num volume que a API não monta.
+  courier:
+    <<: *hardening
+    image: followw-api
+    user: "10001"
+    command: ["uvicorn", "courier.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8010", "--no-access-log", "--log-level", "warning"]
+    environment:
+      COURIER_DIR: /data/courier
+      SEAT_COURIER_TOKEN: ${SEAT_COURIER_TOKEN:?defina SEAT_COURIER_TOKEN}
+    volumes:
+      - courier:/data/courier
+    tmpfs: ["/tmp"]
+    networks: [internal, egress]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/keys', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 128m
+    cpus: 0.5
 
   web:
     <<: *hardening
@@ -180,6 +204,7 @@ volumes:
   tamburetei:
   dpo:
   campus_transport:
+  courier:
   clamav_db:
   caddy_data:
   caddy_config:
