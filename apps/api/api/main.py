@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from api import http_pool, session_lock
+from api import http_pool, remote_access, session_lock
 from api.cache import NoStore
 from api.core.config import settings
 from api.db.main import SessionmakerDep, engine, maintenance_engine
@@ -170,6 +170,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if settings.environment != "testing"
         else None
     )
+    # Acesso temporário por outros aparelhos vence sozinho.
+    remote = (
+        asyncio.create_task(remote_access.expiry_loop())
+        if settings.environment == "development"
+        else None
+    )
     cleanup = (
         asyncio.create_task(cleanup_loop())
         if settings.environment != "testing"
@@ -178,6 +184,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if remote is not None:
+            remote.cancel()
         if seats:
             seats.cancel()
             await asyncio.gather(seats, return_exceptions=True)

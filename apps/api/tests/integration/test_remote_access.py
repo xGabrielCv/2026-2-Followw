@@ -6,7 +6,7 @@ import pathlib
 
 import pytest
 
-from api import remote_access
+from api import remote_access, trial_devices
 
 _spec = importlib.util.spec_from_file_location(
     "admin_security_fixtures",
@@ -89,3 +89,80 @@ def test_so_o_dono_liga_o_acesso(tailscale, roles):
     client.cookies.clear()
     client.cookies.update(cookies["owner"])
     assert client.put(BASE, json=body, headers=HEADERS).json()["active"] is True
+
+
+def test_endereco_novo_troca_a_porta_e_solta_a_anterior(tailscale):
+    antes = remote_access.enable()["url"]
+    depois = remote_access.enable(fresh=True)["url"]
+    assert depois != antes
+    assert len(tailscale) == 2 and tailscale[8443] == "http://127.0.0.1:8085"
+
+
+def test_porta_de_outro_programa_e_recusada(tailscale):
+    with pytest.raises(remote_access.RemoteAccessError):
+        remote_access.enable(port=8443)
+
+
+def test_acesso_temporario_vence_e_nao_volta(tailscale):
+    remote_access.enable(hours=1)
+    assert remote_access.load()["expires_at"]
+    remote_access.save(expires_at="2000-01-01T00:00:00+00:00")
+    assert remote_access.resume() is None
+    assert remote_access.load()["enabled"] is False
+    assert tailscale == {8443: "http://127.0.0.1:8085"}
+
+
+def test_inicio_junto_com_o_windows_cria_e_apaga_o_atalho(tmp_path, monkeypatch):
+    from api import autostart
+
+    monkeypatch.setattr(autostart.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert autostart.change(True)["enabled"] is True
+    atalho = next(tmp_path.rglob("Followw.cmd")).read_text(encoding="utf-8")
+    assert "run.ps1 -NoBrowser" in atalho
+    assert autostart.change(False)["enabled"] is False
+
+
+def test_aviso_de_teste_chega_aos_aparelhos_que_aceitaram(tailscale, roles):
+    from api.main import app
+    from api.modules.seat_monitor.courier import get_courier
+
+    enviados = []
+
+    class Carteiro:
+        async def deliver(self, ticket, message, ttl=900):
+            enviados.append((ticket, message["title"]))
+            return "sent" if ticket.startswith("a") else "gone"
+
+    app.dependency_overrides[get_courier] = lambda: Carteiro()
+    trial_devices.clear()
+    client, cookies, _ = roles
+    client.cookies.clear()
+    client.cookies.update(cookies["owner"])
+    assert client.post(f"{BASE}/notify", json={}, headers=HEADERS).status_code == 409
+    for letra in ("a", "b"):
+        body = {"ticket": letra * 200}
+        assert client.post("/seat-monitor/devices", json=body).status_code == 200
+    result = client.post(f"{BASE}/notify", json={}, headers=HEADERS).json()
+    assert result == {"devices": 2, "sent": 1}
+    assert trial_devices.count() == 1 and len(enviados) == 2
+    trial_devices.clear()
+
+
+def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
+    client, cookies, _ = roles
+    client.cookies.clear()
+    client.cookies.update(cookies["owner"])
+    padrao = client.get("/public/config").json()["entry"]
+    assert padrao == {"anonymous_page": "/mais", "logged_page": "/", "ui_scale": 100}
+    novo = {"anonymous_page": "/ru", "logged_page": "/turmas", "ui_scale": 90}
+    assert (
+        client.put("/admin/api/app-entry", json=novo, headers=HEADERS).status_code
+        == 200
+    )
+    assert client.get("/public/config").json()["entry"] == novo
+    errado = novo | {"anonymous_page": "/perfil"}
+    assert (
+        client.put("/admin/api/app-entry", json=errado, headers=HEADERS).status_code
+        == 422
+    )

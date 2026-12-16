@@ -4,14 +4,19 @@
 internet pública, que seria o `funnel`, nunca usado aqui). O HTTPS é o que permite notificações no
 celular. Não mexe em outras publicações que a máquina já tenha.
 
-Uso: `python -m api.remote_access [on|off|status|suspend|resume]`.
+Tudo é controlado pelo painel do admin. `python -m api.remote_access [on|off|status]` é o atalho
+para quem prefere o terminal; `suspend` e `resume` acompanham o parar e o subir do app.
 """
 
+import asyncio
 import json
 import os
+import secrets
 import shutil
+import socket
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from api.core.config import settings
@@ -78,17 +83,34 @@ def _mappings() -> dict[int, str]:
     return found
 
 
+def _listening(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _expired(state: dict) -> bool:
+    until = state.get("expires_at")
+    return bool(until) and datetime.fromisoformat(until) <= datetime.now(UTC)
+
+
 def status() -> dict:
     state = load()
     result = {
         "allowed": settings.environment != "production",
         "installed": _binary() is not None,
         "connected": False,
+        "https": False,
+        "app_running": _listening(web_port()),
         "active": False,
         "url": None,
+        "port": state.get("port"),
+        "expires_at": state.get("expires_at"),
         "wanted": bool(state.get("enabled")),
         "allow_admin": bool(state.get("allow_admin")),
         "web_port": web_port(),
+        "devices": [],
+        "others": [],
         "error": None,
     }
     if not result["installed"]:
@@ -96,28 +118,69 @@ def status() -> dict:
     try:
         node = json.loads(_run("status", "--json"))
         result["connected"] = node.get("BackendState") == "Running"
+        result["https"] = bool(node.get("CertDomains"))
         name = (node.get("Self") or {}).get("DNSName", "").rstrip(".")
+        # Aparelhos da própria pessoa, só para ela conferir quem consegue abrir.
+        result["devices"] = sorted(
+            (
+                {
+                    "name": peer.get("HostName", ""),
+                    "system": peer.get("OS", ""),
+                    "online": bool(peer.get("Online")),
+                }
+                for peer in (node.get("Peer") or {}).values()
+            ),
+            key=lambda item: (not item["online"], item["name"].lower()),
+        )
+        mappings = _mappings()
+        target = f"http://127.0.0.1:{web_port()}"
         port = state.get("port")
-        if port and _mappings().get(port) == f"http://127.0.0.1:{web_port()}":
+        if port and mappings.get(port) == target:
             result["active"] = True
             result["url"] = f"https://{name}:{port}"
+        result["others"] = sorted(p for p, to in mappings.items() if to != target)
     except (RemoteAccessError, ValueError) as error:
         result["error"] = str(error)
     return result
 
 
-def enable() -> dict:
-    if settings.environment == "production":
-        raise RemoteAccessError("Só existe no ambiente local.")
-    target = f"http://127.0.0.1:{web_port()}"
-    used = _mappings()
+def _pick(used: dict[int, str], target: str, wanted: int | None, fresh: bool) -> int:
+    if wanted is not None:
+        if used.get(wanted, target) != target:
+            raise RemoteAccessError(f"A porta {wanted} já está em uso.")
+        return wanted
     saved = load().get("port")
+    if fresh:
+        # Endereço novo de verdade: outra porta, sorteada.
+        while True:
+            port = 10001 + secrets.randbelow(999)
+            if port not in used and port != saved:
+                return port
     candidates = [saved, *PORTS] if saved else list(PORTS)
     port = next((p for p in candidates if used.get(p, target) == target), None)
     if port is None:
         raise RemoteAccessError("As portas 8443, 10000 e 8444 já estão em uso.")
-    _run("serve", "--bg", f"--https={port}", target)
-    save(enabled=True, port=port, web_port=web_port())
+    return port
+
+
+def enable(
+    *, port: int | None = None, hours: int | None = None, fresh: bool = False
+) -> dict:
+    """Publica o app. `hours` cria um acesso temporário; `fresh` troca o endereço."""
+    if settings.environment == "production":
+        raise RemoteAccessError("Só existe no ambiente local.")
+    target = f"http://127.0.0.1:{web_port()}"
+    chosen = _pick(_mappings(), target, port, fresh)
+    _run("serve", "--bg", f"--https={chosen}", target)
+    if chosen != load().get("port"):
+        _unpublish()
+    until = datetime.now(UTC) + timedelta(hours=hours) if hours else None
+    save(
+        enabled=True,
+        port=chosen,
+        web_port=web_port(),
+        expires_at=until.isoformat() if until else None,
+    )
     return status()
 
 
@@ -130,7 +193,7 @@ def _unpublish() -> None:
 
 def disable() -> dict:
     _unpublish()
-    save(enabled=False)
+    save(enabled=False, expires_at=None)
     return status()
 
 
@@ -141,7 +204,30 @@ def suspend() -> None:
 
 
 def resume() -> str | None:
-    return enable()["url"] if load().get("enabled") else None
+    """Ao subir: volta o que estava ligado, se o prazo não venceu."""
+    state = load()
+    if not state.get("enabled"):
+        return None
+    if _expired(state):
+        disable()
+        return None
+    target = f"http://127.0.0.1:{web_port()}"
+    port = _pick(_mappings(), target, None, False)
+    _run("serve", "--bg", f"--https={port}", target)
+    save(port=port, web_port=web_port())
+    return status()["url"]
+
+
+async def expiry_loop(tick: float = 30) -> None:
+    """Desliga o acesso temporário quando o prazo acaba."""
+    while True:
+        await asyncio.sleep(tick)
+        state = load()
+        if state.get("enabled") and _expired(state):
+            try:
+                await asyncio.to_thread(disable)
+            except RemoteAccessError, ValueError, OSError:
+                continue
 
 
 def main() -> None:

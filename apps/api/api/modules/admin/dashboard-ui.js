@@ -16,6 +16,7 @@ const ICONS = {
     overview: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10', usage: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-7',
     operations: 'M3 12h4l3-8 4 16 3-8h4', breakdown: 'M12 3v9h9M12 3a9 9 0 1 0 9 9',
     sync: 'M20 7a8 8 0 0 0-14-2L4 7m0-4v4h4M4 17a8 8 0 0 0 14 2l2-2m0 4v-4h-4',
+    entry: 'M3 5h18v14H3zM3 9h18',
     devices: 'M7 3h10v18H7zM11 18h2',
     seatmonitor: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',
     moderation: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
@@ -33,7 +34,7 @@ const ICONS = {
 };
 
 export const PAGES = {
-    overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos',
+    overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos', entry: 'Entrada e aparência',
     moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
     whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
 };

@@ -328,3 +328,17 @@ button.primary .help:hover { color: inherit; background: transparent; opacity: 1
 .search-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .search-hit:hover { background: var(--side); border-color: var(--primary); }
 .search-hit span { font-size: 13px; }
+
+/* Outros aparelhos e prévias */
+.qr-box { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; margin: 12px 0; padding: 12px; border-radius: 14px; background: #fff; color: #111; }
+.qr-box svg { width: 180px; height: 180px; }
+.qr-box figcaption { font-size: 12px; }
+.checklist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.checklist li.missing { opacity: .75; }
+.checklist small { display: block; }
+.guide details { margin: 10px 0; }
+.guide summary { cursor: pointer; font-weight: 600; }
+.popup-preview { max-width: 360px; border: 1px solid var(--line); border-radius: 18px; padding: 20px; text-align: center; }
+.pre-line { white-space: pre-line; }
+.notice-preview { max-width: 360px; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; gap: 12px; align-items: flex-start; }
+.notice-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

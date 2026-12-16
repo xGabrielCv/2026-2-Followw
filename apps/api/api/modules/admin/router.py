@@ -17,6 +17,7 @@ from api.modules.admin import auth
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
 from api.modules.admin.auth import AdminDep
+from api.modules.admin.entry import router as entry_router
 from api.modules.admin.health import pool_status, resilience_status
 from api.modules.admin.permissions import PERMISSIONS, Role
 from api.modules.admin.remote import guard_remote_admin
@@ -109,6 +110,7 @@ async def dashboard_asset(
         "dashboard-sync.js",
         "dashboard-seat-monitor.js",
         "dashboard-remote.js",
+        "dashboard-entry.js",
         "dashboard-logs.js",
         "dashboard-demo.js",
         "dashboard-alert.js",
@@ -665,6 +667,7 @@ api.include_router(seat_admin_router, prefix="/seat-monitor")
 api.include_router(logs_router, prefix="/logs")
 api.include_router(demo_router, prefix="/demo")
 api.include_router(remote_router, prefix="/remote-access")
+api.include_router(entry_router, prefix="/app-entry")
 router.include_router(public, prefix="/api")
 router.include_router(api, prefix="/api")
 router.include_router(database_router, prefix="/database")

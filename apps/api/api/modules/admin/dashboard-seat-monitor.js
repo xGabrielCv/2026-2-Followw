@@ -97,6 +97,10 @@ function overview(data, render) {
                 el('button', { type: 'button', class: settings.enabled ? 'danger' : 'primary', onclick: () => quick(data, render, { enabled: !settings.enabled }, settings.enabled
                     ? { title: 'Desligar o monitor por enquanto?', text: 'Ninguém consegue usar, nada é lido nem enviado. Os cadastros ficam esperando.' }
                     : { title: 'Ligar o monitor?', text: 'Ele volta a funcionar no período configurado.' }) }, settings.enabled ? 'Desligar monitor' : 'Ligar monitor'),
+                el('button', { type: 'button', onclick: () => quick(data, render, { require_login: !settings.require_login }, settings.require_login
+                    ? { title: 'Abrir o monitor para qualquer pessoa?', text: 'Ninguém precisa de login para usar.' }
+                    : { title: 'Pedir login para abrir o monitor?', text: 'Quem não entrou vai para a tela de login. O monitor continua sem receber a conta de ninguém.' }) }, settings.require_login ? 'Liberar sem login' : 'Exigir login'),
+                el('a', { href: '/monitor-de-vagas?previa=true', target: '_blank', rel: 'noopener' }, 'Testar o pop-up'),
                 data.test_allowed ? el('button', { type: 'button', onclick: () => quick(data, render, { test_mode: !settings.test_mode }, settings.test_mode
                     ? { title: 'Sair do modo de teste?', text: 'O monitor passa a esperar a matrícula extraordinária e os cadastros de teste são apagados.' }
                     : { title: 'Ligar o modo de teste?', text: 'Abre fora do período com vagas simuladas. Os cadastros atuais são apagados.' }) }, settings.test_mode ? 'Sair do modo de teste' : 'Ligar modo de teste') : null) : null),
@@ -186,7 +190,7 @@ function period(data, render) {
 function reading(data, render) {
     const settings = data.settings;
     const names = ['read_from_hour', 'read_until_hour', 'interval_minutes', 'workers', 'request_gap_ms', 'confirm_seconds', 'max_targets', 'max_boxes', 'silence_minutes', 'notice_ttl_minutes', 'max_attempts'];
-    const flags = ['registrations_open', 'collection_paused', 'sending_paused'];
+    const flags = ['require_login', 'registrations_open', 'collection_paused', 'sending_paused'];
     return [form(data, render, 'Leitura e limites', 'A tela do aluno mostra o intervalo que você escolher aqui.',
         (values) => ({ ...numbers(values, names), ...booleans(values, flags), closed_message: String(values.get('closed_message')).trim() }),
         el('div', { class: 'grid g2' },
@@ -201,6 +205,7 @@ function reading(data, render) {
             number(settings, 'silence_minutes', 'Silêncio entre avisos da mesma turma (minutos)', 0, 240),
             number(settings, 'notice_ttl_minutes', 'Validade do aviso (minutos)', 5, 240, 'Depois disso não é mais enviado.'),
             number(settings, 'max_attempts', 'Tentativas de envio', 1, 8)),
+        toggle(settings, 'require_login', 'Pedir login para abrir o monitor'),
         toggle(settings, 'registrations_open', 'Aceitar novas turmas'),
         toggle(settings, 'collection_paused', 'Pausar a leitura no SIGAA'),
         toggle(settings, 'sending_paused', 'Pausar o envio de avisos'),
@@ -211,7 +216,7 @@ function noticeTab(data, render) {
     const title = el('input', { name: 'notice_title', maxlength: 80, required: true, value: data.settings.notice_title, disabled: !canEdit() });
     const body = el('textarea', { name: 'notice_body', maxlength: 240, rows: 5, required: true, disabled: !canEdit() }, data.settings.notice_body);
     const shownTitle = el('strong', {});
-    const shownBody = el('span', { style: 'white-space:pre-line' });
+    const shownBody = el('span', { class: 'pre-line' });
     const error = el('p', { class: 'error' });
     let timer;
     const preview = async () => {
@@ -236,9 +241,9 @@ function noticeTab(data, render) {
             error),
         el('section', { class: 'panel' },
             el('h3', {}, 'Como aparece no aparelho'),
-            el('div', { style: 'max-width:360px;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:flex-start' },
+            el('div', { class: 'notice-preview' },
                 el('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'F'),
-                el('div', { style: 'display:flex;flex-direction:column;gap:4px;min-width:0' }, el('small', { class: 'muted' }, 'Followw · agora'), shownTitle, shownBody)),
+                el('div', { class: 'notice-text' }, el('small', { class: 'muted' }, 'Followw · agora'), shownTitle, shownBody)),
             el('p', { class: 'muted' }, 'O desenho final é o do sistema de cada aparelho. Salve e use "Enviar teste" no monitor para ver o de verdade.')),
     ];
 }
@@ -269,11 +274,12 @@ function popup(data, render) {
                 field('Data mostrada: fim', el('input', { name: 'announce_ends_at', type: 'datetime-local', value: localValue(settings.announce_ends_at), disabled: !canEdit() })))),
         el('section', { class: 'panel' },
             el('h3', {}, 'Como aparece'),
-            el('div', { style: 'max-width:360px;border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center' },
+            el('div', { class: 'popup-preview' },
                 shownTitle, shownText,
                 el('p', {}, next.starts_at ? `Próximo período de matrícula extraordinária (${next.semester}): ${onlyDay(next.starts_at)}${next.ends_at ? ` a ${onlyDay(next.ends_at, 1000)}` : ''}` : 'O próximo período ainda não foi divulgado.'),
                 el('button', { type: 'button', class: 'primary', disabled: true }, 'Continuar')),
-            el('p', { class: 'muted' }, 'Para ver no app: desligue o monitor em "Situação" (ou saia do modo de teste) e abra o cartão.')),
+            el('p', {}, el('a', { href: '/monitor-de-vagas?previa=true', target: '_blank', rel: 'noopener' }, 'Testar o pop-up no app')),
+            el('p', { class: 'muted' }, 'Abre o pop-up como o aluno vê, sem desligar nada nem apagar cadastros. Salve antes para ver o texto novo.')),
     ];
 }
 
