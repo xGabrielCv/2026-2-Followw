@@ -55,7 +55,9 @@ def test_dataset_tem_curriculos_validos_e_cursos_conhecidos():
     courses = {item.sigaa_id for item in read_courses()}
     curricula = read_curricula()
     assert {item.course_sigaa_id for item in curricula} <= courses
-    assert all(item.active and item.required_by_period for item in curricula)
+    # as substituídas também entram: ainda há quem siga nelas
+    assert any(not item.active for item in curricula)
+    assert all(item.required_by_period for item in curricula if item.active)
     with COMPONENTS_CSV.open(encoding="utf-8", newline="") as file:
         components = list(csv.DictReader(file))
     assert components

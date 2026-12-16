@@ -15,7 +15,7 @@ from api.db.courses import course_ids
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum
 from api.modules.public_courses.repository import PublicCourseRepository
-from api.modules.recommendations.ranking import CurriculumInfo, select_curriculum
+from api.modules.recommendations.ranking import CurriculumInfo, student_curriculum
 from api.modules.recommendations.repository import RecommendationRepository
 from api.schemas import CourseRef, UnitRef, course_ref, unit_ref
 
@@ -93,7 +93,12 @@ async def enrollment(
             CurriculumInfo.model_validate(c)
             for c in await PublicCourseRepository(session).list_curricula(course_id)
         ]
-        selected = select_curriculum(options, profile.entry_semester, course.shift)
+        selected = student_curriculum(
+            options,
+            profile.entry_semester,
+            course.shift,
+            profile.workload.total if profile.workload else None,
+        )
         curriculum = await session.get(Curriculum, selected.id) if selected else None
     return Enrollment(course, curriculum)
 
@@ -127,6 +132,15 @@ async def _to_profile(
         if found.curriculum
         else None
     )
+    # Cargas por categoria só valem da matriz que fecha com o total do aluno: misturar matrizes
+    # daria mínimos que não somam a carga total.
+    matrix = found.curriculum
+    if (
+        matrix is not None
+        and profile.workload is not None
+        and matrix.total_workload != profile.workload.total
+    ):
+        matrix = None
     return UserProfile(
         name=profile.name,
         registration=profile.registration,
@@ -140,13 +154,9 @@ async def _to_profile(
         integralization=profile.integralization,
         workload=Workload(
             **profile.workload.model_dump(),
-            mandatory=found.curriculum.required_workload if found.curriculum else None,
-            optional=found.curriculum.optional_min_workload
-            if found.curriculum
-            else None,
-            complementary=found.curriculum.complementary_min_workload
-            if found.curriculum
-            else None,
+            mandatory=matrix.required_workload if matrix else None,
+            optional=matrix.optional_min_workload if matrix else None,
+            complementary=matrix.complementary_min_workload if matrix else None,
         )
         if profile.workload
         else None,
@@ -155,9 +165,7 @@ async def _to_profile(
         else None,
         min_semesters=found.curriculum.min_semesters if found.curriculum else None,
         max_semesters=found.curriculum.max_semesters if found.curriculum else None,
-        elective_max_workload=found.curriculum.elective_max_workload
-        if found.curriculum
-        else None,
+        elective_max_workload=matrix.elective_max_workload if matrix else None,
         ira=profile.ira,
         mp=profile.mp,
         level=profile.level,

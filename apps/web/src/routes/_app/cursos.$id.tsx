@@ -111,7 +111,10 @@ function FlowPage() {
     const [choice, setChoice] = useState<{ courseId: number; matrixId?: number }>();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const { id: courseId } = Route.useParams();
-    const { ownCourse, loggedIn, entrySemester, currentPeriod } = flowTarget(user, courseId);
+    const { ownCourse, loggedIn, entrySemester, totalWorkload, currentPeriod } = flowTarget(
+        user,
+        courseId
+    );
     const matrixId = choice?.courseId === courseId ? choice.matrixId : undefined;
     const listed = useQuery({ ...courseQueryOptions(courseId), enabled: !ownCourse });
     const unlisted = listed.error instanceof ApiError && listed.error.isNotFound;
@@ -129,6 +132,7 @@ function FlowPage() {
                             if (subject) void setFlow({ subject: null });
                         }}
                         entrySemester={entrySemester}
+                        totalWorkload={totalWorkload}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
                         estimate={loggedIn && !ownCourse}
@@ -168,6 +172,7 @@ function FlowPage() {
                     matrixId={matrixId}
                     courseId={course.id}
                     entrySemester={entrySemester}
+                    totalWorkload={totalWorkload}
                     currentPeriod={currentPeriod}
                     selected={subject ?? undefined}
                     ownCourse={ownCourse}

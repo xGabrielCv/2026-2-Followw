@@ -17,9 +17,12 @@ export function useGraduationData() {
     const hydrated = useHydrated();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const courseId = user?.course?.id ?? 0;
-    const { ownCourse, entrySemester, currentPeriod } = flowTarget(user, courseId);
+    const { ownCourse, entrySemester, currentPeriod, totalWorkload } = flowTarget(user, courseId);
     const enabled = Boolean(user) && ownCourse && Boolean(entrySemester);
-    const matrix = useQuery({ ...curriculumQueryOptions(courseId, entrySemester ?? ''), enabled });
+    const matrix = useQuery({
+        ...curriculumQueryOptions(courseId, entrySemester ?? '', undefined, totalWorkload),
+        enabled
+    });
     const history = useQuery({ ...allClassroomsQueryOptions, enabled });
     const { codes } = useCompletedSubjects();
     const completedCodes = useMemo(

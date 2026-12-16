@@ -158,6 +158,7 @@ def test_me_traz_carga_maxima_por_periodo_da_matriz(client, sigaa, database):
     )
     # o curso entra no catálogo público quando o perfil é lido
     assert client.get("/me").json()["period_max_workload"] is None
+    total = client.get("/me").json()["workload"]["total"]
     with database.begin() as session:
         course = session.scalars(select(Course)).one()
         session.add(
@@ -172,6 +173,7 @@ def test_me_traz_carga_maxima_por_periodo_da_matriz(client, sigaa, database):
                 period_max_workload=420,
                 min_semesters=8,
                 max_semesters=14,
+                total_workload=total,
                 required_workload=2400,
                 optional_min_workload=900,
                 complementary_min_workload=225,

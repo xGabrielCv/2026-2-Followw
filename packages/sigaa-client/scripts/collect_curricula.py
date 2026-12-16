@@ -1,4 +1,4 @@
-"""Coleta currículos ativos e salva os CSVs de matrizes e componentes usados pelo seed."""
+"""Coleta currículos em uso (ativos e anteriores recentes) e salva os CSVs de matrizes e componentes usados pelo seed."""
 
 import argparse
 import asyncio
@@ -48,6 +48,10 @@ COMPONENT_COLUMNS = (
 DELAY = 0.3
 
 
+# quanto tempo uma matriz substituída ainda costuma ter gente cursando
+PREVIOUS_YEARS = 10
+
+
 def select_curricula(
     items: list[CurriculumSummary], year: int, latest_only: bool = False
 ) -> list[CurriculumSummary]:
@@ -65,6 +69,15 @@ def select_curricula(
         older = [item.created_year for item in active if item.created_year < cutoff]
         baseline = max(older, default=0)
         newest = max(item.created_year for item in active)
+        # Quem entrou antes da revisão continua na matriz antiga, já inativa no SIGAA.
+        if not latest_only:
+            selected.extend(
+                item
+                for item in items
+                if not item.active
+                and item.shift == shift
+                and year - PREVIOUS_YEARS <= item.created_year <= newest
+            )
         selected.extend(
             item
             for item in active

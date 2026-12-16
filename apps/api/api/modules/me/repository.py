@@ -8,7 +8,7 @@ from api.db.courses import course_ids
 from api.db.enums import UserLevel
 from api.db.models import ClassroomParticipant, Course, User
 from api.modules.public_courses.repository import PublicCourseRepository
-from api.modules.recommendations.ranking import CurriculumInfo, select_curriculum
+from api.modules.recommendations.ranking import CurriculumInfo, student_curriculum
 
 MAX_PROFILE_BIO_LENGTH = 1024
 
@@ -157,13 +157,10 @@ class UserRepository:
         account.photo = account.photo or photo
 
     async def _infer_curriculum(self, user: User) -> None:
-        """Define a matriz pelo semestre de entrada, só enquanto ela ainda não existe."""
-        if (
-            user.curriculum_id is not None
-            or user.course_id is None
-            or user.entry_semester is None
-        ):
+        """Define a matriz; troca a que não fecha com a carga total informada pelo SIGAA."""
+        if user.course_id is None or user.entry_semester is None:
             return
+        total = (user.workload or {}).get("total")
         course = await self._session.get(Course, user.course_id)
         assert course is not None
         options = [
@@ -172,5 +169,8 @@ class UserRepository:
                 user.course_id
             )
         ]
-        selected = select_curriculum(options, user.entry_semester, course.shift)
+        current = next((c for c in options if c.id == user.curriculum_id), None)
+        if current and (not total or current.total_workload == total):
+            return
+        selected = student_curriculum(options, user.entry_semester, course.shift, total)
         user.curriculum_id = selected.id if selected else None

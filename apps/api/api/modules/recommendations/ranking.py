@@ -32,6 +32,7 @@ class CurriculumInfo(Model):
     valid_from: str
     shift: str | None
     active: bool = True
+    total_workload: int | None = None
 
 
 class Component(Model):
@@ -96,6 +97,22 @@ def select_curriculum(
     return max(
         curriculum_options(options, entry, shift), key=preferred_revision, default=None
     )
+
+
+def student_curriculum(
+    options: list[CurriculumInfo],
+    entry: str,
+    shift: str | None,
+    total: int | None,
+) -> CurriculumInfo | None:
+    """A matriz do aluno: entre as que têm a carga total que o SIGAA informou para ele, a da
+    entrada. O semestre de entrada sozinho erra quando a pessoa segue numa matriz antiga."""
+    same = [c for c in options if total and c.total_workload == total]
+    if same:
+        return select_curriculum(same, entry, shift) or select_curriculum(
+            same, entry, None
+        )
+    return select_curriculum(options, entry, shift)
 
 
 def components_by_code(components: list[Component]) -> dict[str, Component]:

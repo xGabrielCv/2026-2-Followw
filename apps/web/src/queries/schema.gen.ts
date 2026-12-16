@@ -5398,6 +5398,8 @@ export interface operations {
                 entry_semester: string;
                 /** @description ID no SIGAA de outra matriz com a mesma vigência selecionada. */
                 curriculum_sigaa_id?: number | null;
+                /** @description Carga horária total exigida do aluno: prefere a matriz que fecha com ela. */
+                total_workload?: number | null;
             };
             header?: never;
             path: {

@@ -98,9 +98,9 @@ export function AddClasses({
         enabled: user?.level === 'Graduação' && (history.data !== undefined || history.isError)
     });
     const courseId = user?.course?.id ?? 0;
-    const { entrySemester } = flowTarget(user, courseId);
+    const { entrySemester, totalWorkload } = flowTarget(user, courseId);
     const curriculum = useQuery({
-        ...curriculumQueryOptions(courseId, entrySemester ?? ''),
+        ...curriculumQueryOptions(courseId, entrySemester ?? '', undefined, totalWorkload),
         enabled: Boolean(courseId && entrySemester)
     });
     const course = useMemo(

@@ -96,6 +96,7 @@ def test_curriculos_recentes_incluem_base_anterior_e_preservam_turno(curricula_s
         2,
         3,
         4,
+        5,  # inativa recente: ainda há quem siga nela
         7,
         8,
     }

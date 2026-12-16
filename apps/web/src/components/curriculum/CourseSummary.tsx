@@ -15,6 +15,7 @@ import { curriculumQueryOptions, shiftLabels } from '#/queries/curriculum';
 import { useCompletedSubjects } from '#/queries/settings';
 
 export interface CourseSummaryProps {
+    totalWorkload?: number | null;
     course: Pick<PublicCourse, 'id' | 'name' | 'shift'>;
     entrySemester?: string | null;
     unit?: { code?: string | null; name: string } | null;
@@ -28,6 +29,7 @@ export interface CourseSummaryProps {
 export function CourseSummary({
     course,
     entrySemester,
+    totalWorkload,
     unit: providedUnit,
     fetchCourse = true,
     matrixId,
@@ -39,12 +41,12 @@ export function CourseSummary({
         enabled: fetchCourse && providedUnit === undefined
     });
     const matrix = useQuery({
-        ...curriculumQueryOptions(course.id, entrySemester ?? ''),
+        ...curriculumQueryOptions(course.id, entrySemester ?? '', undefined, totalWorkload),
         enabled: Boolean(entrySemester)
     });
     const unit = providedUnit !== undefined ? providedUnit : listed.data?.unit;
     const alternate = useQuery({
-        ...curriculumQueryOptions(course.id, entrySemester ?? '', matrixId),
+        ...curriculumQueryOptions(course.id, entrySemester ?? '', matrixId, totalWorkload),
         enabled: Boolean(entrySemester && matrixId)
     });
     const curriculum = matrixId ? alternate.data : matrix.data;

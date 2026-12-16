@@ -1,10 +1,14 @@
+from uuid import uuid4
+
 import pytest
 
 from api.modules.recommendations.ranking import (
     Component,
+    CurriculumInfo,
     chain_length,
     components_by_code,
     descendants,
+    student_curriculum,
     target_period,
 )
 
@@ -46,3 +50,29 @@ def test_cadeias_toleram_pre_requisitos_ciclicos():
     graph = {"A": {"B"}, "B": {"A", "C"}}
     assert chain_length("A", graph) == 2
     assert descendants("A", graph) == {"B", "C"}
+
+
+def test_matriz_do_aluno_e_a_que_fecha_com_a_carga_total_dele():
+    """Quem entrou antes da revisão segue na matriz antiga, mesmo que só a nova esteja ativa."""
+    nova = CurriculumInfo(
+        id=uuid4(),
+        sigaa_id=2,
+        code="6360/2",
+        valid_from="2024.2",
+        shift="D",
+        total_workload=3525,
+    )
+    antiga = CurriculumInfo(
+        id=uuid4(),
+        sigaa_id=1,
+        code="6360/1",
+        valid_from="2017.1",
+        shift="D",
+        active=False,
+        total_workload=3480,
+    )
+    opcoes = [nova, antiga]
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", 3480) == antiga
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", 3525) == nova
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", None) == nova
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", 9999) == nova

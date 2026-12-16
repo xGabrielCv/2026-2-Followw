@@ -140,10 +140,11 @@ class PublicCourseService:
         course_id: int,
         entry_semester: str,
         curriculum_sigaa_id: int | None = None,
+        total_workload: int | None = None,
     ) -> CourseCurriculum:
         return await self._db.read(
             lambda session: _load(
-                session, course_id, entry_semester, curriculum_sigaa_id
+                session, course_id, entry_semester, curriculum_sigaa_id, total_workload
             )
         )
 
@@ -236,14 +237,18 @@ async def _load(
     course_id: int,
     entry_semester: str,
     curriculum_sigaa_id: int | None,
+    total_workload: int | None = None,
 ) -> CourseCurriculum:
     repository = PublicCourseRepository(session)
     course = await repository.get_course(course_id)
     if course is None:
         raise HTTPException(404, "Curso não encontrado.")
-    options = curriculum_options(
-        await repository.list_curricula(course_id), entry_semester, course.shift
-    )
+    curricula = await repository.list_curricula(course_id)
+    options = curriculum_options(curricula, entry_semester, course.shift)
+    # Quem segue em outra matriz que não a do ingresso: a carga total dele diz qual é.
+    if total_workload and all(c.total_workload != total_workload for c in options):
+        same = [c for c in curricula if c.total_workload == total_workload]
+        options = curriculum_options(same, entry_semester, course.shift) or options
     if not options:
         raise HTTPException(404, "Curso sem currículos cadastrados para este turno.")
     selected = _select(options, curriculum_sigaa_id)

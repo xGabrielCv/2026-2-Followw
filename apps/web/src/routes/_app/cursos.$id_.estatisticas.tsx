@@ -95,6 +95,7 @@ function FlowStatisticsPage() {
                 <CourseSummary
                     course={user.course}
                     entrySemester={entrySemester}
+                    totalWorkload={user.workload?.total}
                     unit={user.unit}
                     fetchCourse={false}
                 />

@@ -13,6 +13,8 @@ export function flowTarget(user: UserProfile | null | undefined, courseId: numbe
         ownCourse,
         loggedIn: Boolean(user),
         entrySemester: ownCourse ? user?.entry_semester : semester,
+        // só no próprio curso: é o que distingue a matriz antiga da nova
+        totalWorkload: ownCourse ? (user?.workload?.total ?? null) : null,
         currentPeriod: ownCourse ? currentCurriculumPeriod(user?.entry_semester, semester) : null
     };
 }

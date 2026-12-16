@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 
 from api.db.models import (
     Classroom,
@@ -721,3 +722,16 @@ def test_fluxo_usa_matriz_do_curso_independente_de_nome_e_campus(
     assert periods[1][0]["code"] == "BASE0001"
     assert periods[2][0]["code"] == code
     assert periods[2][0]["prerequisites"][0][0]["code"] == "BASE0001"
+
+
+def test_carga_total_do_aluno_leva_a_matriz_que_fecha_com_ela(catalog, database):
+    """Quem segue numa matriz fora da janela do ingresso é reconhecido pela carga total."""
+    _add_tie(database, code="HABILITAÇÃO/-2", oldest=True)
+    with database.begin() as session:
+        for matrix in session.scalars(select(Curriculum)):
+            matrix.total_workload = 3480 if matrix.sigaa_id == 101 else 3525
+    assert _get(catalog, "2026.1").json()["sigaa_id"] != 101
+    response = _get(catalog, "2026.1", total_workload=3480)
+    assert response.json()["sigaa_id"] == 101
+    # total que nenhuma matriz tem: segue o ingresso
+    assert _get(catalog, "2026.1", total_workload=1).status_code == 200

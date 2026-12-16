@@ -178,5 +178,14 @@ async def get_curriculum(
             description="ID no SIGAA de outra matriz com a mesma vigência selecionada.",
         ),
     ] = None,
+    total_workload: Annotated[
+        int | None,
+        Query(
+            gt=0,
+            description="Carga horária total exigida do aluno: prefere a matriz que fecha com ela.",
+        ),
+    ] = None,
 ) -> CourseCurriculum:
-    return await service.get_curriculum(course_id, entry_semester, curriculum_sigaa_id)
+    return await service.get_curriculum(
+        course_id, entry_semester, curriculum_sigaa_id, total_workload
+    )
