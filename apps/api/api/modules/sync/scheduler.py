@@ -18,7 +18,10 @@ from api.modules.sync.models import SyncState
 from api.modules.sync.schedule import SOURCES, SyncSettings
 
 Executor = Callable[[SyncSettings], Awaitable[service.Outcome]]
-LEASE_MARGIN = timedelta(seconds=120)
+# Concessão curta e renovada enquanto a tarefa vive: se o processo morre, a fonte
+# volta a ficar livre em minutos, não só depois do tempo máximo da coleta.
+LEASE = timedelta(seconds=180)
+LEASE_RENEWAL_SECONDS = 45
 
 
 async def _audit_request(session, actor, action, source, resource="all"):
@@ -136,7 +139,7 @@ class SyncScheduler:
         actor=None,
     ) -> bool:
         now = datetime.now(UTC)
-        lease = timedelta(seconds=settings.timeout_seconds) + LEASE_MARGIN
+        lease = LEASE
 
         async def operation(session: AsyncSession) -> bool:
             legacy = None
@@ -181,6 +184,7 @@ class SyncScheduler:
             settings_run = settings.model_copy(update={"equivalences_cycle_days": 1})
         else:
             settings_run = settings
+        renewal = asyncio.create_task(self._renew(source))
         try:
             outcome = (
                 await sources.run_catalog(
@@ -200,6 +204,9 @@ class SyncScheduler:
                 "failed", error=f"Erro interno: {type(error).__name__}"
             )
 
+        finally:
+            renewal.cancel()
+
         async def record(session: AsyncSession) -> None:
             await service.finish(
                 session, source, self.owner, trigger, started_at, outcome, settings
@@ -208,6 +215,23 @@ class SyncScheduler:
         with use_context(scope="sync"):
             await self._database.write(record)
         event("sync.finish", source=source, trigger=trigger, outcome=outcome.status)
+
+    async def _renew(self, source: str) -> None:
+        while True:
+            await asyncio.sleep(LEASE_RENEWAL_SECONDS)
+
+            async def operation(session: AsyncSession) -> None:
+                await service.renew(session, source, self.owner, LEASE)
+
+            try:
+                with use_context(scope="sync"):
+                    await self._database.write(operation)
+            except Exception as error:  # noqa: BLE001 — tenta de novo na próxima volta
+                event(
+                    "sync.renew_failed",
+                    level=logging.WARNING,
+                    error_type=type(error).__name__,
+                )
 
     async def trigger(self, source: str, resource: str = "all", *, actor=None) -> str:
         """Execução manual em segundo plano. Devolve `started`, `busy` ou `cooldown`."""

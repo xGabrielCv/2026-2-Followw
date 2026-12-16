@@ -152,6 +152,16 @@ async def claim(
     return won
 
 
+async def renew(
+    session: AsyncSession, source: str, owner: str, lease: timedelta
+) -> None:
+    await session.execute(
+        update(SyncState)
+        .where(SyncState.source == source, SyncState.lease_owner == owner)
+        .values(lease_until=datetime.now(UTC) + lease)
+    )
+
+
 async def finish(
     session: AsyncSession,
     source: str,

@@ -6,8 +6,10 @@ requisitos dos acrescentados são seguidos até não aparecer código novo.
 
 import argparse
 import asyncio
+import json
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
 
@@ -52,6 +54,12 @@ EQUIVALENCES_OUTPUT = DATA_DIR / "curriculum_equivalences.csv"
 CURRICULA = DATA_DIR / "curricula.csv"
 CURRICULUM_COMPONENTS = DATA_DIR / "curriculum_components.csv"
 UNITS = DATA_DIR / "units.csv"
+CLASSROOMS = DATA_DIR / "classrooms.csv"
+# Códigos que o SIGAA não devolveu e quando: JSON para não entrar na leitura dos CSVs.
+ABSENT = DATA_DIR / "subjects_absent.json"
+ABSENT_RETRY_DAYS = 30
+# Sem turma ofertada, o componente é relido uma vez a cada tantos ciclos.
+COLD_CYCLES = 4
 DELAY = 0.3
 SAMPLE = 20
 
@@ -192,6 +200,9 @@ async def resolve_catalog(
     workers: int = WORKERS,
     refresh: bool = False,
     share: tuple[int, int] | None = None,
+    offered: set[str] | None = None,
+    absent: dict[str, str] | None = None,
+    today: date | None = None,
 ) -> tuple[list[Row], list[Row]]:
     """Ponto fixo: catálogo, depois matrizes, até os requisitos não citarem código novo.
 
@@ -199,6 +210,7 @@ async def resolve_catalog(
     novo e fica com a linha antiga de quem o SIGAA não devolver. `share=(k, n)` relê só
     a fatia k de n das linhas existentes (rodízio das equivalências, sem martelar o SIGAA).
     """
+    today = today or date.today()
     previous = {str(row["code"]): row for row in rows}
     prev_equiv_by_code: dict[str, list[Row]] = {}
     for eq in previous_equivalences:
@@ -209,15 +221,21 @@ async def resolve_catalog(
         found_equiv: dict[str, list[Row]] = {}
         missing = set(wanted) | previous.keys()
     else:
-        found = dict(previous)
+        part: set[str] = set()
         if share is not None:
-            part = {code for code in previous if in_share(code, share)}
-            found = {code: row for code, row in previous.items() if code not in part}
+            part = due_codes(previous, share, offered, today)
+        found = {code: row for code, row in previous.items() if code not in part}
         found_equiv = {code: list(items) for code, items in prev_equiv_by_code.items()}
         existing_equiv = [eq for items in found_equiv.values() for eq in items]
-        missing = (
-            set(wanted) | referenced_codes([*found.values(), *existing_equiv])
-        ) - found.keys()
+        wanted = set(wanted)
+        cited = referenced_codes([*found.values(), *existing_equiv])
+        # Citado só em requisito e não devolvido há pouco: não pergunta de novo agora.
+        skip = {
+            code
+            for code, seen in (absent or {}).items()
+            if code not in wanted and _recent(seen, today)
+        }
+        missing = ((wanted | cited) - found.keys() - skip) | part
     attempted: set[str] = set()
     unmatched: set[str] = set()
     failed: set[str] = set()
@@ -257,14 +275,18 @@ async def resolve_catalog(
     unresolved = attempted - found.keys()
     kept = unresolved & previous.keys()
     failures = sorted(unresolved & failed)
-    absent = sorted(unresolved - failed)
+    if absent is not None:
+        for code in attempted & found.keys():
+            absent.pop(code, None)
+        absent.update(dict.fromkeys(unresolved - failed - kept, today.isoformat()))
+    gone = sorted(unresolved - failed)
     print(f"Coletados: {len(attempted) - len(unresolved)}.")
     if unmatched:
         print("Unidades fora de units.csv: " + "; ".join(sorted(unmatched)))
     if failures:
         print(f"Falhas ({len(failures)}), tente de novo: " + _sample(failures))
-    if absent:
-        print(f"Sem resultado no SIGAA ({len(absent)}): " + _sample(absent))
+    if gone:
+        print(f"Sem resultado no SIGAA ({len(gone)}): " + _sample(gone))
     if kept:
         print(f"Mantidas as linhas antigas de {len(kept)} sem resultado agora.")
     found |= {code: previous[code] for code in kept}
@@ -282,6 +304,44 @@ def in_share(code: str, share: tuple[int, int]) -> bool:
     """Fatia estável do código: o mesmo código cai sempre na mesma fatia."""
     index, total = share
     return zlib.crc32(code.encode()) % total == index
+
+
+def due_codes(
+    codes: Iterable[str],
+    share: tuple[int, int],
+    offered: set[str] | None,
+    today: date,
+) -> set[str]:
+    """A fatia do dia: quem tem turma entra a cada ciclo; o resto, a cada `COLD_CYCLES`.
+
+    Componente sem oferta não pode ser matriculado agora, então pode envelhecer mais.
+    Sem a lista de ofertados, todos seguem o mesmo ciclo.
+    """
+    index, total = share
+    turn = today.toordinal() // total % COLD_CYCLES
+    cold = (index + total * turn, total * COLD_CYCLES)
+    return {
+        code
+        for code in codes
+        if in_share(code, share if offered is None or code in offered else cold)
+    }
+
+
+def _recent(seen: str, today: date) -> bool:
+    return today - date.fromisoformat(seen) < timedelta(days=ABSENT_RETRY_DAYS)
+
+
+def read_absent(path: Path) -> dict[str, str]:
+    try:
+        return dict(json.loads(path.read_text(encoding="utf-8")))
+    except OSError, ValueError:
+        return {}
+
+
+def read_offered(path: Path) -> set[str] | None:
+    if not path.exists():
+        return None
+    return read_reference_codes([path]) or None
 
 
 def parse_share(value: str) -> tuple[int, int]:
@@ -321,6 +381,7 @@ def main() -> None:
     wanted = read_reference_codes(
         path for path in DATA_DIR.glob("*.csv") if path.resolve() not in targets
     )
+    absent = read_absent(ABSENT)
     rows, equivalences = asyncio.run(
         resolve_catalog(
             read_rows(args.output),
@@ -332,6 +393,8 @@ def main() -> None:
             workers=args.workers,
             refresh=args.refresh,
             share=args.refresh_share,
+            offered=read_offered(CLASSROOMS),
+            absent=absent,
         )
     )
     if not rows:
@@ -346,6 +409,7 @@ def main() -> None:
         (args.output, COLUMNS, rows),
         (args.equivalences_output, EQUIVALENCE_COLUMNS, equivalences),
     )
+    ABSENT.write_text(json.dumps(absent, sort_keys=True), encoding="utf-8")
     print(
         f"Salvo em {args.output}: {len(rows)} componentes; "
         f"{args.equivalences_output}: {len(equivalences)} equivalências específicas."
