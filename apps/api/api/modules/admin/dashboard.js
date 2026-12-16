@@ -411,6 +411,7 @@ function officialChannelsPanel(channels) {
 
 const FLAG_INFO = {
   materials:["Envio de materiais", "Desligado: ninguém consegue enviar arquivos novos."],
+  material_requests:["Pedidos de material (aba Pedidos, novos pedidos e atendimento)", "Desligado: a aba Pedidos some do Material das matérias, ninguém faz pedido novo nem atende os abertos. Os pedidos já feitos ficam guardados e voltam quando ligar de novo."],
   forum:["Novas dúvidas, posts e respostas", "Desligado: o mural de dúvidas fica só para leitura."],
   reviews:["Novas avaliações de docentes", "Desligado: ninguém publica avaliações novas."],
   groups:["Edição dos grupos das turmas", "Desligado: os links de grupo não podem ser mudados."],
@@ -422,7 +423,7 @@ const FLAG_INFO = {
   absence_hours:["Simulador de faltas abre contando por hora-aula (o padrão é por dia)", "Ligado: o simulador abre em horas-aula, como o SIGAA lança. Desligado: abre por dia de aula (2 horas-aula cada). O aluno pode trocar na tela."],
   current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
 };
-const UPLOAD_FLAGS = ["materials", "forum", "reviews", "groups", "tutorials", "lost_items"];
+const UPLOAD_FLAGS = ["materials", "material_requests", "forum", "reviews", "groups", "tutorials", "lost_items"];
 const CLEANUP = { materials:"Materiais antigos", usage:"Registros de uso", reports:"Denúncias resolvidas", sessions:"Sessões encerradas", admin_sessions:"Sessões encerradas", rate_windows:"Janelas de cota vencidas", quotas:"Janelas de cota vencidas", events:"Eventos técnicos", app_events:"Eventos técnicos", active_users:"Registros de uso" };
 const cleanupName = (key) => CLEANUP[key] || capital(key).replaceAll("_", " ");
 

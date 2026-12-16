@@ -28,6 +28,7 @@ import { formatBytes, MATERIAL_KIND_LABELS, PREVIEW_MIME } from '#/lib/materials
 import { titleCase } from '#/lib/profile';
 import { reviewMonth } from '#/lib/reviews';
 import { cn } from '#/lib/shadcn';
+import { useAppConfig } from '#/queries/app-config';
 import {
     downloadMaterial,
     subjectMaterialsQueryOptions,
@@ -97,6 +98,7 @@ export function MaterialsView({
     onUpload?: () => void;
     children?: React.ReactNode;
 }) {
+    const { materialRequests } = useAppConfig();
     const { usage, limits } = data;
     // o servidor não sabe quem enviou: o limite por matéria vale para todos
     const full = usage.files >= limits.max_per_subject || usage.bytes >= limits.max_subject_bytes;
@@ -134,7 +136,7 @@ export function MaterialsView({
                     </p>
                 )}
             </div>
-            <SubjectRequestsSection code={code} />
+            {materialRequests && <SubjectRequestsSection code={code} />}
             {data.items.length === 0 ? (
                 <p className="rounded-2xl bg-card p-4 text-center text-sm text-muted-foreground">
                     Ninguém compartilhou material desta matéria ainda.

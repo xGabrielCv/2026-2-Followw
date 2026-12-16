@@ -12,12 +12,20 @@ from api.db.main import Database, DatabaseDep
 from api.db.models import SystemFlag, SystemText
 
 FlagKey = Literal[
-    "materials", "forum", "reviews", "groups", "tutorials", "reports", "lost_items"
+    "materials",
+    "material_requests",
+    "forum",
+    "reviews",
+    "groups",
+    "tutorials",
+    "reports",
+    "lost_items",
 ]
 
 # Escritas da comunidade (ligadas por padrão): desligar para conter spam ou manutenção.
 FLAGS: dict[str, str] = {
     "materials": "Envio de materiais",
+    "material_requests": "Pedidos de material (aba Pedidos, novos pedidos e atendimento)",
     "forum": "Novas dúvidas, posts e respostas",
     "reviews": "Novas avaliações de docentes",
     "groups": "Edição dos grupos das turmas",
@@ -1122,6 +1130,15 @@ def require_enabled(key: FlagKey):
             )
 
     return Depends(check)
+
+
+def flag_value(key: FlagKey):
+    """O valor do interruptor como dependência, para rotas que só mudam de comportamento."""
+
+    async def read(db: DatabaseDep) -> bool:
+        return (await _read(db))[key]
+
+    return Depends(read)
 
 
 async def _read(db: Database) -> dict[str, bool]:

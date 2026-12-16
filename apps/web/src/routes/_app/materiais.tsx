@@ -14,6 +14,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
+import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { allRequestsQueryOptions, materialSubjectsQueryOptions } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
@@ -61,8 +62,11 @@ function Materials() {
                 .map((item) => [item.subject.code, item.subject])
         ).values()
     ];
+    const { materialRequests } = useAppConfig();
+    const views = materialRequests ? VIEWS : VIEWS.filter((view) => view !== 'pedidos');
     const all = ver === 'todas';
-    const requests = ver === 'pedidos';
+    // desligados no painel, os pedidos somem: a aba e o link direto caem na lista comum
+    const requests = ver === 'pedidos' && materialRequests;
 
     return (
         <div className="flex flex-col gap-4 pb-8">
@@ -92,8 +96,8 @@ function Materials() {
             )}
             <TabFilter
                 label="Quais matérias mostrar"
-                value={ver}
-                options={VIEWS}
+                value={requests || ver !== 'pedidos' ? ver : 'com-material'}
+                options={views}
                 labels={VIEW_LABELS}
                 onChange={(value) =>
                     void setSearch({ ver: value === 'com-material' ? null : value })

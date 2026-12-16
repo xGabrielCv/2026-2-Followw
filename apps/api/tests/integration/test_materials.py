@@ -676,3 +676,37 @@ def test_pedidos_urgentes_vem_primeiro_e_podem_ser_denunciados(logado, materia, 
         },
     )
     assert denuncia.status_code == 201, denuncia.text
+
+
+def test_pedidos_desligados_no_painel_somem_e_nao_aceitam_atendimento(
+    logado, materia, database
+):
+    from api.db.models import SystemFlag
+
+    pedidos = f"{URL}/requests"
+    pedido = logado.post(pedidos, json={"kind": "lista"}).json()
+    with database.begin() as session:
+        session.add(SystemFlag(key="material_requests", enabled=False))
+    # a configuração pública avisa o app para esconder a aba
+    assert logado.get("/public/config").json()["flags"]["material_requests"] is False
+    assert logado.get(pedidos).status_code == 503
+    assert logado.get("/materials/requests").status_code == 503
+    assert logado.post(pedidos, json={"kind": "resumo"}).status_code == 503
+    atender = logado.post(
+        URL,
+        data={
+            "title": "Lista resolvida",
+            "kind": "lista",
+            "semester": "2026.2",
+            "request_id": pedido["id"],
+        },
+        files={"file": ("lista.png", _png(), "image/png")},
+    )
+    assert atender.status_code == 503
+    # o envio comum de material continua funcionando
+    comum = logado.post(
+        URL,
+        data={"title": "Lista avulsa", "kind": "lista", "semester": "2026.2"},
+        files={"file": ("lista.png", _png(), "image/png")},
+    )
+    assert comum.status_code == 201, comum.text

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from api.anonymous import AuthorDep, OptionalAuthorDep
 from api.cache import NoStore
 from api.errors import SIGAA_ERRORS
-from api.flags import require_enabled
+from api.flags import flag_value, require_enabled
 from api.modules.community.permissions import CommunityWriteDep
 from api.modules.community.review_queue import Held, held_response
 from api.modules.materials.requests import (
@@ -69,7 +69,7 @@ async def list_subjects(
     response_model=list[RequestItem],
     summary="Pedidos de material de todas as matérias",
     responses=SIGAA_ERRORS,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("material_requests")],
 )
 async def all_requests(
     author: OptionalAuthorDep,
@@ -100,7 +100,7 @@ async def list_materials(
     response_model=SubjectRequests,
     summary="Pedidos de material de uma matéria",
     responses=_NOT_FOUND,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("material_requests")],
 )
 async def list_requests(
     author: OptionalAuthorDep, service: RequestServiceDep, code: Code
@@ -118,7 +118,11 @@ async def list_requests(
         **_NOT_FOUND,
         409: {"description": "Limite de pedidos ou pedido repetido."},
     },
-    dependencies=[require_enabled("materials"), publish_quota("material_requests", 20)],
+    dependencies=[
+        require_enabled("materials"),
+        require_enabled("material_requests"),
+        publish_quota("material_requests", 20),
+    ],
 )
 async def create_request(
     author: AuthorDep,
@@ -138,6 +142,7 @@ async def create_request(
     status_code=204,
     summary="Fechar um pedido que o próprio aluno abriu",
     responses=_NOT_FOUND,
+    dependencies=[require_enabled("material_requests")],
 )
 async def close_request(
     author: AuthorDep,
@@ -164,6 +169,7 @@ async def close_request(
     dependencies=[require_enabled("materials"), publish_quota("materials", 60)],
 )
 async def upload_material(
+    requests_on: Annotated[bool, flag_value("material_requests")],
     author: AuthorDep,
     connection: CommunityWriteDep,
     service: MaterialServiceDep,
@@ -180,6 +186,10 @@ async def upload_material(
     classroom_number: Annotated[str | None, Form(pattern=r"^[0-9A-Za-z]{1,4}$")] = None,
     request_id: Annotated[UUID | None, Form()] = None,
 ) -> MaterialItem:
+    if request_id and not requests_on:
+        raise HTTPException(
+            503, "Os pedidos de material estão desligados pela moderação."
+        )
     # Lê aos poucos e para logo acima do limite, sem guardar um arquivo enorme na memória.
     data = bytearray()
     while chunk := await file.read(_CHUNK):

@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+import { resetAdmin, setupOwner } from './helpers/admin';
+import { login, ready } from './helpers/student';
+
+const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
+
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
+
+test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', async ({
+    browser
+}) => {
+    const failures: string[] = [];
+    const admin = await (
+        await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    ).newPage();
+    admin.on('pageerror', (error) => failures.push(error.message));
+    await setupOwner(admin);
+    await admin.goto('/api/admin#sync');
+    await admin.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
+    await expect(admin.getByRole('heading', { name: 'Agendador', exact: true })).toBeVisible();
+    await expect(admin.getByText('Atualizações automáticas ligadas')).toBeVisible();
+
+    const dpo = admin.locator('section.source', { hasText: 'Anuário Estatístico do DPO' });
+    await dpo.getByText('Ver os dados desta fonte').click();
+    await expect(dpo.getByText('Edições do Anuário')).toBeVisible();
+    await expect(dpo.getByRole('cell', { name: 'PDF (lido uma vez)' }).first()).toBeVisible();
+
+    const catalog = admin.locator('section.source', { hasText: 'Catálogo do SIGAA' });
+    await catalog.getByRole('combobox', { name: 'Recurso do catálogo' }).selectOption('subjects');
+    await expect(catalog.getByText(/Relê todas as disciplinas de uma vez/)).toBeVisible();
+    await admin.screenshot({ path: `${artifacts}/admin-sync-dpo.png`, fullPage: true });
+
+    await admin.getByRole('button', { name: 'Operações e atividade', exact: true }).click();
+    await expect(admin.getByRole('heading', { name: 'Execução e parada' })).toBeVisible();
+    await admin.getByRole('button', { name: 'Parar o Followw' }).click();
+    const confirm = admin.locator('#confirmation');
+    await expect(confirm.getByRole('textbox', { name: 'Confirmação textual' })).toBeVisible();
+    // sem digitar PARAR nada acontece; e o teste cancela para não derrubar o servidor de testes
+    await confirm.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(confirm).not.toBeVisible();
+    expect(failures).toEqual([]);
+});
+
+test('pedidos de material desligados no painel somem da tela do aluno', async ({ browser }) => {
+    resetAdmin();
+    const admin = await (await browser.newContext()).newPage();
+    await setupOwner(admin);
+    const headers = { 'X-Admin-Request': '1' };
+    const toggle = async (enabled: boolean) =>
+        expect(
+            (
+                await admin.request.put('/api/admin/api/flags/material_requests', {
+                    headers,
+                    data: { enabled }
+                })
+            ).status()
+        ).toBe(200);
+    await toggle(false);
+    try {
+        const student = await (await browser.newContext()).newPage();
+        await login(student);
+        await student.goto('/materiais?ver=pedidos');
+        await ready(student);
+        const tabs = student.getByRole('group', { name: 'Quais matérias mostrar' });
+        await expect(tabs.getByRole('button', { name: 'Com material' })).toBeVisible();
+        await expect(tabs.getByRole('button', { name: 'Pedidos' })).toHaveCount(0);
+        await expect(student.getByRole('button', { name: 'Pedir', exact: true })).toHaveCount(0);
+    } finally {
+        await toggle(true);
+    }
+});
