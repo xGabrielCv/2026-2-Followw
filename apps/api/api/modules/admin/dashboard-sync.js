@@ -259,7 +259,7 @@ export async function syncView(render) {
         };
         refreshTimer = setTimeout(refresh, 5000);
     }
-    const sources = el('div', { class: 'grid g2 top' }, overview.sources.map((source) => sourceCard(source, render, details[source.key])));
+    const sources = el('div', { class: 'grid g2 sources' }, overview.sources.map((source) => sourceCard(source, render, details[source.key])));
     const calendarSection = calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render);
     const activity = el('section', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
         el('p', { class: 'muted' }, 'Só números somados: a última atividade aparece em hora cheia e nada liga um item a quem o publicou.'),

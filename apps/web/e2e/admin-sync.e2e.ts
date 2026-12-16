@@ -22,6 +22,25 @@ test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', 
     await admin.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(admin.getByRole('heading', { name: 'Agendador', exact: true })).toBeVisible();
     await expect(admin.getByText('Atualizações automáticas ligadas')).toBeVisible();
+    // todos os cartões das fontes com a mesma altura, lado a lado e alinhados
+    const boxes = await admin
+        .locator('section.source')
+        .evaluateAll((cards) =>
+            cards.map((card) => Math.round(card.getBoundingClientRect().height))
+        );
+    expect(boxes.length).toBe(5);
+    expect(new Set(boxes).size).toBe(1);
+    // e os botões de cada fonte alinhados no rodapé do cartão
+    const gaps = await admin.locator('section.source').evaluateAll((cards) =>
+        cards.map((card) => {
+            const button = card.querySelector('.toolbar.bottom');
+            return Math.round(
+                card.getBoundingClientRect().bottom - (button?.getBoundingClientRect().bottom ?? 0)
+            );
+        })
+    );
+    expect(new Set(gaps).size).toBe(1);
+    await admin.screenshot({ path: `${artifacts}/admin-sync-cartoes.png`, fullPage: true });
 
     const dpo = admin.locator('section.source', { hasText: 'Anuário Estatístico do DPO' });
     await dpo.getByText('Ver os dados desta fonte').click();
@@ -32,6 +51,9 @@ test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', 
     await catalog.getByRole('combobox', { name: 'Recurso do catálogo' }).selectOption('subjects');
     await expect(catalog.getByText(/Relê todas as disciplinas de uma vez/)).toBeVisible();
     await admin.screenshot({ path: `${artifacts}/admin-sync-dpo.png`, fullPage: true });
+    await admin.setViewportSize({ width: 390, height: 844 });
+    await admin.screenshot({ path: `${artifacts}/admin-sync-celular.png`, fullPage: true });
+    await admin.setViewportSize({ width: 1440, height: 900 });
 
     await admin.getByRole('button', { name: 'Operações e atividade', exact: true }).click();
     await expect(admin.getByRole('heading', { name: 'Execução e parada' })).toBeVisible();
