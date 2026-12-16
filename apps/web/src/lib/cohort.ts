@@ -61,6 +61,27 @@ export function entryUnreliable(row: CourseYearMetrics): boolean {
     return (row.concluintes ?? 0) > 2 * entrants || (row.matriculados ?? 0) > 15 * entrants;
 }
 
+export interface AreaNumbers {
+    /** nome da área básica (ex.: "Engenharia") */
+    name: string;
+    courses: number;
+    entrants: number | null;
+    graduates: number | null;
+    rate: number | null;
+}
+
+/** Ingresso conjunto: os números da área básica inteira, quando a fonte traz. */
+export function areaOf(row: CourseYearMetrics | null | undefined): AreaNumbers | null {
+    if (!row?.area) return null;
+    return {
+        name: row.area,
+        courses: row.cursos_area ?? 0,
+        entrants: row.ingressantes_area ?? null,
+        graduates: row.concluintes_area ?? null,
+        rate: row.taxa_sucesso_area ?? null
+    };
+}
+
 export interface CohortSummary {
     entryYear: number;
     /** linhas dos anos desde a entrada, da mais antiga para a mais nova (todas, sempre) */

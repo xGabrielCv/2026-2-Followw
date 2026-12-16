@@ -21,7 +21,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
-import { entryUnreliable } from '#/lib/cohort';
+import { areaOf, entryUnreliable } from '#/lib/cohort';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import { historyStatistics } from '#/lib/curriculum/statistics';
@@ -998,17 +998,26 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
                 O DPO/UnB ainda não publicou números para o seu curso.
             </p>
         );
+    const area = areaOf(latest);
     const tiles = [
         { label: 'Matriculados', value: formatIndicatorNumber(latest.matriculados) },
-        {
-            label: 'Ingressantes',
-            value: entryUnreliable(latest) ? '—' : formatIndicatorNumber(latest.ingressantes)
-        },
+        entryUnreliable(latest) && area?.entrants
+            ? {
+                  label: `Ingressantes da área básica (${area.courses} cursos)`,
+                  value: formatIndicatorNumber(area.entrants)
+              }
+            : {
+                  label: 'Ingressantes',
+                  value: entryUnreliable(latest) ? '—' : formatIndicatorNumber(latest.ingressantes)
+              },
         { label: 'Formados', value: formatIndicatorNumber(latest.concluintes) },
         { label: 'Trancados', value: formatIndicatorNumber(latest.trancados) },
         {
-            label: 'Formados por 100 ingressantes',
-            value: formatIndicatorPercent(latest.taxa_sucesso),
+            label:
+                latest.taxa_sucesso == null && area?.rate != null
+                    ? `Formados por 100 ingressantes (área de ${area.name})`
+                    : 'Formados por 100 ingressantes',
+            value: formatIndicatorPercent(latest.taxa_sucesso ?? area?.rate),
             tone: 'text-success'
         },
         {
@@ -1040,9 +1049,10 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
             <CourseReading rows={closed} />
             {rows.some(entryUnreliable) && (
                 <Note>
-                    Em alguns anos o curso entra junto com outros (ingresso conjunto): o DPO conta
-                    os ingressantes na área básica, não no curso. Nesses anos o campo fica em branco
-                    e a razão formados por ingressante não é calculada.
+                    O curso tem ingresso conjunto (área básica): quem entra escolhe o curso depois,
+                    então o DPO conta os ingressantes na área básica, não no curso. Os números de
+                    ingresso e a razão formados por ingressante vêm da área inteira; o resto é do
+                    seu curso.
                 </Note>
             )}
             {rows.length > 0 && (

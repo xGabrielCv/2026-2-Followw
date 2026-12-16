@@ -9,7 +9,13 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
 import { Card } from '#/components/ui/card';
-import { cohortSummary, entryUnreliable, paceVersusFlow, semestersBetween } from '#/lib/cohort';
+import {
+    areaOf,
+    cohortSummary,
+    entryUnreliable,
+    paceVersusFlow,
+    semestersBetween
+} from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { progressOf } from '#/lib/graduation-plan';
 import { cn } from '#/lib/shadcn';
@@ -87,6 +93,8 @@ export function CohortSection({ data }: { data: Ready }) {
         cohort?.trusted.findLast((row) => pick(row) != null) ?? null;
     const withActive = lastWith((row) => row.matriculados);
     const withRate = lastWith((row) => row.taxa_sucesso);
+    const withAreaRate = lastWith((row) => row.taxa_sucesso_area);
+    const entryArea = areaOf(cohort?.entryRow);
     const withDropout = lastWith((row) => row.taxa_evasao);
     const result = useMemo(
         () =>
@@ -210,14 +218,16 @@ export function CohortSection({ data }: { data: Ready }) {
                                 value={
                                     cohort.entryRow && !cohort.entryInconsistent
                                         ? formatIndicatorNumber(cohort.entryRow.ingressantes)
-                                        : '—'
+                                        : formatIndicatorNumber(entryArea?.entrants)
                                 }
                                 hint={
-                                    cohort.entryInconsistent
-                                        ? 'ingresso conjunto: não vem separado por curso'
-                                        : cohort.entryRow
-                                          ? 'ingressantes do ano'
-                                          : 'sem número desse ano'
+                                    entryArea && cohort.entryInconsistent
+                                        ? `na área básica de ${entryArea.name}, dividida entre ${entryArea.courses} cursos`
+                                        : cohort.entryInconsistent
+                                          ? 'ingresso conjunto: não vem separado por curso'
+                                          : cohort.entryRow
+                                            ? 'ingressantes do ano'
+                                            : 'sem número desse ano'
                                 }
                             />
                             <Stat
@@ -237,11 +247,15 @@ export function CohortSection({ data }: { data: Ready }) {
                             />
                             <Stat
                                 label="Formados por 100 ingressantes"
-                                value={formatIndicatorPercent(withRate?.taxa_sucesso)}
+                                value={formatIndicatorPercent(
+                                    withRate?.taxa_sucesso ?? withAreaRate?.taxa_sucesso_area
+                                )}
                                 hint={
                                     withRate
                                         ? `em ${withRate.ano}`
-                                        : 'o ingresso do curso não vem separado'
+                                        : withAreaRate
+                                          ? `da área básica de ${withAreaRate.area} inteira, em ${withAreaRate.ano}`
+                                          : 'o ingresso do curso não vem separado'
                                 }
                                 tone="text-success"
                             />
@@ -285,9 +299,20 @@ export function CohortSection({ data }: { data: Ready }) {
                                                 )}
                                             </th>
                                             <td className="py-1.5 pr-2">
-                                                {entryUnreliable(row)
-                                                    ? '—'
-                                                    : formatIndicatorNumber(row.ingressantes)}
+                                                {!entryUnreliable(row) ? (
+                                                    formatIndicatorNumber(row.ingressantes)
+                                                ) : row.ingressantes_area ? (
+                                                    <span title={`Área básica de ${row.area}`}>
+                                                        {formatIndicatorNumber(
+                                                            row.ingressantes_area
+                                                        )}
+                                                        <span className="block text-[10px] text-muted-foreground">
+                                                            área básica
+                                                        </span>
+                                                    </span>
+                                                ) : (
+                                                    '—'
+                                                )}
                                             </td>
                                             <td className="py-1.5 pr-2">
                                                 {formatIndicatorNumber(row.concluintes)}
@@ -308,11 +333,11 @@ export function CohortSection({ data }: { data: Ready }) {
                         </div>
                         {cohort.rows.some(entryUnreliable) && (
                             <Note>
-                                Em alguns anos o curso entra junto com outros (ingresso conjunto,
-                                como as engenharias do Gama): o DPO conta os ingressantes na área
-                                básica, não no curso, então o campo fica em branco e a razão
-                                formados por ingressante não é calculada. Formados, ativos e
-                                trancados valem.
+                                O curso tem ingresso conjunto (área básica, como as engenharias do
+                                Gama): quem entra escolhe o curso depois, então o DPO conta os
+                                ingressantes na área básica. Nesses anos a tabela mostra os
+                                ingressantes da área inteira e a razão formados por ingressante é a
+                                da área. Formados, ativos e trancados são do seu curso.
                             </Note>
                         )}
                         <Note>

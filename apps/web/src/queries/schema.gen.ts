@@ -2003,6 +2003,18 @@ export interface components {
              * @default true
              */
             confiavel: boolean;
+            /** Area */
+            area?: string | null;
+            /** Cursos Area */
+            cursos_area?: number | null;
+            /** Ingressantes Area */
+            ingressantes_area?: number | null;
+            /** Concluintes Area */
+            concluintes_area?: number | null;
+            /** Matriculados Area */
+            matriculados_area?: number | null;
+            /** Taxa Sucesso Area */
+            taxa_sucesso_area?: number | null;
         };
         /** CreatedReview */
         CreatedReview: {

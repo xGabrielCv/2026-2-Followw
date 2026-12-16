@@ -163,6 +163,14 @@ class CourseYearMetrics(BaseModel):
     preliminar: bool = False
     # Os números do ano fecham entre si (ingresso e formados na mesma linha do curso).
     confiavel: bool = True
+    # Ingresso conjunto (ABI): o aluno entra numa área básica e escolhe o curso depois. Estes campos
+    # trazem a área inteira (ex.: "Engenharia" no Gama), já que o curso sozinho não tem ingressantes.
+    area: str | None = None
+    cursos_area: int | None = None
+    ingressantes_area: int | None = None
+    concluintes_area: int | None = None
+    matriculados_area: int | None = None
+    taxa_sucesso_area: float | None = None
 
 
 class CourseIndicatorSummary(BaseModel):

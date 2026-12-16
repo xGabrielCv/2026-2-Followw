@@ -121,8 +121,8 @@ def test_layout_novo_com_coluna_outros_e_desligados(sync_dpo):
     row = next(iter(sync_dpo.parse_edition(html).values()))
     assert row["ativos"] == [30, 32]
     assert row["trancados"] == [3, 4]
-    # transferidos e trancados da movimentação não contam como desligamento
-    assert row["desligados"] == [39, 8]
+    # trancados não contam; transferidos sim (nas edições antigas eles vinham dentro de "Outros")
+    assert row["desligados"] == [39 + 13, 8 + 0]
 
 
 def test_edicao_preliminar_e_titulo(sync_dpo):
@@ -448,3 +448,43 @@ def test_curso_sem_historico_no_catalogo_liga_pelo_nome_so_quando_nao_ha_duvida(
         {"slug": "m2", "nome": "Música", "grau": "Bacharelado", "turno": "Diurno"},
     ]
     assert dpo_anuario.bridge(courses) == {"fc": "Física Computacional|B|Integral"}
+
+
+def test_ingresso_conjunto_traz_os_numeros_da_area_basica(tmp_path, monkeypatch):
+    def row(name, degree, entrants, graduates, active):
+        return {
+            "nome": name,
+            "grau": degree,
+            "turno": "Integral",
+            "ingressantes": [0, 0, entrants],
+            "formados": [0, 0, graduates],
+            "ativos": [active, active],
+            "trancados": [0, 0],
+        }
+
+    payload = {
+        "edicoes": {
+            "2024": {
+                "cursos": [
+                    row("Engenharia", "ABI", 466, 0, 973),
+                    row("Engenharia de Software", "B", 2, 81, 1140),
+                    row("Engenharia Aeroespacial", "B", 6, 33, 315),
+                    # ingresso próprio: não entra na área básica
+                    row("Engenharia Civil", "B", 69, 30, 500),
+                ]
+            }
+        }
+    }
+    (tmp_path / "anuario.json").write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    series = dpo_anuario.series_by_key()
+    software = series["Engenharia de Software|B|Integral"][2024]
+    assert software["area"] == "Engenharia"
+    assert software["cursos_area"] == 2
+    assert software["ingressantes_area"] == 466
+    assert software["concluintes_area"] == 114
+    assert software["matriculados_area"] == 973 + 1140 + 315
+    assert software["taxa_sucesso_area"] == round(114 / 466 * 100, 2)
+    # o curso sozinho continua sem a razão (2 ingressantes, 81 formados)
+    assert software["taxa_sucesso"] is None
+    assert "area" not in series["Engenharia Civil|B|Integral"][2024]

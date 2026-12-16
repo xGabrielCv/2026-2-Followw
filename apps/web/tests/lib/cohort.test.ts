@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 
-import { cohortSummary, entryUnreliable, paceVersusFlow, semestersBetween } from '#/lib/cohort';
+import {
+    areaOf,
+    cohortSummary,
+    entryUnreliable,
+    paceVersusFlow,
+    semestersBetween
+} from '#/lib/cohort';
 
 test('semestres decorridos desde a entrada', () => {
     expect(semestersBetween('2023.1', '2023.1')).toBe(0);
@@ -81,4 +87,19 @@ test('ingresso conjunto não esconde nenhum número do curso', () => {
     expect(resumo?.graduatesSince).toBe(85);
     expect(resumo?.latest?.ano).toBe(2022);
     expect(resumo?.newest?.ano).toBe(2025);
+});
+
+test('ingresso conjunto usa os números da área básica', () => {
+    expect(
+        areaOf({
+            ano: 2024,
+            area: 'Engenharia',
+            cursos_area: 5,
+            ingressantes_area: 466,
+            concluintes_area: 179,
+            taxa_sucesso_area: 38.41
+        })
+    ).toEqual({ name: 'Engenharia', courses: 5, entrants: 466, graduates: 179, rate: 38.41 });
+    expect(areaOf({ ano: 2024, ingressantes: 80 })).toBeNull();
+    expect(areaOf(null)).toBeNull();
 });

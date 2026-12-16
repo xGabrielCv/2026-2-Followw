@@ -229,11 +229,15 @@ function InstitutionalPanorama({
                     <div className="rounded-lg border border-border p-2.5">
                         <dt className="text-muted-foreground">Formados por 100 ingressantes</dt>
                         <dd className="text-base font-bold text-primary tabular-nums">
-                            {formatIndicatorPercent(courseIndicators.taxa_sucesso)}
+                            {formatIndicatorPercent(
+                                courseIndicators.taxa_sucesso ?? courseIndicators.taxa_sucesso_area
+                            )}
                         </dd>
                         {entryUnreliable(courseIndicators) && (
                             <dd className="mt-0.5 text-[11px] text-muted-foreground">
-                                Ingresso conjunto: o DPO não separa os ingressantes deste curso.
+                                {courseIndicators.area
+                                    ? `Ingresso conjunto: valor da área básica de ${courseIndicators.area} (${courseIndicators.cursos_area} cursos).`
+                                    : 'Ingresso conjunto: o DPO não separa os ingressantes deste curso.'}
                             </dd>
                         )}
                     </div>
