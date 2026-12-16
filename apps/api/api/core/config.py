@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Sincronização agendada do catálogo público e do cardápio; `None` liga fora dos testes.
     sync_scheduler_enabled: bool | None = None
     cloudbeaver_enabled: bool = False
+    # Carteiro do monitor de vagas; a senha vem do ambiente ou de .local/courier/token.
+    seat_courier_url: str = "http://127.0.0.1:8010"
+    seat_courier_token: str = Field(default="", repr=False)
     sync_tick_seconds: float = Field(default=30, ge=1, le=300)
     # Eventos técnicos (avisos, erros, sincronização) guardados para o painel; `None` liga fora dos testes.
     log_events_enabled: bool | None = None

@@ -8,6 +8,7 @@ export const HELP = {
     'Operações e atividade': 'Como o servidor está agora: pedidos chegando, erros, banco de dados e avisos.',
     'Distribuições': 'Como o conteúdo da comunidade se divide: notas, matérias, tipos e motivos.',
     'Sincronização e catálogos': 'Atualização dos dados públicos da UnB: turmas, matérias, cardápio e calendário.',
+    'Monitor de vagas': 'Avisos de vaga na matrícula extraordinária: período, cadastros, leitura e teste.',
     'Moderação': 'Denúncias e guias que precisam de uma decisão sua.',
     'Conteúdo compartilhado': 'Tudo que os alunos publicaram, para consultar ou apagar.',
     'Aprovação de envios': 'Fila do que os alunos enviaram e só aparece no aplicativo depois que você aprovar.',
@@ -341,6 +342,24 @@ export const HELP = {
     'Aviso (24 h)': 'Situações que merecem atenção.',
     'Erro (24 h)': 'Falhas no último dia.',
     'Crítico (24 h)': 'Falhas graves no último dia.',
+
+    // Monitor de vagas
+    'Semestre das turmas': 'De qual semestre são as turmas que as pessoas podem acompanhar.',
+    'Intervalo entre leituras (minutos)': 'De quanto em quanto tempo o servidor olha as vagas. Uma consulta por departamento, qualquer que seja o número de pessoas.',
+    'Início da matrícula extraordinária': 'O monitor abre nesta hora. Antes disso o cartão só mostra quando voltar.',
+    'Fim da matrícula extraordinária': 'O monitor fecha nesta hora e apaga todos os cadastros.',
+    'Turmas por pessoa': 'Máximo de turmas em cada cadastro.',
+    'Silêncio entre avisos da mesma turma (minutos)': 'Evita uma sequência de avisos quando a vaga abre e fecha várias vezes.',
+    'Aceitar novos cadastros': 'Desligado: quem já se cadastrou continua recebendo, mas ninguém novo entra.',
+    'Pausar a leitura no SIGAA': 'Para de consultar as vagas sem apagar nada.',
+    'Pausar o envio de avisos': 'Lê as vagas, mas não envia aviso. Avisos com mais de 30 minutos são descartados.',
+    'Modo de teste (vagas simuladas)': 'Abre o monitor fora do período e usa vagas simuladas, sem consultar o SIGAA. Não existe em produção.',
+    'Mensagem com cadastros fechados': 'Texto mostrado quando novos cadastros estão desligados.',
+    'Cadastros ativos': 'Quantos avisos existem agora. Não há como saber de quem são.',
+    'Turmas acompanhadas': 'Soma das turmas escolhidas em todos os cadastros.',
+    'Avisos gerados': 'Avisos de vaga criados desde o início do período.',
+    'Código da matéria': 'Código como aparece no SIGAA, por exemplo MAT0025.',
+    'Número da turma': 'Número da turma como aparece na oferta, por exemplo 01.',
 
     // Limites, demonstração e banco
     'Fotos de achados e perdidos': 'Quanto espaço as fotos dos avisos já ocupam.',

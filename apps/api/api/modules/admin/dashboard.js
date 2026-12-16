@@ -14,6 +14,7 @@ import { whatsNewView } from './dashboard-whats-new.js';
 import { updatePopupsView } from './dashboard-update-popups.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
+import { seatMonitorView } from './dashboard-seat-monitor.js';
 import { syncView } from './dashboard-sync.js';
 import { logsView } from './dashboard-logs.js';
 import { searchView } from './dashboard-search.js';
@@ -71,7 +72,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), seatmonitor: () => seatMonitorView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -562,7 +563,7 @@ async function system() {
 
 initializeAuth(() => {
     const requested = location.hash.slice(1);
-    const permissions = { database:'owner', overview: 'operations', usage: 'operations', moderation: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', demo: 'owner' };
+    const permissions = { database:'owner', overview: 'operations', usage: 'operations', moderation: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', seatmonitor: 'operations', demo: 'owner' };
     state.view = requested === 'security' || (requested in permissions && hasPermission(permissions[requested])) ? requested : hasPermission('operations') ? 'overview' : 'moderation';
     void render();
 });

@@ -41,6 +41,8 @@ from api.modules.public_restaurant.router import router as public_restaurant_rou
 from api.modules.public_search.router import router as public_search_router
 from api.modules.public_subjects.router import router as public_subjects_router
 from api.modules.reports.router import router as reports_router
+from api.modules.seat_monitor.monitor import monitor_loop
+from api.modules.seat_monitor.router import router as seat_monitor_router
 from api.modules.support.router import router as support_router
 from api.modules.sync.scheduler import get_scheduler
 from api.modules.tutorials.router import router as tutorials_router
@@ -163,6 +165,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await sink.start()
     if enabled:
         await scheduler.start(settings.sync_tick_seconds)
+    seats = (
+        asyncio.create_task(monitor_loop())
+        if settings.environment != "testing"
+        else None
+    )
     cleanup = (
         asyncio.create_task(cleanup_loop())
         if settings.environment != "testing"
@@ -171,6 +178,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if seats:
+            seats.cancel()
+            await asyncio.gather(seats, return_exceptions=True)
         if cleanup:
             cleanup.cancel()
             await asyncio.gather(cleanup, return_exceptions=True)
@@ -351,4 +361,5 @@ app.include_router(tutorials_router, prefix="/tutorials", tags=["Tutorials"])
 app.include_router(reports_router, prefix="/reports", tags=["Reports"])
 app.include_router(community_router, prefix="/community", tags=["Community"])
 app.include_router(support_router, prefix="/support", tags=["Support"])
+app.include_router(seat_monitor_router, prefix="/seat-monitor")
 app.include_router(admin_router, prefix="/admin")

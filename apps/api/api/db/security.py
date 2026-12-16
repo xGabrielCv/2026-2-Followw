@@ -29,6 +29,7 @@ _MATERIAL_SEC = "current_setting('app.scope', true) IN ('admin', 'materials_secu
 _SYNC = "current_setting('app.scope', true) IN ('admin', 'sync')"
 _NETWORK = "current_setting('app.scope', true) IN ('admin', 'network_guard')"
 _LOGS = "current_setting('app.scope', true) IN ('admin', 'logs')"
+_SEAT = "current_setting('app.scope', true) IN ('admin', 'seat_monitor')"
 _TICKET_PROOF = (
     "secret_hash = current_setting('app.ticket_hash', true)"
     " OR recovery_hash = current_setting('app.recovery_hash', true)"
@@ -72,6 +73,16 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
     ("app_events", "ALL", _LOGS, _LOGS),
     ("sync_state", "ALL", _SYNC, _SYNC),
     ("sync_runs", "ALL", _SYNC, _SYNC),
+    *[
+        (table, "ALL", _SEAT, _SEAT)
+        for table in (
+            "seat_alerts",
+            "seat_targets",
+            "seat_states",
+            "seat_notices",
+            "seat_status",
+        )
+    ],
     ("admin_accounts", "ALL", _ADMIN, _ADMIN),
     ("admin_sessions", "ALL", _ADMIN, _ADMIN),
     ("admin_log", "SELECT", _ADMIN, None),
