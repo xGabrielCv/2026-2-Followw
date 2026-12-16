@@ -10,6 +10,7 @@ import hmac
 import logging
 import random
 import time
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
@@ -417,8 +418,8 @@ async def deliver(courier=None) -> int:
     async def claim(session):
         current = await config.current(session, now)
         settings = current.settings
-        if settings.sending_paused:
-            return [], settings
+        if settings.sending_paused or not current.open:
+            return [], settings, current.window.semester
         ttl = timedelta(minutes=settings.notice_ttl_minutes)
         rows = (
             await session.execute(
@@ -432,7 +433,7 @@ async def deliver(courier=None) -> int:
             )
         ).all()
         if not rows:
-            return [], settings
+            return [], settings, current.window.semester
         for notice, _ in rows:
             notice.status = "sending"
         messages = await _messages(session, settings, current.window.semester, rows)
@@ -445,10 +446,10 @@ async def deliver(courier=None) -> int:
             )
             for (n, ticket), message in zip(rows, messages, strict=True)
         ]
-        return claimed, settings
+        return claimed, settings, current.window.semester
 
     with use_context(scope=SCOPE):
-        pending, settings = await database().write(claim)
+        pending, settings, semester = await database().write(claim)
     if not pending:
         return 0
     limit = asyncio.Semaphore(8)
@@ -464,6 +465,21 @@ async def deliver(courier=None) -> int:
     )
 
     async def write(session):
+        delivered = Counter(
+            (key[1], key[2])
+            for (key, *_), result in zip(pending, results, strict=True)
+            if result == "sent"
+        )
+        for (code, number), total in delivered.items():
+            state = await session.get(SeatState, (code, number, semester))
+            if state is None:
+                continue
+            # no mesmo ciclo os envios se somam; um ciclo novo recomeça a conta
+            recent = state.notified_at and now - state.notified_at < timedelta(
+                minutes=settings.interval_minutes
+            )
+            state.notified = total + (state.notified if recent else 0)
+            state.notified_at = now
         for (key, attempts, *_), result in zip(pending, results, strict=True):
             box_id, code, number, cycle = key
             if result == "gone":
@@ -499,8 +515,12 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
         await purge(session, current.period)
         if current.period is None:
             return "closed", current, {}
+        if not current.settings.enabled:
+            return "disabled", current, {}
         await shuffle(session)
-        if current.settings.collection_paused:
+        if current.settings.collection_paused or (
+            not current.reading_hours and not current.settings.testing()
+        ):
             return "paused", current, {}
         if not await _claim(session, now, current.settings.interval_minutes, force):
             return "waiting", current, {}

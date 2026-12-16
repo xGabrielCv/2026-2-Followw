@@ -34,18 +34,21 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     const { url, stop } = event.notification.data || {};
     if (event.action === 'stop') {
+        // Primeiro sai a inscrição: é o sinal para a tela não recadastrar esta turma.
         event.waitUntil(
-            // oxlint-disable-next-line no-restricted-globals -- service worker não usa o cliente do app
-            fetch('/api/seat-monitor/stop', {
-                method: 'POST',
-                credentials: 'omit',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ token: stop })
-            }).then(async (response) => {
-                if (!response.ok) return;
-                await (await self.registration.pushManager.getSubscription())?.unsubscribe();
-                await self.registration.unregister();
-            })
+            self.registration.pushManager
+                .getSubscription()
+                .then((subscription) => subscription?.unsubscribe())
+                .then(() => self.registration.unregister())
+                .then(() =>
+                    // oxlint-disable-next-line no-restricted-globals -- service worker não usa o cliente do app
+                    fetch('/api/seat-monitor/stop', {
+                        method: 'POST',
+                        credentials: 'omit',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ token: stop })
+                    })
+                )
         );
         return;
     }

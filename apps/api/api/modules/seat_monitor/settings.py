@@ -35,6 +35,10 @@ TITLE = "Abriu vaga: {materia}"
 BODY = "Turma {turma} · {vagas}\n{horario}\n{professor}\nVisto às {hora}. Corra para o SIGAA."
 
 
+POPUP_TITLE = "Você está fora do período de matrícula extraordinária"
+POPUP_TEXT = "O Monitor de vagas (Extraordinária) só funciona durante a matrícula extraordinária."
+
+
 class Window(NamedTuple):
     semester: str
     starts_at: datetime | None
@@ -44,6 +48,8 @@ class Window(NamedTuple):
 class MonitorSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # Desligado: o cartão continua, mas nada é lido, cadastrado ou enviado.
+    enabled: bool = True
     registrations_open: bool = True
     collection_paused: bool = False
     sending_paused: bool = False
@@ -56,6 +62,9 @@ class MonitorSettings(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     interval_minutes: int = Field(default=5, ge=1, le=60)
+    # Horário de Brasília em que a leitura acontece.
+    read_from_hour: int = Field(default=0, ge=0, le=23)
+    read_until_hour: int = Field(default=24, ge=1, le=24)
     workers: int = Field(default=2, ge=1, le=6)
     request_gap_ms: int = Field(default=1000, ge=200, le=5000)
     confirm_seconds: int = Field(default=8, ge=0, le=60)
@@ -69,6 +78,14 @@ class MonitorSettings(BaseModel):
     closed_message: str = Field(
         default="Novos cadastros estão fechados no momento.", max_length=240
     )
+    popup_title: str = Field(default=POPUP_TITLE, min_length=3, max_length=90)
+    popup_text: str = Field(default=POPUP_TEXT, min_length=3, max_length=300)
+    # Datas mostradas no aviso: automáticas (calendário) ou as digitadas.
+    announce_auto: bool = True
+    announce_starts_at: AwareDatetime | None = None
+    announce_ends_at: AwareDatetime | None = None
+    # Sobe quando o painel apaga tudo, para os navegadores não recadastrarem.
+    generation: int = Field(default=0, ge=0)
     # Abre fora do período e usa vagas simuladas, sem consultar o SIGAA. Nunca em produção.
     test_mode: bool = False
 
@@ -93,6 +110,10 @@ class Monitor(NamedTuple):
 
     @property
     def open(self) -> bool:
+        return self.settings.enabled and self.in_window
+
+    @property
+    def in_window(self) -> bool:
         if self.settings.testing():
             return True
         start, end = self.window.starts_at, self.window.ends_at
@@ -100,12 +121,23 @@ class Monitor(NamedTuple):
 
     @property
     def period(self) -> str | None:
-        """Identifica a matrícula em curso; cadastro de outro período é apagado."""
-        if not self.open:
+        """Identifica a matrícula em curso; cadastro de outro período é apagado.
+
+        Desligar o monitor não muda o período: os cadastros esperam ele voltar.
+        """
+        if not self.in_window:
             return None
-        if self.settings.testing():
-            return f"teste|{self.window.semester}"
-        return f"{self.window.semester}|{self.window.starts_at.date().isoformat()}"
+        base = (
+            "teste"
+            if self.settings.testing()
+            else self.window.starts_at.date().isoformat()
+        )
+        return f"{self.window.semester}|{base}|{self.settings.generation}"
+
+    @property
+    def reading_hours(self) -> bool:
+        hour = self.now.astimezone(BRASILIA).hour
+        return self.settings.read_from_hour <= hour < self.settings.read_until_hour
 
 
 def calendar_windows(calendar, include_summer: bool) -> list[Window]:
@@ -153,6 +185,23 @@ def resolve(settings: MonitorSettings, calendar, now: datetime) -> Window:
     if chosen is None:
         return Window(semester, None, None)
     return Window(semester, chosen.starts_at, chosen.ends_at)
+
+
+def announced(settings: MonitorSettings, calendar, now: datetime) -> Window:
+    """A próxima extraordinária que o aviso de fechado mostra."""
+    current = resolve(settings, calendar, now)
+    if not settings.announce_auto:
+        return Window(
+            current.semester, settings.announce_starts_at, settings.announce_ends_at
+        )
+    if current.starts_at and current.starts_at > now:
+        return current
+    later = [
+        window
+        for window in calendar_windows(calendar, settings.include_summer)
+        if window.starts_at > now
+    ]
+    return later[0] if later else current
 
 
 async def load(session: AsyncSession) -> MonitorSettings:

@@ -8,6 +8,7 @@ export const HELP = {
     'Operações e atividade': 'Como o servidor está agora: pedidos chegando, erros, banco de dados e avisos.',
     'Distribuições': 'Como o conteúdo da comunidade se divide: notas, matérias, tipos e motivos.',
     'Sincronização e catálogos': 'Atualização dos dados públicos da UnB: turmas, matérias, cardápio e calendário.',
+    'Outros aparelhos': 'Abrir este Followw local no celular, tablet ou outro computador.',
     'Monitor de vagas': 'Avisos de vaga na matrícula extraordinária: período, cadastros, leitura e teste.',
     'Moderação': 'Denúncias e guias que precisam de uma decisão sua.',
     'Conteúdo compartilhado': 'Tudo que os alunos publicaram, para consultar ou apagar.',
@@ -344,6 +345,14 @@ export const HELP = {
     'Crítico (24 h)': 'Falhas graves no último dia.',
 
     // Monitor de vagas
+    'Aviso de monitor fechado': 'O pop-up que aparece fora do período ou com o monitor desligado.',
+    'Explicação': 'Texto do pop-up de fechado.',
+    'Mostrar a próxima data automaticamente': 'Usa o calendário acadêmico. Desligado, mostra as datas digitadas.',
+    'Data mostrada: início': 'Só muda o texto do aviso, não quando o monitor abre.',
+    'Data mostrada: fim': 'Só muda o texto do aviso.',
+    'Ler a partir das (hora)': 'Antes deste horário de Brasília não há leitura.',
+    'Ler até as (hora)': 'A partir deste horário a leitura para.',
+    'Oferta do semestre': 'Quantas turmas o catálogo tem para o semestre monitorado e quando mudou.',
     'Semestre e período': 'Qual matrícula o monitor acompanha e quando abre e fecha.',
     'Escolher o semestre automaticamente': 'Passada uma matrícula extraordinária, olha sozinho para a seguinte.',
     'Usar as datas do calendário acadêmico': 'Abre e fecha nas datas publicadas pela UnB. Desligado, valem as que você digitar.',
@@ -407,4 +416,6 @@ export const HELP = {
     'Matérias': 'Disciplinas cadastradas no catálogo.',
     'Docentes': 'Professores cadastrados no catálogo.',
     'Envios recusados pela segurança': 'Arquivos barrados pelo antivírus. Nada identifica quem enviou.',
+    'Acesso pela sua rede': 'Publica o app em HTTPS só para os aparelhos da sua conta do Tailscale.',
+    'Permitir o painel nos outros aparelhos': 'Desligado: o painel do administrador só abre neste computador.',
 };

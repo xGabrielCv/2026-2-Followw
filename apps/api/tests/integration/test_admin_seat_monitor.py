@@ -140,3 +140,15 @@ def test_previa_do_aviso_usa_um_exemplo(painel):
         headers=HEADERS,
     )
     assert resposta.json() == {"title": "Vaga: CIC0004", "body": "Turma 01"}
+
+
+def test_apagar_tudo_muda_a_geracao_e_o_formulario_antigo_nao_a_volta(painel):
+    client, cookies, *_ = painel
+    como(client, cookies["owner"])
+    antigo = client.get(BASE, headers=HEADERS).json()["settings"]
+    assert client.post(f"{BASE}/purge", headers=HEADERS).status_code == 200
+    assert (
+        client.put(f"{BASE}/settings", json=antigo, headers=HEADERS).status_code == 200
+    )
+    agora = client.get(BASE, headers=HEADERS).json()["settings"]
+    assert agora["generation"] == antigo["generation"] + 1

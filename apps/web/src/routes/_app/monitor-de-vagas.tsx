@@ -46,6 +46,7 @@ import {
     classId,
     eraseMonitor,
     forgetMonitor,
+    hasWorker,
     MonitorError,
     newCode,
     openVault,
@@ -113,12 +114,15 @@ function Closed({ state }: { state: MonitorState }) {
     const navigate = useNavigate();
     const leave = () => void navigate({ to: '/' });
     const [openedAt] = useState(() => Date.now());
-    const next = state.starts_at && Date.parse(state.starts_at) > openedAt;
+    const { starts_at, ends_at, semester } = state.next;
+    const next = starts_at && (!ends_at || Date.parse(ends_at) > openedAt);
 
-    // A matrícula acabou: o que ficou neste aparelho também sai.
+    // A matrícula acabou: o que ficou neste aparelho também sai. Desligado só por um tempo,
+    // o período é o mesmo e o cadastro espera.
     useEffect(() => {
-        if (savedMonitor.getSnapshot().code) void forgetMonitor();
-    }, []);
+        const value = savedMonitor.getSnapshot();
+        if (value.period && value.period !== state.period) void forgetMonitor();
+    }, [state.period]);
 
     return (
         <Dialog open onOpenChange={(open) => !open && leave()}>
@@ -127,25 +131,25 @@ function Closed({ state }: { state: MonitorState }) {
                     <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-info/10 text-info">
                         <CalendarClock className="size-6" aria-hidden="true" />
                     </span>
-                    <DialogTitle className="text-center">O monitor está fechado</DialogTitle>
+                    <DialogTitle className="text-center">{state.popup_title}</DialogTitle>
                     <DialogDescription className="text-center">
-                        Ele só funciona durante o período da matrícula extraordinária.
+                        {state.popup_text}
                     </DialogDescription>
                 </DialogHeader>
                 {next ? (
                     <Card className="gap-1 bg-primary/5 p-4 text-center ring-primary/20">
                         <p className="text-xs text-muted-foreground">
-                            Próxima extraordinária ({state.semester})
+                            Próximo período de matrícula extraordinária ({semester}):
                         </p>
-                        <p className="text-base font-semibold">Volte em {day(state.starts_at!)}</p>
-                        {state.ends_at && (
-                            <p className="text-xs text-muted-foreground">
-                                Vai até {lastDay(state.ends_at)}
-                            </p>
-                        )}
+                        <p className="text-base font-semibold">
+                            {day(starts_at)}
+                            {ends_at && ` a ${lastDay(ends_at)}`}
+                        </p>
                     </Card>
                 ) : (
-                    <p className="text-center text-sm">A próxima data ainda não foi divulgada.</p>
+                    <p className="text-center text-sm">
+                        O próximo período ainda não foi divulgado.
+                    </p>
                 )}
                 <DialogFooter>
                     <Button onClick={leave}>Continuar</Button>
@@ -259,14 +263,14 @@ function Monitor({ state }: { state: MonitorState }) {
     const [current] = useState(platform);
     // fica aqui para não reabrir ao voltar da escolha de turmas
     const [welcomed, setWelcomed] = useState(false);
-    const stale = Boolean(saved.code && saved.period !== state.period);
+    // turmas e código valem só para a matrícula (e semestre) em que foram escolhidos
+    const stale = Boolean(saved.period && saved.period !== state.period);
     const code = stale ? undefined : saved.code;
-    const classes = saved.classes ?? [];
+    const classes = stale ? [] : (saved.classes ?? []);
 
-    // Cadastro de uma matrícula anterior não vale nesta.
     useEffect(() => {
         const value = savedMonitor.getSnapshot();
-        if (value.code && value.period !== state.period) void forgetMonitor();
+        if (value.period && value.period !== state.period) void forgetMonitor();
     }, [state.period]);
 
     // Cada turma é consultada com a própria chave: o servidor não as relaciona.
@@ -283,9 +287,14 @@ function Monitor({ state }: { state: MonitorState }) {
                     });
                     found[classId(item)] = data.seats;
                 } catch (error) {
-                    // parada pela notificação ou apagada: desliga aqui também
-                    if (error instanceof MonitorError && error.status === 404)
-                        stopped.push(classId(item));
+                    if (!(error instanceof MonitorError) || error.status !== 404) continue;
+                    // Com a inscrição ainda aqui, foi o servidor que perdeu: recadastra.
+                    // Sem ela, a pessoa parou pela notificação.
+                    if (state.keys && (await hasWorker(classId(item)))) {
+                        await watch(code!, item, state.keys);
+                        await saveVault(code!, savedMonitor.getSnapshot().classes ?? []);
+                        found[classId(item)] = [];
+                    } else stopped.push(classId(item));
                 }
             }
             if (stopped.length)
@@ -321,12 +330,12 @@ function Monitor({ state }: { state: MonitorState }) {
 
     /** Liga, desliga, inclui ou tira uma turma; sem código ainda, fica só no aparelho. */
     const apply = (item: Watched, next: Watched[]) => {
-        if (!code) return update({ classes: next });
+        if (!code) return update({ classes: next, period: state.period! });
         void run(async () => {
             const kept = next.find((c) => classId(c) === classId(item));
             if (kept?.on) await watch(code, kept, keys());
             else await unwatch(code, item);
-            update({ classes: next });
+            update({ classes: next, period: state.period! });
             await saveVault(code, next);
         });
     };

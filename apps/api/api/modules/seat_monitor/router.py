@@ -7,7 +7,6 @@ aparelho, sobre o catálogo público inteiro: o servidor não vê o que a pessoa
 
 import hmac
 import re
-import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
@@ -32,11 +31,10 @@ from api.modules.seat_monitor.monitor import (
     stop_token,
 )
 from api.modules.seat_monitor.notice import SAMPLE, render
-from api.rate_limit import publish_quota
+from api.rate_limit import memory_quota
 
 _KEY = re.compile(r"^[0-9a-f]{64}$")
-_OFFER_TTL = 300
-_offers: dict[str, tuple[float, list]] = {}
+_offers: dict[str, tuple[tuple, list]] = {}
 
 
 async def _scope() -> None:
@@ -71,7 +69,7 @@ VaultKey = Annotated[str, Depends(_vault_key)]
 
 class BoxInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    ticket: str = Field(min_length=100, max_length=4096)
+    ticket: str = Field(pattern=r"^[A-Za-z0-9_-]{100,4096}$")
     code: str = Field(pattern=r"^[A-Z]{2,6}[0-9]{3,5}$")
     number: str = Field(default="", pattern=r"^[0-9A-Z]{0,4}$")
 
@@ -97,7 +95,7 @@ async def _visible(session) -> bool:
 
 async def _open(session) -> config.Monitor:
     current = await config.current(session, datetime.now(UTC))
-    if current.period is None or not await _visible(session):
+    if not current.open or not await _visible(session):
         raise HTTPException(409, "O monitor está fechado agora.")
     return current
 
@@ -110,9 +108,15 @@ async def state(db: DatabaseDep, courier: CourierDep) -> dict:
         current = await config.current(session, datetime.now(UTC))
         settings, window = current.settings, current.window
         status = await session.get(SeatStatus, 1)
+        calendar = await config.read_calendar(session)
+        announced = config.announced(settings, calendar, current.now)
         return {
             "visible": await _visible(session),
             "open": current.open,
+            "disabled": not settings.enabled,
+            "popup_title": settings.popup_title,
+            "popup_text": settings.popup_text,
+            "next": announced._asdict(),
             "registrations": settings.registrations_open,
             "closed_message": settings.closed_message,
             "testing": settings.testing(),
@@ -129,10 +133,21 @@ async def state(db: DatabaseDep, courier: CourierDep) -> dict:
     return await db.read(read)
 
 
-async def _offered(session, semester: str) -> list:
-    """Catálogo público do semestre, em memória por alguns minutos."""
+async def offer_version(session, semester: str) -> tuple:
+    """Muda assim que a sincronização toca numa turma do semestre."""
+    row = await session.execute(
+        select(func.count(Classroom.id), func.max(Classroom.updated_at)).where(
+            Classroom.semester == semester, Classroom.offer_active
+        )
+    )
+    return tuple(row.one())
+
+
+async def offered(session, semester: str) -> list:
+    """Catálogo público do semestre, sempre na versão mais recente."""
+    version = await offer_version(session, semester)
     cached = _offers.get(semester)
-    if cached and time.monotonic() - cached[0] < _OFFER_TTL:
+    if cached and cached[0] == version:
         return cached[1]
     rows = await session.execute(
         select(Classroom, Subject.name, Unit.code)
@@ -158,8 +173,7 @@ async def _offered(session, semester: str) -> list:
             }
         )
     result = list(subjects.values())
-    if result:
-        _offers[semester] = (time.monotonic(), result)
+    _offers[semester] = (version, result)
     return result
 
 
@@ -168,14 +182,13 @@ async def offer(db: DatabaseDep) -> dict:
     """Toda a oferta do semestre monitorado: a busca roda no aparelho."""
 
     async def read(session):
-        current = await config.current(session, datetime.now(UTC))
-        semester = current.window.semester
-        return {"semester": semester, "subjects": await _offered(session, semester)}
+        semester = (await _open(session)).window.semester
+        return {"semester": semester, "subjects": await offered(session, semester)}
 
     return await db.read(read)
 
 
-@router.put("/boxes", dependencies=[publish_quota("seat_box", 300)])
+@router.put("/boxes", dependencies=[memory_quota("seat_box", 300)])
 async def put_box(body: BoxInput, verifier: BoxKey, db: DatabaseDep) -> dict:
     async def write(session):
         current = await _open(session)
@@ -230,7 +243,7 @@ async def delete_box(verifier: BoxKey, db: DatabaseDep) -> None:
     await db.write(lambda session: remove_box(session, SeatBox.verifier == verifier))
 
 
-@router.put("/vault", status_code=204, dependencies=[publish_quota("seat_vault", 300)])
+@router.put("/vault", status_code=204, dependencies=[memory_quota("seat_vault", 300)])
 async def put_vault(body: VaultInput, verifier: VaultKey, db: DatabaseDep) -> None:
     async def write(session):
         current = await _open(session)
@@ -246,7 +259,7 @@ async def put_vault(body: VaultInput, verifier: VaultKey, db: DatabaseDep) -> No
     await db.write(write)
 
 
-@router.get("/vault", dependencies=[publish_quota("seat_restore", 60)])
+@router.get("/vault", dependencies=[memory_quota("seat_restore", 60)])
 async def get_vault(verifier: VaultKey, db: DatabaseDep) -> dict:
     async def read(session):
         await _open(session)
@@ -266,10 +279,10 @@ async def delete_vault(verifier: VaultKey, db: DatabaseDep) -> None:
     await db.write(write)
 
 
-@router.post("/test", dependencies=[publish_quota("seat_test", 30)])
+@router.post("/test", dependencies=[memory_quota("seat_test", 30)])
 async def test(body: Ticket, courier: CourierDep, db: DatabaseDep) -> dict:
     """Teste sem cadastro: o envelope é entregue e esquecido. Usa o texto do painel."""
-    settings = await db.read(config.load)
+    settings = (await db.read(_open)).settings
     status = await courier.deliver(
         body.ticket,
         {
@@ -283,7 +296,7 @@ async def test(body: Ticket, courier: CourierDep, db: DatabaseDep) -> dict:
     return {"status": status}
 
 
-@router.post("/stop", status_code=204, dependencies=[publish_quota("seat_stop", 60)])
+@router.post("/stop", status_code=204, dependencies=[memory_quota("seat_stop", 60)])
 async def stop(body: Stop, db: DatabaseDep) -> None:
     """Botão "parar esta turma" da própria notificação."""
     box_id = body.token.partition(".")[0]

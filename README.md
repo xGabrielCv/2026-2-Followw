@@ -101,6 +101,7 @@ O inicializador prepara PostgreSQL 18 portátil em `.local/`, gera chaves própr
 .\scripts\run.ps1 -Test            # lint, tipos e testes da API e do front
 .\scripts\stop.ps1                 # encerra todos os serviços
 .\scripts\restart.ps1              # reinicia sem abrir outra aba
+.\scripts\conexao-celular.ps1     # abre o app nos seus outros aparelhos, pelo Tailscale (-Desligar)
 .\scripts\infinito.ps1             # modo 24/7: sobe tudo de novo se algo cair
 .\scripts\project-size.ps1         # mede tamanho lógico e em disco (-Clean / -Compress)
 ```

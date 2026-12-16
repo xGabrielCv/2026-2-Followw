@@ -19,6 +19,8 @@ from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
 from api.modules.admin.auth import AdminDep
 from api.modules.admin.health import pool_status, resilience_status
 from api.modules.admin.permissions import PERMISSIONS, Role
+from api.modules.admin.remote import guard_remote_admin
+from api.modules.admin.remote import router as remote_router
 from api.modules.admin.service import (
     AdminServiceDep,
     Breakdown,
@@ -39,7 +41,10 @@ async def admin_scope() -> None:
     set_context(scope="admin")
 
 
-router = APIRouter(include_in_schema=False, dependencies=[Depends(admin_scope)])
+router = APIRouter(
+    include_in_schema=False,
+    dependencies=[Depends(admin_scope), Depends(guard_remote_admin)],
+)
 public = APIRouter(dependencies=[NoStore], include_in_schema=False)
 api = APIRouter(dependencies=[AdminDep, NoStore], include_in_schema=False)
 _PAGE = Path(__file__).with_name("dashboard.html")
@@ -103,6 +108,7 @@ async def dashboard_asset(
         "dashboard-moderation.js",
         "dashboard-sync.js",
         "dashboard-seat-monitor.js",
+        "dashboard-remote.js",
         "dashboard-logs.js",
         "dashboard-demo.js",
         "dashboard-alert.js",
@@ -658,6 +664,7 @@ api.include_router(sync_router, prefix="/sync")
 api.include_router(seat_admin_router, prefix="/seat-monitor")
 api.include_router(logs_router, prefix="/logs")
 api.include_router(demo_router, prefix="/demo")
+api.include_router(remote_router, prefix="/remote-access")
 router.include_router(public, prefix="/api")
 router.include_router(api, prefix="/api")
 router.include_router(database_router, prefix="/database")

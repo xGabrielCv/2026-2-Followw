@@ -319,6 +319,10 @@ export function HowItWorks({ state }: { state: MonitorState }) {
                         'O Followw guarda o endereço de aviso trancado e não tem a chave. Só o carteiro, um serviço separado que não grava nada, abre na hora de enviar.'
                     ],
                     [
+                        'Nenhum histórico no banco',
+                        'Os cadastros e os cofres ficam fora do diário do banco e dos backups. Se o servidor cair de repente, eles se apagam e o seu aparelho recadastra quando você abrir o monitor.'
+                    ],
+                    [
                         'Sua lista é cifrada',
                         'Para religar com o código, a lista de turmas fica num cofre que só o seu aparelho consegue abrir.'
                     ]
@@ -332,10 +336,6 @@ export function HowItWorks({ state }: { state: MonitorState }) {
                     [
                         'Serviço de notificação',
                         'Google, Apple, Mozilla ou Microsoft precisam saber para qual aparelho entregar, como em qualquer notificação. O texto vai cifrado.'
-                    ],
-                    [
-                        'O diário interno do banco',
-                        'Por um tempo o banco guarda o registro do que gravou. Quem tem acesso total ao servidor poderia analisá-lo para tentar juntar turmas gravadas no mesmo instante. Os backups não levam os dados do monitor.'
                     ],
                     [
                         'A rede enquanto você usa',

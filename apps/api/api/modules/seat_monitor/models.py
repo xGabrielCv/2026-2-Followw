@@ -8,6 +8,7 @@ num cofre cifrado no navegador, que o servidor não consegue ler.
 
 import uuid
 from datetime import datetime
+from typing import ClassVar
 
 from sqlalchemy import DateTime, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -20,6 +21,9 @@ class SeatBox(Base, UUIDPrimaryKeyMixin):
     """Uma turma acompanhada por um navegador. Sem datas: nada para correlacionar."""
 
     __tablename__ = "seat_boxes"
+    # Sem diário (WAL): o conteúdo não fica registrado em nenhuma história do banco, nem em réplicas.
+    # Uma queda brusca esvazia a tabela; o navegador recadastra sozinho.
+    __table_args__: ClassVar = {"prefixes": ["UNLOGGED"]}
 
     # HMAC de uma chave derivada no navegador para esta turma.
     verifier: Mapped[str] = mapped_column(unique=True)
@@ -34,6 +38,7 @@ class SeatVault(Base):
     """Lista de turmas cifrada no navegador, para religar com o código."""
 
     __tablename__ = "seat_vaults"
+    __table_args__: ClassVar = {"prefixes": ["UNLOGGED"]}
 
     verifier: Mapped[str] = mapped_column(primary_key=True)
     period: Mapped[str] = mapped_column()
@@ -51,6 +56,9 @@ class SeatState(Base):
     open: Mapped[bool] = mapped_column()
     cycle: Mapped[int] = mapped_column(default=0)
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Somado por turma: quando saiu o último aviso e quantos, sem ligação com nenhuma caixa.
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notified: Mapped[int] = mapped_column(default=0)
 
 
 class SeatNotice(Base):

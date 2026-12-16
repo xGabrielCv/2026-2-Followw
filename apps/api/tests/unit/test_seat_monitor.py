@@ -226,6 +226,9 @@ def test_consulta_so_o_que_alguem_acompanha_e_avisa_todos_de_uma_vez(cenario):
     source.seats = {key: Seats(40, 39)}
     cycle()
     assert len(courier.messages) == 2
+    with _database() as session:
+        state = session.get(SeatState, ("FGA0001", "01", "2026.2"))
+        assert state.notified == 2 and state.notified_at is not None
 
 
 def test_sem_ninguem_acompanhando_nao_ha_consulta(cenario):
@@ -403,3 +406,76 @@ def test_texto_do_aviso_traduz_horario_e_descarta_linha_vazia():
     assert render("{materia}\n{professor}", {"materia": "A", "professor": ""}) == "A"
     with pytest.raises(ValueError):
         config.MonitorSettings(notice_title="Vaga em {sala}")
+
+
+def test_desligado_nao_le_nao_aceita_e_guarda_os_cadastros(cenario):
+    client, database, courier, source, cycle, configure = cenario
+    key = secrets.token_hex(32)
+    _watch(client, key)
+    period = client.get("/seat-monitor").json()["period"]
+    configure(enabled=False)
+    state = client.get("/seat-monitor").json()
+    assert (state["open"], state["disabled"]) == (False, True)
+    assert state["period"] == period
+    assert state["popup_title"].startswith("Você está fora do período")
+    assert _watch(client, secrets.token_hex(32)).status_code == 409
+    assert client.get("/seat-monitor/offer").status_code == 409
+    body = {"ticket": "t" * 200}
+    assert client.post("/seat-monitor/test", json=body).status_code == 409
+    assert cycle() == "disabled"
+    assert source.asked == [] and courier.messages == []
+    assert _count(database, SeatBox) == 1
+    configure()
+    assert client.get("/seat-monitor", headers={}).json()["open"] is True
+    assert client.get("/seat-monitor/boxes", headers=_box(key)).status_code == 200
+
+
+def test_aviso_de_fechado_mostra_a_proxima_data_automatica_ou_digitada(cenario):
+    client, *_, configure = cenario
+    configure(enabled=False, auto_dates=True, auto_semester=True, semester="")
+    assert client.get("/seat-monitor").json()["next"]["starts_at"] is not None
+    configure(
+        enabled=False,
+        announce_auto=False,
+        announce_starts_at="2030-03-10T14:00:00-03:00",
+        announce_ends_at="2030-03-15T23:59:00-03:00",
+    )
+    assert client.get("/seat-monitor").json()["next"]["starts_at"].startswith("2030-03")
+
+
+def test_cadastros_e_cofres_ficam_fora_do_diario_do_banco(cenario):
+    _client, database, *_ = cenario
+    with database() as session:
+        kinds = dict(
+            session.execute(
+                text(
+                    "SELECT relname, relpersistence::text FROM pg_class "
+                    "WHERE relname IN ('seat_boxes', 'seat_vaults') AND relkind = 'r'"
+                )
+            ).all()
+        )
+    assert kinds == {"seat_boxes": "u", "seat_vaults": "u"}
+
+
+def test_oferta_segue_o_catalogo_assim_que_ele_muda(cenario):
+    client, database, *_ = cenario
+    first = client.get("/seat-monitor/offer").json()["subjects"][0]["classes"][0]
+    assert first["occupied"] == 40
+    with database.begin() as session:
+        turma = session.scalar(
+            select(Classroom).where(Classroom.subject_code == "FGA0001")
+        )
+        turma.occupied = 12
+        turma.updated_at = datetime.now(UTC) + timedelta(seconds=1)
+    again = client.get("/seat-monitor/offer").json()["subjects"][0]["classes"][0]
+    assert again["occupied"] == 12
+
+
+def test_fora_do_horario_de_leitura_nao_consulta(cenario):
+    client, _database, _courier, source, cycle, configure = cenario
+    _watch(client, secrets.token_hex(32))
+    hour = datetime.now(config.BRASILIA).hour
+    fora = (0, 1) if hour >= 1 else (1, 2)
+    configure(read_from_hour=fora[0], read_until_hour=fora[1])
+    assert cycle() == "paused"
+    assert source.asked == []

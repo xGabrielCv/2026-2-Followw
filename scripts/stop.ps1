@@ -31,6 +31,12 @@ function Test-ProjectProcess([int]$ProcessId) {
 }
 
 Step 'Parando o Followw'
+# Tira a publicação para outros aparelhos (fica marcada para voltar quando o app subir).
+if (Test-Path (Join-Path $Root '.local\conexao.json')) {
+    Push-Location (Join-Path $Root 'apps\api')
+    uv run --no-sync python -m api.remote_access suspend | Out-Null
+    Pop-Location
+}
 # Avisa o supervisor 24/7 (infinito.ps1), se houver, para não subir tudo de novo.
 $Runtime = Join-Path $Root '.local\runtime'
 New-Item -ItemType Directory -Force $Runtime | Out-Null

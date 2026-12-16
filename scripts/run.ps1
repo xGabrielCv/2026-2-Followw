@@ -343,6 +343,7 @@ $env:DEMO_DATA = if ($Demo) { '1' } else { '0' }
 $env:PUBLIC_URL = "http://127.0.0.1:$ApiPort"
 # O proxy /api do front (vite.config.ts) segue a porta da API.
 $env:API_PORT = "$ApiPort"
+$env:WEB_PORT = "$WebPort"
 $env:UPSTASH_REDIS_REST_URL = ''
 $env:UPSTASH_REDIS_REST_TOKEN = ''
 $env:VITE_POSTHOG_KEY = ''
@@ -451,6 +452,13 @@ try {
     Wait-Port $WebPort 120 'O front'
     Ok "front em http://localhost:$WebPort"
     if ($managerInstalled) { Wait-DatabaseManager; Ok 'CloudBeaver respondendo' }
+    # Se o acesso por outros aparelhos estava ligado, volta junto com o app.
+    if (Test-Path (Join-Path $Local 'conexao.json')) {
+        Push-Location $ApiDir
+        $remoteUrl = uv run --no-sync python -m api.remote_access resume
+        Pop-Location
+        if ($remoteUrl) { Ok "outros aparelhos (Tailscale): $remoteUrl" }
+    }
     # Uma única abertura depois de subir. Recarregar código ou atualizar dados não abre abas.
     if (-not $NoBrowser) { Start-Process "http://localhost:$WebPort" }
     Write-Host "`n    Followw em http://localhost:$WebPort  (Ctrl+C, .\scripts\stop.ps1 para parar ou .\scripts\restart.ps1 para reiniciar)" -ForegroundColor Green
@@ -469,6 +477,9 @@ try {
     }
 } finally {
     Step 'Encerrando'
+    Push-Location $ApiDir
+    uv run --no-sync python -m api.remote_access suspend | Out-Null
+    Pop-Location
     if ($databaseManager -and -not $databaseManager.HasExited) { taskkill /PID $databaseManager.Id /T /F | Out-Null }
     if ($web -and -not $web.HasExited) { taskkill /PID $web.Id /T /F | Out-Null }
     if ($courier -and -not $courier.HasExited) { taskkill /PID $courier.Id /T /F | Out-Null }

@@ -274,6 +274,29 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
     return Depends(check)
 
 
+def memory_quota(group: str, limit: int, window_seconds: int = 3600):
+    """Cota que nunca vai para o banco: nem o resumo do IP fica registrado.
+
+    Vale por processo. Para rotas em que até a contagem persistida ajudaria a ligar pedidos.
+    """
+
+    async def check(request: Request) -> None:
+        key = hmac.digest(
+            derive_key("followw:rate-limit"),
+            _bucket(_client_host(request)).encode(),
+            "sha256",
+        ).hex()
+        result = _memory_limit(f"memory:{group}", key, limit, window_seconds)
+        if not result.allowed:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many requests",
+                headers=_retry_headers(result),
+            )
+
+    return Depends(check)
+
+
 def _bucket(host: str) -> str:
     try:
         address = ip_address(host)

@@ -8,7 +8,7 @@ const GROUPS = [
     ['Visão geral', 'overview'], ['Aprovação de envios', 'approvals'], ['Rede', 'network'], ['Exibição do aviso', 'whatsnew'],
     ['Origem do acesso', 'network'], ['Dados pessoais', 'approvals'], ['Dúvidas e posts', 'support'],
     ['Alunos ativos hoje', 'overview'], ['Métrica', 'usage'], ['Notas das avaliações', 'breakdown'],
-    ['Semestre e período', 'seatmonitor'],
+    ['Semestre e período', 'seatmonitor'], ['Acesso pela sua rede', 'devices'],
     ['Saúde e latência', 'system'], ['Aviso "O que há de novo"', 'whatsnew'], ['Avisos de atualização e lembretes', 'updatepopups'],
     ['Buscar no painel', 'search'], ['Ativar lembretes', 'system'],
     ['Pedidos agora (em andamento)', 'operations'], ['Fonte', 'sync'], ['Denúncias e pedidos de exclusão', 'moderation'],
@@ -18,7 +18,7 @@ const SECTIONS = {
     overview: 'Acompanhamento', usage: 'Acompanhamento', operations: 'Acompanhamento', breakdown: 'Acompanhamento', sync: 'Acompanhamento', seatmonitor: 'Matrícula extraordinária',
     moderation: 'Comunidade', approvals: 'Comunidade', data: 'Comunidade', whatsnew: 'Comunidade', updatepopups: 'Comunidade', support: 'Comunidade',
     accounts: 'Instalação', system: 'Instalação', network: 'Instalação', audit: 'Instalação', logs: 'Instalação', limits: 'Instalação',
-    demo: 'Instalação', database: 'Instalação', security: 'Instalação', search: 'Instalação',
+    devices: 'Instalação', demo: 'Instalação', database: 'Instalação', security: 'Instalação', search: 'Instalação',
 };
 
 const norm = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

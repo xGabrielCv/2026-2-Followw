@@ -8,6 +8,12 @@ import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 export interface MonitorState {
     visible: boolean;
     open: boolean;
+    /** desligado pelo painel: nada funciona e nada é enviado */
+    disabled: boolean;
+    popup_title: string;
+    popup_text: string;
+    /** próxima extraordinária mostrada no aviso de fechado */
+    next: { semester: string; starts_at: string | null; ends_at: string | null };
     registrations: boolean;
     closed_message: string;
     testing: boolean;
@@ -285,6 +291,13 @@ export async function dropWorkers(name?: string): Promise<void> {
         await (await registration.pushManager?.getSubscription())?.unsubscribe();
         await registration.unregister();
     }
+}
+
+/** Há inscrição ativa para a turma? Sem ela, foi parada pela própria notificação. */
+export async function hasWorker(name: string): Promise<boolean> {
+    if (!('serviceWorker' in navigator)) return false;
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    return registrations.some((item) => new URL(item.scope).pathname === scopeOf(name));
 }
 
 /** Cadastra (ou renova) a caixa de uma turma. */

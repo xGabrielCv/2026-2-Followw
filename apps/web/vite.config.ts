@@ -18,6 +18,19 @@ const QUERY_CACHE_BUSTER = createHash('sha256')
 
 const config = defineConfig({
     server: {
+        // acesso pelos próprios aparelhos via `tailscale serve` (scripts/conexao-celular.ps1)
+        allowedHosts: ['.ts.net'],
+        // nem pela rede própria saem segredos, banco local ou documentos internos
+        fs: {
+            deny: [
+                '.env',
+                '.env.*',
+                '*.{crt,pem}',
+                '**/.git/**',
+                '**/.local/**',
+                '**/docs-interno/**'
+            ]
+        },
         proxy: {
             '/api/admin/database/api/ws': {
                 target: `http://127.0.0.1:${process.env.API_PORT ?? 8000}`,
