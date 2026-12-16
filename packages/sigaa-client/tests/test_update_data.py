@@ -75,10 +75,10 @@ def test_atualizacao_das_matrizes_e_semanal_sem_cadastrar_semestre(
     monkeypatch.setattr(update_data, "run", lambda *args: calls.append(args))
     now = datetime(2033, 11, 10, tzinfo=UTC)
     update_data.refresh_structure(now)
-    update_data.refresh_structure(now + timedelta(days=6))
+    update_data.refresh_structure(now + timedelta(hours=8))
     assert len(calls) == 1
     assert calls[0][-1].name == "collect_curricula.py"
-    update_data.refresh_structure(now + timedelta(days=7))
+    update_data.refresh_structure(now + timedelta(days=1))
     assert len(calls) == 2
 
 

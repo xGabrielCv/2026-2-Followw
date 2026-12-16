@@ -1,4 +1,4 @@
-"""Coleta currículos em uso (ativos e anteriores recentes) e salva os CSVs de matrizes e componentes usados pelo seed."""
+"""Coleta todas as matrizes curriculares e salva os CSVs de matrizes e componentes usados pelo seed."""
 
 import argparse
 import asyncio
@@ -48,45 +48,20 @@ COMPONENT_COLUMNS = (
 DELAY = 0.3
 
 
-# quanto tempo uma matriz substituída ainda costuma ter gente cursando
-PREVIOUS_YEARS = 10
-
-
 def select_curricula(
     items: list[CurriculumSummary], year: int, latest_only: bool = False
 ) -> list[CurriculumSummary]:
-    """Inclui a versão anterior à janela para cobrir ingressos antes da primeira revisão."""
-    selected = []
-    shifts = {item.shift for item in items if item.active}
-    for shift in sorted(shifts, key=lambda value: value or ""):
-        available = [item for item in items if item.active and item.shift == shift]
-        active = [item for item in available if item.created_year <= year]
-        if not active:
-            newest = max(item.created_year for item in available)
-            selected.extend(item for item in available if item.created_year == newest)
-            continue
-        cutoff = year - 3
-        older = [item.created_year for item in active if item.created_year < cutoff]
-        baseline = max(older, default=0)
-        newest = max(item.created_year for item in active)
-        # Quem entrou antes da revisão continua na matriz antiga, já inativa no SIGAA.
-        if not latest_only:
-            selected.extend(
-                item
-                for item in items
-                if not item.active
-                and item.shift == shift
-                and year - PREVIOUS_YEARS <= item.created_year <= newest
-            )
-        selected.extend(
-            item
-            for item in active
-            if (
-                item.created_year == newest
-                if latest_only
-                else item.created_year >= cutoff or item.created_year == baseline
-            )
-        )
+    """Todas as matrizes publicadas, ativas ou não: o SIGAA não diz quais ainda têm alunos.
+
+    Com `latest_only`, só a ativa mais recente de cada turno.
+    """
+    selected = [] if latest_only else list(items)
+    if latest_only:
+        for shift in {item.shift for item in items if item.active}:
+            active = [item for item in items if item.active and item.shift == shift]
+            current = [item for item in active if item.created_year <= year] or active
+            newest = max(item.created_year for item in current)
+            selected.extend(item for item in current if item.created_year == newest)
     return sorted(selected, key=lambda item: (item.created_year, item.sigaa_id))
 
 

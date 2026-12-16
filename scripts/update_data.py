@@ -3,7 +3,7 @@ novos que elas citam e o catálogo de docentes. Depois carrega só o que mudou n
 
 Os CSVs mantêm o semestre atual, o próximo e as férias entre eles. Cada atualização muda
 apenas as linhas alteradas e o tamanho não cresce com o tempo. Períodos de aulas publicados
-pela SAA complementam o calendário embutido; matrizes dos cursos conhecidos são revistas semanalmente.
+pela SAA complementam o calendário embutido; matrizes dos cursos conhecidos são revistas todo dia.
 
     uv run python scripts/update_data.py                # tudo
     uv run python scripts/update_data.py --offer 2027.1 # só as turmas de um semestre
@@ -99,18 +99,19 @@ async def refresh_calendar(*, strict: bool = False) -> None:
     temporary.replace(CALENDAR)
 
 
-def recently_updated(marker: Path, now: datetime) -> bool:
+def recently_updated(
+    marker: Path, now: datetime, window: timedelta = timedelta(days=7)
+) -> bool:
     try:
         previous = datetime.fromisoformat(marker.read_text(encoding="ascii"))
-        return previous.tzinfo is not None and timedelta(
-            0
-        ) <= now - previous < timedelta(days=7)
+        return previous.tzinfo is not None and timedelta(0) <= now - previous < window
     except OSError, ValueError:
         return False
 
 
 def refresh_structure(now: datetime) -> None:
-    if recently_updated(STRUCTURE_UPDATED, now):
+    # Uma vez por dia; a folga cobre a rodada que começa alguns minutos antes da anterior.
+    if recently_updated(STRUCTURE_UPDATED, now, timedelta(hours=20)):
         return
     run(sys.executable, SCRIPTS / "collect_curricula.py")
     LOCAL.mkdir(exist_ok=True)

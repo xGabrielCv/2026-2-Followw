@@ -71,7 +71,7 @@ def curricula_script(helpers, monkeypatch):
     return module
 
 
-def test_curriculos_recentes_incluem_base_anterior_e_preservam_turno(curricula_script):
+def test_coleta_todas_as_matrizes_inclusive_as_antigas_e_inativas(curricula_script):
     def item(id, year, active=True, shift="D"):
         return CurriculumSummary(
             sigaa_id=id,
@@ -92,19 +92,17 @@ def test_curriculos_recentes_incluem_base_anterior_e_preservam_turno(curricula_s
         item(7, 2020, shift="N"),
         item(8, 2026),
     ]
-    assert {x.sigaa_id for x in curricula_script.select_curricula(items, 2026)} == {
-        2,
-        3,
-        4,
-        5,  # inativa recente: ainda há quem siga nela
-        7,
-        8,
-    }
+    items.append(item(11, 1997, False))
+    assert curricula_script.select_curricula(items, 2026) == sorted(
+        items, key=lambda x: (x.created_year, x.sigaa_id)
+    )
     assert {
         x.sigaa_id for x in curricula_script.select_curricula(items, 2026, True)
     } == {4, 7, 8}
-    assert curricula_script.select_curricula([item(9, 2020, False)], 2026) == []
-    assert curricula_script.select_curricula([item(10, 2027)], 2026) == [item(10, 2027)]
+    assert curricula_script.select_curricula([item(9, 2020, False)], 2026, True) == []
+    assert curricula_script.select_curricula([item(10, 2027)], 2026, True) == [
+        item(10, 2027)
+    ]
 
 
 def test_falha_na_coleta_de_curriculos_nao_substitui_dataset(
