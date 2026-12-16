@@ -21,7 +21,7 @@ from api.db.models import (
     RestaurantMenu,
     Subject,
 )
-from api.modules.sync import sources
+from api.modules.sync import schedule, sources
 
 
 class Fact(BaseModel):
@@ -56,7 +56,7 @@ def _when(value: Any) -> str:
         return "—"
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(UTC).isoformat(timespec="minutes")
+    return moment.astimezone(schedule.BRASILIA).strftime("%d/%m/%Y, %H:%M")
 
 
 def _file_row(path: Path) -> list[str]:

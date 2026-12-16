@@ -1,5 +1,5 @@
 import { datesEditor } from './dashboard-calendar.js';
-import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
+import { call, confirmation, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { pageHeader, sectionNav } from './dashboard-ui.js';
 
 const STATUS = { running: 'Executando', success: 'Atualizado', unchanged: 'Sem mudanças', failed: 'Falhou', skipped: 'Ignorado', cancelled: 'Cancelado' };
@@ -30,18 +30,20 @@ const date = (iso) => (iso ? when(iso) : '—');
 const TONE = { success: 'ok', unchanged: 'ok', failed: 'warn', cancelled: 'warn' };
 const fact = (label, value) => el('div', { class: 'fact' }, el('span', { 'data-help': '' }, label), el('strong', {}, value));
 
-function detailsBlock(details) {
+// Os dados abrem no painel lateral: dentro do cartão esticavam todos os cartões e sumiam quando a tela se atualizava.
+function detailsButton(label, details) {
     if (!details) return null;
     const hasContent = details.facts?.length || details.tables?.some((table) => table.rows.length) || details.note;
     if (!hasContent) return null;
-    return el('details', { class: 'group' },
-        el('summary', { 'data-help': 'O que esta fonte tem agora: anos, contagens e arquivos, sem precisar abrir o banco.' }, 'Ver os dados desta fonte'),
+    const open = () => openDrawer(
+        el('h2', {}, label),
         details.facts?.length ? el('div', { class: 'facts' }, details.facts.map((item) => el('div', { class: 'fact' }, el('span', {}, item.label), el('strong', {}, item.value)))) : null,
         (details.tables || []).filter((table) => table.rows.length).map((table) => el('div', { class: 'table-scroll' },
             el('table', {}, el('caption', {}, table.title),
-                el('thead', {}, el('tr', {}, table.columns.map((label) => el('th', {}, label)))),
+                el('thead', {}, el('tr', {}, table.columns.map((column) => el('th', {}, column)))),
                 el('tbody', {}, table.rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell)))))))),
         details.note ? el('p', { class: 'muted' }, details.note) : null);
+    return el('button', { type: 'button', class: 'source-data', 'data-help': 'O que esta fonte tem agora: anos, contagens e arquivos, sem precisar abrir o banco.', onclick: open }, 'Ver os dados desta fonte');
 }
 
 // A tela se atualiza sozinha durante uma execução: a escolha do recurso não pode voltar ao padrão.
@@ -72,7 +74,7 @@ function sourceCard(source, render, details) {
             fact('Última mudança real', date(source.last_change_at)),
             fact('Próxima execução', source.enabled ? date(source.next_run_at) : 'Desligada'),
             fact('Registros', fmt(source.records))),
-        detailsBlock(details),
+        detailsButton(source.label, details),
         source.key === 'catalog' ? resourceHelp : null,
         el('div', { class: 'toolbar bottom' },
             source.key === 'catalog' ? resource : null,

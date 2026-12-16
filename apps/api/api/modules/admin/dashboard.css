@@ -277,6 +277,7 @@ tr.current td { background: color-mix(in srgb, var(--primary-soft) 45%, transpar
 @media (max-width: 700px) {
   .g6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   table.stack { min-width: 0; }
+  table.stack caption { display: block; text-align: left; font-weight: 650; padding: 8px 0; }
   table.stack thead { display: none; }
   table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
   table.stack tr { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; padding: 6px 12px; }
