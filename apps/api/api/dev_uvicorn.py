@@ -17,8 +17,16 @@ WATCHED = ("api", str(Path("..", "..", "packages")))
 def start(arguments: list[str]) -> subprocess.Popen:
     # Mesmo interpretador e lista de argumentos, sem shell.
     return subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", *arguments]
+        [sys.executable, "-m", "uvicorn", *arguments, *windows_arguments()]
     )
+
+
+def windows_arguments() -> list[str]:
+    """No Windows, o laço padrão (Proactor) fecha a porta quando um cliente desiste no meio da
+    conexão (WinError 64): o processo seguia de pé sem responder nada."""
+    if sys.platform != "win32":
+        return []
+    return ["--loop", "asyncio:SelectorEventLoop"]
 
 
 def stop(server: subprocess.Popen) -> None:
