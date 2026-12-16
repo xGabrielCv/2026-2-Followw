@@ -526,19 +526,6 @@ def _anuario_series(
     ]
 
 
-def _recomputed(item: CourseYearMetrics) -> CourseYearMetrics:
-    entrants, graduates = item.ingressantes, item.concluintes
-    ratio = (
-        round(graduates / entrants * 100, 2)
-        if entrants is not None
-        and graduates is not None
-        and entrants >= 10
-        and graduates <= entrants
-        else None
-    )
-    return item.model_copy(update={"taxa_sucesso": ratio})
-
-
 def course_indicators(
     *,
     course_id: int,
@@ -633,18 +620,11 @@ def course_indicators(
     )
     anuario = _anuario_series(matched_dpo, snapshot)
     if anuario:
-        # O Anuário manda; anos que só o Tamburetei tem (se um dia ficar na frente) completam a
-        # série, com a taxa recalculada porque a dele divide turmas diferentes.
-        known = {item.ano for item in anuario}
-        extra = [
-            _recomputed(item) for item in historical_metrics if item.ano not in known
-        ]
-        historical_metrics = sorted(
-            [*anuario, *extra], key=lambda item: item.ano, reverse=True
-        )
+        # Um ou outro, nunca misturados: com o curso no Anuário do DPO, a série inteira é dele; os
+        # números do Tamburetei só aparecem para curso que o Anuário não tem.
+        historical_metrics = anuario
         latest_metrics = next(
-            (item for item in historical_metrics if not item.preliminar),
-            historical_metrics[0],
+            (item for item in anuario if not item.preliminar), anuario[0]
         )
 
     return CourseIndicatorsDetail(

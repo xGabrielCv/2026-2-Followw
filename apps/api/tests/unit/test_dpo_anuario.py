@@ -333,7 +333,7 @@ def test_semente_historica_e_completada_pelo_arquivo_baixado(tmp_path, monkeypat
     assert sorted(dpo_anuario.series_by_key()["A|B|Integral"]) == [2018, 2019]
 
 
-def test_ano_que_so_o_tamburetei_tem_entra_com_taxa_recalculada(tmp_path, monkeypatch):
+def test_curso_no_anuario_nunca_mistura_anos_do_tamburetei(tmp_path, monkeypatch):
     anuario = {
         "edicoes": {
             "2023": {
@@ -383,10 +383,9 @@ def test_ano_que_so_o_tamburetei_tem_entra_com_taxa_recalculada(tmp_path, monkey
     detail = tamburetei.course_indicators(
         course_id=1, name="A", shift="Integral", unit_code=None, unit_name=None
     )
-    assert [m.ano for m in detail.historical_metrics] == [2024, 2023]
-    extra = detail.historical_metrics[0]
-    # 40 formados para 20 ingressantes não é taxa: a conta antiga do Tamburetei não passa
-    assert extra.taxa_sucesso is None
+    # o Tamburetei tem 2024, o Anuário não: a série fica só com o que o DPO publicou
+    assert [m.ano for m in detail.historical_metrics] == [2023]
+    assert detail.latest_metrics.ano == 2023
 
 
 def test_descoberta_de_edicao_nova_tenta_os_dois_enderecos(sync_dpo, monkeypatch):

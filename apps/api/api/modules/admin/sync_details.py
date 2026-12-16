@@ -176,7 +176,7 @@ def _tamburetei() -> SourceDetails:
             ),
             Fact(label="Ciclos do PAS", value=", ".join(cycles) or "—"),
             Fact(
-                label="Anos dos indicadores do curso (só reserva)",
+                label="Anos dos indicadores do curso (reserva para curso fora do Anuário)",
                 value=f"{years[0]} a {years[-1]}" if years else "—",
             ),
             Fact(
@@ -185,8 +185,8 @@ def _tamburetei() -> SourceDetails:
         ],
         note=(
             "Do Tamburetei vêm as notas do PAS, o catálogo de cursos e as taxas de aprovação por "
-            "matéria. Os números por curso vêm do Anuário do DPO; o Tamburetei só completa um ano "
-            "que o DPO ainda não publicou."
+            "matéria. Os números por curso vêm só do Anuário do DPO; os do Tamburetei aparecem apenas "
+            "para curso que o Anuário não tem, nunca misturados na mesma série."
         ),
     )
 
