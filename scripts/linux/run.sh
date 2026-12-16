@@ -100,7 +100,10 @@ psql_admin() { "$PG_BIN/psql" -h 127.0.0.1 -p "$DB_PORT" -U postgres "$@"; }
 exists="$(psql_admin -tAc "SELECT 1 FROM pg_database WHERE datname='followw'" 2>/dev/null)" ||
     fail "A porta $DB_PORT está com outro PostgreSQL. Use DB_PORT=5433 ou pare o do sistema (sudo systemctl disable --now postgresql)."
 [[ "$exists" == 1 ]] || "$PG_BIN/createdb" -h 127.0.0.1 -p "$DB_PORT" -U postgres followw
-psql_admin -d followw -q -c "ALTER SYSTEM SET max_wal_size = '64MB'" -c "ALTER SYSTEM SET min_wal_size = '32MB'" -c 'SELECT pg_reload_conf()' >/dev/null
+# Só na primeira vez: nas outras subidas a conferência custa uma consulta.
+if [[ "$(psql_admin -d followw -tAc 'SHOW max_wal_size')" != 64MB ]]; then
+    psql_admin -d followw -q -c "ALTER SYSTEM SET max_wal_size = '64MB'" -c "ALTER SYSTEM SET min_wal_size = '32MB'" -c 'SELECT pg_reload_conf()' >/dev/null
+fi
 ok "banco followw em 127.0.0.1:$DB_PORT"
 
 # ------------------------------------------------------------- dependências
@@ -117,16 +120,12 @@ export DATABASE_URL="$MAINTENANCE_URL" DATABASE_MAINTENANCE_URL="$MAINTENANCE_UR
 
 # ---------------------------------------------------------------------- dados
 step 'Dados públicos'
-if ((OFFLINE == 0)); then
-    (cd "$ROOT" && uv run --no-sync python scripts/bootstrap_data.py)
-    if ((SKIP_DATA_UPDATE == 0)); then
-        (cd "$ROOT" && uv run --no-sync python scripts/sync_tamburetei.py --if-stale-hours 24 >/dev/null) &&
-            ok 'Tamburetei (PAS e taxas) verificado' || warn 'Tamburetei indisponível agora; cópia local mantida'
-        (cd "$ROOT" && uv run --no-sync python scripts/sync_dpo.py >/dev/null) &&
-            ok 'Anuário do DPO verificado' || warn 'Anuário do DPO indisponível agora; cópia local mantida'
-    fi
-fi
 DATA_DIR="$ROOT/packages/sigaa-client/data"
+if ((OFFLINE == 0)) && { ((SKIP_DATA_UPDATE == 0)) || [[ ! -f "$DATA_DIR/units.csv" ]]; }; then
+    (cd "$ROOT" && uv run --no-sync python scripts/bootstrap_data.py)
+fi
+# Tamburetei e Anuário do DPO não seguram a subida: o agendador da API confere os dois em segundo plano.
+ok 'Tamburetei e Anuário do DPO: conferidos pelo agendador em segundo plano'
 [[ -f "$DATA_DIR/units.csv" ]] || fail 'Catálogo ausente. Rode uma vez com internet.'
 seed_hash="$(cat "$DATA_DIR"/*.csv "$API_DIR/api/db/models.py" "$API_DIR/api/db/security.py" \
     "$API_DIR/api/modules/support/models.py" "$API_DIR/api/modules/sync/models.py" \
@@ -179,7 +178,12 @@ cleanup() {
     for pid in "$WEB_PID" "$API_PID"; do
         [[ -n "$pid" ]] && kill -TERM -- "-$pid" 2>/dev/null || true
     done
-    sleep 2
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        alive=0
+        for pid in "$WEB_PID" "$API_PID"; do [[ -n "$pid" ]] && kill -0 -- "-$pid" 2>/dev/null && alive=1; done
+        ((alive == 0)) && break
+        sleep 0.5
+    done
     for pid in "$WEB_PID" "$API_PID"; do
         [[ -n "$pid" ]] && kill -KILL -- "-$pid" 2>/dev/null || true
     done
@@ -199,8 +203,6 @@ fi
 (cd "$API_DIR" && exec setsid uv run --no-sync uvicorn api.main:app --host 127.0.0.1 --port "$API_PORT" \
     --timeout-keep-alive 65 --no-access-log "${api_args[@]}" >"$LOCAL/api.out.log" 2>"$LOCAL/api.err.log") &
 API_PID=$!
-wait_port "$API_PORT" 120 'A API'
-ok "API em http://127.0.0.1:$API_PORT"
 
 if [[ "$MODE" == producao ]]; then
     runner="$(command -v node || command -v bun)"
@@ -212,6 +214,9 @@ else
         >"$LOCAL/web.out.log" 2>"$LOCAL/web.err.log") &
 fi
 WEB_PID=$!
+# API e front sobem juntos; cada um é conferido depois.
+wait_port "$API_PORT" 120 'A API'
+ok "API em http://127.0.0.1:$API_PORT"
 wait_port "$WEB_PORT" 180 'O front'
 printf '\n    Followw em http://localhost:%s (modo %s). Ctrl+C ou scripts/linux/stop.sh para parar.\n' "$WEB_PORT" "$MODE"
 [[ "$MODE" == producao ]] && printf '    Na VPS, o Caddy (deploy/) publica as portas %s e %s com HTTPS.\n' "$WEB_PORT" "$API_PORT"
@@ -219,7 +224,7 @@ printf '\n    Followw em http://localhost:%s (modo %s). Ctrl+C ou scripts/linux/
 # Se a API ou o front cair, o script termina (e o supervisor 24/7, se houver, sobe tudo de novo).
 while kill -0 "$API_PID" 2>/dev/null && kill -0 "$WEB_PID" 2>/dev/null; do
     [[ -f "$RUNTIME/parar" ]] && exit 0
-    sleep 2
+    sleep 1
 done
 warn 'a API ou o front encerrou'
 exit 1

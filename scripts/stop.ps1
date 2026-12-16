@@ -17,9 +17,12 @@ $PgData = Join-Path $Root '.local\pgdata'
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "    ok  $text" -ForegroundColor Green }
+# Uma única leitura da lista de processos (cada consulta CIM custa ~0,5 s).
+$processes = @{}
+foreach ($item in Get-CimInstance Win32_Process -ErrorAction SilentlyContinue) { $processes[[int]$item.ProcessId] = $item }
 function Test-ProjectProcess([int]$ProcessId) {
     for ($depth=0; $depth -lt 8 -and $ProcessId -gt 0; $depth++) {
-        $process = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction SilentlyContinue
+        $process = $processes[$ProcessId]
         if (-not $process) { return $false }
         if (($process.ExecutablePath -and $process.ExecutablePath.StartsWith($Root+'\', [StringComparison]::OrdinalIgnoreCase)) -or ($process.CommandLine -and $process.CommandLine.Contains($Root))) { return $true }
         $ProcessId = $process.ParentProcessId
@@ -33,7 +36,16 @@ $Runtime = Join-Path $Root '.local\runtime'
 New-Item -ItemType Directory -Force $Runtime | Out-Null
 Set-Content -Encoding ascii (Join-Path $Runtime 'parar') ((Get-Date).ToUniversalTime().ToString('s') + 'Z')
 $stopped = 0
-# Quem escuta nas portas do app: o servidor do front, a API e o CloudBeaver local.
+# Primeiro os processos deste projeto pela linha de comando: supervisores, API, front, CloudBeaver.
+$escaped = [Regex]::Escape($Root)
+$processes.Values |
+    Where-Object {
+        $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -match $escaped -and
+        $_.CommandLine -match 'uvicorn|update_data\.py|vite|bun(\.exe)?"? (run )?dev|run\.ps1|cloudbeaver-service\.ps1|cloudbeaver' -and
+        $_.CommandLine -notmatch 'stop\.ps1|restart\.ps1'
+    } |
+    ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null; $stopped++ }
+# Depois quem ainda escuta nas portas do app (filho órfão que perdeu o pai, por exemplo).
 foreach ($port in $WebPort, $ApiPort, 8978) {
     $owners = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty OwningProcess -Unique
@@ -41,20 +53,11 @@ foreach ($port in $WebPort, $ApiPort, 8978) {
         if (-not (Test-ProjectProcess $id)) { Write-Warning "Porta $port pertence a outro projeto; processo preservado."; continue }
         if ($id -gt 0) { taskkill /PID $id /T /F 2>$null | Out-Null; $stopped++ }
         # Filho órfão do uvicorn (o pai já morreu e o soquete continua preso à porta): acha pelo parent_pid.
-        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        $processes.Values |
             Where-Object { $_.CommandLine -match "spawn_main\(parent_pid=$id[,)]" } |
             ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null; $stopped++ }
     }
 }
-# O que sobrar deste projeto: recarregador da API, bun, a atualização dos dados.
-$escaped = [Regex]::Escape($Root)
-Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-    Where-Object {
-        $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -match $escaped -and
-        $_.CommandLine -match 'uvicorn|update_data\.py|vite|bun(\.exe)?"? (run )?dev|run\.ps1|cloudbeaver-service\.ps1|cloudbeaver' -and
-        $_.CommandLine -notmatch 'stop\.ps1|restart\.ps1'
-    } |
-    ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null; $stopped++ }
 Ok "processos do app encerrados ($stopped)"
 
 if (Test-Path (Join-Path $PgData 'postmaster.pid')) {

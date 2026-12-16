@@ -25,7 +25,8 @@ function Save-State { $info | ConvertTo-Json -Compress | Set-Content -Encoding u
 $env:FOLLOWW_RUN_MODE = 'infinito'
 Save-State
 
-$arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Root 'scripts\run.ps1'))
+# Entre aspas: a pasta do projeto pode ter espaços no caminho.
+$arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f (Join-Path $Root 'scripts\run.ps1')))
 if ($NoBrowser) { $arguments += '-NoBrowser' }
 if ($SkipDataUpdate) { $arguments += '-SkipDataUpdate' }
 if ($SkipCloudBeaver) { $arguments += '-SkipCloudBeaver' }

@@ -228,9 +228,13 @@ if (-not $Check) {
         Invoke-Checked (Join-Path $PgBin 'createdb.exe') @('-h', '127.0.0.1', '-p', $DbPort, '-U', 'postgres', 'followw')
     }
     # O log de transações (WAL) chega a 1 GB por padrão; para um banco local, 64 MB sobram.
-    & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $DbPort -U postgres -d followw -q `
-        -c "ALTER SYSTEM SET max_wal_size = '64MB'" -c "ALTER SYSTEM SET min_wal_size = '32MB'" `
-        -c 'SELECT pg_reload_conf()' -c 'CHECKPOINT' | Out-Null
+    # Só mexe (e faz o CHECKPOINT) na primeira vez: nas outras subidas a conferência custa 1 consulta.
+    $wal = & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $DbPort -U postgres -d followw -tAc 'SHOW max_wal_size'
+    if ("$wal".Trim() -ne '64MB') {
+        & (Join-Path $PgBin 'psql.exe') -h 127.0.0.1 -p $DbPort -U postgres -d followw -q `
+            -c "ALTER SYSTEM SET max_wal_size = '64MB'" -c "ALTER SYSTEM SET min_wal_size = '32MB'" `
+            -c 'SELECT pg_reload_conf()' -c 'CHECKPOINT' | Out-Null
+    }
     Ok "banco followw em 127.0.0.1:$DbPort"
 }
 
@@ -353,25 +357,13 @@ if ($Offline) {
 Step 'Dados públicos'
 $dataDir = Join-Path $Root 'packages\sigaa-client\data'
 if (-not $Offline) {
-    Invoke-Checked uv @('run', '--no-sync', 'python', 'scripts/bootstrap_data.py')
-    if (-not $SkipDataUpdate) {
-        # Atualiza localmente os dados públicos do Tamburetei UnB (PAS e taxas) no máximo 1x/dia.
-        try {
-            & uv run --no-sync python scripts/sync_tamburetei.py --if-stale-hours 24 | Out-Null
-            if ($LASTEXITCODE -eq 0) { Ok 'dados públicos Tamburetei (PAS e taxas) verificados' }
-            else { Warn 'não foi possível atualizar os dados públicos do Tamburetei agora; último snapshot local mantido' }
-        } catch {
-            Warn 'não foi possível atualizar os dados públicos do Tamburetei agora; último snapshot local mantido'
-        }
-        # Anuário do DPO: edições fechadas não são baixadas de novo; só a preliminar e a do ano seguinte.
-        try {
-            & uv run --no-sync python scripts/sync_dpo.py | Out-Null
-            if ($LASTEXITCODE -eq 0) { Ok 'Anuário do DPO verificado' }
-            else { Warn 'Anuário do DPO indisponível agora; a cópia local continua valendo' }
-        } catch {
-            Warn 'Anuário do DPO indisponível agora; a cópia local continua valendo'
-        }
+    # Catálogo de referência: só baixa o que falta (com -SkipDataUpdate nem confere).
+    if (-not $SkipDataUpdate -or -not (Test-Path (Join-Path $dataDir 'units.csv'))) {
+        Invoke-Checked uv @('run', '--no-sync', 'python', 'scripts/bootstrap_data.py')
     }
+    # Tamburetei e Anuário do DPO não seguram a subida: o agendador confere os dois em segundo plano
+    # logo que a API sobe (se a cópia local estiver velha) e depois nos horários do painel.
+    Ok 'Tamburetei e Anuário do DPO: conferidos pelo agendador em segundo plano'
 }
 if (-not (Test-Path (Join-Path $dataDir 'units.csv'))) { Fail 'Catálogo ausente. Execute uma vez com internet para importar os dados públicos de referência.' }
 # Os modelos entram no hash: tabela nova no código também roda o db-init, que só cria o que falta.
@@ -435,22 +427,23 @@ $databaseManager = $null
 $managerInstalled = -not $SkipCloudBeaver -and (Test-Path (Join-Path $Local 'cloudbeaver\runtime.json'))
 if ($SkipCloudBeaver) { $env:CLOUDBEAVER_ENABLED = 'false' }
 try {
+    # CloudBeaver, API e front sobem juntos; cada um é conferido depois, sem um esperar o outro.
     if ($managerInstalled) {
         $env:CLOUDBEAVER_ENABLED = 'true'
         $databaseManager = Start-DatabaseManager
-        Wait-DatabaseManager
     }
     $api = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'api.out.log') -RedirectStandardError (Join-Path $Local 'api.err.log') -ArgumentList @(
         'run', '--no-sync', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', $ApiPort, '--timeout-keep-alive', '65', '--no-access-log',
         # O front recarrega sozinho; a API também, para nunca rodar código antigo.
         '--reload', '--reload-dir', 'api', '--reload-dir', '..\..\packages'
     )
+    $web = Start-Process -FilePath 'bun' -WorkingDirectory $WebDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'web.out.log') -RedirectStandardError (Join-Path $Local 'web.err.log') -ArgumentList @('run', 'dev', '--host', '127.0.0.1', '--port', $WebPort, '--strictPort')
     Wait-Port $ApiPort 90 'A API'
     Ok "API em http://127.0.0.1:$ApiPort/docs"
-
     if ($Offline) { Warn 'modo offline: login e dados do SIGAA/RU ficam indisponíveis' }
-    $web = Start-Process -FilePath 'bun' -WorkingDirectory $WebDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'web.out.log') -RedirectStandardError (Join-Path $Local 'web.err.log') -ArgumentList @('run', 'dev', '--host', '127.0.0.1', '--port', $WebPort, '--strictPort')
     Wait-Port $WebPort 120 'O front'
+    Ok "front em http://localhost:$WebPort"
+    if ($managerInstalled) { Wait-DatabaseManager; Ok 'CloudBeaver respondendo' }
     # Uma única abertura depois de subir. Recarregar código ou atualizar dados não abre abas.
     if (-not $NoBrowser) { Start-Process "http://localhost:$WebPort" }
     Write-Host "`n    Followw em http://localhost:$WebPort  (Ctrl+C, .\scripts\stop.ps1 para parar ou .\scripts\restart.ps1 para reiniciar)" -ForegroundColor Green
