@@ -8,6 +8,9 @@ const wanting = new Set<string>();
 let order: readonly string[] = DEFAULT_ORDER;
 const listeners = new Set<() => void>();
 let snapshot = '';
+// janela aberta pela tela ou pela própria pessoa: passa na frente de qualquer aviso automático
+const WINDOW = 'window';
+let windows = 0;
 
 const publish = () => {
     snapshot = `${[...open].toSorted().join(',')}|${[...wanting].toSorted().join(',')}|${order.join(',')}`;
@@ -21,6 +24,15 @@ const parse = (state: string) => {
 };
 
 export const popupSlot = {
+    /** Uma janela que não é aviso automático está na tela; devolve quem a libera. */
+    hold: () => {
+        windows += 1;
+        popupSlot.set(WINDOW, true);
+        return () => {
+            windows -= 1;
+            if (!windows) popupSlot.set(WINDOW, false);
+        };
+    },
     /** O pop-up está aberto na tela. */
     set: (id: string, value: boolean) => {
         if (open.has(id) === value) return;
@@ -61,11 +73,12 @@ export const busyWith = (state: string, ...ids: string[]) => {
 };
 
 /**
- * `id` precisa esperar: há outro pop-up aberto ou um de prioridade maior que quer abrir.
- * Quem já está aberto não é interrompido.
+ * `id` precisa esperar: há uma janela na tela, outro aviso aberto ou um de prioridade maior que quer
+ * abrir. Um aviso já aberto só sai da frente para uma janela, e volta quando ela fecha.
  */
 export const blocked = (state: string, id: string) => {
     const { opened, wants, ranking } = parse(state);
+    if (opened.includes(WINDOW)) return true;
     if (opened.includes(id)) return false;
     if (opened.length > 0) return true;
     const rank = (value: string) => {

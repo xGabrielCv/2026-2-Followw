@@ -4,6 +4,8 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
+import { DialogPresence } from "#/components/ui/dialog-presence"
+
 import { Button } from "#/components/ui/button.tsx"
 import { XIcon } from "lucide-react"
 
@@ -43,9 +45,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  automatic = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  /** aviso que aparece sozinho e respeita a fila de `popup-slot` */
+  automatic?: boolean
 }) {
   return (
     <DialogPortal>
@@ -59,6 +64,7 @@ function DialogContent({
         {...props}
       >
         {children}
+        {!automatic && <DialogPresence />}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

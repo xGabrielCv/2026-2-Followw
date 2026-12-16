@@ -4,6 +4,8 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
 
+import { DialogPresence } from "#/components/ui/dialog-presence"
+
 import { Button } from "#/components/ui/button.tsx"
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
@@ -41,8 +43,12 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  automatic = false,
+  children,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
+  /** aviso que aparece sozinho e respeita a fila de `popup-slot` */
+  automatic?: boolean
   size?: "default" | "sm"
 }) {
   return (
@@ -56,7 +62,10 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        {!automatic && <DialogPresence />}
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   )
 }

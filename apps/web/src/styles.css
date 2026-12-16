@@ -399,3 +399,12 @@ body:has(main :is(input, textarea, [contenteditable='true']):focus) {
 .weekly-columns {
     grid-template-columns: 4rem repeat(6, minmax(0, 1fr));
 }
+
+/* Nunca uma janela sobre a outra: só a aberta por último aparece; a anterior volta quando ela fecha. */
+[data-slot$='dialog-content'][data-nested-dialog-open],
+body
+    > :has([data-slot$='dialog-content'][data-open]):has(
+        ~ * [data-slot$='dialog-content'][data-open]
+    ) {
+    visibility: hidden;
+}

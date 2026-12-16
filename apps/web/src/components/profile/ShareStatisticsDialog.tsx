@@ -17,6 +17,8 @@ interface ShareStatisticsDialogProps {
     onShare: () => void;
     // só no convite ao abrir o app: "não compartilhar e não perguntar de novo"
     onNever?: () => void;
+    /** convite que aparece sozinho: espera a vez entre os avisos */
+    automatic?: boolean;
 }
 
 /** Pede para compartilhar os índices das turmas, deixando claro que nada pessoal vai junto. */
@@ -25,11 +27,12 @@ export function ShareStatisticsDialog({
     onOpenChange,
     pending,
     onShare,
-    onNever
+    onNever,
+    automatic
 }: ShareStatisticsDialogProps) {
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent>
+            <AlertDialogContent automatic={automatic}>
                 <AlertDialogHeader>
                     <AlertDialogTitle>Compartilhar os índices das suas turmas?</AlertDialogTitle>
                     <AlertDialogDescription render={<div />}>

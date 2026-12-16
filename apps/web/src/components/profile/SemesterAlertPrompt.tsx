@@ -615,7 +615,10 @@ function AccountSemesterAlert() {
                     if (!open && !reviewTarget && !activePickerProf) closeSession();
                 }}
             >
-                <DialogContent className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[32rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-2xl forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
+                <DialogContent
+                    automatic
+                    className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[32rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-2xl forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]"
+                >
                     <DialogHeader className="min-w-0 gap-3 pr-7">
                         <div className="flex min-w-0 items-center gap-2.5 text-primary">
                             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
@@ -707,7 +710,10 @@ function AccountSemesterAlert() {
                         if (!open) setSubjectPickerProf(null);
                     }}
                 >
-                    <DialogContent className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[30rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-md forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
+                    <DialogContent
+                        automatic
+                        className="viewport-dialog flex w-[calc(100vw-2rem)] max-w-[30rem] min-w-0 flex-col overflow-x-hidden overflow-y-auto desk:max-w-md forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]"
+                    >
                         <DialogHeader className="min-w-0 pr-7">
                             <DialogTitle className="break-words">
                                 Escolha a matéria para avaliar

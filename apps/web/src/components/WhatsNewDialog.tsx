@@ -64,6 +64,7 @@ export function WhatsNewDialog() {
     return (
         <Dialog open={open} onOpenChange={(next) => !next && close()}>
             <DialogContent
+                automatic
                 className="flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-3 overflow-hidden desk:max-w-lg forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]"
                 showCloseButton={!forced}
             >

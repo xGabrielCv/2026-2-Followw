@@ -140,6 +140,7 @@ export function SharePrompt() {
     const close = () => setClosed(true);
     return (
         <ShareStatisticsDialog
+            automatic
             open={open}
             onOpenChange={(value) => !value && close()}
             pending={update.isPending}

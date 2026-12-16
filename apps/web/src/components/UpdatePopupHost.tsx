@@ -213,7 +213,10 @@ export function UpdatePopupHost() {
     return (
         <>
             <Dialog open={open && !asking} onOpenChange={(next) => !next && finish()}>
-                <DialogContent className="min-w-0 desk:max-w-md forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]">
+                <DialogContent
+                    automatic
+                    className="min-w-0 desk:max-w-md forced-mobile:max-w-[min(calc(100vw-2rem),26rem)]"
+                >
                     <DialogHeader>
                         <div className="mb-1 flex items-center gap-2 text-primary">
                             <Bell className="size-5" aria-hidden="true" />
@@ -312,7 +315,7 @@ export function UpdatePopupHost() {
                 </DialogContent>
             </Dialog>
             <Dialog open={open && asking} onOpenChange={(next) => !next && setAsking(false)}>
-                <DialogContent className="min-w-0 desk:max-w-sm">
+                <DialogContent automatic className="min-w-0 desk:max-w-sm">
                     <DialogHeader>
                         <DialogTitle>Não mostrar este aviso de novo?</DialogTitle>
                         <DialogDescription>
