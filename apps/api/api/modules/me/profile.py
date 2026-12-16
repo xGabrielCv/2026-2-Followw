@@ -47,6 +47,8 @@ class UserProfile(BaseModel):
     # Prazo da matriz, em semestres (catálogo público do SIGAA): padrão e máximo.
     min_semesters: int | None = None
     max_semesters: int | None = None
+    # Teto de horas de módulo livre (eletivas) que contam para a integralização.
+    elective_max_workload: int | None = None
     ira: float | None
     mp: float | None
     level: UserLevel
@@ -153,6 +155,9 @@ async def _to_profile(
         else None,
         min_semesters=found.curriculum.min_semesters if found.curriculum else None,
         max_semesters=found.curriculum.max_semesters if found.curriculum else None,
+        elective_max_workload=found.curriculum.elective_max_workload
+        if found.curriculum
+        else None,
         ira=profile.ira,
         mp=profile.mp,
         level=profile.level,

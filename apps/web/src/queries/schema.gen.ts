@@ -4237,6 +4237,8 @@ export interface components {
             min_semesters?: number | null;
             /** Max Semesters */
             max_semesters?: number | null;
+            /** Elective Max Workload */
+            elective_max_workload?: number | null;
             /** Ira */
             ira: number | null;
             /** Mp */

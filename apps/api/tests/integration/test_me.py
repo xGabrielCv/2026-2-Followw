@@ -94,6 +94,7 @@ def test_login_seguido_de_me_responde_do_cookie_do_navegador(client, sigaa):
         "period_max_workload": None,
         "min_semesters": None,
         "max_semesters": None,
+        "elective_max_workload": None,
         "ira": 3.9524,
         "mp": 4.1724,
         "level": "Graduação",

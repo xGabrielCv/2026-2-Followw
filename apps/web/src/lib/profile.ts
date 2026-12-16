@@ -1,6 +1,8 @@
 import type { Classroom } from '#/queries/classrooms';
 import type { components } from '#/queries/schema.gen';
 
+import { approvedCodes } from '#/queries/subjects';
+
 type UserProfile = components['schemas']['UserProfile'];
 
 export const MAX_PROFILE_BIO_LENGTH = 1024;
@@ -134,12 +136,33 @@ export function projectedIntegralization(
     return projected > current ? projected : null;
 }
 
-/** Horas das disciplinas atuais por tipo na matriz; módulo livre não entra. */
-export function projectedCategoryHours(classrooms: readonly Classroom[]) {
+/**
+ * Horas das disciplinas atuais por tipo na matriz. Módulo livre (eletiva) conta como optativa só até
+ * o teto de eletivas da matriz, descontadas as eletivas que o aluno já aprovou (como no SIGAA).
+ * Sem o teto conhecido, o módulo livre não entra.
+ */
+export function projectedCategoryHours(
+    classrooms: readonly Classroom[],
+    electiveLimit: number | null = null
+) {
     const hours = { mandatory: 0, optional: 0 };
-    for (const subject of currentSubjects(classrooms))
+    let free = 0;
+    for (const subject of currentSubjects(classrooms)) {
         if (subject.kind === 'mandatory' || subject.kind === 'optional')
             hours[subject.kind] += subject.hours;
+        else if (subject.kind === 'free') free += subject.hours;
+    }
+    if (electiveLimit != null && electiveLimit > 0 && free > 0) {
+        const approved = approvedCodes([...classrooms]);
+        const done = new Map<string, number>();
+        for (const classroom of classrooms) {
+            const { code, hours: subjectHours, kind } = classroom.subject;
+            if (!classroom.current && kind === 'free' && approved.has(code) && subjectHours)
+                done.set(code, subjectHours);
+        }
+        const used = [...done.values()].reduce((sum, value) => sum + value, 0);
+        hours.optional += Math.min(free, Math.max(0, electiveLimit - used));
+    }
     return hours;
 }
 

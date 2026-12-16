@@ -99,7 +99,7 @@ export function ProgressSection({
 }) {
     const { integralization, workload } = user;
     if (integralization == null && !workload) return null;
-    const forecast = projectedCategoryHours(classrooms);
+    const forecast = projectedCategoryHours(classrooms, user.elective_max_workload ?? null);
     const projected = projectedIntegralization(user, forecast);
 
     const items = workload && [

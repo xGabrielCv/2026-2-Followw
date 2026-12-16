@@ -48,3 +48,30 @@ describe('projectedCategoryHours', () => {
         ).toEqual({ mandatory: 60, optional: 0 });
     });
 });
+
+function past(code: string, hours: number): Classroom {
+    return { ...classroom(code, hours, 'free'), current: false, status: 'concluido', grade: 'MS' };
+}
+
+describe('módulo livre na previsão (correção do upstream #281)', () => {
+    test('conta como optativa até o teto de eletivas, descontando as já aprovadas', () => {
+        expect(projectedCategoryHours([classroom('LIVRE', 60, 'free')], 240)).toEqual({
+            mandatory: 0,
+            optional: 60
+        });
+        // 210 h de eletivas já aprovadas: sobram 30 h no teto de 240 h
+        expect(
+            projectedCategoryHours(
+                [classroom('LIVRE', 60, 'free'), past('X1', 120), past('X2', 90)],
+                240
+            ).optional
+        ).toBe(30);
+    });
+
+    test('sem o teto da matriz, o módulo livre continua de fora', () => {
+        expect(projectedCategoryHours([classroom('LIVRE', 60, 'free')])).toEqual({
+            mandatory: 0,
+            optional: 0
+        });
+    });
+});
