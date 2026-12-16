@@ -63,6 +63,8 @@ class Recommendation(Model):
     code: str
     score: int
     reasons: list[Reason]
+    # A da matriz do aluno que esta substitui, quando aquela não tem turma.
+    replaces: str | None = None
 
 
 def satisfies(rules: Rules, approved: set[str]) -> bool:
@@ -226,6 +228,23 @@ def eligible(
         allowed = kept
 
 
+def stand_ins(
+    code: str,
+    rules: Rules,
+    offered: set[str],
+    done: set[str],
+    reverse_equivalences: dict[str, list[str]],
+) -> list[str]:
+    """As ofertadas que valem por `code`: completam um grupo de equivalência ou o citam."""
+    found = []
+    for group in rules or []:
+        missing = [other for other in map(normalize, group) if other not in done]
+        if len(missing) == 1:
+            found.append(missing[0])
+    found += map(normalize, reverse_equivalences.get(code, ()))
+    return [c for c in dict.fromkeys(found) if c in offered and c not in done]
+
+
 def rank(
     *,
     catalog: dict[str, CatalogSubject],
@@ -240,7 +259,8 @@ def rank(
     """As ofertadas que o aluno pode cursar, da mais à menos prioritária.
 
     Para o próximo semestre, em andamento e sem menção contam como concluídas.
-    Fora da matriz é módulo livre, então sem matriz nada é recomendado.
+    Fora da matriz é módulo livre, então sem matriz nada é recomendado. Numa matriz antiga, a
+    matéria que saiu de oferta entra pela equivalente, com o tipo e o período da original.
     """
     catalog = scoped_catalog(catalog, curriculum.keys() | completed)
     assumed = completed | enrolled | unresolved
@@ -267,14 +287,29 @@ def rank(
     )
     lengths: dict[str, int] = {}
     ranked = []
-    candidates = {code for code in offered if code in curriculum and code not in done}
-    for code in eligible(catalog, candidates, done):
-        subject, component = catalog[code], curriculum[code]
+    # ofertada -> a matéria da matriz que ela cumpre
+    candidates = {c: c for c in offered if c in curriculum and c not in done}
+    pending = sorted(
+        (c for c in curriculum if c not in done and c not in offered),
+        key=lambda c: (_KIND_ORDER[curriculum[c].kind], curriculum[c].period or 99, c),
+    )
+    for original in pending:
+        rules = catalog[original].equivalences if original in catalog else None
+        for other in stand_ins(
+            original, rules, offered, done, reverse_equivalences or {}
+        ):
+            if other in catalog and other not in curriculum:
+                candidates.setdefault(other, original)
+    for code in eligible(catalog, set(candidates), done):
+        original = candidates[code]
+        subject, component = catalog[code], curriculum[original]
         period = component.period
         required = component.kind == "required"
         values = {
-            "chain_length": chain_length(code, dependents, lengths) if required else 0,
-            "chain_width": len(descendants(code, dependents)) if required else 0,
+            "chain_length": chain_length(original, dependents, lengths)
+            if required
+            else 0,
+            "chain_width": len(descendants(original, dependents)) if required else 0,
             "hours": subject.hours or 0,
         }
         points = {
@@ -301,5 +336,11 @@ def rank(
             ),
             key=lambda reason: -reason.points,
         )
-        ranked.append((order, Recommendation(code=code, score=score, reasons=reasons)))
+        recommendation = Recommendation(
+            code=code,
+            score=score,
+            reasons=reasons,
+            replaces=original if original != code else None,
+        )
+        ranked.append((order, recommendation))
     return [recommendation for _, recommendation in sorted(ranked)]

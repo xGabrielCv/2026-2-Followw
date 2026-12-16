@@ -60,6 +60,8 @@ class SubjectRecommendation(BaseModel):
     """Motivos da posição no ranking, do mais ao menos relevante."""
 
     reasons: list[SubjectReason]
+    # A matéria da matriz do aluno que esta cumpre por equivalência.
+    replaces: SubjectReference | None = None
 
 
 class CatalogSubject(UserSubject, DisplayedRequirements):
@@ -210,18 +212,36 @@ async def _recommended(session: AsyncSession, ranking: Ranking) -> list[CatalogS
     semester = ranking.semester or await repository.latest_semester()
     subjects = await repository.list_subjects(codes=set(order), semester=semester)
     subjects.sort(key=lambda subject: order[normalize(subject.code)])
-    return [
-        subject.model_copy(
-            update={
-                "recommendation": SubjectRecommendation.model_validate(
-                    ranking.items[order[normalize(subject.code)]], from_attributes=True
-                )
+    names = await repository.subject_names(
+        {item.replaces for item in ranking.items if item.replaces}
+    )
+    catalog = await _catalog(
+        session, ranking.curriculum, subjects, semester, ranking.curriculum_id
+    )
+    result = []
+    for subject in catalog:
+        item = ranking.items[order[normalize(subject.code)]]
+        reasons = [
+            SubjectReason.model_validate(reason, from_attributes=True)
+            for reason in item.reasons
+        ]
+        replaces = None
+        update = {}
+        if item.replaces:
+            replaces = SubjectReference(
+                code=item.replaces, name=names.get(item.replaces, item.replaces)
+            )
+            # Conta na matriz no lugar da original: mesmo tipo e período.
+            component = ranking.curriculum[item.replaces]
+            update = {
+                "kind": subject_kind(ranking.curriculum, item.replaces),
+                "curriculum_period": component.period or None,
             }
+        update["recommendation"] = SubjectRecommendation(
+            reasons=reasons, replaces=replaces
         )
-        for subject in await _catalog(
-            session, ranking.curriculum, subjects, semester, ranking.curriculum_id
-        )
-    ]
+        result.append(subject.model_copy(update=update))
+    return result
 
 
 async def _catalog(
@@ -244,6 +264,12 @@ async def _catalog(
         normalize(code)
         for code in await repository.offered_subject_codes(codes, semester)
     }
+    # Código novo que vale por uma matéria da matriz conta como ela, não como módulo livre.
+    stands = await _stand_ins(session, curriculum, curriculum_id)
+
+    def position(code: str) -> str:
+        return stands.get(normalize(code), code)
+
     return [
         CatalogSubject(
             code=subject.code,
@@ -268,16 +294,36 @@ async def _catalog(
             ],
             curriculum_period=component.period
             if curriculum is not None
-            and (component := curriculum.get(normalize(subject.code))) is not None
+            and (component := curriculum.get(normalize(position(subject.code))))
+            is not None
             and component.period is not None
             and component.period > 0
             else None,
-            kind=subject_kind(curriculum, subject.code)
+            kind=subject_kind(curriculum, position(subject.code))
             if curriculum is not None
             else None,
         )
         for subject in subjects
     ]
+
+
+async def _stand_ins(
+    session: AsyncSession,
+    curriculum: dict[str, Component] | None,
+    curriculum_id: UUID | None,
+) -> dict[str, str]:
+    """Para cada código fora da matriz, a matéria dela que ele cumpre sozinho."""
+    if not curriculum:
+        return {}
+    catalog = await RecommendationRepository(session).catalog(
+        set(curriculum), curriculum_id
+    )
+    found: dict[str, str] = {}
+    for code in sorted(catalog, key=lambda c: (curriculum[c].kind != "required", c)):
+        for group in catalog[code].equivalences or []:
+            if len(group) == 1 and (other := normalize(group[0])) not in curriculum:
+                found.setdefault(other, code)
+    return found
 
 
 def _invalid(detail: str) -> HTTPException:

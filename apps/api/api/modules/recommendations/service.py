@@ -160,13 +160,25 @@ async def _rank(
     completed |= {normalize(code) for code in manual}
     with academic_calendar.using(calendar):
         enrolled = {normalize(item.code) for item in history if _in_progress(item)}
-    # Fora da matriz é módulo livre: só os componentes dela importam.
-    offered = curriculum.keys() & {
+    offered = {
         normalize(code)
         for code in await ClassroomRepository(session).offered_subject_codes(reference)
     }
     subjects = RecommendationRepository(session)
     catalog = await subjects.catalog(set(curriculum), curriculum_id)
+    # `X ≡ (A)` com X cursada vale A, ainda que A não cite X de volta.
+    reverse = await SubjectCatalogRepository(session).reverse_equivalences(
+        set(curriculum)
+    )
+    # Fora da matriz é módulo livre: só os componentes dela e os que valem por eles.
+    equivalents = {
+        normalize(code)
+        for subject in catalog.values()
+        for group in subject.equivalences or []
+        for code in group
+    } | {normalize(code) for codes in reverse.values() for code in codes}
+    offered &= curriculum.keys() | equivalents
+    catalog.update(await subjects.catalog(offered - catalog.keys(), curriculum_id))
     requirements = {
         normalize(code)
         for subject in catalog.values()
@@ -175,10 +187,6 @@ async def _rank(
         for code in group
     }
     catalog.update(await subjects.catalog(requirements - catalog.keys(), curriculum_id))
-    # `X ≡ (A)` com X cursada vale A, ainda que A não cite X de volta.
-    reverse = await SubjectCatalogRepository(session).reverse_equivalences(
-        set(curriculum)
-    )
     return rank(
         catalog=catalog,
         reverse_equivalences=reverse,

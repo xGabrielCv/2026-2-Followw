@@ -11,11 +11,13 @@ from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum, Requirements, Subject
 from api.db.units import find_unit_id
 from api.equivalences import effective_equivalences, load_curriculum_equivalences
+from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.schemas import (
     CatalogRequirements,
     DisplayedRequirements,
+    SubjectReference,
     UnitRef,
     displayed_requirements,
     named_requirements,
@@ -66,6 +68,7 @@ class CurriculumOption(BaseModel):
     valid_from: str
     matrix: str
     shift: Literal["D", "N"] | None
+    active: bool = True
 
 
 class CurriculumSubject(DisplayedRequirements):
@@ -78,6 +81,8 @@ class CurriculumSubject(DisplayedRequirements):
     prerequisites: CatalogRequirements | None = None
     corequisites: CatalogRequirements | None = None
     equivalences: CatalogRequirements | None = None
+    # Sem turma com este código, as equivalentes que têm no semestre da oferta mais recente.
+    offered_as: list[SubjectReference] = Field(default_factory=list)
 
 
 class CurriculumPeriod(BaseModel):
@@ -251,7 +256,9 @@ async def _load(
         options = curriculum_options(same, entry_semester, course.shift) or options
     if not options:
         raise HTTPException(404, "Curso sem currículos cadastrados para este turno.")
-    selected = _select(options, curriculum_sigaa_id)
+    # Para consulta vale qualquer matriz do curso, inclusive as que não são a do ingresso.
+    viewable = by_shift(curricula, course.shift)
+    selected = _select(options, viewable, curriculum_sigaa_id)
     components = await repository.list_components(selected.id)
     catalog = SubjectCatalogRepository(session)
     matrix = {normalize(component.subject_code) for component, _ in components}
@@ -267,6 +274,11 @@ async def _load(
     offered = {
         normalize(code) for code in await catalog.offered_subject_codes(codes, None)
     }
+    semester = await ClassroomRepository(session).offer_semester()
+    current = {
+        normalize(code)
+        for code in await catalog.offered_subject_codes(codes | matrix, semester)
+    }
     periods: dict[int, list[CurriculumSubject]] = {0: []}
     complementary = []
     for component, subject in components:
@@ -275,6 +287,7 @@ async def _load(
         )
         if extra := reverse.get(normalize(component.subject_code)):
             item = _with_reverse(item, extra, names)
+        item = _with_offered_as(item, current)
         if component.kind == "complementary":
             complementary.append(item)
         else:
@@ -283,7 +296,9 @@ async def _load(
         **CurriculumOption.model_validate(selected).model_dump(),
         alternatives=[
             CurriculumOption.model_validate(item)
-            for item in sorted(options, key=preferred_revision, reverse=True)
+            for item in sorted(
+                viewable, key=lambda c: (c.valid_from, revision(c)), reverse=True
+            )
             if item.sigaa_id != selected.sigaa_id
         ],
         course_id=course_id,
@@ -303,14 +318,14 @@ async def _load(
     )
 
 
-def _select(options: list[Curriculum], wanted: int | None) -> Curriculum:
+def _select(
+    options: list[Curriculum], viewable: list[Curriculum], wanted: int | None
+) -> Curriculum:
     if wanted is not None:
-        for item in options:
+        for item in viewable:
             if item.sigaa_id == wanted:
                 return item
-        raise HTTPException(
-            404, "Matriz não disponível para o curso e semestre de ingresso informados."
-        )
+        raise HTTPException(404, "Matriz não disponível para o curso.")
     return max(options, key=preferred_revision)
 
 
@@ -399,6 +414,21 @@ def _with_reverse(
     if not extra:
         return item
     return item.model_copy(update={"equivalences": [*groups, *extra]})
+
+
+def _with_offered_as(item: CurriculumSubject, current: set[str]) -> CurriculumSubject:
+    if normalize(item.code) in current:
+        return item
+    found = {
+        other.code: other.subject
+        for group in item.equivalences or []
+        if len(group) == 1
+        for other in group
+        if other.subject and normalize(other.code) in current
+    }
+    return (
+        item.model_copy(update={"offered_as": list(found.values())}) if found else item
+    )
 
 
 PublicCourseServiceDep = Annotated[PublicCourseService, Depends()]

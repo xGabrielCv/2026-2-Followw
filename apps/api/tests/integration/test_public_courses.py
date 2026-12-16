@@ -336,7 +336,23 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
         "sigaa_id": 201,
         "code": "ATUAL",
         "matrix": "SOFTWARE - ATUAL",
-        "alternatives": [],
+        # as demais matrizes do curso, para consulta
+        "alternatives": [
+            {
+                "sigaa_id": sigaa_id,
+                "code": code,
+                "valid_from": valid_from,
+                "matrix": f"SOFTWARE - {code}",
+                "shift": "D",
+                "active": active,
+            }
+            for sigaa_id, code, valid_from, active in [
+                (301, "FUTURA", "2028.1", True),
+                (401, "INATIVA", "2025.1", False),
+                (101, "ANTIGA", "2022.2", True),
+            ]
+        ],
+        "active": True,
         "valid_from": "2024.2",
         "shift": "D",
         "degree": "Bacharelado",
@@ -362,6 +378,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                         "curriculum_prerequisites": None,
                         "curriculum_corequisites": None,
                         "offered_equivalences": None,
+                        "offered_as": [],
                     }
                 ],
             },
@@ -399,6 +416,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                             ]
                         ],
                         "offered_equivalences": [],
+                        "offered_as": [],
                     }
                 ],
             },
@@ -416,6 +434,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                         "curriculum_prerequisites": None,
                         "curriculum_corequisites": None,
                         "offered_equivalences": None,
+                        "offered_as": [],
                     }
                 ],
             },
@@ -432,6 +451,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                 "curriculum_prerequisites": None,
                 "curriculum_corequisites": None,
                 "offered_equivalences": None,
+                "offered_as": [],
             }
         ],
     }
@@ -597,7 +617,7 @@ def test_empate_usa_maior_revisao_e_permite_escolher_matriz(
     assert response.status_code == 200
     assert response.json()["sigaa_id"] == expected
     other = 202 if expected != 202 else (101 if oldest else 201)
-    assert [m["sigaa_id"] for m in response.json()["alternatives"]] == [other]
+    assert other in [m["sigaa_id"] for m in response.json()["alternatives"]]
     selected = _get(catalog, entry, curriculum_sigaa_id=other)
     assert selected.status_code == 200
     assert selected.json()["sigaa_id"] == other
@@ -606,9 +626,31 @@ def test_empate_usa_maior_revisao_e_permite_escolher_matriz(
     assert exclusive["periods"][1]["subjects"][0]["code"] == "EXCLUSIVA"
 
 
-@pytest.mark.parametrize("wanted", [101, 301, 401, 501, 999])
-def test_id_escolhido_deve_pertencer_as_opcoes_do_curso_e_ingresso(catalog, wanted):
+@pytest.mark.parametrize("wanted", [101, 301, 401])
+def test_qualquer_matriz_do_curso_pode_ser_consultada(catalog, wanted):
+    response = _get(catalog, curriculum_sigaa_id=wanted)
+    assert response.status_code == 200
+    assert response.json()["sigaa_id"] == wanted
+    # consultar outra não muda a automática
+    assert _get(catalog).json()["sigaa_id"] == 201
+
+
+@pytest.mark.parametrize("wanted", [501, 999])
+def test_id_escolhido_deve_ser_do_curso(catalog, wanted):
     assert _get(catalog, curriculum_sigaa_id=wanted).status_code == 404
+
+
+def test_materia_sem_turma_mostra_a_equivalente_ofertada(catalog, database):
+    with database.begin() as session:
+        session.add(Subject(code="CIC0001", name="NOVA"))
+        session.flush()
+        session.add(Classroom(subject_code="CIC0001", number="01", semester="2026.2"))
+    subject = _get(catalog).json()["periods"][1]["subjects"][0]
+    assert subject["offered_as"] == [{"code": "CIC0001", "name": "NOVA"}]
+    with database.begin() as session:
+        session.add(Classroom(subject_code="FGA0001", number="01", semester="2026.2"))
+    subject = _get(catalog).json()["periods"][1]["subjects"][0]
+    assert subject["offered_as"] == []
 
 
 @pytest.mark.parametrize("course", [79, 999, 414924])

@@ -195,7 +195,7 @@ class Scenario:
         assert response.headers["cache-control"] == "no-store"
         result = response.json()
         for item in result:
-            assert set(item["recommendation"]) == {"reasons"}
+            assert set(item["recommendation"]) == {"reasons", "replaces"}
             assert all(set(r) == {"code", "value"} for r in reasons(item))
         return result
 
@@ -916,3 +916,14 @@ def test_recomendacao_aceita_semestre_especifico(scene):
 
     atual = codes(scene.get(params={"semester": "2026.2"}))
     assert atual == ["ATUAL"]
+
+
+def test_matriz_antiga_recomenda_a_equivalente_no_lugar_da_materia_sem_turma(scene):
+    scene.subject("OLD", offer=False, kind="required", period=1, equivalences=[["NEW"]])
+    scene.subject("NEW", kind=None)
+    scene.subject("OTHER", kind=None)
+    (item,) = scene.get()
+    assert item["code"] == "NEW"
+    assert item["recommendation"]["replaces"] == {"code": "OLD", "name": "OLD"}
+    # conta como a original: obrigatória, no período dela
+    assert (item["kind"], item["curriculum_period"]) == ("mandatory", 1)

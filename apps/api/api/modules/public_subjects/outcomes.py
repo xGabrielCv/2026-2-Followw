@@ -314,11 +314,14 @@ async def comparison(session: AsyncSession, course_id: int | None) -> Comparison
         if course_codes is None
         else [item for item in external_all if item.code in course_codes]
     )
+    # No curso a lista vai inteira: cortar as de menor reprovação distorcia a média das suas
+    # matérias, e um curso com várias matrizes passa de 300 códigos.
+    cap = 300 if course_codes is None else None
     return Comparison(
         unb=outcome_rates(samples),
         course=outcome_rates(in_scope) if course_codes is not None else None,
-        subjects=subjects[:300],
-        external_subjects=external_scoped[:300],
+        subjects=subjects[:cap],
+        external_subjects=external_scoped[:cap],
         external_unb=summarize_external(external_all),
         external_course=summarize_external(external_scoped)
         if course_codes is not None
