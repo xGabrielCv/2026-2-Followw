@@ -26,44 +26,88 @@ export function buildCompletedMap(
     return result;
 }
 
-/** Estima a integralização do estudante em qualquer matriz curricular (ex.: outro curso). */
-export function estimatedProgress(matrix: CourseCurriculum, completed: CompletedSubjectHours) {
-    const {
-        total_workload: total,
-        required_workload: required,
-        optional_min_workload: optional,
-        complementary_min_workload: complementary,
-        elective_max_workload: freeLimit
-    } = matrix;
-    if (
-        !total ||
-        required == null ||
-        optional == null ||
-        complementary == null ||
-        freeLimit == null
-    )
-        return null;
+export type MatrixCategory = 'mandatory' | 'optional' | 'complementary' | 'free';
 
-    const available = new Set(Object.keys(completed));
+export interface EstimatedProgressBreakdown {
+    completed: number;
+    total: number;
+    percentage: number;
+    sigaaRounded: number;
+    required: { mandatory: number; optional: number; complementary: number };
+    done: { mandatory: number; optional: number; complementary: number; free: number };
+    pending: { mandatory: number; optional: number; complementary: number; total: number };
+}
+
+/** Classifica um código de disciplina segundo os componentes e equivalências de uma matriz. */
+export function matrixSubjectCategory(
+    matrix: CourseCurriculum | null | undefined,
+    code: string
+): MatrixCategory | null {
+    if (!matrix) return null;
+    const normalized = code.trim().toUpperCase();
+    const matches = (subject: CurriculumSubject) =>
+        subject.code.trim().toUpperCase() === normalized ||
+        (subject.equivalences?.some(
+            (group) => group.length === 1 && group[0].code.trim().toUpperCase() === normalized
+        ) ??
+            false);
+
+    if (matrix.periods.filter((p) => p.period > 0).some((p) => p.subjects.some(matches)))
+        return 'mandatory';
+    if (matrix.periods.filter((p) => p.period === 0).some((p) => p.subjects.some(matches)))
+        return 'optional';
+    if (matrix.complementary.some(matches)) return 'complementary';
+    return 'free';
+}
+
+/** Estima a integralização detalhada do estudante em qualquer matriz curricular (ativa ou histórica). */
+export function estimatedProgressBreakdown(
+    matrix: CourseCurriculum,
+    completed: CompletedSubjectHours
+): EstimatedProgressBreakdown | null {
+    const total = matrix.total_workload;
+    const required = matrix.required_workload;
+    if (!total || total <= 0 || required == null || required < 0) return null;
+    const complementary = matrix.complementary_min_workload ?? 0;
+    const optional = matrix.optional_min_workload ?? Math.max(0, total - required - complementary);
+    const freeLimit = matrix.elective_max_workload ?? 0;
+    if (optional < 0 || complementary < 0 || freeLimit < 0) return null;
+
+    const available = new Set(Object.keys(completed).map((code) => code.trim().toUpperCase()));
+    const hoursLookup = new Map<string, number | null>(
+        Object.entries(completed).map(([code, entry]) => [
+            code.trim().toUpperCase(),
+            entry?.hours ?? null
+        ])
+    );
     const listed = new Set<string>();
 
     function credit(subjects: CurriculumSubject[]) {
         let credited = 0;
         const unmatched: CurriculumSubject[] = [];
         for (const subject of subjects) {
-            const { code } = subject;
+            const code = subject.code.trim().toUpperCase();
             if (listed.has(code)) continue;
             listed.add(code);
-            if (available.delete(code)) credited += subject.hours ?? completed[code]?.hours ?? 0;
+            if (available.delete(code)) credited += subject.hours ?? hoursLookup.get(code) ?? 0;
             else unmatched.push(subject);
         }
         for (const subject of unmatched) {
             const group = subject.equivalences?.find(
-                (codes) => codes.length > 0 && codes.every(({ code }) => available.has(code))
+                (codes) =>
+                    codes.length > 0 &&
+                    codes.every(({ code }) => available.has(code.trim().toUpperCase()))
             );
-            if (!group || !subject.hours) continue;
-            for (const { code } of group) available.delete(code);
-            credited += subject.hours;
+            if (!group) continue;
+            const eqHours =
+                subject.hours ??
+                group.reduce(
+                    (sum, { code }) => sum + (hoursLookup.get(code.trim().toUpperCase()) ?? 0),
+                    0
+                );
+            if (!eqHours) continue;
+            for (const { code } of group) available.delete(code.trim().toUpperCase());
+            credited += eqHours;
         }
         return credited;
     }
@@ -76,15 +120,49 @@ export function estimatedProgress(matrix: CourseCurriculum, completed: Completed
     );
     const complementaryHours = credit(matrix.complementary);
     let freeHours = 0;
-    for (const code of available) freeHours += completed[code]?.hours ?? 0;
+    for (const code of available) freeHours += hoursLookup.get(code) ?? 0;
 
     // Quando os mínimos não somam a carga total, optativas extras preenchem o saldo.
     const optionalCap = Math.max(optional, total - required - complementary);
-    const credited = Math.min(
+    const mandatoryDone = Math.min(required, mandatoryHours);
+    const freeApplied = Math.min(freeLimit, freeHours);
+    const optionalDone = Math.min(optionalCap, optionalHours + freeApplied);
+    const complementaryDone = Math.min(complementary, complementaryHours);
+    const done = Math.min(total, mandatoryDone + optionalDone + complementaryDone);
+
+    const pendingMandatory = Math.max(0, required - mandatoryDone);
+    const pendingOptional = Math.max(0, optionalCap - optionalDone);
+    const pendingComplementary = Math.max(0, complementary - complementaryDone);
+
+    const percentage = (done / total) * 100;
+    return {
+        completed: done,
         total,
-        Math.min(required, mandatoryHours) +
-            Math.min(optionalCap, optionalHours + Math.min(freeLimit, freeHours)) +
-            Math.min(complementary, complementaryHours)
-    );
-    return { completed: credited, total, percentage: (credited / total) * 100 };
+        percentage,
+        sigaaRounded: Math.min(100, Math.round(percentage)),
+        required: { mandatory: required, optional: optionalCap, complementary },
+        done: {
+            mandatory: mandatoryDone,
+            optional: optionalDone,
+            complementary: complementaryDone,
+            free: freeApplied
+        },
+        pending: {
+            mandatory: pendingMandatory,
+            optional: pendingOptional,
+            complementary: pendingComplementary,
+            total: Math.max(0, total - done)
+        }
+    };
+}
+
+/** Estima a integralização do estudante em qualquer matriz curricular (ex.: outro curso). */
+export function estimatedProgress(matrix: CourseCurriculum, completed: CompletedSubjectHours) {
+    const breakdown = estimatedProgressBreakdown(matrix, completed);
+    if (!breakdown) return null;
+    return {
+        completed: breakdown.completed,
+        total: breakdown.total,
+        percentage: breakdown.percentage
+    };
 }

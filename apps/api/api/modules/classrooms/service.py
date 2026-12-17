@@ -209,7 +209,11 @@ def to_classroom(
             else None,
         ),
         grade=None if turma.current else grade,
-        status=academic_calendar.member_status(classroom.semester, calendar=calendar),
+        status=(
+            ClassroomStatus.CURSANDO
+            if turma.current
+            else academic_calendar.member_status(classroom.semester, calendar=calendar)
+        ),
         professors=professor_refs(classroom.professors),
         vacancies=classroom.vacancies,
         occupied=classroom.occupied,

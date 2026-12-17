@@ -26,6 +26,15 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await page.screenshot({ path: `${artifacts}/mais-cartoes.png`, fullPage: true });
     await page.getByRole('link', { name: /Planejamento de formatura/ }).click();
     await expect(page).toHaveURL(/\/formatura$/);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    const backToHub = async () => {
+        await page.goBack();
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        await expect(page.getByRole('dialog')).not.toBeVisible();
+    };
     await expect(page.locator('a[href^="/formatura/"]')).toHaveCount(18);
     const hubHeights = await page
         .locator('a[href^="/formatura/"]')
@@ -39,6 +48,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole('link', { name: /Previsão de formatura/ }).click();
+    await expect(page.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeVisible();
     await expect(page.getByText('Estimativa por regras')).toBeVisible({ timeout: 20000 });
     await expect(async () => {
         await page.getByRole('button', { name: 'Leve (4 matérias)' }).click();
@@ -57,7 +67,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByText('Por semestre', { exact: true })).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-previsao.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Trajetória mais curta/ }).click();
     await expect(page.getByText('Previsão de formatura').first()).toBeVisible({ timeout: 20000 });
     await page.getByLabel('Máximo por semestre').selectOption('300');
@@ -69,14 +79,14 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByText(/1 simulada/)).toBeVisible();
     await expect(page.getByText(/Reprovando/).first()).toBeVisible();
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /O que falta para formar/ }).click();
     await expect(page.getByText(/Obrigatórias pendentes/)).toBeVisible({ timeout: 20000 });
     await page.getByRole('button', { name: 'Atrasadas' }).click();
     await page.getByLabel('Buscar matéria pendente').fill('zzzz');
     await expect(page.getByText('Nenhuma obrigatória encontrada com esse filtro.')).toBeVisible();
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Matérias que mais atrasam/ }).click();
     await expect(
         page.getByText(/cadeia de pré-requisitos|Nenhuma matéria pendente/).first()
@@ -86,7 +96,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await page.getByLabel('Ordenar por').selectOption('libera');
     await page.getByLabel('Só as que já posso cursar agora').check();
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Assistente do fluxo/ }).click();
     await expect(page.getByText(/sem enviar nada para fora/)).toBeVisible({ timeout: 20000 });
     await page.getByLabel('Matéria', { exact: true }).selectOption({ index: 1 });
@@ -99,13 +109,13 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByText('Você já cumpre os pré-requisitos de:')).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-assistente.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Quero formar em/ }).click();
     await expect(page.getByText(/matérias? por semestre|não dá/).first()).toBeVisible({
         timeout: 20000
     });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Meu progresso/ }).click();
     await expect(page.getByRole('button', { name: /Obrigatórias/ })).toBeVisible({
         timeout: 20000
@@ -115,11 +125,11 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByText(/SIGAA/).first()).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-progresso.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /O que liberam as em curso/ }).click();
     await expect(page.getByText(/Supondo aprovação/)).toBeVisible({ timeout: 20000 });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /E se eu reprovar/ }).click();
     await expect(page.getByText(/Marque as matérias em que você teme/)).toBeVisible({
         timeout: 20000
@@ -133,7 +143,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByRole('table', { name: /sem e com reprovação/ })).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-reprovar.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Optativas e complementares/ }).click();
     await expect(page.getByLabel('Buscar optativa')).toBeVisible({ timeout: 20000 });
     await page.getByText('Filtros avançados').click();
@@ -142,15 +152,15 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByText(/resultados?$/).first()).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-optativas.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Meu ritmo/ }).click();
     await expect(page.getByText(/ritmo|aprovações/).first()).toBeVisible({ timeout: 20000 });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Plano das horas livres/ }).click();
     await expect(page.getByLabel('Semestres até a formatura')).toBeVisible({ timeout: 20000 });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Comparar com a minha turma/ }).click();
     await expect(page.getByText('Você e o fluxo do curso')).toBeVisible({ timeout: 20000 });
     await expect(
@@ -158,7 +168,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     ).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-turma.png`, fullPage: true });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Meu curso em números/ }).click();
     await expect(
         page.getByText(/Números públicos do Anuário|ainda não publicou|não fecham/)
@@ -166,7 +176,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
         timeout: 20000
     });
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Prazo máximo do curso/ }).click();
     await expect(
         page.getByText('Semestres desde a entrada').or(page.getByText(/não traz prazo máximo/))
@@ -175,7 +185,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
         page.getByText(/Tudo é calculado neste aparelho|não traz prazo máximo/)
     ).toBeVisible();
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Mapa de calor do fluxo/ }).click();
     await expect(page.getByText(/Toque num período/)).toBeVisible({ timeout: 20000 });
     await page.getByRole('button', { name: 'Horas' }).click();
@@ -185,7 +195,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
         page.getByText(/pode cursar agora|falta pré-requisito|feita|cursando/).first()
     ).toBeVisible();
 
-    await page.goBack();
+    await backToHub();
     await page.getByRole('link', { name: /Checklist de formatura/ }).click();
     const first = page.getByRole('checkbox').first();
     await first.check();

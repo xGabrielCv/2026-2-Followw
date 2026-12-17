@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCheck } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import type { Category, Outcome, Scenario } from '#/lib/integralization-simulation';
 import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
+import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
+import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { Input } from '#/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -13,10 +18,17 @@ import {
     SelectTrigger,
     SelectValue
 } from '#/components/ui/select';
+import {
+    buildCompletedMap,
+    estimatedProgressBreakdown,
+    matrixSubjectCategory
+} from '#/lib/curriculum/progress';
 import { shownPercent } from '#/lib/integralization';
 import { integralizationSubjects, simulateIntegralization } from '#/lib/integralization-simulation';
 import { nextRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
+import { curriculumQueryOptions } from '#/queries/curriculum';
+import { useCompletedSubjects, useUpdateSettings, useUserSettings } from '#/queries/settings';
 
 const outcomes: Record<Outcome, string> = {
     pending: 'Sem resultado simulado',
@@ -32,6 +44,8 @@ const categories: Record<Category, string> = {
     unknown: 'Categoria não informada'
 };
 const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const hours = new Intl.NumberFormat('pt-BR');
+const EXTRA_PRESETS = [0, 30, 60, 90, 120] as const;
 
 export function IntegralizationSimulator({
     user,
@@ -45,18 +59,119 @@ export function IntegralizationSimulator({
     onBack: () => void;
 }) {
     const [scenario, setScenario] = useState<Scenario>({});
+    const [extraOptional, setExtraOptional] = useState(0);
+    const [extraComplementary, setExtraComplementary] = useState(0);
+    const courseId = user.course?.id ?? 0;
+    const entrySemester = user.entry_semester ?? '';
+    const hasCurriculum = Boolean(courseId && entrySemester);
+    const { curriculumMatrixId } = useUserSettings();
+    const updateSettings = useUpdateSettings();
+    const { codes } = useCompletedSubjects();
+
+    const automatic = useQuery({
+        ...curriculumQueryOptions(courseId, entrySemester, undefined, user.workload?.total),
+        enabled: hasCurriculum
+    });
+    const selectedId = automatic.data?.alternatives?.some(
+        (option) => option.sigaa_id === curriculumMatrixId
+    )
+        ? curriculumMatrixId
+        : undefined;
+    const alternate = useQuery({
+        ...curriculumQueryOptions(courseId, entrySemester, selectedId, user.workload?.total),
+        enabled: hasCurriculum && selectedId !== undefined
+    });
+    const activeMatrix = selectedId !== undefined ? alternate.data : automatic.data;
+
+    const effectiveUser = useMemo(() => {
+        if (!activeMatrix || selectedId === undefined) return user;
+        const estimated = estimatedProgressBreakdown(
+            activeMatrix,
+            buildCompletedMap(classrooms, codes)
+        );
+        if (!estimated) return user;
+        return {
+            ...user,
+            workload: {
+                total: estimated.total,
+                pending_mandatory: estimated.pending.mandatory,
+                pending_optional: estimated.pending.optional,
+                pending_complementary: estimated.pending.complementary,
+                mandatory: estimated.required.mandatory,
+                optional: estimated.required.optional,
+                complementary: estimated.required.complementary
+            },
+            elective_max_workload: activeMatrix.elective_max_workload ?? user.elective_max_workload,
+            integralization: estimated.sigaaRounded
+        };
+    }, [user, activeMatrix, selectedId, classrooms, codes]);
+
     const items = integralizationSubjects(classrooms, semester);
+    const inferredCategory = (item: Classroom): Category => {
+        if (selectedId !== undefined && activeMatrix) {
+            return (
+                matrixSubjectCategory(activeMatrix, item.subject.code) ??
+                item.subject.kind ??
+                'unknown'
+            );
+        }
+        return (
+            item.subject.kind ?? matrixSubjectCategory(activeMatrix, item.subject.code) ?? 'unknown'
+        );
+    };
     const choice = (item: Classroom) =>
         scenario[item.subject.code] ?? {
             outcome: 'pending' as const,
-            category: item.subject.kind ?? 'unknown'
+            category: inferredCategory(item)
         };
     const result = simulateIntegralization(
-        user,
+        effectiveUser,
         items,
         Object.fromEntries(items.map((item) => [item.subject.code, choice(item)])),
-        classrooms
+        classrooms,
+        { optional: extraOptional, complementary: extraComplementary }
     );
+    const approveAll = () =>
+        setScenario(
+            Object.fromEntries(
+                items.map((item) => [
+                    item.subject.code,
+                    { outcome: 'approved' as const, category: choice(item).category }
+                ])
+            )
+        );
+    const clearAll = () => {
+        setScenario({});
+        setExtraOptional(0);
+        setExtraComplementary(0);
+    };
+
+    const categoryRows = result
+        ? [
+              {
+                  label: 'Obrigatórias pendentes',
+                  before: result.pendingBefore.mandatory,
+                  after: result.pendingAfter.mandatory
+              },
+              {
+                  label: 'Optativas pendentes',
+                  before: result.pendingBefore.optional,
+                  after: result.pendingAfter.optional
+              },
+              {
+                  label: 'Complementares pendentes',
+                  before: result.pendingBefore.complementary,
+                  after: result.pendingAfter.complementary
+              },
+              {
+                  label: 'Total pendente',
+                  before: result.pendingBefore.total,
+                  after: result.pendingAfter.total,
+                  bold: true
+              }
+          ]
+        : [];
+
     return (
         <div className="my-4 flex flex-col gap-4">
             <Button variant="ghost" className="self-start" onClick={onBack}>
@@ -65,36 +180,78 @@ export function IntegralizationSimulator({
             <h2 className="text-lg font-semibold">Simular integralização futura</h2>
             <p className="text-sm text-muted-foreground">
                 Simule os resultados de {semester} para o início de {nextRegularSemester(semester)}.
-                A projeção usa sua carga total e as pendências por categoria do SIGAA, para qualquer
-                curso.
+                A projeção usa sua carga horária total e as pendências por categoria da matriz.
             </p>
+            <GraduationEstimateNotice />
+            {automatic.data && activeMatrix && (
+                <MatrixSelector
+                    automatic={automatic.data}
+                    active={activeMatrix}
+                    matrixId={selectedId}
+                    onChange={(next) =>
+                        updateSettings.mutate({ body: { curriculumMatrixId: next } })
+                    }
+                />
+            )}
             <Card className="gap-3 px-4">
                 {result ? (
-                    <div aria-live="polite">
+                    <div aria-live="polite" className="flex flex-col gap-3">
                         <dl className="grid grid-cols-2 gap-4">
                             <div>
-                                <dt className="text-muted-foreground">Integralização atual</dt>
-                                <dd className="text-2xl font-semibold text-info">
+                                <dt className="text-xs text-muted-foreground">
+                                    Integralização atual
+                                </dt>
+                                <dd className="text-2xl font-semibold text-info tabular-nums">
                                     {percent.format(shownPercent(result.current))}%
                                 </dd>
-                                {result.official !== null && (
-                                    <dd className="text-xs text-muted-foreground">
-                                        O SIGAA exibe {result.official}%
-                                    </dd>
-                                )}
+                                <dd className="text-xs text-muted-foreground tabular-nums">
+                                    {hours.format(result.completedBefore)}h de{' '}
+                                    {hours.format(result.total)}h
+                                    {result.official !== null &&
+                                        ` · SIGAA exibe ${result.official}%`}
+                                </dd>
                             </div>
                             <div>
-                                <dt className="text-muted-foreground">Integralização futura</dt>
-                                <dd className="text-2xl font-semibold text-success">
+                                <dt className="text-xs text-muted-foreground">
+                                    Integralização futura
+                                </dt>
+                                <dd className="text-2xl font-semibold text-success tabular-nums">
                                     {percent.format(shownPercent(result.future))}%
+                                </dd>
+                                <dd className="text-xs text-muted-foreground tabular-nums">
+                                    {hours.format(result.completedAfter)}h de{' '}
+                                    {hours.format(result.total)}h · SIGAA estimado:{' '}
+                                    {result.officialFuture}%
                                 </dd>
                             </div>
                         </dl>
-                        <p className="mt-3 text-sm">
-                            {result.added}h adicionais aproveitáveis de {result.total}h exigidas.
+                        <p className="text-sm">
+                            {result.added}h adicionais aproveitáveis de {hours.format(result.total)}
+                            h exigidas.
                         </p>
+                        <dl className="divide-y divide-border rounded-lg border border-border px-3 text-xs">
+                            {categoryRows.map((row) => (
+                                <div
+                                    key={row.label}
+                                    className="flex items-baseline justify-between gap-2 py-2"
+                                >
+                                    <dt
+                                        className={
+                                            row.bold
+                                                ? 'font-semibold text-foreground'
+                                                : 'text-muted-foreground'
+                                        }
+                                    >
+                                        {row.label}
+                                    </dt>
+                                    <dd className="font-medium tabular-nums">
+                                        {hours.format(row.before)}h → {hours.format(row.after)}h
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
                         {result.uncertain.length > 0 && (
-                            <output className="mt-2 text-sm text-warning">
+                            <output className="text-sm text-warning">
                                 Sem carga ou categoria confirmada: {result.uncertain.join('; ')}.
                                 Essas disciplinas não entraram no cálculo.
                             </output>
@@ -117,7 +274,15 @@ export function IntegralizationSimulator({
                 aria-label="Resultados simulados para integralização"
                 className="flex flex-col gap-3"
             >
-                <h3 className="text-sm font-semibold">Semestre atual · {semester}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Semestre atual · {semester}</h3>
+                    {items.length > 0 && (
+                        <Button type="button" variant="outline" size="sm" onClick={approveAll}>
+                            <CheckCheck className="size-4" aria-hidden="true" />
+                            Aprovar todas em curso
+                        </Button>
+                    )}
+                </div>
                 {items.length === 0 && (
                     <p className="text-muted-foreground">
                         Nenhuma disciplina em curso neste semestre.
@@ -197,7 +362,78 @@ export function IntegralizationSimulator({
                     );
                 })}
             </section>
-            <Button variant="outline" className="self-start" onClick={() => setScenario({})}>
+            <Card className="gap-3 px-4">
+                <div>
+                    <h3 className="text-sm font-semibold">
+                        Simular aproveitamentos e horas extras
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                        Adicione horas previstas de extensão, certificados externos ou próximas
+                        disciplinas para testar o impacto nas pendências.
+                    </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor="extra-optional-hours" className="text-xs font-medium">
+                            Horas extras como optativa (h)
+                        </label>
+                        <Input
+                            id="extra-optional-hours"
+                            type="number"
+                            min={0}
+                            max={1200}
+                            step={15}
+                            value={extraOptional}
+                            onChange={(event) =>
+                                setExtraOptional(Math.max(0, Number(event.target.value) || 0))
+                            }
+                        />
+                        <div className="flex flex-wrap gap-1">
+                            {EXTRA_PRESETS.map((preset) => (
+                                <Button
+                                    key={preset}
+                                    type="button"
+                                    variant={extraOptional === preset ? 'secondary' : 'ghost'}
+                                    size="sm"
+                                    onClick={() => setExtraOptional(preset)}
+                                >
+                                    {preset === 0 ? '0h' : `+${preset}h`}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor="extra-complementary-hours" className="text-xs font-medium">
+                            Horas extras complementares (h)
+                        </label>
+                        <Input
+                            id="extra-complementary-hours"
+                            type="number"
+                            min={0}
+                            max={600}
+                            step={15}
+                            value={extraComplementary}
+                            onChange={(event) =>
+                                setExtraComplementary(Math.max(0, Number(event.target.value) || 0))
+                            }
+                        />
+                        <div className="flex flex-wrap gap-1">
+                            {EXTRA_PRESETS.map((preset) => (
+                                <Button
+                                    key={preset}
+                                    type="button"
+                                    variant={extraComplementary === preset ? 'secondary' : 'ghost'}
+                                    size="sm"
+                                    onClick={() => setExtraComplementary(preset)}
+                                >
+                                    {preset === 0 ? '0h' : `+${preset}h`}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </Card>
+            <Button variant="outline" className="self-start" onClick={clearAll}>
                 Limpar simulação de integralização
             </Button>
             <p className="text-xs text-muted-foreground">

@@ -76,3 +76,37 @@ def test_matriz_do_aluno_e_a_que_fecha_com_a_carga_total_dele():
     assert student_curriculum(opcoes, "2025.1", "DIURNO", 3525) == nova
     assert student_curriculum(opcoes, "2025.1", "DIURNO", None) == nova
     assert student_curriculum(opcoes, "2025.1", "DIURNO", 9999) == nova
+
+
+def test_matriz_antiga_sem_turno_nao_e_excluida_pela_nova_com_turno():
+    nova = CurriculumInfo(
+        id=uuid4(),
+        sigaa_id=2,
+        code="6360/2",
+        valid_from="2024.1",
+        shift="D",
+        total_workload=3525,
+    )
+    antiga_sem_turno = CurriculumInfo(
+        id=uuid4(),
+        sigaa_id=1,
+        code="6360/1",
+        valid_from="2017.1",
+        shift=None,
+        active=False,
+        total_workload=3480,
+    )
+    historico = CurriculumInfo(
+        id=uuid4(),
+        sigaa_id=3,
+        code="6360/0",
+        valid_from="2008.1",
+        shift=None,
+        active=False,
+        total_workload=3300,
+    )
+    opcoes = [nova, antiga_sem_turno, historico]
+    assert student_curriculum(opcoes, "2021.2", "DIURNO", 3480) == antiga_sem_turno
+    assert student_curriculum(opcoes, "2021.2", "DIURNO", None) == antiga_sem_turno
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", 3480) == antiga_sem_turno
+    assert student_curriculum(opcoes, "2025.1", "DIURNO", None) == nova

@@ -6,6 +6,7 @@ import type { CourseCurriculum } from '#/queries/curriculum';
 import type { UserProfile } from '#/queries/me';
 
 import { OfferedAs } from '#/components/curriculum/OfferedAs';
+import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
 import { planningModel, planGraduation, SCENARIOS } from '#/lib/curriculum/graduation';
@@ -107,6 +108,7 @@ export function GraduationPlanner({
     return (
         <section className="flex flex-col gap-3">
             <SectionHeader title="Planejar a formatura" />
+            <GraduationEstimateNotice />
             {plan.remainingSubjects === 0 && (
                 <p className="text-sm text-muted-foreground">
                     O conjunto de disciplinas selecionadas está completo. Confira também as

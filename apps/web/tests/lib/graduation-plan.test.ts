@@ -106,8 +106,10 @@ test('requisitos de horas por grupo', () => {
         mandatory: 2000
     });
     expect(result.map((item) => item.pending)).toEqual([300, 120, 60]);
-    expect(result[0].done).toBe(2000);
-    expect(result[1].done).toBeNull();
+    expect(result[0].required).toBe(2000);
+    expect(result[0].completed).toBe(1700);
+    expect(result[1].required).toBeNull();
+    expect(result[1].completed).toBeNull();
 });
 
 const state = (item: FlowSubject) =>

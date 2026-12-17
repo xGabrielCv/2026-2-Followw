@@ -338,14 +338,16 @@ class Versioned(Protocol):
 
 
 def by_shift[T: Versioned](curricula: Iterable[T], shift: str | None) -> list[T]:
-    """As matrizes do turno do curso, ou as sem turno quando não há nenhuma."""
+    """As matrizes do turno do curso e as sem turno definido (comum em matrizes históricas)."""
     curricula = list(curricula)
     shift = _SHIFTS.get(shift, shift) if shift else None
     if not shift:
         return curricula
-    return [c for c in curricula if c.shift == shift] or [
-        c for c in curricula if c.shift is None
-    ]
+    same = [c for c in curricula if c.shift == shift]
+    neutral = [c for c in curricula if c.shift is None]
+    if same:
+        return [*same, *neutral] if neutral else same
+    return neutral
 
 
 def in_force[T: Versioned](curricula: Iterable[T], entry_semester: str) -> list[T]:
@@ -363,8 +365,13 @@ def curriculum_options[T: Versioned](
     curricula: list[T], entry_semester: str, shift: str | None
 ) -> list[T]:
     same_shift = by_shift(curricula, shift)
+    entry = parse_semester(entry_semester)
     active = in_force([c for c in same_shift if c.active], entry_semester)
-    if active and active[0].valid_from <= entry_semester:
+    if (
+        active
+        and (active_term := parse_semester(active[0].valid_from))
+        and (entry is None or active_term <= entry)
+    ):
         return active
     return in_force(same_shift, entry_semester)
 

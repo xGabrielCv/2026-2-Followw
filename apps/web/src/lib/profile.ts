@@ -91,7 +91,7 @@ export function unitLabel(unit: { code?: string | null; name: string }): string 
 
 export { curriculumProgress };
 
-// turmas do semestre atual ainda em curso, uma por disciplina e com carga válida
+// turmas do semestre atual ainda em curso (sem menção consolidada), uma por disciplina e com carga válida
 function currentSubjects(classrooms: readonly Classroom[]) {
     const approved = approvedCodes([...classrooms]);
     const subjects = new Map<string, Classroom['subject'] & { hours: number }>();
@@ -100,6 +100,7 @@ function currentSubjects(classrooms: readonly Classroom[]) {
         const { hours } = subject;
         if (
             !classroom.current ||
+            classroom.grade != null ||
             (classroom.status != null && classroom.status !== 'cursando') ||
             hours == null ||
             !Number.isFinite(hours) ||

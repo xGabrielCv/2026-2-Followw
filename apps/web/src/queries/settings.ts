@@ -16,6 +16,8 @@ export interface UserSettings {
     // matérias marcadas como concluídas à mão no fluxo
     completedSubjects?: string[];
     transcriptSubjects?: string[];
+    // matriz escolhida pelo aluno para planejamento/simulação; ausente usa a automática
+    curriculumMatrixId?: number;
     // índice da paleta escolhido para cada matéria na agenda
     subjectColors?: Record<string, number>;
     shareStatistics?: boolean;

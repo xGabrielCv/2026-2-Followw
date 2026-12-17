@@ -106,32 +106,37 @@ export function availableNow(model: CurriculumModel, state: StateOf): FlowSubjec
 export interface Requirement {
     id: 'mandatory' | 'optional' | 'complementary';
     label: string;
-    done: number | null;
+    /** Carga exigida pela matriz na categoria. */
+    required: number | null;
+    /** Carga já integralizada na categoria (`exigidas - pendentes`). */
+    completed: number | null;
     pending: number;
 }
 
-/** Horas que faltam por grupo (obrigatórias, optativas, complementares), do que o SIGAA informa. */
+/** Horas por grupo (obrigatórias, optativas, complementares), calculadas a partir da matriz e do SIGAA. */
 export function requirements(workload: UserProfile['workload']): Requirement[] {
     if (!workload) return [];
+    const entry = (
+        id: Requirement['id'],
+        label: string,
+        required: number | null | undefined,
+        pending: number
+    ): Requirement => ({
+        id,
+        label,
+        required: required ?? null,
+        completed: required != null ? Math.max(0, required - pending) : null,
+        pending
+    });
     return [
-        {
-            id: 'mandatory',
-            label: 'Obrigatórias',
-            done: workload.mandatory ?? null,
-            pending: workload.pending_mandatory
-        },
-        {
-            id: 'optional',
-            label: 'Optativas',
-            done: workload.optional ?? null,
-            pending: workload.pending_optional
-        },
-        {
-            id: 'complementary',
-            label: 'Complementares',
-            done: workload.complementary ?? null,
-            pending: workload.pending_complementary
-        }
+        entry('mandatory', 'Obrigatórias', workload.mandatory, workload.pending_mandatory),
+        entry('optional', 'Optativas', workload.optional, workload.pending_optional),
+        entry(
+            'complementary',
+            'Complementares',
+            workload.complementary,
+            workload.pending_complementary
+        )
     ];
 }
 

@@ -139,4 +139,64 @@ describe('integralização: regras gerais', () => {
             )
         ).toBeCloseTo(87.5);
     });
+
+    test('simula corretamente reprovação já contabilizada, duas MATR optativas e horas extras', () => {
+        // Caso real sintético: 3480h totais, 870h obrig + 270h opt pendentes (= 2340h / 67,24% / SIGAA 67)
+        const baseUser = {
+            integralization: 67,
+            elective_max_workload: 360,
+            workload: {
+                total: 3480,
+                pending_mandatory: 870,
+                pending_optional: 270,
+                pending_complementary: 0,
+                mandatory: 2580,
+                optional: 900,
+                complementary: 0
+            }
+        };
+        const term = [
+            item('OBR_APR', { current: false, status: 'concluido', grade: 'MM' }, 'mandatory', 60),
+            item('OBR_REP', { current: false, status: 'concluido', grade: 'MI' }, 'mandatory', 60),
+            item('OPT_1', { status: 'cursando' }, 'optional', 60),
+            item('OPT_2', { status: 'cursando' }, 'optional', 60)
+        ];
+        const subjects = integralizationSubjects(term, '2026.2');
+        expect(subjects.map((i) => i.subject.code)).toEqual(['OPT_1', 'OPT_2']);
+
+        const res = simulateIntegralization(
+            baseUser,
+            subjects,
+            {
+                OPT_1: { outcome: 'approved', category: 'optional' },
+                OPT_2: { outcome: 'approved', category: 'optional' }
+            },
+            term
+        )!;
+        expect(res.completedBefore).toBe(2340);
+        expect(res.completedAfter).toBe(2460);
+        expect(shownPercent(res.current)).toBe(67.24);
+        expect(shownPercent(res.future)).toBe(70.69);
+        expect(res.officialFuture).toBe(71);
+        expect(res.pendingAfter).toEqual({
+            mandatory: 870,
+            optional: 150,
+            complementary: 0,
+            total: 1020
+        });
+
+        // Simular +60h extras de extensão como optativa leva optativas pendentes de 150h para 90h (72,41%)
+        const withExtra = simulateIntegralization(
+            baseUser,
+            subjects,
+            {
+                OPT_1: { outcome: 'approved', category: 'optional' },
+                OPT_2: { outcome: 'approved', category: 'optional' }
+            },
+            term,
+            { optional: 60 }
+        )!;
+        expect(shownPercent(withExtra.future)).toBe(72.41);
+        expect(withExtra.pendingAfter.optional).toBe(90);
+    });
 });

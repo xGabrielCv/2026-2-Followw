@@ -1,0 +1,293 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+    createMemoryHistory,
+    createRootRoute,
+    createRoute,
+    createRouter,
+    Outlet,
+    RouterProvider
+} from '@tanstack/react-router';
+import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { useLayoutEffect } from 'react';
+
+import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
+import { allClassroomsQueryOptions, type Classroom } from '#/queries/classrooms';
+import { curriculumQueryOptions, type CourseCurriculum } from '#/queries/curriculum';
+import { meQueryOptions, type UserProfile } from '#/queries/me';
+
+import { useDom } from '../helpers/dom';
+
+const dom = useDom();
+let HubRoute: typeof import('#/routes/_app/formatura').Route;
+let GraduationSection: typeof import('#/routes/_app/formatura_.$secao').GraduationSection;
+let restoreLayoutEffect: () => Promise<void>;
+
+beforeAll(async () => {
+    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
+    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
+        useIsoLayoutEffect: useLayoutEffect
+    }));
+    restoreLayoutEffect = async () => {
+        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
+    };
+    ({ Route: HubRoute } = await import('#/routes/_app/formatura'));
+    ({ GraduationSection } = await import('#/routes/_app/formatura_.$secao'));
+});
+
+afterAll(() => restoreLayoutEffect?.());
+
+afterEach(() => {
+    dom.testing.cleanup();
+    window.localStorage.clear();
+});
+
+const MATRIX_2017: CourseCurriculum = {
+    sigaa_id: 201701,
+    code: '6360/1',
+    course_id: 42,
+    entry_semester: '2021.2',
+    valid_from: '2017.1',
+    active: false,
+    matrix: 'ENGENHARIA DE SOFTWARE - DIURNO',
+    shift: 'D',
+    degree: 'Bacharelado',
+    modality: 'Presencial',
+    total_workload: 3480,
+    required_workload: 2580,
+    optional_min_workload: 900,
+    complementary_min_workload: 0,
+    elective_max_workload: 360,
+    alternatives: [
+        {
+            sigaa_id: 202401,
+            code: '6360/2',
+            valid_from: '2024.1',
+            active: true,
+            shift: 'D',
+            matrix: 'ENGENHARIA DE SOFTWARE - ATUAL'
+        }
+    ],
+    periods: [
+        { period: 1, subjects: [{ code: 'OBR0001', name: 'CÁLCULO SINTÉTICO', hours: 90 }] },
+        { period: 2, subjects: [{ code: 'OBR0002', name: 'TCC SINTÉTICO', hours: 60 }] }
+    ],
+    complementary: []
+};
+
+const MATRIX_2024: CourseCurriculum = {
+    ...MATRIX_2017,
+    sigaa_id: 202401,
+    code: '6360/2',
+    valid_from: '2024.1',
+    active: true,
+    total_workload: 3525,
+    required_workload: 2700,
+    optional_min_workload: 765,
+    complementary_min_workload: 60,
+    alternatives: [
+        {
+            sigaa_id: 201701,
+            code: '6360/1',
+            valid_from: '2017.1',
+            active: false,
+            shift: 'D',
+            matrix: 'ENGENHARIA DE SOFTWARE - DIURNO'
+        }
+    ]
+};
+
+const USER: UserProfile = {
+    name: 'Estudante Teste',
+    registration: '211000099',
+    photo: null,
+    email: null,
+    bio: null,
+    unit: { id: 1, code: 'FCTE', name: 'CAMPUS GAMA' },
+    course: { id: 42, name: 'ENGENHARIA DE SOFTWARE', shift: 'DIURNO' },
+    entry_semester: '2021.2',
+    curriculum_subject_codes: ['OBR0001', 'OBR0002'],
+    integralization: 67,
+    workload: {
+        total: 3480,
+        pending_mandatory: 870,
+        pending_optional: 270,
+        pending_complementary: 0,
+        mandatory: 2580,
+        optional: 900,
+        complementary: 0
+    },
+    period_max_workload: 480,
+    min_semesters: 10,
+    max_semesters: 18,
+    elective_max_workload: 360,
+    ira: 3.8,
+    mp: 3.9,
+    level: 'Graduação'
+};
+
+const HISTORY: Classroom[] = [
+    {
+        id: 'c1',
+        number: '01',
+        semester: '2026.2',
+        current: true,
+        status: 'cursando',
+        subject: { code: 'OPT0001', name: 'Optativa Atual', hours: 60, kind: 'optional' },
+        professors: []
+    },
+    {
+        id: 'c2',
+        number: '01',
+        semester: '2022.1',
+        current: false,
+        status: 'concluido',
+        grade: 'MS',
+        subject: { code: 'OBR0001', name: 'Cálculo Sintético', hours: 90, kind: 'mandatory' },
+        professors: []
+    }
+];
+
+function createClient() {
+    const client = new QueryClient({
+        defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } }
+    });
+    const config: AppConfig = {
+        flags: {},
+        menu: {},
+        menu_order: {},
+        links: { automatricula: null, monitor: null, monitor_github: null },
+        calendar: {},
+        alert: {
+            enabled: false,
+            always_on: false,
+            preset: 'last_day',
+            title: '',
+            message: '',
+            mid_semester_enabled: false,
+            mid_semester_every_n: 3,
+            mid_semester_title: '',
+            mid_semester_message: '',
+            last_day_enabled: false,
+            last_day_title: '',
+            last_day_message: '',
+            first_day_enabled: false,
+            first_day_title: '',
+            first_day_message: '',
+            trigger_id: ''
+        }
+    };
+    client.setQueryData(appConfigQueryOptions.queryKey, config);
+    client.setQueryData(meQueryOptions.queryKey, USER);
+    client.setQueryData(allClassroomsQueryOptions.queryKey, HISTORY);
+    client.setQueryData(
+        curriculumQueryOptions(42, '2021.2', undefined, 3480).queryKey,
+        MATRIX_2017
+    );
+    client.setQueryData(curriculumQueryOptions(42, '2021.2', 202401, 3480).queryKey, MATRIX_2024);
+    return client;
+}
+
+async function renderPath(path: string) {
+    const client = createClient();
+    const root = createRootRoute({ component: () => <Outlet /> });
+    const home = createRoute({
+        getParentRoute: () => root,
+        path: '/',
+        component: () => <div>Página inicial</div>
+    });
+    const hub = createRoute({
+        getParentRoute: () => root,
+        path: 'formatura',
+        component: HubRoute.options.component
+    });
+    const secao = createRoute({
+        getParentRoute: () => root,
+        path: 'formatura/$secao',
+        component: function SectionWrapper() {
+            const { secao: slug } = secao.useParams();
+            return <GraduationSection secao={slug} />;
+        }
+    });
+    const router = createRouter({
+        routeTree: root.addChildren([home, hub, secao]),
+        history: createMemoryHistory({ initialEntries: [path] }),
+        isServer: false,
+        origin: 'http://localhost'
+    });
+    await router.load();
+    const view = dom.testing.render(
+        <QueryClientProvider client={client}>
+            <RouterProvider router={router} />
+        </QueryClientProvider>
+    );
+    return { view, router };
+}
+
+describe('planejamento de formatura: aviso obrigatório e matrizes', () => {
+    test('abre o pop-up obrigatório e Continuar fecha o aviso mantendo no planejamento', async () => {
+        const { view } = await renderPath('/formatura');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('dialog')).toBeTruthy();
+        });
+        expect(view.container.ownerDocument.body.textContent).toContain('70%');
+        expect(view.container.ownerDocument.body.textContent).toContain('TCC');
+
+        dom.testing.act(() => {
+            dom.testing.fireEvent.click(view.getByRole('button', { name: 'Continuar' }));
+        });
+        expect(view.queryByRole('dialog')?.hasAttribute('data-open')).toBeFalsy();
+        expect(view.getByText('Previsão de formatura')).toBeTruthy();
+        expect(
+            view.container.querySelector('nav[aria-label="Opções do planejamento"]')
+        ).toBeTruthy();
+    });
+
+    test('ao reabrir o planejamento o pop-up reaparece sempre e Fechar libera a tela', async () => {
+        const { view } = await renderPath('/formatura');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('dialog')).toBeTruthy();
+        });
+        dom.testing.act(() => {
+            dom.testing.fireEvent.click(view.getByRole('button', { name: 'Fechar janela' }));
+        });
+        expect(view.queryByRole('dialog')?.hasAttribute('data-open')).toBeFalsy();
+        expect(view.getByText('Previsão de formatura')).toBeTruthy();
+    });
+
+    test('botão Voltar do pop-up retorna para a página inicial', async () => {
+        const { view, router } = await renderPath('/formatura');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('button', { name: 'Voltar' })).toBeTruthy();
+        });
+        dom.testing.fireEvent.click(view.getByRole('button', { name: 'Voltar' }));
+        await dom.testing.waitFor(() => {
+            expect(router.state.location.pathname).toBe('/');
+        });
+    });
+
+    test('exibe aviso extra e calcula percentual real de optativas na matriz inativa e ao trocar de matriz', async () => {
+        const { view } = await renderPath('/formatura/progresso');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
+        });
+        expect(view.container.textContent).toContain('Matriz 6360/1 (2017.1)');
+        // 900 exigidas - 270 pendentes = 630 feitas => 630/900 = 70% (não 76%)
+        expect(view.container.textContent).toContain('630h de 900h · faltam 270h');
+        expect(view.container.textContent).toContain('70%');
+        expect(view.container.textContent).not.toContain('76%');
+
+        const picker = view.getByLabelText('Matriz curricular do planejamento');
+        dom.testing.fireEvent.change(picker, { target: { value: '202401' } });
+        await dom.testing.waitFor(() => {
+            expect(view.container.textContent).toContain('Matriz 6360/2 (2024.1)');
+        });
+        expect(view.container.textContent).toContain('Selecionada');
+    });
+
+    test('exibe aviso de estimativa também dentro das outras opções (ex.: previsao)', async () => {
+        const { view } = await renderPath('/formatura/previsao');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
+        });
+    });
+});

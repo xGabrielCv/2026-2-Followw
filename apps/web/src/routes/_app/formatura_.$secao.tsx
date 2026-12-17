@@ -3,6 +3,8 @@ import { createFileRoute, Link, notFound, rootRouteId } from '@tanstack/react-ro
 import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { CohortSection } from '#/components/graduation/CohortSection';
 import { DeadlineSection, FlowHeatSection } from '#/components/graduation/DeadlineSections';
+import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
+import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import {
     ChecklistSection,
     ElectivesSection,
@@ -48,6 +50,10 @@ export const Route = createFileRoute('/_app/formatura_/$secao')({
 
 function GraduationPage() {
     const { secao } = Route.useParams();
+    return <GraduationSection secao={secao} />;
+}
+
+export function GraduationSection({ secao }: { secao: string }) {
     const page = findGraduationPage(secao);
     const data = useGraduationData();
     if (data.status === 'login') return <LoginPromptCard />;
@@ -70,6 +76,15 @@ function GraduationPage() {
                 <h1 className="text-xl font-semibold tracking-tight">{page?.title}</h1>
                 <p className="text-sm text-muted-foreground">{page?.description}</p>
             </div>
+            <GraduationEstimateNotice />
+            {data.automaticMatrix && data.matrix && (
+                <MatrixSelector
+                    automatic={data.automaticMatrix}
+                    active={data.matrix}
+                    matrixId={data.selectedMatrixId}
+                    onChange={data.setMatrixId}
+                />
+            )}
             {secao === 'previsao' && <ForecastSection data={ready} />}
             {secao === 'trajetoria-curta' && <FastestSection data={ready} />}
             {secao === 'proxima-grade' && <NextTermSection data={ready} />}

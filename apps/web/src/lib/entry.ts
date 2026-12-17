@@ -3,9 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
 
-import { saveDefaultScale } from '#/lib/scale';
-import { apiClient } from '#/queries/client.ts';
+import { saveDefaultScales } from '#/lib/scale';
 import { appConfigQueryOptions } from '#/queries/app-config';
+import { apiClient } from '#/queries/client.ts';
 import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
@@ -26,11 +26,15 @@ export function useEntry(): void {
     const router = useRouter();
     const queryClient = useQueryClient();
     const { data: config } = useQuery(appConfigQueryOptions);
-    const scale = config?.entry?.ui_scale;
+    const scaleAuto = config?.entry?.ui_scale_auto;
+    const scaleMobile = config?.entry?.ui_scale_mobile;
+    const scaleDesktop = config?.entry?.ui_scale_desktop;
 
     useEffect(() => {
-        if (scale !== undefined) saveDefaultScale(scale);
-    }, [scale]);
+        if (scaleAuto !== undefined && scaleMobile !== undefined && scaleDesktop !== undefined) {
+            saveDefaultScales({ auto: scaleAuto, mobile: scaleMobile, desktop: scaleDesktop });
+        }
+    }, [scaleAuto, scaleMobile, scaleDesktop]);
 
     useEffect(() => {
         const { pathname, searchStr } = router.state.location;

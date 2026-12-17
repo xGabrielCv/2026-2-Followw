@@ -1506,10 +1506,20 @@ export interface components {
              */
             logged_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/turmas" | "/perfil";
             /**
-             * Ui Scale
+             * Ui Scale Auto
+             * @default 90
+             */
+            ui_scale_auto: number;
+            /**
+             * Ui Scale Mobile
+             * @default 85
+             */
+            ui_scale_mobile: number;
+            /**
+             * Ui Scale Desktop
              * @default 100
              */
-            ui_scale: number;
+            ui_scale_desktop: number;
         };
         /**
          * AppConfig

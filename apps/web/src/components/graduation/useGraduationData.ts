@@ -2,59 +2,134 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useHydrated } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
+import type { CourseCurriculum } from '#/queries/curriculum';
+import type { UserProfile } from '#/queries/me';
+
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
+import { buildCompletedMap, estimatedProgressBreakdown } from '#/lib/curriculum/progress';
 import { flowTarget } from '#/lib/curriculum/target';
 import { currentRegularSemester } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
 import { meQueryOptions } from '#/queries/me';
-import { useCompletedSubjects } from '#/queries/settings';
+import { useCompletedSubjects, useUpdateSettings, useUserSettings } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
+
+function resolveEffectiveWorkload(
+    user: UserProfile,
+    matrix: CourseCurriculum,
+    isCustomMatrix: boolean,
+    completedMap: ReturnType<typeof buildCompletedMap>
+): UserProfile['workload'] {
+    const base = user.workload;
+    const sameTotal = base != null && matrix.total_workload === base.total;
+    if (!isCustomMatrix && base && (sameTotal || !matrix.total_workload)) {
+        return {
+            ...base,
+            mandatory: base.mandatory ?? (sameTotal ? matrix.required_workload : null) ?? null,
+            optional: base.optional ?? (sameTotal ? matrix.optional_min_workload : null) ?? null,
+            complementary:
+                base.complementary ?? (sameTotal ? matrix.complementary_min_workload : null) ?? null
+        };
+    }
+    const estimated = estimatedProgressBreakdown(matrix, completedMap);
+    if (!estimated) return isCustomMatrix ? null : base;
+    return {
+        total: estimated.total,
+        pending_mandatory: estimated.pending.mandatory,
+        pending_optional: estimated.pending.optional,
+        pending_complementary: estimated.pending.complementary,
+        mandatory: estimated.required.mandatory,
+        optional: estimated.required.optional,
+        complementary: estimated.required.complementary
+    };
+}
 
 /** Os dados do aluno para planejar a formatura; tudo calculado no aparelho. */
 export function useGraduationData() {
     const hydrated = useHydrated();
     const { data: user } = useSuspenseQuery(meQueryOptions);
+    const { curriculumMatrixId } = useUserSettings();
+    const updateSettings = useUpdateSettings();
     const courseId = user?.course?.id ?? 0;
     const { ownCourse, entrySemester, currentPeriod, totalWorkload } = flowTarget(user, courseId);
     const enabled = Boolean(user) && ownCourse && Boolean(entrySemester);
-    const matrix = useQuery({
+    const automatic = useQuery({
         ...curriculumQueryOptions(courseId, entrySemester ?? '', undefined, totalWorkload),
         enabled
     });
+    const selectedId = automatic.data?.alternatives?.some(
+        (option) => option.sigaa_id === curriculumMatrixId
+    )
+        ? curriculumMatrixId
+        : undefined;
+    const alternate = useQuery({
+        ...curriculumQueryOptions(courseId, entrySemester ?? '', selectedId, totalWorkload),
+        enabled: enabled && selectedId !== undefined
+    });
+    const activeMatrix = selectedId !== undefined ? alternate.data : automatic.data;
+    const matrixQuery = selectedId !== undefined ? alternate : automatic;
     const history = useQuery({ ...allClassroomsQueryOptions, enabled });
     const { codes } = useCompletedSubjects();
     const completedCodes = useMemo(
         () => [...new Set([...approvedCodes(history.data ?? []), ...codes])],
         [history.data, codes]
     );
+    const completedMap = useMemo(
+        () => buildCompletedMap(history.data, codes),
+        [history.data, codes]
+    );
+    const effectiveWorkload = useMemo(() => {
+        if (!user || !activeMatrix) return user?.workload ?? null;
+        return resolveEffectiveWorkload(user, activeMatrix, selectedId !== undefined, completedMap);
+    }, [user, activeMatrix, selectedId, completedMap]);
+    const effectiveUser = useMemo(() => {
+        if (!user) return user;
+        if (!activeMatrix || selectedId === undefined) {
+            return { ...user, workload: effectiveWorkload };
+        }
+        return {
+            ...user,
+            workload: effectiveWorkload,
+            elective_max_workload: activeMatrix.elective_max_workload ?? user.elective_max_workload
+        };
+    }, [user, activeMatrix, selectedId, effectiveWorkload]);
     const planning = useMemo(() => {
-        if (!matrix.data || !history.data) return null;
-        const model = normalizeCurriculum(matrix.data);
+        if (!activeMatrix || !history.data) return null;
+        const model = normalizeCurriculum(activeMatrix);
         return { model, state: academicState(history.data, currentPeriod, codes) };
-    }, [matrix.data, history.data, currentPeriod, codes]);
+    }, [activeMatrix, history.data, currentPeriod, codes]);
     const status = !hydrated
         ? ('loading' as const)
         : !user
           ? ('login' as const)
           : !enabled
             ? ('unavailable' as const)
-            : matrix.isLoadingError || history.isLoadingError
+            : matrixQuery.isLoadingError || history.isLoadingError
               ? ('error' as const)
               : planning
                 ? ('ready' as const)
                 : ('loading' as const);
     return {
         status,
-        user,
-        matrix: matrix.data,
+        user: effectiveUser,
+        rawUser: user,
+        workload: effectiveWorkload,
+        matrix: activeMatrix,
+        automaticMatrix: automatic.data,
+        selectedMatrixId: selectedId,
+        setMatrixId: (next?: number) => {
+            if (!user) return;
+            updateSettings.mutate({ body: { curriculumMatrixId: next } });
+        },
         history: history.data,
         planning,
         completedCodes,
         semester: currentRegularSemester(nowInBrasilia().date),
         retry: () => {
-            void matrix.refetch();
+            void automatic.refetch();
+            if (selectedId !== undefined) void alternate.refetch();
             void history.refetch();
         }
     };

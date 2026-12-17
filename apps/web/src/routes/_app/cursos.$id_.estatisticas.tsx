@@ -6,10 +6,12 @@ import { CourseSummary } from '#/components/curriculum/CourseSummary';
 import { FlowStatisticsView } from '#/components/curriculum/FlowStatistics';
 import { GraduationPlanner } from '#/components/curriculum/GraduationPlanner';
 import { ErrorState } from '#/components/ErrorState';
+import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { QueryState } from '#/components/QueryState';
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
+import { buildCompletedMap, estimatedProgressBreakdown } from '#/lib/curriculum/progress';
 import { flowStatistics, historyStatistics } from '#/lib/curriculum/statistics';
 import { flowTarget, parseCourseId } from '#/lib/curriculum/target';
 import { currentRegularSemester } from '#/lib/offer';
@@ -18,7 +20,7 @@ import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
-import { useCompletedSubjects } from '#/queries/settings';
+import { useCompletedSubjects, useUpdateSettings, useUserSettings } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
 
 export const Route = createFileRoute('/_app/cursos/$id_/estatisticas')({
@@ -52,18 +54,47 @@ function FlowStatisticsPage() {
     const hydrated = useHydrated();
     const { id } = Route.useParams();
     const { data: user } = useSuspenseQuery(meQueryOptions);
+    const { curriculumMatrixId } = useUserSettings();
+    const updateSettings = useUpdateSettings();
     const { ownCourse, entrySemester, currentPeriod, totalWorkload } = flowTarget(user, id);
     const enabled = ownCourse && Boolean(entrySemester);
-    const matrix = useQuery({
+    const automatic = useQuery({
         ...curriculumQueryOptions(id, entrySemester ?? '', undefined, totalWorkload),
         enabled
     });
+    const selectedId = automatic.data?.alternatives?.some(
+        (option) => option.sigaa_id === curriculumMatrixId
+    )
+        ? curriculumMatrixId
+        : undefined;
+    const alternate = useQuery({
+        ...curriculumQueryOptions(id, entrySemester ?? '', selectedId, totalWorkload),
+        enabled: enabled && selectedId !== undefined
+    });
+    const matrix = selectedId !== undefined ? alternate : automatic;
     const history = useQuery({ ...allClassroomsQueryOptions, enabled });
     const { codes } = useCompletedSubjects();
     const completedCodes = useMemo(
         () => [...new Set([...approvedCodes(history.data ?? []), ...codes])],
         [history.data, codes]
     );
+    const effectiveWorkload = useMemo(() => {
+        if (!user || !matrix.data || selectedId === undefined) return user?.workload ?? null;
+        const estimated = estimatedProgressBreakdown(
+            matrix.data,
+            buildCompletedMap(history.data, codes)
+        );
+        if (!estimated) return user.workload;
+        return {
+            total: estimated.total,
+            pending_mandatory: estimated.pending.mandatory,
+            pending_optional: estimated.pending.optional,
+            pending_complementary: estimated.pending.complementary,
+            mandatory: estimated.required.mandatory,
+            optional: estimated.required.optional,
+            complementary: estimated.required.complementary
+        };
+    }, [user, matrix.data, selectedId, history.data, codes]);
     const planning = useMemo(() => {
         if (!matrix.data || !history.data) return null;
         const model = normalizeCurriculum(matrix.data);
@@ -94,11 +125,22 @@ function FlowStatisticsPage() {
             <div className="flex flex-col gap-2">
                 <CourseSummary
                     course={user.course}
+                    matrixId={selectedId}
                     entrySemester={entrySemester}
                     totalWorkload={user.workload?.total}
                     unit={user.unit}
                     fetchCourse={false}
                 />
+                {automatic.data && matrix.data && (
+                    <MatrixSelector
+                        automatic={automatic.data}
+                        active={matrix.data}
+                        matrixId={selectedId}
+                        onChange={(next) =>
+                            updateSettings.mutate({ body: { curriculumMatrixId: next } })
+                        }
+                    />
+                )}
                 <Link
                     to="/cursos/$id"
                     params={{ id }}
@@ -137,7 +179,7 @@ function FlowStatisticsPage() {
                     semester={currentRegularSemester(nowInBrasilia().date)}
                     registration={user.registration}
                     curriculum={matrix.data}
-                    workload={user.workload}
+                    workload={effectiveWorkload}
                     maxWorkload={user.period_max_workload}
                     completedCodes={completedCodes}
                 />

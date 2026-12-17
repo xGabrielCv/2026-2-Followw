@@ -29,7 +29,9 @@ class AppEntry(BaseModel):
     # quem chega sem login vê primeiro as opções; quem já entrou vê o próprio dia
     anonymous_page: PublicPage = "/mais"
     logged_page: MemberPage = "/"
-    ui_scale: int = Field(default=100, ge=80, le=120)
+    ui_scale_auto: int = Field(default=90, ge=75, le=120)
+    ui_scale_mobile: int = Field(default=85, ge=75, le=120)
+    ui_scale_desktop: int = Field(default=100, ge=75, le=120)
 
 
 async def read_entry(session: AsyncSession) -> AppEntry:
@@ -37,7 +39,10 @@ async def read_entry(session: AsyncSession) -> AppEntry:
     if row is None:
         return AppEntry()
     try:
-        return AppEntry.model_validate(json.loads(row.value))
+        raw = json.loads(row.value)
+        if isinstance(raw, dict):
+            raw.pop("ui_scale", None)
+        return AppEntry.model_validate(raw)
     except ValueError, ValidationError:
         return AppEntry()
 

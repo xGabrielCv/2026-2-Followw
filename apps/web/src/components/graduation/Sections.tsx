@@ -596,10 +596,10 @@ export function RemainingSection({ data }: { data: Ready }) {
                                 <dt className="text-sm text-muted-foreground">{row.label}</dt>
                                 <dd className="text-sm font-medium tabular-nums">
                                     {row.pending > 0 ? `faltam ${hours(row.pending)}` : 'completas'}
-                                    {row.done !== null && (
+                                    {row.completed !== null && row.required !== null && (
                                         <span className="font-normal text-muted-foreground">
                                             {' '}
-                                            · {hours(row.done)} feitas
+                                            · {hours(row.completed)} de {hours(row.required)} feitas
                                         </span>
                                     )}
                                 </dd>

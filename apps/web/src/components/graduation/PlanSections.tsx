@@ -243,8 +243,8 @@ const GROUP_LABEL: Record<Group, string> = {
     complementares: 'Complementares'
 };
 
-const percent = (done: number, pending: number) =>
-    done + pending > 0 ? Math.floor((done * 100) / (done + pending)) : null;
+const percent = (done: number, required: number) =>
+    required > 0 ? Math.min(100, Math.floor((done * 100) / required)) : 100;
 
 export function ProgressSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
@@ -252,41 +252,58 @@ export function ProgressSection({ data }: { data: Ready }) {
     const workload = data.user.workload;
     const rows = requirements(workload);
     const byId = new Map(rows.map((row) => [row.id, row]));
+    const mandatoryRow = byId.get('mandatory');
+    const mandatoryDone = mandatoryRow?.completed ?? result.hoursDone;
+    const mandatoryRequired = mandatoryRow?.required ?? result.hoursTotal;
+    const mandatoryPercent =
+        mandatoryRow?.completed != null && mandatoryRow.required != null
+            ? percent(mandatoryRow.completed, mandatoryRow.required)
+            : result.percent;
     const tiles = [
         {
             id: 'obrigatorias' as const,
-            // as obrigatórias vêm do fluxo, que é o que o aluno já vê; as outras, do SIGAA
-            percent: result.percent,
-            detail: `${hours(result.hoursDone)} de ${hours(result.hoursTotal)}`
+            percent: mandatoryPercent,
+            detail: `${hours(mandatoryDone)} de ${hours(mandatoryRequired)}`
         },
         ...(['optional', 'complementary'] as const).map((id) => {
             const row = byId.get(id);
-            const pct = row && row.done !== null ? percent(row.done, row.pending) : null;
+            const pct =
+                row && row.completed !== null && row.required !== null
+                    ? row.required === 0 && row.pending === 0
+                        ? 100
+                        : percent(row.completed, row.required)
+                    : row && row.pending === 0
+                      ? 100
+                      : null;
             return {
                 id: id === 'optional' ? ('optativas' as const) : ('complementares' as const),
                 percent: pct,
                 detail: row
-                    ? row.pending > 0
-                        ? `faltam ${hours(row.pending)}`
-                        : 'completas'
+                    ? row.required != null && row.completed != null
+                        ? row.pending > 0
+                            ? `${hours(row.completed)} de ${hours(row.required)} · faltam ${hours(row.pending)}`
+                            : `${hours(row.required)} completas`
+                        : row.pending > 0
+                          ? `faltam ${hours(row.pending)}`
+                          : 'completas'
                     : 'sem dado do SIGAA'
             };
         })
     ];
     const known = tiles.filter((tile) => tile.percent !== null);
-    const overall =
+    const overallCompleted =
         workload && workload.total > 0
-            ? Math.min(
-                  100,
-                  Math.floor(
-                      ((workload.total -
-                          workload.pending_mandatory -
-                          workload.pending_optional -
-                          workload.pending_complementary) *
-                          100) /
-                          workload.total
-                  )
+            ? Math.max(
+                  0,
+                  workload.total -
+                      workload.pending_mandatory -
+                      workload.pending_optional -
+                      workload.pending_complementary
               )
+            : null;
+    const overall =
+        workload && workload.total > 0 && overallCompleted !== null
+            ? Math.min(100, Math.round((overallCompleted * 100) / workload.total))
             : known.length > 0
               ? Math.floor(known.reduce((sum, tile) => sum + (tile.percent ?? 0), 0) / known.length)
               : result.percent;
@@ -311,7 +328,12 @@ export function ProgressSection({ data }: { data: Ready }) {
         id === 'geral'
             ? {
                   percent: overall,
-                  detail: workload ? 'de toda a carga do curso' : 'média dos grupos'
+                  detail:
+                      workload && overallCompleted !== null && workload.total > 0
+                          ? `${hours(overallCompleted)} de ${hours(workload.total)}`
+                          : workload
+                            ? 'de toda a carga do curso'
+                            : 'média dos grupos'
               }
             : (tiles.find((item) => item.id === id) ?? { percent: null, detail: '' });
 
@@ -405,9 +427,10 @@ export function ProgressSection({ data }: { data: Ready }) {
                             );
                         return (
                             <p className="text-sm">
-                                {row.done !== null && (
+                                {row.completed !== null && row.required !== null && (
                                     <>
-                                        Você já fez <strong>{hours(row.done)}</strong>.{' '}
+                                        Você já fez <strong>{hours(row.completed)}</strong> de{' '}
+                                        <strong>{hours(row.required)}</strong>.{' '}
                                     </>
                                 )}
                                 {row.pending > 0 ? (

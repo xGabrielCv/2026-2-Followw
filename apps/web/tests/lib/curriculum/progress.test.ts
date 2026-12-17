@@ -2,7 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import type { CourseCurriculum } from '#/queries/curriculum';
 
-import { estimatedProgress } from '#/lib/curriculum/progress';
+import {
+    estimatedProgress,
+    estimatedProgressBreakdown,
+    matrixSubjectCategory
+} from '#/lib/curriculum/progress';
 
 const MATRIX: CourseCurriculum = {
     course_id: 1,
@@ -55,5 +59,25 @@ describe('integralização estimada em outros cursos', () => {
 
     test('retorna null quando a matriz não informa carga horária completa', () => {
         expect(estimatedProgress({ ...MATRIX, total_workload: null }, {})).toBeNull();
+    });
+
+    test('tolera matriz antiga sem carga complementar ou teto de eletivas e classifica equivalências', () => {
+        const legacy = {
+            ...MATRIX,
+            active: false,
+            complementary_min_workload: null,
+            elective_max_workload: null,
+            complementary: []
+        };
+        const breakdown = estimatedProgressBreakdown(legacy, {
+            EQV0001: { hours: 60 },
+            OBR0002: { hours: 60 },
+            OPT0001: { hours: 60 }
+        })!;
+        expect(breakdown.completed).toBe(180);
+        expect(breakdown.pending.mandatory).toBe(60);
+        expect(breakdown.pending.optional).toBe(60);
+        expect(matrixSubjectCategory(legacy, 'eqv0001')).toBe('mandatory');
+        expect(matrixSubjectCategory(legacy, 'LIV9999')).toBe('free');
     });
 });

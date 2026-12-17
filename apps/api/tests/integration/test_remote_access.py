@@ -154,8 +154,20 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
     client.cookies.clear()
     client.cookies.update(cookies["owner"])
     padrao = client.get("/public/config").json()["entry"]
-    assert padrao == {"anonymous_page": "/mais", "logged_page": "/", "ui_scale": 100}
-    novo = {"anonymous_page": "/ru", "logged_page": "/turmas", "ui_scale": 90}
+    assert padrao == {
+        "anonymous_page": "/mais",
+        "logged_page": "/",
+        "ui_scale_auto": 90,
+        "ui_scale_mobile": 85,
+        "ui_scale_desktop": 100,
+    }
+    novo = {
+        "anonymous_page": "/ru",
+        "logged_page": "/turmas",
+        "ui_scale_auto": 95,
+        "ui_scale_mobile": 80,
+        "ui_scale_desktop": 105,
+    }
     assert (
         client.put("/admin/api/app-entry", json=novo, headers=HEADERS).status_code
         == 200
