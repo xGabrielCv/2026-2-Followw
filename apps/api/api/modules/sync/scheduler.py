@@ -62,6 +62,7 @@ class SyncScheduler:
                 settings.timeout_seconds
             ),
             "dpo": lambda settings: sources.run_dpo(settings.timeout_seconds),
+            "cebraspe": lambda settings: sources.run_cebraspe(settings.timeout_seconds),
         }
 
     async def start(self, tick_seconds: float | None = None) -> None:

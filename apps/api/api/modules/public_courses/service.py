@@ -7,10 +7,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.academic_calendar import parse_semester
+from api.app_entry import read_entry
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum, Requirements, Subject
 from api.db.units import find_unit_id
-from api.equivalences import load_curriculum_equivalences
+from api.equivalences import (
+    load_curriculum_equivalences,
+    specific_equivalence_end_semesters,
+)
+from api.flags import flags as read_flags
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.public_subjects.repository import SubjectCatalogRepository
@@ -83,6 +88,7 @@ class CurriculumSubject(DisplayedRequirements):
     corequisites: CatalogRequirements | None = None
     equivalences: CatalogRequirements | None = None
     specific_equivalences: CatalogRequirements | None = None
+    specific_equivalences_end_semester: str | None = None
     # Sem turma com este código, as equivalentes que têm no semestre da oferta mais recente.
     offered_as: list[SubjectReference] = Field(default_factory=list)
 
@@ -130,18 +136,35 @@ class PublicCourseService:
     async def get_course(self, course_id: int) -> PublicCourse:
         return await self._db.read(lambda session: _get_course(session, course_id))
 
-    async def get_indicators_catalog(self) -> CourseIndicatorsCatalog:
-        return await self._db.read(_get_indicators_catalog)
+    async def resolve_preliminary(self, requested: bool | None) -> bool:
+        return await self._db.read(
+            lambda session: resolve_include_preliminary(session, requested)
+        )
+
+    async def get_indicators_catalog(
+        self, *, include_preliminary: bool | None = None
+    ) -> CourseIndicatorsCatalog:
+        return await self._db.read(
+            lambda session: _get_indicators_catalog(
+                session, include_preliminary=include_preliminary
+            )
+        )
 
     async def get_course_indicators(
         self,
         course_id: int,
         degree: str | None = None,
         modality: str | None = None,
+        *,
+        include_preliminary: bool | None = None,
     ) -> CourseIndicatorsDetail:
         return await self._db.read(
             lambda session: _get_course_indicators(
-                session, course_id, degree=degree, modality=modality
+                session,
+                course_id,
+                degree=degree,
+                modality=modality,
+                include_preliminary=include_preliminary,
             )
         )
 
@@ -185,7 +208,23 @@ async def _get_course(session: AsyncSession, course_id: int) -> PublicCourse:
     return _course(course)
 
 
-async def _get_indicators_catalog(session: AsyncSession) -> CourseIndicatorsCatalog:
+async def resolve_include_preliminary(
+    session: AsyncSession, requested: bool | None
+) -> bool:
+    """Resolve exibição de dados preliminares do DPO respeitando política do Admin e escolha do app."""
+    resolved = await read_flags(session)
+    if not resolved.get("dpo_preliminar", True):
+        return False
+    if requested is not None:
+        return requested
+    entry = await read_entry(session)
+    return entry.dpo_preliminar_padrao == "incluir"
+
+
+async def _get_indicators_catalog(
+    session: AsyncSession, *, include_preliminary: bool | None = None
+) -> CourseIndicatorsCatalog:
+    prelim = await resolve_include_preliminary(session, include_preliminary)
     courses = await PublicCourseRepository(session).list_all_courses()
     summaries = {}
     for course in courses:
@@ -195,16 +234,22 @@ async def _get_indicators_catalog(session: AsyncSession) -> CourseIndicatorsCata
             shift=course.shift,
             unit_code=course.unit.code if course.unit else None,
             unit_name=course.unit.name if course.unit else None,
+            degree=course.degree,
+            modality=course.modality,
+            include_preliminary=prelim,
         )
         if (
             summary.pas_latest is not None
             or summary.pas_average is not None
+            or summary.vestibular_latest is not None
             or summary.latest_metrics is not None
         ):
             summaries[str(course.id)] = summary
     return CourseIndicatorsCatalog(
         updated_at=snapshot_updated_at(),
-        dashboard=dashboard_summary(),
+        dashboard=dashboard_summary(
+            include_preliminary=prelim, followw_courses_count=len(courses)
+        ),
         courses=summaries,
     )
 
@@ -215,7 +260,9 @@ async def _get_course_indicators(
     *,
     degree: str | None = None,
     modality: str | None = None,
+    include_preliminary: bool | None = None,
 ) -> CourseIndicatorsDetail:
+    prelim = await resolve_include_preliminary(session, include_preliminary)
     course = await PublicCourseRepository(session).get_course(course_id)
     if course is None:
         raise HTTPException(404, "Curso não encontrado.")
@@ -227,6 +274,7 @@ async def _get_course_indicators(
         unit_name=course.unit.name if course.unit else None,
         degree=degree or course.degree,
         modality=modality or course.modality,
+        include_preliminary=prelim,
     )
 
 
@@ -281,8 +329,14 @@ async def _load(
     current = (await catalog.requirement_offers(codes | matrix, semester)).semester
     periods: dict[int, list[CurriculumSubject]] = {0: []}
     complementary = []
+    specific_end_map = specific_equivalence_end_semesters()
     for component, subject in components:
-        item = _subject(component.subject_code, subject, refs, matrix, offers, specific)
+        end_sem = specific_end_map.get(
+            (selected.sigaa_id, normalize(component.subject_code))
+        )
+        item = _subject(
+            component.subject_code, subject, refs, matrix, offers, specific, end_sem
+        )
         if extra := reverse.get(normalize(component.subject_code)):
             item = _with_reverse(item, extra, refs)
         item = _with_offered_as(item, current)
@@ -396,6 +450,7 @@ def _subject(
     matrix: Container[str],
     offers: RequirementOffers,
     specific: dict[str, Requirements],
+    specific_end_semester: str | None = None,
 ) -> CurriculumSubject:
     if subject is None:
         return CurriculumSubject(code=code)
@@ -409,6 +464,9 @@ def _subject(
         corequisites=named_requirements(subject.corequisites, refs),
         equivalences=named_requirements(subject.equivalences, refs),
         specific_equivalences=named_requirements(specific_groups, refs),
+        specific_equivalences_end_semester=specific_end_semester
+        if specific_groups
+        else None,
         **displayed_requirements(
             subject, refs, matrix, offers, specific_equivalences=specific_groups
         ),

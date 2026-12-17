@@ -19,6 +19,8 @@ PublicPage = Literal[
     "/mural-unb",
     "/guias",
     "/monitor-de-vagas",
+    "/comparar-cursos",
+    "/simulador-pas",
 ]
 MemberPage = PublicPage | Literal["/turmas", "/perfil"]
 
@@ -32,6 +34,7 @@ class AppEntry(BaseModel):
     ui_scale_auto: int = Field(default=90, ge=75, le=120)
     ui_scale_mobile: int = Field(default=85, ge=75, le=120)
     ui_scale_desktop: int = Field(default=100, ge=75, le=120)
+    dpo_preliminar_padrao: Literal["incluir", "fechados"] = "incluir"
 
 
 async def read_entry(session: AsyncSession) -> AppEntry:

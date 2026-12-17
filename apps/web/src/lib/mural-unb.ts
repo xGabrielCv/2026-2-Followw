@@ -8,6 +8,7 @@ import {
     BookCheck,
     BookOpen,
     BriefcaseBusiness,
+    Building2,
     Bus,
     BusFront,
     CalendarDays,
@@ -15,6 +16,8 @@ import {
     Clapperboard,
     ClipboardCheck,
     ClipboardList,
+    Compass,
+    Database,
     DoorOpen,
     Dumbbell,
     FileCheck2,
@@ -666,5 +669,77 @@ export const MURAL_CARDS = {
             'Consulte o painel institucional com quantitativos de estudantes, docentes, cursos, estrutura e indicadores oficiais divulgados pela Universidade de Brasília.',
         icon: BarChart3,
         tone: TONES.amber
+    },
+    unb_dados_abertos: {
+        title: 'Portal de Dados Abertos da UnB',
+        description: 'Conjuntos de dados públicos e séries abertas da UnB.',
+        details:
+            'Acesse os catálogos públicos em dados.unb.br para consultar planilhas, microdados agregados e indicadores publicados pela Universidade de Brasília.',
+        icon: Database,
+        tone: TONES.cyan
+    },
+    unb_repositorio_dpo: {
+        title: 'Repositório de Dados do DPO',
+        description: 'Painéis e séries históricas oficiais do DPO/UnB.',
+        details:
+            'Explore o repositório oficial mantido pela Diretoria de Planejamento e Orçamento com séries históricas de graduação, vagas e evasão.',
+        icon: Layers,
+        tone: TONES.blue
+    },
+    unb_dpo: {
+        title: 'Diretoria de Planejamento e Orçamento (DPO)',
+        description: 'Planejamento, estatísticas e relatórios anuais da UnB.',
+        details:
+            'Portal institucional do DPO com notas metodológicas, Anuários Estatísticos e indicadores de acompanhamento acadêmico e orçamentário.',
+        icon: Compass,
+        tone: TONES.indigo
+    },
+    unb_anuario: {
+        title: 'Anuário Estatístico da UnB',
+        description: 'Quadros oficiais por curso, unidade e ano-base.',
+        details:
+            'Consulte a versão web do Anuário Estatístico da UnB com dados oficiais de ingressantes, matriculados, concluintes, evasão e rendimento por disciplina.',
+        icon: BarChart3,
+        tone: TONES.teal
+    },
+    unb_extensao_fazer: {
+        title: 'Como fazer extensão na UnB (DEX)',
+        description: 'Diretrizes, fluxos e registro de extensão para estudantes.',
+        details:
+            'Guia oficial do Decanato de Extensão (DEX) sobre como cumprir horas e atividades curriculares de extensão (ACE) em projetos e eventos da UnB.',
+        icon: Sparkles,
+        tone: TONES.emerald
+    },
+    unb_extensao_fcte: {
+        title: 'Campus Gama (FCTE) — Portal e cursos',
+        description: 'Informações acadêmicas, extensão e avisos da FCTE.',
+        details:
+            'Portal oficial da Faculdade de Ciências e Tecnologias em Engenharia (UnB Gama) com avisos acadêmicos, cursos de engenharia e ações da unidade.',
+        icon: Building2,
+        tone: TONES.sky
+    },
+    unb_extensao_fce: {
+        title: 'Campus Ceilândia (FCE/FCTS) — Extensão',
+        description: 'Projetos e orientações de extensão na FCTS.',
+        details:
+            'Página oficial da Faculdade de Ciências e Tecnologias em Saúde (UnB Ceilândia) dedicada a atividades, projetos e fluxos de extensão.',
+        icon: Building2,
+        tone: TONES.rose
+    },
+    unb_complementares_fce: {
+        title: 'Atividades complementares (FCE/FCTS)',
+        description: 'Regras e envio de atividades complementares na FCTS.',
+        details:
+            'Consulte normas, tabela de aproveitamento e orientações da FCTS/UnB Ceilândia para integralização de atividades complementares.',
+        icon: ClipboardCheck,
+        tone: TONES.violet
+    },
+    unb_extensao_sigaa: {
+        title: 'Ações de extensão no SIGAA público',
+        description: 'Busca pública de projetos, cursos e eventos de extensão.',
+        details:
+            'Lista aberta no SIGAA UnB de ações de extensão em andamento em todos os campi e unidades acadêmicas.',
+        icon: Globe,
+        tone: TONES.lime
     }
 } as const;

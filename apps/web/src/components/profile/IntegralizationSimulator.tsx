@@ -6,6 +6,7 @@ import type { Category, Outcome, Scenario } from '#/lib/integralization-simulati
 import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
+import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
 import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import { Button } from '#/components/ui/button';
@@ -442,6 +443,10 @@ export function IntegralizationSimulator({
                     </div>
                 </div>
             </Card>
+            <FreeCreditsEstimator
+                pendingOptionalHours={user.workload?.optional ?? undefined}
+                pendingComplementaryHours={user.workload?.complementary ?? undefined}
+            />
             <Button variant="outline" className="self-start" onClick={clearAll}>
                 Limpar simulação de integralização
             </Button>

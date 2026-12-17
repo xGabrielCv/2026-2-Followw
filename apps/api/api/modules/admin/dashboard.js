@@ -427,6 +427,14 @@ const FLAG_INFO = {
   absence_hours:["Simulador de faltas abre contando por hora-aula (o padrão é por dia)", "Ligado: o simulador abre em horas-aula, como o SIGAA lança. Desligado: abre por dia de aula (2 horas-aula cada). O aluno pode trocar na tela."],
   current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
   graduation_notice:["Pop-up obrigatório de aviso ao abrir o Planejamento de formatura", "Ligado: exibe sempre o aviso de estimativa ao entrar no Planejamento de formatura (sem reabrir ao navegar entre as opções). Desligado: oculta o pop-up inicial e mantém apenas o aviso amarelo nas telas."],
+  dpo_preliminar:["Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app", "Ligado: permite mostrar edições preliminares do DPO com selo explícito e deixa o aluno alternar no app. Desligado: oculta os anos preliminares e fixa o destaque no último ano fechado."],
+  campus_radar:["Radar DPO por campus em Estatísticas comparadas", "Ligado: exibe o painel por campus (Darcy Ribeiro, FCTE, FCE e FUP) com ingressantes, matriculados, concluintes, evasão, PcD e bolsas."],
+  retention_ranking:["Ranking público de retenção e aprovação em Estatísticas", "Ligado: exibe a lista classificável de matérias pelo Anuário DPO e pelas amostras públicas."],
+  specific_eq_alerts:["Alertas de validade em equivalências específicas de matriz", "Ligado: mostra quando uma equivalência específica de matriz tem semestre limite (end_semester) para encerramento no SIGAA."],
+  free_credit_sim:["Estimador geral de créditos livres, extensão e complementares", "Ligado: libera o estimador geral de módulo livre, extensão e complementares no Planejamento de formatura e no Simulador."],
+  pas_simulator:["Simulador local de nota de corte do PAS", "Ligado: exibe o simulador de argumento final (AP1 + 2×AP2 + 3×AP3) e escores do PAS com comparação às notas de corte do Cebraspe."],
+  course_compare:["Comparador lado a lado de cursos e turnos", "Ligado: libera a tela de comparação lado a lado de cursos, notas de corte e séries do Anuário DPO."],
+  mural_favorites:["Favoritos locais no Mural UnB (fixar até 4 cartões)", "Ligado: deixa cada pessoa fixar até 4 links oficiais favoritos no topo do Mural UnB, salvos só no navegador."],
 };
 const UPLOAD_FLAGS = ["materials", "material_requests", "forum", "reviews", "groups", "tutorials", "lost_items"];
 const CLEANUP = { materials:"Materiais antigos", usage:"Registros de uso", reports:"Denúncias resolvidas", sessions:"Sessões encerradas", admin_sessions:"Sessões encerradas", rate_windows:"Janelas de cota vencidas", quotas:"Janelas de cota vencidas", events:"Eventos técnicos", app_events:"Eventos técnicos", active_users:"Registros de uso" };

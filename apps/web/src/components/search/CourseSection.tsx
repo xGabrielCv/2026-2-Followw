@@ -3,9 +3,14 @@ import { Link } from '@tanstack/react-router';
 import { GraduationCap } from 'lucide-react';
 
 import { PagedSection } from '#/components/search/PagedSection';
+import { preliminaryQueryParam, useDpoPreliminaryMode } from '#/lib/dpo-preliminary';
 import { titleCase } from '#/lib/profile';
 import { type CoursePage, coursesQueryOptions } from '#/queries/courses';
-import { coursesIndicatorsSummaryQueryOptions, formatPasScore } from '#/queries/indicators';
+import {
+    coursesIndicatorsSummaryQueryOptions,
+    coursesIndicatorsSummaryWithPreliminaryOptions,
+    formatPasScore
+} from '#/queries/indicators';
 
 export function CourseSection({
     page,
@@ -16,7 +21,13 @@ export function CourseSection({
     q: string | null;
     onShowAll?: () => void;
 }) {
-    const indicators = useQuery(coursesIndicatorsSummaryQueryOptions);
+    const dpoMode = useDpoPreliminaryMode();
+    const prelimParam = preliminaryQueryParam(dpoMode);
+    const indicators = useQuery(
+        prelimParam === undefined
+            ? coursesIndicatorsSummaryQueryOptions
+            : coursesIndicatorsSummaryWithPreliminaryOptions(prelimParam)
+    );
     const byCourse = indicators.data?.courses;
 
     return (

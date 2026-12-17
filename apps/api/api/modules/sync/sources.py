@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[5]
 SCRIPT = ROOT / "scripts" / "update_data.py"
 TAMBURETEI_SCRIPT = ROOT / "scripts" / "sync_tamburetei.py"
 DPO_SCRIPT = ROOT / "scripts" / "sync_dpo.py"
+CEBRASPE_SCRIPT = ROOT / "scripts" / "sync_cebraspe.py"
 DATA = ROOT / "packages" / "sigaa-client" / "data"
 # gravados pelo scripts/update_data.py quando relê as matrizes ativas e as inativas
 CURRICULA_MARKER = ROOT / ".local" / "catalog-structure.updated"
@@ -453,3 +454,8 @@ async def run_tamburetei(timeout: int) -> Outcome:
 async def run_dpo(timeout: int) -> Outcome:
     """Confere o Anuário do DPO: baixa só a edição nova ou a preliminar que mudou."""
     return await _run_script(DPO_SCRIPT, min(timeout, 600), "DPO")
+
+
+async def run_cebraspe(timeout: int) -> Outcome:
+    """Coleta boletins oficiais do Cebraspe (PAS >= 2018, Vestibular UnB e Acesso Enem)."""
+    return await _run_script(CEBRASPE_SCRIPT, min(timeout, 600), "Cebraspe")

@@ -1,0 +1,1106 @@
+"""Sincroniza boletins oficiais direto do Cebraspe (PAS >= 2018, Vestibular Tradicional UnB e Acesso Enem).
+
+Mantém tudo em `.local/data/cebraspe/` (fora do Git), descarta gravações sem mudança real no
+SHA-256 canônico e preserva até 2 backups rotativos anteriores. Extrai exclusivamente tabelas
+determinísticas e auditáveis de escores/argumentos mínimos e máximos por curso e cota; editais sem
+tabela confiável por curso/cota são registrados apenas no catálogo com motivo explícito, sem inventar
+nem distorcer notas de corte.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import unicodedata
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+from pypdf import PdfReader
+
+ROOT = Path(__file__).resolve().parents[1]
+_ENV_DIR = os.environ.get("CEBRASPE_DATA_DIR", "").strip()
+DEFAULT_OUTPUT_DIR = (
+    Path(_ENV_DIR) if _ENV_DIR else ROOT / ".local" / "data" / "cebraspe"
+)
+SCHEMA_VERSION = 1
+MIN_YEAR = 2018
+MAX_RESPONSE_BYTES = 25 * 1024 * 1024
+ALLOWED_HOSTS = frozenset(
+    {
+        "cebraspe.org.br",
+        "www.cebraspe.org.br",
+        "cdn.cebraspe.org.br",
+        "apis.cebraspe.org.br",
+    }
+)
+ALLOWED_SUFFIXES = (".cebraspe.org.br", ".unb.br")
+
+PAS_PUBLICATIONS_URL = "https://www.cebraspe.org.br/pas-unb/publicacoes/"
+VEST_PUBLICATIONS_URL = "https://www.cebraspe.org.br/vestibular-unb-publicacoes/"
+CEBRASPE_API_BASE = "https://apis.cebraspe.org.br/cebraspe"
+
+QUOTA_LABELS: dict[str, tuple[str, str]] = {
+    "universal": (
+        "Sistema Universal",
+        "Ampla concorrência (Sistema Universal)",
+    ),
+    "negros": (
+        "Sistema de Cotas para Negros",
+        "Cotas para candidatos negros",
+    ),
+    "trans": (
+        "Sistema de Cotas para Trans",
+        "Reserva de vagas para pessoas trans",
+    ),
+    "ep_baixa_ppi": (
+        "Escolas Públicas · Renda ≤ SM · PPIQ",
+        "Escola pública, baixa renda e autodeclarado preto, pardo, indígena ou quilombola",
+    ),
+    "ep_baixa_pcd_ppi": (
+        "Escolas Públicas · Renda ≤ SM · PcD PPIQ",
+        "Escola pública, baixa renda, pessoa com deficiência e PPIQ",
+    ),
+    "ep_baixa_nao_ppi": (
+        "Escolas Públicas · Renda ≤ SM · Não PPIQ",
+        "Escola pública, baixa renda, não autodeclarado PPIQ",
+    ),
+    "ep_baixa_pcd_nao_ppi": (
+        "Escolas Públicas · Renda ≤ SM · PcD Não PPIQ",
+        "Escola pública, baixa renda, PcD, não autodeclarado PPIQ",
+    ),
+    "ep_alta_ppi": (
+        "Escolas Públicas · Renda > SM · PPIQ",
+        "Escola pública, renda superior ao piso e PPIQ",
+    ),
+    "ep_alta_pcd_ppi": (
+        "Escolas Públicas · Renda > SM · PcD PPIQ",
+        "Escola pública, renda superior ao piso, PcD e PPIQ",
+    ),
+    "ep_alta_nao_ppi": (
+        "Escolas Públicas · Renda > SM · Não PPIQ",
+        "Escola pública, renda superior ao piso, não autodeclarado PPIQ",
+    ),
+    "ep_alta_pcd_nao_ppi": (
+        "Escolas Públicas · Renda > SM · PcD Não PPIQ",
+        "Escola pública, renda superior ao piso, PcD, não autodeclarado PPIQ",
+    ),
+}
+
+_EP_ORDER = (
+    "ep_baixa_ppi",
+    "ep_baixa_pcd_ppi",
+    "ep_baixa_nao_ppi",
+    "ep_baixa_pcd_nao_ppi",
+    "ep_alta_ppi",
+    "ep_alta_pcd_ppi",
+    "ep_alta_nao_ppi",
+    "ep_alta_pcd_nao_ppi",
+)
+_PAS_QUOTA_ORDER = (*_EP_ORDER, "negros", "universal")
+_PAS_NEGROS_FIRST_ORDER = ("negros", *_EP_ORDER, "universal")
+_VEST_QUOTA_ORDER_20 = ("negros", *_EP_ORDER, "universal")
+_VEST_QUOTA_ORDER_22_AFTER = ("negros", *_EP_ORDER, "trans", "universal")
+_VEST_QUOTA_ORDER_22_BEFORE = ("negros", "trans", *_EP_ORDER, "universal")
+
+_SHIFT_ANY_RE = re.compile(r"\b(?:Diurno|Noturno|Integral)\b", re.I)
+_SHIFT_PARTIAL_RE = re.compile(r"\b(?:Diur(?:no)?|Notur(?:no)?|Integ(?:ral)?)\b", re.I)
+_DEGREE_RE = re.compile(
+    r"\((Bacharelado|Licenciatura|Bacharelados?|Tecn[oó]logo)[^)]*\)", re.I
+)
+_DEGREE_PARTIAL_RE = re.compile(r"\((?:Bach|Licenc|Tecn)", re.I)
+_HEADER_SKIP_PREFIXES = (
+    "observac",
+    "argumentos ",
+    "sistema ",
+    "curso ",
+    "campus turn",
+    "campus unb turn",
+    "renda ",
+    "ppiq",
+    "ppi ",
+    "pcd ",
+    "nao ppi",
+    "min.",
+    "max.",
+    "minimo",
+    "maximo",
+    "para negros",
+    "para trans",
+    "* ",
+    "**",
+)
+
+
+def validate_url(url: str) -> None:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or parsed.username is not None or parsed.password is not None:
+        raise ValueError(f"URL insegura para coleta Cebraspe: {url}")
+    if host not in ALLOWED_HOSTS and not any(host.endswith(s) for s in ALLOWED_SUFFIXES):
+        raise ValueError(f"Host não permitido para coleta Cebraspe: {url}")
+
+
+def _retry_delay(response: httpx.Response, attempt: int) -> float:
+    raw = (response.headers.get("retry-after") or "").strip()
+    if raw.isdigit():
+        return min(float(int(raw)), 10.0)
+    return min(1.5 * (attempt + 1), 10.0)
+
+
+def fetch_bytes(client: httpx.Client, url: str, *, max_attempts: int = 3) -> bytes:
+    validate_url(url)
+    for attempt in range(max_attempts):
+        with client.stream("GET", url) as response:
+            validate_url(str(response.url))
+            if response.status_code in {429, 503} and attempt < max_attempts - 1:
+                time.sleep(_retry_delay(response, attempt))
+                continue
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in response.iter_bytes():
+                total += len(chunk)
+                if total > MAX_RESPONSE_BYTES:
+                    raise ValueError("Arquivo Cebraspe excede o limite de tamanho seguro.")
+                chunks.append(chunk)
+        return b"".join(chunks)
+    raise RuntimeError(f"Falha ao baixar {url}")
+
+
+def fetch_text(client: httpx.Client, url: str) -> str:
+    return fetch_bytes(client, url).decode("utf-8", errors="replace")
+
+
+def _norm(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text or "")
+    plain = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", plain).strip().lower()
+
+
+def _canonical_campus(text: str) -> str:
+    low = _norm(text)
+    if "ceilandia" in low or "fce" in low or "fcts" in low:
+        return "FCE"
+    if "gama" in low or "fcte" in low or "fga" in low:
+        return "FCTE"
+    if "planaltina" in low or "fup" in low:
+        return "FUP"
+    return "Darcy Ribeiro"
+
+
+def _clean_score(token: str) -> str | None:
+    compact = re.sub(r"\s+", "", token or "")
+    if not compact or compact in {"-", "--", "---", "h"}:
+        return None
+    # Em células com hífen isolado seguido ou não de quebra numérica já juntado: "-38.327"
+    if m := re.fullmatch(r"-?\d+\.\d+", compact):
+        return m.group(0)
+    return None
+
+
+def _detect_layout_columns(
+    lines: list[str], *, mode: str
+) -> dict[str, Any] | None:
+    """Localiza cabeçalho Mín./Máx. em modo layout, centros de colunas e ordem real das cotas."""
+    non_empty = [line for line in lines if line.strip()]
+    hdr_idx = None
+    best_cnt = 0
+    _HDR_RE = re.compile(r"\bm[ií]n(?:im[oa]?)?\b|\bm[aá]x(?:im[oa]?)?\b", flags=re.I)
+    for idx, line in enumerate(non_empty[:18]):
+        low = _norm(line)
+        if "salario" in low:
+            continue
+        cnt = len(_HDR_RE.findall(line))
+        if cnt > best_cnt:
+            best_cnt = cnt
+            hdr_idx = idx
+    if hdr_idx is None or best_cnt < 4:
+        return None
+
+    col_hits: list[int] = []
+    for r_idx in range(max(0, hdr_idx - 2), min(len(non_empty), hdr_idx + 2)):
+        line = non_empty[r_idx]
+        low = _norm(line)
+        if "salario" in low:
+            continue
+        matches = list(_HDR_RE.finditer(line))
+        if r_idx != hdr_idx and len(matches) < 2:
+            continue
+        for m in matches:
+            center = (m.start() + m.end()) // 2
+            if not any(abs(center - prev) <= 3 for prev in col_hits):
+                col_hits.append(center)
+    col_hits.sort()
+    if len(col_hits) not in {20, 22}:
+        return None
+
+    hdr_lines = non_empty[max(0, hdr_idx - 5) : min(len(non_empty), hdr_idx + 3)]
+    neg_xs = [
+        m.start()
+        for l in hdr_lines
+        for m in [re.search(r"negros", l, flags=re.I)]
+        if m is not None
+    ]
+    ep_xs = [
+        m.start()
+        for l in hdr_lines
+        for m in [re.search(r"escolas\s+p[uú]blicas|renda|ppiq|ppi", l, flags=re.I)]
+        if m is not None
+    ]
+    trans_xs = [
+        m.start()
+        for l in hdr_lines
+        for m in [re.search(r"\btrans\b", l, flags=re.I)]
+        if m is not None
+    ]
+
+    if len(col_hits) == 22:
+        if trans_xs and ep_xs and min(trans_xs) > max(ep_xs):
+            order = _VEST_QUOTA_ORDER_22_AFTER
+        else:
+            order = _VEST_QUOTA_ORDER_22_BEFORE
+    elif neg_xs and ep_xs and min(neg_xs) < min(ep_xs):
+        order = _PAS_NEGROS_FIRST_ORDER if mode == "pas" else _VEST_QUOTA_ORDER_20
+    else:
+        order = _VEST_QUOTA_ORDER_20 if mode == "vestibular" else _PAS_QUOTA_ORDER
+
+    turno_x: int | None = None
+    curso_x: int | None = None
+    for l in hdr_lines:
+        if m_t := re.search(r"\bTurn[oa]?\b", l, flags=re.I):
+            turno_x = m_t.start()
+        if m_c := re.search(r"\bCurso\b", l, flags=re.I):
+            curso_x = m_c.start()
+
+    score_start = max(0, col_hits[0] - 12)
+    campus_end: int | None = None
+    curso_col_start: int | None = None
+    if curso_x is not None and turno_x is not None and curso_x < turno_x:
+        # Em tabelas Curso | Turno, a primeira coluna de nota fica logo após o fim do Turno (~turno_x + 4),
+        # bem à esquerda do centro de "Mín." (evitando cortar números como -18.098 ou -49.851).
+        data_starts: list[int] = []
+        for l in non_empty[hdr_idx + 1 : hdr_idx + 30]:
+            if m_s := _SHIFT_ANY_RE.search(l):
+                after_s = l[m_s.end() :]
+                if m_tok := re.search(r"-?\d+\.\d+|-\s", after_s):
+                    data_starts.append(m_s.end() + m_tok.start())
+        if data_starts:
+            score_start = max(0, min(score_start, min(data_starts) - 2))
+        else:
+            score_start = max(0, min(score_start, turno_x + 8))
+    elif turno_x is not None:
+        # Em tabelas Campus | Turno | Curso, o Curso começa na coluna mais à esquerda entre cabeçalho e fim de turno.
+        s_starts: list[int] = []
+        s_ends: list[int] = []
+        for l in non_empty[hdr_idx + 1 : hdr_idx + 35]:
+            if m_s := _SHIFT_ANY_RE.search(l[:score_start]):
+                s_starts.append(m_s.start())
+                s_ends.append(m_s.end())
+        if s_starts and s_ends:
+            campus_end = max(0, min(s_starts) - 1)
+            end_anchor = min(s_ends) + 1
+            curso_col_start = min(end_anchor, curso_x - 3) if curso_x else end_anchor
+    # Calcula intervalos horizontais pelos pontos médios para capturar dígitos partidos mesmo sem colar nos vizinhos.
+    bounds: list[tuple[int, int]] = []
+    for idx, center in enumerate(col_hits):
+        left = score_start if idx == 0 else (col_hits[idx - 1] + center) // 2
+        right = 9999 if idx + 1 == len(col_hits) else (center + col_hits[idx + 1]) // 2
+        bounds.append((left, right))
+
+    return {
+        "col_hits": col_hits,
+        "bounds": bounds,
+        "order": order,
+        "score_start": score_start,
+        "turno_x": turno_x,
+        "curso_x": curso_x,
+        "campus_end": campus_end,
+        "curso_col_start": curso_col_start,
+    }
+
+
+def _extract_row_quotas(
+    row_lines: list[str], col_spec: dict[str, Any]
+) -> dict[str, dict[str, str | None]] | None:
+    col_hits: list[int] = col_spec["col_hits"]
+    score_start: int = col_spec["score_start"]
+    order: tuple[str, ...] = col_spec["order"]
+    expected = len(order) * 2
+
+    # Coleta tokens numéricos por linha no bloco; na maioria das páginas uma linha âncora traz
+    # todas as `expected` (20 ou 22) colunas em ordem exata, eliminando deriva horizontal do cabeçalho.
+    line_tokens: list[list[tuple[float, str]]] = []
+    for line in row_lines:
+        row_toks: list[tuple[float, str]] = []
+        for match in re.finditer(r"\S+", line):
+            if match.end() <= score_start:
+                continue
+            text = match.group(0)
+            if re.fullmatch(r"-?\d+(?:\.\d+)?|-|h", text):
+                row_toks.append(((match.start() + match.end()) / 2, text))
+        line_tokens.append(row_toks)
+
+    anchor_idx = next(
+        (idx for idx, toks in enumerate(line_tokens) if len(toks) == expected), None
+    )
+    if anchor_idx is None:
+        # Quando 22 colunas vieram com cabeçalho de 20 ou vice-versa, aceita 20 ou 22 exatos.
+        anchor_idx = next(
+            (idx for idx, toks in enumerate(line_tokens) if len(toks) in {20, 22}), None
+        )
+
+    buckets: list[list[str]] = [[] for _ in range(expected)]
+    if anchor_idx is not None and len(line_tokens[anchor_idx]) == expected:
+        anchors = [pos for pos, _ in line_tokens[anchor_idx]]
+        for idx, (_, tok) in enumerate(line_tokens[anchor_idx]):
+            buckets[idx].append(tok)
+        for r_idx, toks in enumerate(line_tokens):
+            if r_idx == anchor_idx:
+                continue
+            for pos, tok in toks:
+                nearest = min(range(expected), key=lambda c: abs(pos - anchors[c]))
+                buckets[nearest].append(tok)
+    else:
+        for toks in line_tokens:
+            for pos, tok in toks:
+                nearest = min(range(len(col_hits)), key=lambda c: abs(pos - col_hits[c]))
+                if nearest < expected:
+                    buckets[nearest].append(tok)
+
+    if sum(1 for b in buckets if b) < len(order):
+        # Falha se quase toda a linha veio vazia de tokens de coluna.
+        return None
+
+    quotas: dict[str, dict[str, str | None]] = {}
+    valid_cells = 0
+    for idx, quota_id in enumerate(order):
+        min_v = _clean_score("".join(buckets[2 * idx]))
+        max_v = _clean_score("".join(buckets[2 * idx + 1]))
+        if min_v is not None or max_v is not None:
+            valid_cells += 1
+            quotas[quota_id] = {"minimo": min_v, "maximo": max_v, "observacao": None}
+    return quotas if valid_cells > 0 else None
+
+
+def _clean_course_meta(
+    prefix_lines: list[str],
+    *,
+    col_spec: dict[str, Any],
+    mode: str,
+    current_campus: str,
+) -> dict[str, Any] | None:
+    score_start = col_spec["score_start"]
+    turno_x = col_spec["turno_x"]
+    curso_x = col_spec["curso_x"]
+
+    # Separa colunas do lado esquerdo conforme ordem real das colunas (Campus/Turno/Curso ou Curso/Turno).
+    joined_all = " ".join(l[:score_start].strip() for l in prefix_lines).strip()
+    joined_all = re.sub(r"\s+", " ", joined_all).replace("Noturn o", "Noturno").replace(
+        "Diurn o", "Diurno"
+    )
+    joined_all = re.sub(r"\b(\w+?)\s*-\s*(\w+)", r"\1-\2", joined_all) if False else joined_all
+    low = _norm(joined_all)
+    if not joined_all or low.startswith(("curso ", "campus turn", "sistema ")):
+        return None
+
+    shift = "Diurno"
+    # Tenta achar o turno completo primeiro no prefixo inteiro.
+    if m_shift := _SHIFT_ANY_RE.search(joined_all):
+        shift = m_shift.group(0).capitalize()
+
+    campus = current_campus
+    campus_end = col_spec.get("campus_end")
+    curso_col_start = col_spec.get("curso_col_start")
+    # Quando a tabela tem coluna Curso antes de Turno (ex.: PAS 2022–2024 e 2023–2025):
+    if curso_x is not None and turno_x is not None and curso_x < turno_x:
+        # Remove apenas o marcador de turno da junção completa, mantendo integralmente o nome do curso.
+        course_part = _SHIFT_ANY_RE.sub("", joined_all).strip()
+    elif campus_end is not None and curso_col_start is not None:
+        # Usa as bordas reais das colunas Campus | Turno | Curso em todas as linhas quebradas do bloco.
+        campus_text = " ".join(
+            l[:campus_end].strip() for l in prefix_lines if l[:campus_end].strip()
+        ).strip()
+        if campus_text:
+            campus = _canonical_campus(campus_text)
+        course_part = " ".join(
+            l[curso_col_start:score_start].strip()
+            for l in prefix_lines
+            if l[curso_col_start:score_start].strip()
+        ).strip()
+        # Garante remoção do turno se alguma página seguinte deslocou "Noturno"/"Integral" um caractere à direita.
+        course_part = _SHIFT_ANY_RE.sub("", course_part).strip()
+    elif turno_x is not None and m_shift:
+        # Divide em torno do próprio turno encontrado (evita cortar texto quando o cabeçalho Turno está deslocado).
+        campus_text = joined_all[: m_shift.start()].strip()
+        if campus_text:
+            campus = _canonical_campus(campus_text)
+        course_part = joined_all[m_shift.end() :].strip()
+    else:
+        before = joined_all[: m_shift.start()].strip() if m_shift else joined_all
+        after = joined_all[m_shift.end() :].strip() if m_shift else ""
+        if mode == "vestibular" and m_shift and before:
+            campus = _canonical_campus(before)
+            course_part = after
+        else:
+            course_part = after if (m_shift and before) else before
+
+    course_part = re.sub(r"\s+", " ", course_part).strip(" *")
+    # Corrige quebras típicas de palavra em layout (ex.: "(Bacharelado/Lic enciatura)").
+    course_part = course_part.replace("Lic enciatura", "Licenciatura").replace(
+        "Bachar elado", "Bacharelado"
+    )
+    if not course_part or _norm(course_part).startswith(("campus", "turno", "curso", "sistema")):
+        return None
+
+    graus: list[str] = []
+    if deg_match := _DEGREE_RE.search(course_part):
+        inside = deg_match.group(1)
+        if "/" in deg_match.group(0):
+            graus = ["Bacharelado", "Licenciatura"]
+        elif "licenciatura" in _norm(inside):
+            graus = ["Licenciatura"]
+        elif "tecn" in _norm(inside):
+            graus = ["Tecnólogo"]
+        else:
+            graus = ["Bacharelado"]
+        nome = re.sub(_DEGREE_RE, "", course_part).strip(" -–—*")
+    elif "licenciatura" in _norm(course_part):
+        graus = ["Licenciatura"]
+        nome = re.sub(r"\([^)]*$", "", course_part).strip(" -–—*")
+    else:
+        graus = ["Bacharelado"]
+        nome = re.sub(r"\([^)]*$", "", course_part).strip(" -–—*")
+
+    if not nome or len(nome) < 3:
+        return None
+    graus_sorted = list(dict.fromkeys(graus))
+    joint = bool(
+        campus == "FCTE"
+        and "engenharia" in _norm(nome)
+        and ("/" in nome or "engenharias" in _norm(nome))
+    )
+    return {
+        "nome": nome.strip(),
+        "campus": campus,
+        "grau": "/".join(graus_sorted),
+        "graus": graus_sorted,
+        "turno": shift,
+        "ingressoConjunto": joint,
+    }
+
+
+def _is_header_or_note_line(line: str, score_start: int) -> bool:
+    left_norm = _norm(line[:score_start])
+    full_norm = _norm(line)
+    if full_norm.startswith(_HEADER_SKIP_PREFIXES):
+        return True
+    if "salario minimo" in full_norm or "salario minino" in full_norm:
+        return True
+    # Linha com múltiplos Mín./Máx. no cabeçalho
+    if len(re.findall(r"m[ií]n\.?|m[aá]x\.?", full_norm)) >= 2:
+        return True
+    # Subcabeçalho de cotas sem notas nem turno
+    if not left_norm and not re.search(r"-?\d+\.\d+|\b-\b", line[score_start:]):
+        return True
+    if left_norm in {"para negros", "para trans", "ppi", "pcd e ppi", "nao ppi", "pcd e nao ppi", "ppiq", "pcd e ppiq", "nao ppiq", "pcd e nao ppiq", "min.", "max."}:
+        return True
+    # Evita capturar linha que só contém asterisco/nota de rodapé "(Bacharelado) *" não, rodapé começa com "*"
+    if full_norm.startswith(("observacoes", "1 )", "(1)", "pcd -", "* cursos", "*cursos")):
+        return True
+    return False
+
+
+def _has_score_tokens(right_part: str) -> bool:
+    return bool(re.search(r"-?\d+\.\d+|(?:^|\s)-(?:\s|$)", right_part))
+
+
+def _row_closed_after(block: list[str], score_start: int) -> bool:
+    joined_left = " ".join(l[:score_start].strip() for l in block)
+    return bool(_SHIFT_PARTIAL_RE.search(joined_left)) and bool(
+        re.search(r"\((?:Bacharelado|Licenciatura|Tecn[oó]logo)[^)]*\)", joined_left, re.I)
+    )
+
+
+def extract_boletim_cutoffs(
+    pdf_bytes: bytes, *, mode: str, source_url: str
+) -> dict[str, Any]:
+    """Extrai tabela determinística de argumentos mínimos e máximos por coordenadas de layout."""
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    text_chars = sum(
+        len((reader.pages[idx].extract_text() or "").strip())
+        for idx in range(min(4, len(reader.pages)))
+    )
+    if text_chars < 40 and len(reader.pages) <= 6:
+        return {
+            "status": "sem_camada_texto",
+            "records": [],
+            "modalidades": [],
+            "stats": [],
+            "observacao": "Boletim em imagem escaneada sem camada de texto confiável.",
+        }
+
+    records: list[dict[str, Any]] = []
+    stats_rows: list[dict[str, Any]] = []
+    used_quotas: set[str] = set()
+    current_campus = "Darcy Ribeiro"
+    found_cutoff_section = False
+    active_col_spec: dict[str, Any] | None = None
+
+    for page_num, page in enumerate(reader.pages, start=1):
+        txt = page.extract_text() or ""
+        low = _norm(txt)
+
+        if (
+            "numeros importantes para a composicao do argumento final" in low
+            or ("media" in low and "desvio-padrao" in low and "redacao" in low)
+        ):
+            for raw_line in txt.splitlines():
+                m_stat = re.match(
+                    r"^(Parte\s+[IVX0-9]+(?:\s*[-–—]\s*[^0-9]+)?|Reda[cç][aã]o)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*$",
+                    raw_line.strip(),
+                    flags=re.I,
+                )
+                if m_stat:
+                    stats_rows.append(
+                        {
+                            "prova": re.sub(r"\s+", " ", m_stat.group(1)).strip(),
+                            "media": float(m_stat.group(2)),
+                            "desvio_padrao": float(m_stat.group(3)),
+                        }
+                    )
+
+        if (
+            "desvio-padrao" in low
+            or "vagas nao preenchidas" in low
+            or "aprovados por sistema" in low
+            or "selecionados por sistema" in low
+        ):
+            continue
+
+        is_cutoff_page = (
+            "argumentos finais minimos e maximos" in low
+            or "argumentos minimos e maximos" in low
+            or (
+                ("sistema universal" in low or "sistema de cotas" in low)
+                and ("min." in low or "minimo" in low)
+            )
+            or (
+                found_cutoff_section
+                and active_col_spec is not None
+                and len(re.findall(r"-?\d+\.\d+", txt)) >= 6
+                and bool(_SHIFT_PARTIAL_RE.search(low))
+            )
+        )
+        if not is_cutoff_page:
+            continue
+
+        found_cutoff_section = True
+        layout_lines = (page.extract_text(extraction_mode="layout") or "").splitlines()
+        detected = _detect_layout_columns(layout_lines, mode=mode)
+        if detected is not None:
+            active_col_spec = detected
+        if active_col_spec is None:
+            continue
+
+        score_start = active_col_spec["score_start"]
+        groups: list[tuple[str, list[str]]] = []
+        current_block: list[str] = []
+        block_campus = current_campus
+        pre_buffer: list[str] = []
+
+        def flush_block() -> None:
+            nonlocal current_block
+            if current_block:
+                groups.append((block_campus, current_block))
+                current_block = []
+
+        for line in layout_lines:
+            if not line.strip():
+                continue
+            full_norm = _norm(line)
+            left = line[:score_start]
+            right = line[score_start:]
+            left_norm = _norm(left)
+
+            # Título de seção de campus centralizado ou sem notas
+            if (
+                ("campus unb" in full_norm or full_norm.startswith("campus "))
+                and not _has_score_tokens(right)
+                and not _SHIFT_PARTIAL_RE.search(full_norm)
+                and "curso" not in full_norm
+            ):
+                flush_block()
+                pre_buffer.clear()
+                current_campus = _canonical_campus(line)
+                continue
+
+            if _is_header_or_note_line(line, score_start):
+                continue
+
+            has_shift = bool(_SHIFT_PARTIAL_RE.search(left_norm))
+            has_scores = _has_score_tokens(right)
+
+            # Se a linha traz notas + turno, ela é âncora certa de um novo curso.
+            if has_shift and has_scores:
+                flush_block()
+                block_campus = current_campus
+                current_block = [*pre_buffer, line]
+                pre_buffer.clear()
+            elif has_shift and not has_scores:
+                # Às vezes o turno está sozinho nesta linha e as notas vieram na anterior? Normalmente na próxima.
+                if current_block and not _SHIFT_PARTIAL_RE.search(
+                    " ".join(l[:score_start] for l in current_block)
+                ):
+                    current_block.append(line)
+                else:
+                    flush_block()
+                    block_campus = current_campus
+                    current_block = [*pre_buffer, line]
+                    pre_buffer.clear()
+            elif has_scores:
+                # Só nota/continuação de nota ou linha com nota cujo turno veio na linha acima?
+                if current_block and not (
+                    _row_closed_after(current_block, score_start)
+                    and len(re.findall(r"-?\d+\.\d+|-", right)) >= 12
+                ):
+                    current_block.append(line)
+                else:
+                    flush_block()
+                    block_campus = current_campus
+                    current_block = [*pre_buffer, line]
+                    pre_buffer.clear()
+            else:
+                # Texto sem notas e sem turno: pode fechar o curso anterior OU começar o nome do próximo curso!
+                if current_block and _row_closed_after(current_block, score_start):
+                    # Só aceita cauda curta de campus/turno (ex.: "Ribeiro", "/ DF", "(Plano Piloto)", "o").
+                    # Qualquer nome novo na coluna do Curso abre o próximo bloco.
+                    if (
+                        left_norm in {"o", "ribeiro", "/ df", "df", "(plano piloto)", "*"}
+                        or left_norm.startswith(("(plano", "plano piloto", "/ df"))
+                    ):
+                        current_block.append(line)
+                    else:
+                        flush_block()
+                        pre_buffer = [line]
+                elif current_block:
+                    current_block.append(line)
+                else:
+                    pre_buffer = [*pre_buffer[-2:], line]
+
+        flush_block()
+
+        for row_campus, block in groups:
+            cotas = _extract_row_quotas(block, active_col_spec)
+            if not cotas:
+                continue
+            meta = _clean_course_meta(
+                block,
+                col_spec=active_col_spec,
+                mode=mode,
+                current_campus=row_campus,
+            )
+            if not meta:
+                continue
+            for qk in cotas:
+                used_quotas.add(qk)
+            univ = cotas.get("universal") or {}
+            records.append(
+                {
+                    "nome": meta["nome"],
+                    "campus": meta["campus"],
+                    "grau": meta["grau"],
+                    "graus": meta["graus"],
+                    "turno": meta["turno"],
+                    "minimo": univ.get("minimo"),
+                    "maximo": univ.get("maximo"),
+                    "pagina": page_num,
+                    "ingressoConjunto": meta["ingressoConjunto"],
+                    "cotas": cotas,
+                }
+            )
+
+    if not records:
+        return {
+            "status": "sem_tabela_corte",
+            "records": [],
+            "modalidades": [],
+            "stats": stats_rows,
+            "observacao": (
+                "Boletim oficial não publica tabela estruturada de argumentos/notas mínimas e máximas por curso e cota."
+            ),
+        }
+
+    modalidades = [
+        {"id": qid, "sistema": QUOTA_LABELS[qid][0], "descricao": QUOTA_LABELS[qid][1]}
+        for qid in QUOTA_LABELS
+        if qid in used_quotas and qid != "universal"
+    ]
+    return {
+        "status": "ok",
+        "records": records,
+        "modalidades": modalidades,
+        "stats": stats_rows,
+        "observacao": f"Extraído direto do Boletim Oficial no Cebraspe ({source_url.split('/')[-1]}).",
+    }
+
+
+def _cycle_from_url(url: str) -> str | None:
+    if m := re.search(r"(20\d{2})[-_](20\d{2})", url):
+        return f"{m.group(1)}–{m.group(2)}"
+    if m2 := re.search(r"(20\d{2})_Boletim", url, flags=re.I):
+        end = int(m2.group(1))
+        return f"{end - 2}–{end}"
+    return None
+
+
+def _year_from_url(url: str) -> int | None:
+    if m := re.search(r"/(20\d{2})(?:-\d+)?[_-]?Boletim", url, flags=re.I):
+        return int(m.group(1))
+    if m2 := re.search(r"(20\d{2})", url):
+        return int(m2.group(1))
+    return None
+
+
+def discover_sources(
+    client: httpx.Client, extra_sources: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Descobre boletins oficiais do PAS (>= 2018), Vestibular Tradicional e Acesso Enem."""
+    pas_urls: dict[str, str] = {}
+    vest_urls: dict[int, str] = {}
+    enem_urls: dict[int, str] = {}
+    subprograms: list[dict[str, Any]] = []
+
+    try:
+        pas_html = fetch_text(client, PAS_PUBLICATIONS_URL)
+        for url in re.findall(r'https?://[^\s"\'<>]+\.pdf', pas_html, flags=re.I):
+            low = url.lower()
+            if "boletim" not in low or "pas" not in low:
+                continue
+            cycle = _cycle_from_url(url)
+            if not cycle:
+                continue
+            start_year = int(cycle[:4])
+            if start_year >= MIN_YEAR:
+                pas_urls[cycle] = url
+    except (httpx.HTTPError, ValueError):
+        pass
+
+    try:
+        vest_html = fetch_text(client, VEST_PUBLICATIONS_URL)
+        for url in re.findall(r'https?://[^\s"\'<>]+\.pdf', vest_html, flags=re.I):
+            low = url.lower()
+            if "boletim" not in low:
+                continue
+            year = _year_from_url(url)
+            if year is None or year < MIN_YEAR:
+                continue
+            if "acesso-enem" in low or "acesso_enem" in low:
+                # Prefere a edição mais completa quando houver mais de um arquivo no ano.
+                if year not in enem_urls or "af3" not in low:
+                    enem_urls[year] = url
+            elif "vestunb" in low and "60-mais" not in low and "60mais" not in low:
+                vest_urls[year] = url
+    except (httpx.HTTPError, ValueError):
+        pass
+
+    try:
+        sub_data = json.loads(fetch_text(client, f"{CEBRASPE_API_BASE}/pas/subprogramas"))
+        if isinstance(sub_data, list):
+            for item in sub_data:
+                if not isinstance(item, dict):
+                    continue
+                anos = [int(a) for a in (item.get("anosPeriodo") or []) if str(a).isdigit()]
+                if not anos or min(anos) < MIN_YEAR:
+                    continue
+                etapa3 = next(
+                    (e for e in (item.get("etapas") or []) if str(e.get("etapa")) == "3"),
+                    None,
+                )
+                subprograms.append(
+                    {
+                        "periodo": item.get("subProgramaDescricao") or item.get("periodo"),
+                        "etapa_3_data": etapa3.get("dataProva") if isinstance(etapa3, dict) else None,
+                    }
+                )
+    except (httpx.HTTPError, ValueError, TypeError):
+        pass
+
+    for extra in extra_sources or []:
+        if not isinstance(extra, dict) or not extra.get("url"):
+            continue
+        url = str(extra["url"]).strip()
+        try:
+            validate_url(url)
+        except ValueError:
+            continue
+        kind = str(extra.get("kind") or "").lower()
+        label = str(extra.get("label") or "")
+        if kind == "pas":
+            cycle = label or _cycle_from_url(url)
+            if cycle:
+                pas_urls[cycle] = url
+        elif kind == "vestibular":
+            yr = int(label) if label.isdigit() else _year_from_url(url)
+            if yr and yr >= MIN_YEAR:
+                vest_urls[yr] = url
+        elif kind == "enem":
+            yr = int(label) if label.isdigit() else _year_from_url(url)
+            if yr and yr >= MIN_YEAR:
+                enem_urls[yr] = url
+
+    return {
+        "pas": sorted(pas_urls.items(), key=lambda kv: kv[0], reverse=True),
+        "vestibular": sorted(vest_urls.items(), key=lambda kv: kv[0], reverse=True),
+        "enem": sorted(enem_urls.items(), key=lambda kv: kv[0], reverse=True),
+        "subprogramas_pas": subprograms,
+    }
+
+
+def load_existing(target: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def canonical_hash(payload: dict[str, Any]) -> str:
+    body = {k: v for k, v in payload.items() if k not in {"updated_at", "content_hash"}}
+    return hashlib.sha256(
+        json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def rotate_backups(target: Path, backups_dir: Path, keep: int = 2) -> None:
+    if not target.exists():
+        return
+    backups_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    dest = backups_dir / f"catalog-{stamp}.json"
+    shutil.copy2(target, dest)
+    existing = sorted(backups_dir.glob("catalog-*.json"))
+    for old in existing[:-keep]:
+        old.unlink(missing_ok=True)
+
+
+def sync(
+    output_dir: Path,
+    *,
+    extra_sources_file: Path | None = None,
+    force: bool = False,
+    today: datetime | None = None,
+) -> int:
+    target = output_dir / "catalog.json"
+    backups_dir = output_dir / "backups"
+    previous = load_existing(target)
+    now = today or datetime.now(UTC)
+
+    extra_list: list[dict[str, Any]] = []
+    sources_path = extra_sources_file or (output_dir / "sources.json")
+    try:
+        raw_sources = json.loads(sources_path.read_text(encoding="utf-8"))
+        if isinstance(raw_sources, list):
+            extra_list = raw_sources
+    except (OSError, ValueError):
+        pass
+
+    prev_pas = {
+        str(c.get("ciclo")): c
+        for c in (previous.get("pas_cycles") or [])
+        if isinstance(c, dict) and c.get("ciclo")
+    }
+    prev_vest = {
+        str(c.get("edicao")): c
+        for c in (previous.get("vestibular_editions") or [])
+        if isinstance(c, dict) and c.get("edicao")
+    }
+    prev_enem = {
+        str(c.get("edicao")): c
+        for c in (previous.get("enem_editions") or [])
+        if isinstance(c, dict) and c.get("edicao")
+    }
+
+    with httpx.Client(
+        timeout=60.0,
+        follow_redirects=True,
+        headers={"User-Agent": "Followw-cebraspe-sync/1.0 (boletins publicos UnB)"},
+    ) as client:
+        discovered = discover_sources(client, extra_list)
+
+        pas_cycles: list[dict[str, Any]] = []
+        for cycle, url in discovered["pas"]:
+            cached = prev_pas.get(cycle)
+            if (
+                not force
+                and cached
+                and cached.get("url") == url
+                and cached.get("registros")
+            ):
+                pas_cycles.append(cached)
+                continue
+            try:
+                raw_pdf = fetch_bytes(client, url)
+                parsed = extract_boletim_cutoffs(raw_pdf, mode="pas", source_url=url)
+                if parsed["status"] == "ok" and parsed["records"]:
+                    pas_cycles.append(
+                        {
+                            "ciclo": cycle,
+                            "sistema": "Sistema Universal",
+                            "url": url,
+                            "fonte_origem": "cebraspe-oficial",
+                            "status": "ok",
+                            "observacao": parsed["observacao"],
+                            "modalidades": parsed["modalidades"],
+                            "registros": parsed["records"],
+                        }
+                    )
+                    print(f"[cebraspe] PAS {cycle}: {len(parsed['records'])} cursos.")
+                elif cached:
+                    pas_cycles.append(cached)
+            except (httpx.HTTPError, ValueError) as exc:
+                print(f"[cebraspe] PAS {cycle} erro: {type(exc).__name__}")
+                if cached:
+                    pas_cycles.append(cached)
+
+        # Preserva ciclos já gravados se descoberta parcial falhar temporariamente.
+        known_cycles = {c["ciclo"] for c in pas_cycles}
+        for cycle, item in sorted(prev_pas.items(), reverse=True):
+            if cycle not in known_cycles:
+                pas_cycles.append(item)
+
+        vest_editions: list[dict[str, Any]] = []
+        for year, url in discovered["vestibular"]:
+            key = str(year)
+            cached = prev_vest.get(key)
+            if (
+                not force
+                and cached
+                and cached.get("url") == url
+                and cached.get("status") == "ok"
+                and cached.get("registros")
+            ):
+                vest_editions.append(cached)
+                continue
+            try:
+                raw_pdf = fetch_bytes(client, url)
+                parsed = extract_boletim_cutoffs(
+                    raw_pdf, mode="vestibular", source_url=url
+                )
+                vest_editions.append(
+                    {
+                        "edicao": key,
+                        "ano": year,
+                        "processo": "vestibular",
+                        "sistema": "Sistema Universal",
+                        "url": url,
+                        "fonte_origem": "cebraspe-oficial",
+                        "status": parsed["status"],
+                        "observacao": parsed["observacao"],
+                        "modalidades": parsed["modalidades"],
+                        "estatisticas_prova": parsed["stats"],
+                        "registros": parsed["records"],
+                    }
+                )
+                print(
+                    f"[cebraspe] VestUnB {year} ({parsed['status']}): {len(parsed['records'])} cursos."
+                )
+            except (httpx.HTTPError, ValueError) as exc:
+                print(f"[cebraspe] VestUnB {year} erro: {type(exc).__name__}")
+                if cached:
+                    vest_editions.append(cached)
+
+        enem_editions: list[dict[str, Any]] = []
+        for year, url in discovered["enem"]:
+            key = str(year)
+            cached = prev_enem.get(key)
+            if not force and cached and cached.get("url") == url and cached.get("status"):
+                enem_editions.append(cached)
+                continue
+            try:
+                raw_pdf = fetch_bytes(client, url)
+                parsed = extract_boletim_cutoffs(raw_pdf, mode="enem", source_url=url)
+                enem_editions.append(
+                    {
+                        "edicao": key,
+                        "ano": year,
+                        "processo": "enem",
+                        "sistema": "Sistema Universal",
+                        "url": url,
+                        "fonte_origem": "cebraspe-oficial",
+                        "status": parsed["status"],
+                        "observacao": parsed["observacao"],
+                        "modalidades": parsed["modalidades"],
+                        "registros": parsed["records"],
+                    }
+                )
+                print(
+                    f"[cebraspe] AcessoEnem {year} ({parsed['status']}): {len(parsed['records'])} cursos."
+                )
+            except (httpx.HTTPError, ValueError) as exc:
+                print(f"[cebraspe] AcessoEnem {year} erro: {type(exc).__name__}")
+                if cached:
+                    enem_editions.append(cached)
+
+    payload: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "pas_cycles": sorted(pas_cycles, key=lambda item: str(item.get("ciclo")), reverse=True),
+        "vestibular_editions": sorted(
+            vest_editions, key=lambda item: int(item.get("ano") or 0), reverse=True
+        ),
+        "enem_editions": sorted(
+            enem_editions, key=lambda item: int(item.get("ano") or 0), reverse=True
+        ),
+        "subprogramas_pas": discovered.get("subprogramas_pas") or [],
+    }
+    digest = canonical_hash(payload)
+    total_records = sum(len(c.get("registros") or []) for c in pas_cycles) + sum(
+        len(v.get("registros") or []) for v in vest_editions
+    ) + sum(len(e.get("registros") or []) for e in enem_editions)
+    summary = {
+        "status": "unchanged",
+        "records": total_records,
+        "pas_cycles": len(pas_cycles),
+        "vestibular_editions": len(vest_editions),
+        "enem_editions": len(enem_editions),
+        "content_hash": digest,
+    }
+    if previous.get("content_hash") == digest:
+        print("[cebraspe] sem mudança.")
+        print(json.dumps(summary, ensure_ascii=False))
+        return 0
+
+    summary["status"] = "updated"
+    payload["content_hash"] = digest
+    payload["updated_at"] = now.isoformat(timespec="seconds")
+    rotate_backups(target, backups_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    handle, temp = tempfile.mkstemp(dir=output_dir, suffix=".tmp")
+    with os.fdopen(handle, "w", encoding="utf-8") as file:
+        json.dump(payload, file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temp, target)
+    print(f"[cebraspe] gravado em {target}.")
+    print(json.dumps(summary, ensure_ascii=False))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args(argv)
+    return sync(args.output_dir, force=args.force)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

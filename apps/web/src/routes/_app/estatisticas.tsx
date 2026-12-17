@@ -1,9 +1,17 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { BarChart3, Download, Info, ShieldCheck } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    BarChart3,
+    Building2,
+    Download,
+    Info,
+    Search,
+    ShieldCheck
+} from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { SubjectRate } from '#/queries/comparison';
 
@@ -21,8 +29,15 @@ import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { Input } from '#/components/ui/input';
 import { entryUnreliable } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
+import {
+    preliminaryQueryParam,
+    resolveEffectiveDpoPreliminary,
+    saveDpoPreliminaryMode,
+    useDpoPreliminaryMode
+} from '#/lib/dpo-preliminary';
 import { downloadOpenData } from '#/lib/open-data';
 import { cn } from '#/lib/shadcn';
 import {
@@ -32,6 +47,7 @@ import {
     resolveComparisonData,
     useStatisticsSource
 } from '#/lib/statistics-source';
+import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { comparisonQueryOptions } from '#/queries/comparison';
 import {
@@ -69,8 +85,15 @@ function Compare({ courseId }: { courseId?: number }) {
     const [{ escopo }, setSearch] = useQueryStates(parsers, { history: 'replace', scroll: false });
     const view = courseId ? escopo : 'unb';
     const scope = view === 'unb' ? 'unb' : 'course';
+    const { config, dpoPreliminaryEnabled, campusRadar, retentionRanking, courseCompare } =
+        useAppConfig();
+    const dpoMode = useDpoPreliminaryMode();
+    const preliminary = resolveEffectiveDpoPreliminary(dpoMode, config);
+    const prelimParam = preliminaryQueryParam(dpoMode);
     const history = useQuery(allClassroomsQueryOptions);
-    const data = useQuery(comparisonQueryOptions(scope === 'course' ? courseId : undefined));
+    const data = useQuery(
+        comparisonQueryOptions(scope === 'course' ? courseId : undefined, prelimParam)
+    );
     const settings = useUserSettings();
     const sourceMode = useStatisticsSource();
     const pending = usePendingSubjects();
@@ -166,7 +189,21 @@ function Compare({ courseId }: { courseId?: number }) {
                         scope={scope}
                         courseIndicators={data.data.course_indicators}
                         dashboard={data.data.dashboard}
+                        preliminary={preliminary}
+                        dpoPreliminaryEnabled={dpoPreliminaryEnabled}
+                        courseCompare={courseCompare}
                     />
+                    {campusRadar &&
+                        data.data.dashboard?.resumo_campi &&
+                        data.data.dashboard.resumo_campi.length > 0 && (
+                            <CampusRadarSection dashboard={data.data.dashboard} />
+                        )}
+                    {retentionRanking && effective.subjects.length > 0 && (
+                        <RetentionRankingCard
+                            subjects={effective.subjects}
+                            originByCode={originByCode}
+                        />
+                    )}
                     <SubjectList
                         title="Mais difíceis que você já passou"
                         empty="Nenhuma matéria aprovada com índices ainda."
@@ -288,14 +325,196 @@ function CourseExtraDpoDetails({
     );
 }
 
+function CampusRadarSection({ dashboard }: { dashboard: UnbDashboardSummary }) {
+    const campi = dashboard.resumo_campi ?? [];
+    if (!campi.length) return null;
+    return (
+        <Card className="flex flex-col gap-3 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <Building2 className="size-4 text-primary" aria-hidden="true" />
+                    <h2 className="text-sm font-semibold text-foreground">
+                        Radar DPO por campus ({dashboard.ano_referencia ?? 'UnB'})
+                    </h2>
+                </div>
+                <span className="text-[11px] text-muted-foreground">
+                    Anuário Estatístico DPO/UnB direto
+                </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {campi.map((item) => (
+                    <div
+                        key={item.campus}
+                        className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-3 tabular-nums"
+                    >
+                        <div className="flex items-baseline justify-between gap-2">
+                            <strong className="text-sm text-foreground">{item.campus}</strong>
+                            {item.cursos_count != null && (
+                                <span className="text-[11px] text-muted-foreground">
+                                    {item.cursos_count} cursos
+                                </span>
+                            )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-muted-foreground">
+                            <span>
+                                Ativos:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorNumber(item.matriculados)}
+                                </strong>
+                            </span>
+                            <span>
+                                Evasão:{' '}
+                                <strong className="text-destructive">
+                                    {formatIndicatorPercent(item.taxa_evasao)}
+                                </strong>
+                            </span>
+                            {item.ingressantes != null && (
+                                <span>
+                                    Ingressantes:{' '}
+                                    <strong className="text-foreground">
+                                        {formatIndicatorNumber(item.ingressantes)}
+                                    </strong>
+                                </span>
+                            )}
+                            {item.concluintes != null && (
+                                <span>
+                                    Concluintes:{' '}
+                                    <strong className="text-foreground">
+                                        {formatIndicatorNumber(item.concluintes)}
+                                    </strong>
+                                </span>
+                            )}
+                            {item.taxa_aprovacao != null && (
+                                <span>
+                                    Aprovação disc.:{' '}
+                                    <strong className="text-primary">
+                                        {formatIndicatorPercent(item.taxa_aprovacao)}
+                                    </strong>
+                                </span>
+                            )}
+                            {(item.pcd != null || item.bolsas_pesquisa != null) && (
+                                <span>
+                                    PcD {formatIndicatorNumber(item.pcd)} · Bolsas{' '}
+                                    {formatIndicatorNumber(item.bolsas_pesquisa)}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </Card>
+    );
+}
+
+function RetentionRankingCard({
+    subjects,
+    originByCode
+}: {
+    subjects: SubjectRate[];
+    originByCode: Map<string, ResolvedOrigin>;
+}) {
+    const [q, setQ] = useState('');
+    const [sortBy, setSortBy] = useState<'failed' | 'approved' | 'dropped'>('failed');
+
+    const filtered = useMemo(() => {
+        const needle = q.trim().toLowerCase();
+        const base = needle
+            ? subjects.filter(
+                  (item) =>
+                      item.code.toLowerCase().includes(needle) ||
+                      item.name.toLowerCase().includes(needle)
+              )
+            : subjects;
+        return [...base]
+            .toSorted((a, b) => b.rates[sortBy] - a.rates[sortBy] || a.code.localeCompare(b.code))
+            .slice(0, 20);
+    }, [subjects, q, sortBy]);
+
+    return (
+        <Card className="flex flex-col gap-3 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-foreground">
+                    Ranking público de aprovação e retenção
+                </h2>
+                <select
+                    aria-label="Ordenar ranking de disciplinas"
+                    value={sortBy}
+                    onChange={(event) => {
+                        const val = event.target.value;
+                        if (val === 'failed' || val === 'approved' || val === 'dropped') {
+                            setSortBy(val);
+                        }
+                    }}
+                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                >
+                    <option value="failed">Maior reprovação</option>
+                    <option value="approved">Maior aprovação</option>
+                    <option value="dropped">Maior trancamento</option>
+                </select>
+            </div>
+            <div className="relative">
+                <Search
+                    className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                />
+                <Input
+                    type="search"
+                    value={q}
+                    onChange={(event) => setQ(event.target.value)}
+                    placeholder="Filtrar disciplina por código ou nome"
+                    className="h-8 pl-8 text-xs"
+                />
+            </div>
+            <ul className="divide-y divide-border">
+                {filtered.map((item) => {
+                    const origin = originByCode.get(item.code) ?? 'followw';
+                    return (
+                        <li
+                            key={item.code}
+                            className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                            <div className="min-w-0">
+                                <p className="truncate font-medium text-foreground">
+                                    <span className="font-semibold text-primary">{item.code}</span>{' '}
+                                    · {item.name}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground">
+                                    {ORIGIN_LABELS[origin]}
+                                </p>
+                            </div>
+                            <div className="flex shrink-0 gap-3 tabular-nums">
+                                <span className="text-primary">
+                                    Aprov. {pct(item.rates.approved)}
+                                </span>
+                                <span className="text-destructive">
+                                    Repr. {pct(item.rates.failed)}
+                                </span>
+                                <span className="text-muted-foreground">
+                                    Tranc. {pct(item.rates.dropped)}
+                                </span>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+        </Card>
+    );
+}
+
 function InstitutionalPanorama({
     scope,
     courseIndicators,
-    dashboard
+    dashboard,
+    preliminary,
+    dpoPreliminaryEnabled,
+    courseCompare
 }: {
     scope: 'course' | 'unb';
     courseIndicators?: CourseYearMetrics | null;
     dashboard?: UnbDashboardSummary | null;
+    preliminary: boolean;
+    dpoPreliminaryEnabled: boolean;
+    courseCompare: boolean;
 }) {
     if (scope === 'course' && courseIndicators) {
         const admission = courseIndicators.ingresso_vias_area ?? courseIndicators.ingresso_vias;
@@ -303,16 +522,51 @@ function InstitutionalPanorama({
             courseIndicators.ingresso_vias_area != null && Boolean(courseIndicators.area);
         return (
             <Card className="flex flex-col gap-3 p-4 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                    <BarChart3 className="size-4 text-primary" aria-hidden="true" />
-                    <h2 className="text-sm font-semibold text-foreground">
-                        Panorama institucional do curso (DPO/UnB · {courseIndicators.ano}
-                        {courseIndicators.preliminar
-                            ? ` · Ed. ${courseIndicators.ano + 1} preliminar`
-                            : ''}
-                        )
-                    </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <BarChart3 className="size-4 text-primary" aria-hidden="true" />
+                        <h2 className="text-sm font-semibold text-foreground">
+                            Panorama institucional do curso (DPO/UnB · {courseIndicators.ano})
+                        </h2>
+                        {courseIndicators.preliminar && (
+                            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                                Prévia / Preliminar · Ed. {courseIndicators.ano + 1}
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {dpoPreliminaryEnabled && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    saveDpoPreliminaryMode(preliminary ? 'fechados' : 'incluir')
+                                }
+                                className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                            >
+                                {preliminary ? 'Só anos fechados' : 'Incluir prévia'}
+                            </button>
+                        )}
+                        {courseCompare && (
+                            <Link
+                                to="/comparar-cursos"
+                                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-muted"
+                            >
+                                <ArrowLeftRight className="size-3" aria-hidden="true" />
+                                Comparar cursos
+                            </Link>
+                        )}
+                    </div>
                 </div>
+                {courseIndicators.preliminar && (
+                    <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+                        <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                            Edição em caráter de <strong>Prévia / Preliminar</strong>: o 2º semestre
+                            ainda não fechou e a evasão anual herda o último ano consolidado pelo
+                            DPO.
+                        </span>
+                    </p>
+                )}
                 <dl className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg border border-border p-2.5">
                         <dt className="text-muted-foreground">Matriculados</dt>

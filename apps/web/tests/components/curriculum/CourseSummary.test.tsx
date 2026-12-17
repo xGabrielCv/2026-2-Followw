@@ -1,6 +1,12 @@
 import type { Middleware } from 'openapi-fetch';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+    RouterProvider,
+    createMemoryHistory,
+    createRootRoute,
+    createRouter
+} from '@tanstack/react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
 import { useLayoutEffect } from 'react';
 
@@ -8,6 +14,7 @@ import type { CourseSummaryProps } from '#/components/curriculum/CourseSummary';
 import type { PublicCourse } from '#/queries/courses';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
+import { appConfigQueryOptions } from '#/queries/app-config';
 import { apiClient } from '#/queries/client';
 import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
@@ -76,6 +83,11 @@ beforeEach(() => {
     client = new QueryClient({
         defaultOptions: { queries: { staleTime: Infinity, retry: false } }
     });
+    client.setQueryData(appConfigQueryOptions.queryKey, {
+        flags: {},
+        menu: {},
+        entry: {}
+    } as never);
     client.setQueryData(courseQueryOptions(course.id).queryKey, course);
     client.setQueryData(curriculumQueryOptions(course.id, '2026.2').queryKey, matrix);
     client.setQueryData(
@@ -292,7 +304,7 @@ test('exibe nota de corte PAS, média histórica, indicadores DPO e exportação
         }
     );
     const page = renderSummary();
-    const pasTrigger = await page.findByRole('button', { name: /Nota de corte PAS/ });
+    const pasTrigger = await page.findByRole('button', { name: /Notas de corte/ });
     expect(pasTrigger.textContent).toContain('38,131');
     expect(pasTrigger.textContent).toContain('35,500');
     expect(pasTrigger.getAttribute('aria-expanded')).toBe('false');
@@ -349,7 +361,18 @@ test('exibe edição preliminar e métricas expandidas do DPO no diálogo do cur
         }
     );
 
-    const page = renderSummary();
+    const router = createRouter({
+        routeTree: createRootRoute({
+            component: () => (
+                <QueryClientProvider client={client}>
+                    <CourseSummary course={course} entrySemester="2026.2" />
+                </QueryClientProvider>
+            )
+        }),
+        history: createMemoryHistory({ initialEntries: ['/'] })
+    });
+    await router.load();
+    const page = dom.testing.render(<RouterProvider router={router} />);
     const statsTrigger = await page.findByRole('button', { name: /Estatísticas do curso/ });
     expect(statsTrigger.textContent).toContain('DPO 2025 (preliminar)');
     expect(statsTrigger.textContent).toContain('Aprovação nas matérias 79,6%');
@@ -359,7 +382,7 @@ test('exibe edição preliminar e métricas expandidas do DPO no diálogo do cur
         expect(page.getByText('Estatísticas e indicadores do curso')).toBeDefined()
     );
     const dialogText = page.container.ownerDocument.body.textContent ?? '';
-    expect(dialogText).toContain('Ed. 2026 · preliminar');
+    expect(dialogText).toContain('Prévia / Preliminar · Ed. 2026');
     expect(dialogText).toContain('Rendimento oficial nas disciplinas (2025)');
     expect(dialogText).toContain('Vias de ingresso (2025)');
     expect(dialogText).toContain('Inclusão, PcD e pesquisa (2025)');

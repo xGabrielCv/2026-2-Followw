@@ -34,6 +34,18 @@ export function useAppConfig() {
         absenceUnit: query.data?.flags?.absence_hours ? ('hora' as const) : ('dia' as const),
         compactCards: query.data?.flags?.compact_cards !== false,
         graduationNotice: query.data?.flags?.graduation_notice !== false,
+        dpoPreliminaryEnabled: query.data?.flags?.dpo_preliminar !== false,
+        dpoPreliminaryDefault:
+            query.data?.entry?.dpo_preliminar_padrao === 'fechados'
+                ? ('fechados' as const)
+                : ('incluir' as const),
+        campusRadar: query.data?.flags?.campus_radar !== false,
+        retentionRanking: query.data?.flags?.retention_ranking !== false,
+        specificEqAlerts: query.data?.flags?.specific_eq_alerts !== false,
+        freeCreditSim: query.data?.flags?.free_credit_sim !== false,
+        pasSimulator: query.data?.flags?.pas_simulator !== false,
+        courseCompare: query.data?.flags?.course_compare !== false,
+        muralFavorites: query.data?.flags?.mural_favorites !== false,
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: query.data?.flags?.material_requests !== false,
         alert: query.data?.alert,

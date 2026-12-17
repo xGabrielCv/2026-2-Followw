@@ -27,9 +27,14 @@ QSTASH_SIGNING_KEY = "sig_atual_de_teste_com_32_bytes_ou_mais"
 
 @pytest.fixture(autouse=True)
 def isolate_dpo_data(tmp_path, monkeypatch):
-    """Os testes nunca leem o Anuário baixado na máquina de quem roda."""
+    """Os testes nunca leem o Anuário ou catálogos Cebraspe baixados na máquina de quem roda."""
+    from api import cebraspe
+
     monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path / "dpo-vazio"))
     monkeypatch.setenv("DPO_SEED_PATH", str(tmp_path / "dpo-vazio" / "semente.json"))
+    monkeypatch.setenv("CEBRASPE_DATA_DIR", str(tmp_path / "cebraspe-vazio"))
+    cebraspe._CACHE_KEY = None
+    cebraspe._CACHE_DATA = None
 
 
 @pytest.fixture(autouse=True)

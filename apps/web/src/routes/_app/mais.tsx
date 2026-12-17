@@ -1,6 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import {
+    ArrowLeftRight,
     Award,
     BellRing,
     BookOpenText,
@@ -8,6 +9,7 @@ import {
     BriefcaseBusiness,
     Calculator,
     CalendarX2,
+    Compass,
     GraduationCap,
     CircleHelp,
     CalendarRange,
@@ -125,6 +127,15 @@ function MaisPage() {
                     description="Você, seu curso e a UnB, comparados no seu aparelho."
                 />
             ),
+            comparar_cursos: show('comparar_cursos') && config?.flags?.course_compare !== false && (
+                <MenuCard
+                    link={{ to: '/comparar-cursos' }}
+                    icon={<ArrowLeftRight className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Comparar cursos e turnos"
+                    description="Notas de corte (PAS/Vestibular) e indicadores DPO lado a lado."
+                />
+            ),
             simulador_ira: (!user || user.level === 'Graduação') && show('simulador_ira') && (
                 <MenuCard
                     link={user ? { to: '/perfil/simulador' } : { to: '/login' }}
@@ -136,6 +147,15 @@ function MaisPage() {
                             ? 'Simule suas menções e veja o impacto no IRA e no MP.'
                             : 'Entre com o SIGAA para simular seu IRA e MP.'
                     }
+                />
+            ),
+            simulador_pas: show('simulador_pas') && config?.flags?.pas_simulator !== false && (
+                <MenuCard
+                    link={{ to: '/simulador-pas' }}
+                    icon={<Compass className="size-5" aria-hidden="true" />}
+                    tone="bg-warning/10 text-warning"
+                    title="Simulador de nota do PAS"
+                    description="Calcule seu argumento final e compare com os cortes do Cebraspe."
                 />
             ),
             notas_pas: show('notas_pas') && (

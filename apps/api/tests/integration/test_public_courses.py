@@ -379,6 +379,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                         "corequisites": None,
                         "equivalences": None,
                         "specific_equivalences": None,
+                        "specific_equivalences_end_semester": None,
                         "curriculum_prerequisites": None,
                         "curriculum_corequisites": None,
                         "offered_prerequisites": None,
@@ -414,6 +415,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                         ],
                         "equivalences": [[{"code": "CIC0001", "subject": None}]],
                         "specific_equivalences": None,
+                        "specific_equivalences_end_semester": None,
                         "curriculum_prerequisites": [],
                         "curriculum_corequisites": [
                             [
@@ -443,6 +445,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                         "corequisites": None,
                         "equivalences": None,
                         "specific_equivalences": None,
+                        "specific_equivalences_end_semester": None,
                         "curriculum_prerequisites": None,
                         "curriculum_corequisites": None,
                         "offered_prerequisites": None,
@@ -464,6 +467,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                 "corequisites": None,
                 "equivalences": None,
                 "specific_equivalences": None,
+                "specific_equivalences_end_semester": None,
                 "curriculum_prerequisites": None,
                 "curriculum_corequisites": None,
                 "offered_prerequisites": None,

@@ -9,14 +9,31 @@ from __future__ import annotations
 import json
 import math
 import os
-import re
-import unicodedata
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from api import dpo_anuario
+from api import cebraspe, dpo_anuario
+from api.dpo_anuario import (
+    ENGENHARIAS_FCTE as _ENGENHARIAS_FCTE,
+)
+from api.dpo_anuario import (
+    _normalize_term,
+    _normalized_name,
+)
+from api.dpo_anuario import (
+    canonical_campus as _canonical_campus,
+)
+from api.dpo_anuario import (
+    canonical_course_name as _canonical_course_name,
+)
+from api.dpo_anuario import (
+    canonical_degree as _canonical_degree,
+)
+from api.dpo_anuario import (
+    canonical_shift as _canonical_shift,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_SNAPSHOT_PATH = ROOT / ".local" / "data" / "tamburetei" / "snapshot.json"
@@ -36,75 +53,27 @@ def resolve_snapshot_path() -> Path:
 
 
 def snapshot_version() -> str:
-    """Identificador barato (mtime+tamanho) para invalidar caches quando o snapshot muda."""
+    """Identificador barato (mtime+tamanho) para invalidar caches quando DPO, Cebraspe ou Tamburetei mudam."""
+    parts: list[str] = []
+    any_present = False
     path = resolve_snapshot_path()
     try:
         stat = path.stat()
+        parts.append(f"{path}:{stat.st_mtime_ns}:{stat.st_size}")
+        any_present = True
     except OSError:
-        return "missing"
-    version = f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+        parts.append("tamburetei:missing")
     try:
         dpo = dpo_anuario.resolve_path().stat()
+        parts.append(f"dpo:{dpo.st_mtime_ns}:{dpo.st_size}")
+        any_present = True
     except OSError:
-        return version
-    return f"{version}|dpo:{dpo.st_mtime_ns}:{dpo.st_size}"
-
-
-_ENGENHARIAS_FCTE = frozenset(
-    {
-        "engenharia",
-        "engenharia de software",
-        "engenharia aeroespacial",
-        "engenharia automotiva",
-        "engenharia de energia",
-        "engenharia eletronica",
-    }
-)
-
-_NAME_ALIASES: dict[str, str] = {
-    "ciencias sociais": "ciencias sociais antropologia sociologia",
-    "ciencias sociais antropologia": "ciencias sociais antropologia sociologia",
-    "ciencias sociais sociologia": "ciencias sociais antropologia sociologia",
-    "educacao fisica": "educacao fisica ciclo basico",
-    "engenharia mecatronica controle e automacao": "engenharia mecatronica",
-    "artes cenicas interpretacao teatral": "artes cenicas",
-    "comunicacao social comunicacao organizacional": "comunicacao organizacional",
-    "design programacao visual": "design",
-    "design projeto do produto": "design",
-    "letras lingua e literatura japonesa": "lingua e literatura japonesa",
-    "letras lingua espanhola e literatura espanhola e hispano americana": (
-        "lingua espanhola e literatura espanhola e hispano americana"
-    ),
-    "letras lingua francesa e respectiva literatura": "lingua francesa",
-    "lingua francesa e respectiva literatura": "lingua francesa",
-    "letras lingua inglesa e respectiva literatura": "lingua inglesa",
-    "lingua inglesa e respectiva literatura": "lingua inglesa",
-    "letras lingua portuguesa e respectiva literatura": "lingua portuguesa",
-    "lingua portuguesa e respectiva literatura": "lingua portuguesa",
-    "letras portugues do brasil como seg lingua": (
-        "letras portugues do brasil como segunda lingua"
-    ),
-    "linguas estrangeiras aplicadas msi": "linguas estrangeiras aplicadas",
-    "gestao de agronegocios": "gestao de agronegocio",
-}
-
-_PROFESSIONAL_DEGREES: dict[str, str] = {
-    "agronomia": "engenheiro agronomo",
-    "arquitetura e urbanismo": "arquiteto e urbanista",
-    "enfermagem": "enfermeiro",
-    "engenharia ambiental": "engenheiro",
-    "engenharia civil": "engenheiro civil",
-    "engenharia eletrica": "engenheiro eletricista",
-    "engenharia florestal": "engenheiro florestal",
-    "engenharia mecanica": "engenheiro mecanico",
-    "engenharia mecatronica": "engenheiro de controle e automacao",
-    "geologia": "geologo",
-    "medicina": "medico",
-    "medicina veterinaria": "medico veterinario",
-    "nutricao": "nutricionista",
-    "odontologia": "cirurgiao dentista",
-    "psicologia": "psicologo",
-}
+        parts.append("dpo:missing")
+    cb_ver = cebraspe.snapshot_version()
+    if cb_ver not in ("missing", "none"):
+        any_present = True
+    parts.append(f"cebraspe:{cb_ver}")
+    return "|".join(parts) if any_present else "missing"
 
 
 class PasModality(BaseModel):
@@ -129,6 +98,7 @@ class PasCycleEntry(BaseModel):
     ciclo: str
     sistema: str
     url: str
+    fonte_origem: Literal["cebraspe-oficial", "tamburetei-cache"] = "tamburetei-cache"
     observacao: str | None = None
     modalidades: list[PasModality] = []
     nome: str
@@ -142,6 +112,49 @@ class PasCycleEntry(BaseModel):
     ingresso_conjunto: bool = False
     oferta_original: str | None = None
     cotas: dict[str, PasQuotaScore] = {}
+
+
+class ExamStatItem(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    prova: str
+    media: float
+    desvio_padrao: float
+
+
+class CutScoreEntry(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    edicao: str
+    ano: int | None = None
+    processo: Literal["pas", "vestibular", "enem"] = "vestibular"
+    sistema: str
+    url: str
+    fonte_origem: Literal["cebraspe-oficial", "tamburetei-cache"] = "cebraspe-oficial"
+    observacao: str | None = None
+    modalidades: list[PasModality] = []
+    nome: str
+    campus: str
+    grau: str
+    graus: list[str] = []
+    turno: str
+    minimo: str | None = None
+    maximo: str | None = None
+    pagina: int
+    ingresso_conjunto: bool = False
+    cotas: dict[str, PasQuotaScore] = {}
+    estatisticas_prova: list[ExamStatItem] = []
+
+
+class EnemEditionInfo(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    edicao: str
+    ano: int
+    url: str
+    status: str
+    observacao: str
+    cursos: int = 0
 
 
 class AdmissionWays(BaseModel):
@@ -218,6 +231,10 @@ class CourseIndicatorSummary(BaseModel):
     pas_average: float | None = None
     pas_cycle: str | None = None
     pas_cycles_count: int = 0
+    vestibular_latest: float | None = None
+    vestibular_average: float | None = None
+    vestibular_edition: str | None = None
+    vestibular_editions_count: int = 0
     latest_metrics: CourseYearMetrics | None = None
 
 
@@ -229,6 +246,11 @@ class CourseIndicatorsDetail(BaseModel):
     pas_average: float | None = None
     pas_cycle: str | None = None
     pas_history: list[PasCycleEntry] = []
+    vestibular_latest: float | None = None
+    vestibular_average: float | None = None
+    vestibular_edition: str | None = None
+    vestibular_history: list[CutScoreEntry] = []
+    enem_editions: list[EnemEditionInfo] = []
     latest_metrics: CourseYearMetrics | None = None
     historical_metrics: list[CourseYearMetrics] = []
     tamburetei_slug: str | None = None
@@ -243,6 +265,12 @@ class CampusDashboardSummary(BaseModel):
     desvinculados: int
     taxa_evasao: float
     taxa_media_anual: float | None = None
+    ingressantes: int | None = None
+    concluintes: int | None = None
+    pcd: int | None = None
+    bolsas_pesquisa: int | None = None
+    cursos_count: int | None = None
+    taxa_aprovacao: float | None = None
 
 
 class UnbYearFlow(BaseModel):
@@ -341,55 +369,6 @@ def _load_snapshot() -> dict[str, Any]:
     _CACHE_KEY = key
     _CACHE_DATA = data
     return data
-
-
-def _normalize_term(value: str) -> str:
-    decomposed = unicodedata.normalize("NFD", value)
-    without_accents = "".join(
-        ch for ch in decomposed if unicodedata.category(ch) != "Mn"
-    )
-    return without_accents.lower().strip()
-
-
-def _normalized_name(value: str) -> str:
-    cleaned = re.sub(r"[–—.,/-]", " ", _normalize_term(value))
-    return re.sub(r"\s+", " ", cleaned).strip()
-
-
-def _canonical_course_name(value: str) -> str:
-    key = _normalized_name(value)
-    return _NAME_ALIASES.get(key, key)
-
-
-def _canonical_campus(value: str | None) -> str:
-    combined = _normalize_term(value or "")
-    if re.search(r"\b(fcte|fga|gama)\b", combined):
-        return "FCTE"
-    if re.search(r"\b(fce|ceilandia)\b", combined):
-        return "FCE"
-    if re.search(r"\b(fup|planaltina)\b", combined):
-        return "FUP"
-    return "Darcy Ribeiro"
-
-
-def _canonical_shift(shift: str | None) -> str | None:
-    if not shift:
-        return None
-    key = _normalize_term(shift)
-    if key in {"d", "diurno", "integral", "matutino", "vespertino"}:
-        return "diurno"
-    if key in {"n", "noturno"}:
-        return "noturno"
-    return key
-
-
-def _canonical_degree(course_name: str, degree: str | None) -> str | None:
-    if not degree:
-        return None
-    normalized = _normalize_term(degree)
-    if _PROFESSIONAL_DEGREES.get(course_name) == normalized:
-        return "bacharelado"
-    return normalized
 
 
 def _parse_float(value: Any) -> float | None:
@@ -576,6 +555,78 @@ def _anuario_series(
     ]
 
 
+def _direct_dpo_series(
+    *,
+    name: str,
+    shift: str | None,
+    unit_code: str | None,
+    unit_name: str | None,
+    degree: str | None,
+    modality: str | None,
+    include_preliminary: bool = True,
+) -> tuple[str | None, list[CourseYearMetrics]]:
+    """Casamento direto entre catálogo do Followw e séries do Anuário DPO, sem depender do Tamburetei."""
+    if not dpo_anuario.available():
+        return None, []
+    key, items = dpo_anuario.series_for_followw_course(
+        name=name,
+        shift=shift,
+        unit_code=unit_code,
+        unit_name=unit_name,
+        degree=degree,
+        modality=modality,
+        include_preliminary=include_preliminary,
+    )
+    if not items:
+        return None, []
+    return key, [CourseYearMetrics(ano=year, **numbers) for year, numbers in items]
+
+
+def _build_pas_entry(
+    source: dict[str, Any],
+    record: dict[str, Any],
+    *,
+    course_name: str,
+    fonte_origem: Literal["cebraspe-oficial", "tamburetei-cache"],
+) -> PasCycleEntry:
+    modalidades = [
+        PasModality(
+            id=str(m["id"]),
+            sistema=str(m["sistema"]),
+            descricao=str(m["descricao"]),
+        )
+        for m in (source.get("modalidades") or [])
+        if isinstance(m, dict) and m.get("id")
+    ]
+    cotas: dict[str, PasQuotaScore] = {}
+    for key, score in (record.get("cotas") or {}).items():
+        if isinstance(score, dict):
+            cotas[str(key)] = PasQuotaScore(
+                minimo=score.get("minimo"),
+                maximo=score.get("maximo"),
+                observacao=score.get("observacao"),
+            )
+    return PasCycleEntry(
+        ciclo=str(source.get("ciclo") or ""),
+        sistema=str(source.get("sistema") or "Sistema Universal"),
+        url=str(source.get("url") or ""),
+        fonte_origem=fonte_origem,
+        observacao=source.get("observacao"),
+        modalidades=modalidades,
+        nome=str(record.get("nome") or course_name),
+        campus=str(record.get("campus") or ""),
+        grau=str(record.get("grau") or ""),
+        graus=[str(g) for g in (record.get("graus") or [])],
+        turno=str(record.get("turno") or ""),
+        minimo=record.get("minimo"),
+        maximo=record.get("maximo"),
+        pagina=int(record.get("pagina") or 1),
+        ingresso_conjunto=bool(record.get("ingressoConjunto")),
+        oferta_original=record.get("ofertaOriginal"),
+        cotas=cotas,
+    )
+
+
 def course_indicators(
     *,
     course_id: int,
@@ -585,11 +636,31 @@ def course_indicators(
     unit_name: str | None,
     degree: str | None = None,
     modality: str | None = None,
+    include_preliminary: bool = True,
 ) -> CourseIndicatorsDetail:
     snapshot = _load_snapshot()
-    pas_history: list[PasCycleEntry] = []
+    # 1º prioriza boletins oficiais direto do Cebraspe por ciclo;
+    # 2º preserva cache histórico do Tamburetei apenas para ciclos ausentes.
+    pas_by_cycle: dict[str, PasCycleEntry] = {}
+    for source, record in cebraspe.pas_cycles_for_course(
+        name=name,
+        shift=shift,
+        degree=degree,
+        modality=modality,
+        unit_code=unit_code,
+        unit_name=unit_name,
+    ):
+        entry = _build_pas_entry(
+            source, record, course_name=name, fonte_origem="cebraspe-oficial"
+        )
+        if entry.ciclo:
+            pas_by_cycle[entry.ciclo] = entry
+
     for source in snapshot.get("pas_cycles") or []:
         if not isinstance(source, dict):
+            continue
+        ciclo = str(source.get("ciclo") or "")
+        if not ciclo or ciclo in pas_by_cycle:
             continue
         record = _match_pas_record(
             name=name,
@@ -602,6 +673,22 @@ def course_indicators(
         )
         if record is None:
             continue
+        pas_by_cycle[ciclo] = _build_pas_entry(
+            source, record, course_name=name, fonte_origem="tamburetei-cache"
+        )
+
+    pas_history = sorted(pas_by_cycle.values(), key=lambda e: e.ciclo, reverse=True)
+    pas_latest, pas_average, pas_cycle = _compute_pas_stats(pas_history)
+
+    vestibular_history: list[CutScoreEntry] = []
+    for source, record in cebraspe.vestibular_for_course(
+        name=name,
+        shift=shift,
+        degree=degree,
+        modality=modality,
+        unit_code=unit_code,
+        unit_name=unit_name,
+    ):
         modalidades = [
             PasModality(
                 id=str(m["id"]),
@@ -611,19 +698,32 @@ def course_indicators(
             for m in (source.get("modalidades") or [])
             if isinstance(m, dict) and m.get("id")
         ]
-        cotas: dict[str, PasQuotaScore] = {}
-        for key, score in (record.get("cotas") or {}).items():
-            if isinstance(score, dict):
-                cotas[str(key)] = PasQuotaScore(
-                    minimo=score.get("minimo"),
-                    maximo=score.get("maximo"),
-                    observacao=score.get("observacao"),
-                )
-        pas_history.append(
-            PasCycleEntry(
-                ciclo=str(source.get("ciclo") or ""),
+        cotas = {
+            str(key): PasQuotaScore(
+                minimo=score.get("minimo"),
+                maximo=score.get("maximo"),
+                observacao=score.get("observacao"),
+            )
+            for key, score in (record.get("cotas") or {}).items()
+            if isinstance(score, dict)
+        }
+        stats_prova = [
+            ExamStatItem(
+                prova=str(st.get("prova") or ""),
+                media=float(st.get("media") or 0),
+                desvio_padrao=float(st.get("desvio_padrao") or 0),
+            )
+            for st in (source.get("estatisticas_prova") or [])
+            if isinstance(st, dict) and st.get("prova")
+        ]
+        vestibular_history.append(
+            CutScoreEntry(
+                edicao=str(source.get("edicao") or ""),
+                ano=int(source.get("ano")) if source.get("ano") else None,
+                processo="vestibular",
                 sistema=str(source.get("sistema") or "Sistema Universal"),
                 url=str(source.get("url") or ""),
+                fonte_origem="cebraspe-oficial",
                 observacao=source.get("observacao"),
                 modalidades=modalidades,
                 nome=str(record.get("nome") or name),
@@ -635,45 +735,83 @@ def course_indicators(
                 maximo=record.get("maximo"),
                 pagina=int(record.get("pagina") or 1),
                 ingresso_conjunto=bool(record.get("ingressoConjunto")),
-                oferta_original=record.get("ofertaOriginal"),
                 cotas=cotas,
+                estatisticas_prova=stats_prova,
             )
         )
 
-    pas_latest, pas_average, pas_cycle = _compute_pas_stats(pas_history)
-    matched_dpo = _match_dpo_course(
-        name=name,
-        shift=shift,
-        degree=degree,
-        modality=modality,
-        unit_code=unit_code,
-        unit_name=unit_name,
-        courses=snapshot.get("courses") or [],
-    )
-    latest_metrics = (
-        _parse_year_metrics(matched_dpo.get("metricas_recentes"))
-        if matched_dpo
+    vest_values = [
+        (entry.edicao, val)
+        for entry in vestibular_history
+        if (val := _parse_float(entry.minimo)) is not None
+    ]
+    vestibular_latest = vest_values[0][1] if vest_values else None
+    vestibular_edition = vest_values[0][0] if vest_values else None
+    vestibular_average = (
+        round(sum(v for _, v in vest_values) / len(vest_values), 2)
+        if vest_values
         else None
     )
-    historical_metrics = (
-        sorted(
-            (
-                parsed
-                for raw in (matched_dpo.get("metricas_historicas") or [])
-                if (parsed := _parse_year_metrics(raw)) is not None
-            ),
-            key=lambda item: item.ano,
-            reverse=True,
-        )
-        if matched_dpo
-        else []
+    enem_editions = [EnemEditionInfo(**item) for item in cebraspe.enem_status_list()]
+    # 1º tenta ligação direta DPO ↔ Followw (independe do Tamburetei);
+    # 2º só recorre ao Tamburetei como fallback para cursos fora do casamento direto.
+    direct_key, anuario = _direct_dpo_series(
+        name=name,
+        shift=shift,
+        unit_code=unit_code,
+        unit_name=unit_name,
+        degree=degree,
+        modality=modality,
+        include_preliminary=include_preliminary,
     )
-    anuario = _anuario_series(matched_dpo, snapshot)
+    matched_dpo = (
+        None
+        if anuario
+        else _match_dpo_course(
+            name=name,
+            shift=shift,
+            degree=degree,
+            modality=modality,
+            unit_code=unit_code,
+            unit_name=unit_name,
+            courses=snapshot.get("courses") or [],
+        )
+    )
     if anuario:
-        # Um ou outro, nunca misturados: com o curso no Anuário do DPO, a série inteira é dele;
-        # prioriza sempre a edição mais recente (mesmo preliminar/preview).
         historical_metrics = anuario
         latest_metrics = anuario[0]
+    else:
+        fallback_anuario = [
+            item
+            for item in _anuario_series(matched_dpo, snapshot)
+            if include_preliminary or not item.preliminar
+        ]
+        if fallback_anuario:
+            historical_metrics = fallback_anuario
+            latest_metrics = fallback_anuario[0]
+        else:
+            historical_metrics = (
+                sorted(
+                    (
+                        parsed
+                        for raw in (
+                            matched_dpo.get("metricas_historicas") or []
+                            if matched_dpo
+                            else []
+                        )
+                        if (parsed := _parse_year_metrics(raw)) is not None
+                    ),
+                    key=lambda item: item.ano,
+                    reverse=True,
+                )
+                if matched_dpo
+                else []
+            )
+            latest_metrics = (
+                _parse_year_metrics(matched_dpo.get("metricas_recentes"))
+                if matched_dpo
+                else None
+            )
 
     return CourseIndicatorsDetail(
         course_id=course_id,
@@ -681,12 +819,22 @@ def course_indicators(
         pas_average=pas_average,
         pas_cycle=pas_cycle,
         pas_history=pas_history,
+        vestibular_latest=vestibular_latest,
+        vestibular_average=vestibular_average,
+        vestibular_edition=vestibular_edition,
+        vestibular_history=vestibular_history,
+        enem_editions=enem_editions,
         latest_metrics=latest_metrics,
         historical_metrics=historical_metrics,
-        tamburetei_slug=str(matched_dpo["slug"])
-        if matched_dpo and matched_dpo.get("slug")
-        else None,
-        updated_at=snapshot.get("updated_at"),
+        tamburetei_slug=direct_key
+        or (
+            str(matched_dpo["slug"])
+            if matched_dpo and matched_dpo.get("slug")
+            else None
+        ),
+        updated_at=cebraspe.load_catalog().get("updated_at")
+        or dpo_anuario.updated_at()
+        or snapshot.get("updated_at"),
     )
 
 
@@ -699,6 +847,7 @@ def course_indicator_summary(
     unit_name: str | None,
     degree: str | None = None,
     modality: str | None = None,
+    include_preliminary: bool = True,
 ) -> CourseIndicatorSummary:
     detail = course_indicators(
         course_id=course_id,
@@ -708,6 +857,7 @@ def course_indicator_summary(
         unit_name=unit_name,
         degree=degree,
         modality=modality,
+        include_preliminary=include_preliminary,
     )
     return CourseIndicatorSummary(
         pas_latest=detail.pas_latest,
@@ -716,16 +866,28 @@ def course_indicator_summary(
         pas_cycles_count=sum(
             1 for entry in detail.pas_history if _parse_float(entry.minimo) is not None
         ),
+        vestibular_latest=detail.vestibular_latest,
+        vestibular_average=detail.vestibular_average,
+        vestibular_edition=detail.vestibular_edition,
+        vestibular_editions_count=sum(
+            1
+            for entry in detail.vestibular_history
+            if _parse_float(entry.minimo) is not None
+        ),
         latest_metrics=detail.latest_metrics,
     )
 
 
-def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
-    flow = dpo_anuario.national_flow()
+def _anuario_dashboard(
+    snapshot: dict[str, Any],
+    *,
+    include_preliminary: bool = True,
+    followw_courses_count: int | None = None,
+) -> UnbDashboardSummary | None:
+    flow = dpo_anuario.national_flow(include_preliminary=include_preliminary)
     with_enrolled = [item for item in flow if item["matriculados"] is not None]
     if not with_enrolled:
         return None
-    # Prioriza sempre o ano mais novo disponível (inclusive edição preliminar/preview).
     reference = with_enrolled[-1]
     closed = [item for item in with_enrolled if not item["preliminar"]]
     evasion_ref = (
@@ -733,36 +895,20 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
         if reference["evasao_publicada"]
         else next((item for item in reversed(closed) if item["evasao_publicada"]), None)
     )
-    # Por campus: cursos do catálogo casados com o Anuário, no último ano com evasão publicada.
-    campuses: dict[str, dict[str, int]] = {}
-    if evasion_ref is not None:
-        year = evasion_ref["ano"]
-        series = dpo_anuario.series_by_key()
-        bridge = _bridge(snapshot)
-        for course in snapshot.get("courses") or []:
-            if not isinstance(course, dict):
-                continue
-            key = bridge.get(str(course.get("slug") or ""))
-            numbers = (series.get(key) or {}).get(year) if key else None
-            if (
-                numbers is None
-                or numbers["desvinculados"] is None
-                or numbers["matriculados"] is None
-            ):
-                continue
-            name = str(course.get("campus") or "").strip() or "Outros"
-            bucket = campuses.setdefault(name, {"matriculados": 0, "desvinculados": 0})
-            bucket["matriculados"] += numbers["matriculados"]
-            bucket["desvinculados"] += numbers["desvinculados"]
+    # Resumo por campus diretamente das unidades do Anuário DPO (sem depender do Tamburetei).
+    radar = dpo_anuario.campus_radar(
+        reference_year=reference["ano"],
+        evasion_year=evasion_ref["ano"] if evasion_ref else None,
+    )
+    resumo_campi = [CampusDashboardSummary(**item) for item in radar]
+    total_cursos = (
+        sum(item.cursos_count or 0 for item in resumo_campi)
+        or followw_courses_count
+        or len(snapshot.get("courses") or [])
+    )
     return UnbDashboardSummary(
-        total_cursos=len(snapshot.get("courses") or []),
-        total_campi=len(
-            {
-                str(c.get("campus"))
-                for c in snapshot.get("courses") or []
-                if isinstance(c, dict)
-            }
-        ),
+        total_cursos=total_cursos,
+        total_campi=len(resumo_campi),
         ingressantes=reference["ingressantes"],
         matriculados=reference["matriculados"],
         concluintes=reference["concluintes"],
@@ -770,19 +916,7 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
         evadidos=evasion_ref["evadidos"] if evasion_ref else 0,
         taxa_media_formacao=reference["taxa_formacao"],
         taxa_media_evasao=evasion_ref["taxa_evasao"] if evasion_ref else None,
-        resumo_campi=[
-            CampusDashboardSummary(
-                campus=name,
-                matriculados=values["matriculados"],
-                desvinculados=values["desvinculados"],
-                taxa_evasao=round(
-                    values["desvinculados"] / values["matriculados"] * 100, 2
-                )
-                if values["matriculados"]
-                else 0.0,
-            )
-            for name, values in sorted(campuses.items())
-        ],
+        resumo_campi=resumo_campi,
         fluxo_estudantes=[
             UnbYearFlow(
                 ano=item["ano"],
@@ -815,9 +949,23 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
     )
 
 
-def dashboard_summary() -> UnbDashboardSummary | None:
+def dashboard_summary(
+    *,
+    include_preliminary: bool = True,
+    followw_courses_count: int | None = None,
+) -> UnbDashboardSummary | None:
     snapshot = _load_snapshot()
-    if dpo_anuario.available() and (direct := _anuario_dashboard(snapshot)) is not None:
+    if (
+        dpo_anuario.available()
+        and (
+            direct := _anuario_dashboard(
+                snapshot,
+                include_preliminary=include_preliminary,
+                followw_courses_count=followw_courses_count,
+            )
+        )
+        is not None
+    ):
         return direct
     raw = snapshot.get("dashboard")
     if not isinstance(raw, dict) or not raw.get("total_cursos"):

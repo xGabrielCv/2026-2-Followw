@@ -3,6 +3,7 @@ import { CheckCircle2, GraduationCap } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 
 import { ErrorCard } from '#/components/ErrorState';
+import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import {
     DISCLAIMER,
     FlowLink,
@@ -1002,6 +1003,10 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                 ))
             )}
             {last && <Note>Previsão do fluxo obrigatório: {last}.</Note>}
+            <FreeCreditsEstimator
+                pendingOptionalHours={data.user.workload?.optional ?? undefined}
+                pendingComplementaryHours={data.user.workload?.complementary ?? undefined}
+            />
             <Note>{DISCLAIMER}</Note>
         </div>
     );

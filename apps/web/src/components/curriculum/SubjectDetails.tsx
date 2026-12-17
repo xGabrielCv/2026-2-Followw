@@ -1,6 +1,6 @@
 import { noop, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CalendarPlus, CircleCheck, Undo2, X } from 'lucide-react';
+import { CalendarPlus, CircleCheck, Info, Undo2, X } from 'lucide-react';
 
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
@@ -16,6 +16,7 @@ import { titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { displayUnlocks, subjectLabel } from '#/lib/subject-display';
+import { useAppConfig } from '#/queries/app-config';
 import { displayedRequirements, offerSemestersQueryOptions } from '#/queries/subjects';
 
 function NameList({ names }: { names: string[] }) {
@@ -54,7 +55,10 @@ export function SubjectDetails({
     state?: AcademicState;
     unlocks?: FlowSubject[];
 }) {
+    const { specificEqAlerts } = useAppConfig();
     const displayed = displayedRequirements(subject);
+    const eqEndSemester = specificEqAlerts ? subject.specific_equivalences_end_semester : null;
+    const specificGroups = requirementGroups(displayed.specificEquivalences);
     const dependents = displayUnlocks(
         (unlocks ?? []).map(({ code, name, equivalences }) => ({
             code,
@@ -90,7 +94,20 @@ export function SubjectDetails({
         { label: 'Equivalências', content: list(requirementGroups(displayed.equivalences)) },
         {
             label: 'Equivalências específicas',
-            content: list(requirementGroups(displayed.specificEquivalences))
+            content: specificGroups ? (
+                <div className="flex flex-col gap-1.5">
+                    <Groups groups={specificGroups} />
+                    {eqEndSemester && (
+                        <p className="inline-flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-900 dark:text-amber-200">
+                            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                                Equivalência específica válida até <strong>{eqEndSemester}</strong>.
+                                Confira renovação no SIGAA ou na coordenação do curso.
+                            </span>
+                        </p>
+                    )}
+                </div>
+            ) : null
         },
         {
             label: 'Desbloqueia',

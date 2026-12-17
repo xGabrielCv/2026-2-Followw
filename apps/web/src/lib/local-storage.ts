@@ -21,6 +21,9 @@ export const STORAGE_KEYS = {
     UPDATE_POPUPS: 'update-popups',
     STUDENT_CARD: 'student-card',
     STATS_SOURCE: 'stats-source',
+    DPO_PRELIMINARY: 'dpo-preliminar',
+    MURAL_FAVORITES: 'mural-favorites',
+    PAS_SIMULATOR: 'pas-simulator',
     // monitor de vagas: código do aviso e turmas escolhidas
     SEAT_MONITOR: 'seat-monitor'
 } as const;

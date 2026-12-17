@@ -151,6 +151,14 @@ export const HELP = {
     // Sistema
     'Saúde e latência': 'Se o banco responde e quanto tempo o app demora para atender.',
     'Funções do app': 'Liga e desliga partes do app para todos os alunos. Use em caso de spam ou problema.',
+    'Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app': 'Ligado: permite mostrar edições preliminares do Anuário com selo de prévia e alternância no app. Desligado: oculta edições preliminares.',
+    'Radar DPO por campus em Estatísticas comparadas': 'Liga o painel por campus (Darcy Ribeiro, FCTE, FCE e FUP) com ingressantes, concluintes, evasão, PcD e bolsas.',
+    'Ranking público de retenção e aprovação em Estatísticas': 'Liga a tabela classificável pública de matérias por aprovação e retenção (DPO/amostras).',
+    'Alertas de validade em equivalências específicas de matriz': 'Mostra selo de semestre limite (end_semester) nas equivalências específicas próximas do vencimento.',
+    'Estimador geral de créditos livres, extensão e complementares': 'Liga a calculadora geral local de créditos livres, extensão e complementares no Planejamento e no Simulador.',
+    'Simulador local de nota de corte do PAS': 'Liga o simulador 100% local de argumento final (AP1 + 2×AP2 + 3×AP3) e comparação com notas do Cebraspe.',
+    'Comparador lado a lado de cursos e turnos': 'Liga a tela comparativa de notas de corte e séries do Anuário DPO entre cursos e turnos.',
+    'Favoritos locais no Mural UnB (fixar até 4 cartões)': 'Liga os favoritos salvos no navegador dentro do Mural UnB.',
     'Recursos da instância': 'Quanto do computador (ou da máquina na nuvem) está sendo usado.',
     'CPU da máquina': 'Quanto do processador está ocupado agora.',
     'Memória': 'Quanto da memória RAM está em uso.',
@@ -277,6 +285,7 @@ export const HELP = {
     'Último sucesso': 'Quando deu certo pela última vez.',
     'Última mudança real': 'Quando os dados de fato mudaram.',
     'Próxima execução': 'Quando vai rodar de novo.',
+    'Fontes oficiais do Cebraspe e casamento de cursos': 'Permite cadastrar boletins oficiais adicionais do Cebraspe (PAS, Vestibular UnB ou Acesso Enem) em HTTPS e mostra cursos ainda sem par direto no DPO/Cebraspe.',
 
     // Moderação, conteúdo e suporte
     'Denúncias e pedidos de exclusão': 'O que os alunos pediram para revisar ou apagar.',
@@ -428,6 +437,7 @@ export const HELP = {
     'Quem já entrou': 'Primeira tela de quem já entrou.',
     'Tamanho padrão por visualização': 'Proporção inicial do app para Automático (90%), Celular (85%) e Computador (100%); aceita barra ou valor personalizado entre 75% e 120%.',
     'Pop-up obrigatório de aviso ao abrir o Planejamento de formatura': 'Ligado: exibe sempre o aviso de estimativa ao entrar no Planejamento de formatura. Desligado: oculta o pop-up inicial e mantém apenas o aviso amarelo nas telas.',
+    'Dados preliminares do DPO por padrão': 'Controla se a prévia mais recente do Anuário DPO entra no destaque para quem ainda não escolheu no próprio aparelho.',
     'Endereço e prazo': 'Porta do endereço e por quanto tempo o acesso vale.',
     'Duração do acesso': 'Ao vencer, o acesso desliga sozinho.',
     'Porta do endereço': 'Faz parte do endereço. Trocar cria um endereço diferente.',

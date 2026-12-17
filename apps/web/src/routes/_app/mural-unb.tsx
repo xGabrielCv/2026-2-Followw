@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { CheckCircle2, ExternalLink, Search } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Pin, PinOff, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { BackHeader } from '#/components/HeaderBar';
@@ -15,9 +15,15 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
+import { STORAGE_KEYS, localStorageRepository } from '#/lib/local-storage';
 import { MURAL_CARDS } from '#/lib/mural-unb';
 import { cn } from '#/lib/shadcn';
-import { type AppConfig, appConfigQueryOptions, menuVisible } from '#/queries/app-config';
+import {
+    type AppConfig,
+    appConfigQueryOptions,
+    menuVisible,
+    useAppConfig
+} from '#/queries/app-config';
 import { loadQuery } from '#/queries/load';
 
 export const Route = createFileRoute('/_app/mural-unb')({
@@ -31,6 +37,33 @@ export const Route = createFileRoute('/_app/mural-unb')({
 type CardKey = keyof typeof MURAL_CARDS;
 export type { CardKey as MuralCardKey };
 const defaultOrder = Object.keys(MURAL_CARDS).filter(isCard);
+const MAX_MURAL_FAVORITES = 4;
+
+const DADOS_ABERTOS_KEYS = new Set<CardKey>([
+    'unb_dados_abertos',
+    'unb_repositorio_dpo',
+    'unb_dpo',
+    'unb_anuario',
+    'unb_transparencia',
+    'unb_em_numeros'
+]);
+const EXTENSAO_UNIDADES_KEYS = new Set<CardKey>([
+    'unb_extensao',
+    'unb_extensao_fazer',
+    'unb_extensao_fcte',
+    'unb_extensao_fce',
+    'unb_complementares_fce',
+    'unb_extensao_sigaa'
+]);
+
+function readFavorites(valid: CardKey[]): CardKey[] {
+    const raw = localStorageRepository.get<string[]>(STORAGE_KEYS.MURAL_FAVORITES);
+    if (!Array.isArray(raw)) return [];
+    const allow = new Set<string>(valid);
+    return raw
+        .filter((item): item is CardKey => isCard(item) && allow.has(item))
+        .slice(0, MAX_MURAL_FAVORITES);
+}
 
 function isCard(key: string): key is CardKey {
     return Object.hasOwn(MURAL_CARDS, key);
@@ -77,18 +110,41 @@ export function resolveDestinations(
 function MuralPage() {
     const grid = useCardGrid();
     const { data: config, isPending, isLoadingError } = useQuery(appConfigQueryOptions);
+    const { muralFavorites } = useAppConfig();
     const [selected, setSelected] = useState<CardKey>();
     const [selectedDestinationUrl, setSelectedDestinationUrl] = useState<string | null>(null);
     const [search, setSearch] = useState('');
+    const [sectionFilter, setSectionFilter] = useState<'todos' | 'dados' | 'extensao'>('todos');
     const order = [...new Set([...(config?.menu_order?.['Mural UnB'] ?? []), ...defaultOrder])];
     const keys = order.filter(isCard).filter((key) => menuVisible(config, key));
+    const [favorites, setFavorites] = useState<CardKey[]>(() => readFavorites(keys));
     const card = selected && keys.includes(selected) ? MURAL_CARDS[selected] : undefined;
     const terms = searchable(search).split(/\s+/).filter(Boolean);
-    const results = keys.filter((key) => {
+    const filteredBySection = keys.filter((key) => {
+        if (sectionFilter === 'dados') return DADOS_ABERTOS_KEYS.has(key);
+        if (sectionFilter === 'extensao') return EXTENSAO_UNIDADES_KEYS.has(key);
+        return true;
+    });
+    const results = filteredBySection.filter((key) => {
         const { title, description, details } = MURAL_CARDS[key];
         const text = searchable(`${title} ${description} ${details}`);
         return terms.every((term) => text.includes(term));
     });
+    const pinnedSet = new Set(muralFavorites ? favorites.filter((key) => keys.includes(key)) : []);
+    const pinnedKeys = [...pinnedSet].filter((key) => results.includes(key));
+    const unpinnedKeys = results.filter((key) => !pinnedSet.has(key));
+
+    function toggleFavorite(key: CardKey) {
+        if (!muralFavorites) return;
+        setFavorites((prev) => {
+            const current = prev.filter((item) => keys.includes(item));
+            const next = current.includes(key)
+                ? current.filter((item) => item !== key)
+                : [key, ...current].slice(0, MAX_MURAL_FAVORITES);
+            localStorageRepository.set(STORAGE_KEYS.MURAL_FAVORITES, next);
+            return next;
+        });
+    }
     const destinations = resolveDestinations(config, selected);
     const chosenDestination =
         destinations.length === 1
@@ -140,28 +196,118 @@ function MuralPage() {
                             onChange={(event) => setSearch(event.target.value)}
                         />
                     </div>
+                    <div
+                        role="tablist"
+                        aria-label="Seções do Mural UnB"
+                        className="flex flex-wrap gap-1.5"
+                    >
+                        {(
+                            [
+                                ['todos', 'Todos os serviços'],
+                                ['dados', 'Dados abertos e transparência'],
+                                ['extensao', 'Extensão e complementares']
+                            ] as const
+                        ).map(([id, label]) => (
+                            <Button
+                                key={id}
+                                type="button"
+                                size="sm"
+                                variant={sectionFilter === id ? 'default' : 'outline'}
+                                onClick={() => setSectionFilter(id)}
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </div>
                     {results.length === 0 && (
                         <output className="text-sm text-muted-foreground">
                             Nenhum cartão corresponde à busca.
                         </output>
                     )}
+                    {muralFavorites && pinnedKeys.length > 0 && (
+                        <section aria-label="Favoritos fixados" className="flex flex-col gap-2">
+                            <p className="px-1 text-xs font-semibold text-muted-foreground">
+                                Fixados localmente ({pinnedKeys.length}/{MAX_MURAL_FAVORITES})
+                            </p>
+                            <div {...grid}>
+                                {pinnedKeys.map((key) => {
+                                    const {
+                                        title,
+                                        description,
+                                        icon: CardIcon,
+                                        tone
+                                    } = MURAL_CARDS[key];
+                                    return (
+                                        <div key={`pin-${key}`} className="relative flex min-w-0">
+                                            <button
+                                                type="button"
+                                                className={cn(CARD_CLASS, 'w-full pr-10')}
+                                                onClick={() => openCard(key)}
+                                            >
+                                                <CardBody
+                                                    icon={
+                                                        <CardIcon
+                                                            className="size-5"
+                                                            aria-hidden="true"
+                                                        />
+                                                    }
+                                                    tone={tone}
+                                                    title={title}
+                                                    description={description}
+                                                />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-checked="true"
+                                                aria-label={`Desafixar ${title}`}
+                                                onClick={() => toggleFavorite(key)}
+                                                className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-lg text-primary hover:bg-muted"
+                                            >
+                                                <PinOff className="size-3.5" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    )}
                     <div {...grid}>
-                        {results.map((key) => {
+                        {unpinnedKeys.map((key) => {
                             const { title, description, icon: CardIcon, tone } = MURAL_CARDS[key];
                             return (
-                                <button
-                                    key={key}
-                                    type="button"
-                                    className={CARD_CLASS}
-                                    onClick={() => openCard(key)}
-                                >
-                                    <CardBody
-                                        icon={<CardIcon className="size-5" aria-hidden="true" />}
-                                        tone={tone}
-                                        title={title}
-                                        description={description}
-                                    />
-                                </button>
+                                <div key={key} className="relative flex min-w-0">
+                                    <button
+                                        type="button"
+                                        className={cn(
+                                            CARD_CLASS,
+                                            'w-full',
+                                            muralFavorites ? 'pr-10' : ''
+                                        )}
+                                        onClick={() => openCard(key)}
+                                    >
+                                        <CardBody
+                                            icon={
+                                                <CardIcon className="size-5" aria-hidden="true" />
+                                            }
+                                            tone={tone}
+                                            title={title}
+                                            description={description}
+                                        />
+                                    </button>
+                                    {muralFavorites && (
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={favorites.includes(key)}
+                                            aria-label={`Fixar ${title}`}
+                                            onClick={() => toggleFavorite(key)}
+                                            className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                                        >
+                                            <Pin className="size-3.5" aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
                             );
                         })}
                     </div>

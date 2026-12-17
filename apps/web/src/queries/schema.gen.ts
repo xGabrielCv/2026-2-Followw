@@ -1498,13 +1498,13 @@ export interface components {
              * @default /mais
              * @enum {string}
              */
-            anonymous_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas";
+            anonymous_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas";
             /**
              * Logged Page
              * @default /
              * @enum {string}
              */
-            logged_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/turmas" | "/perfil";
+            logged_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas" | "/turmas" | "/perfil";
             /**
              * Ui Scale Auto
              * @default 90
@@ -1520,6 +1520,11 @@ export interface components {
              * @default 100
              */
             ui_scale_desktop: number;
+            /**
+             * Dpo Preliminar Padrao
+             * @default incluir
+             */
+            dpo_preliminar_padrao?: "incluir" | "fechados";
         };
         /**
          * AppConfig
@@ -1647,6 +1652,12 @@ export interface components {
             taxa_evasao: number;
             /** Taxa Media Anual */
             taxa_media_anual?: number | null;
+            ingressantes?: number | null;
+            concluintes?: number | null;
+            pcd?: number | null;
+            bolsas_pesquisa?: number | null;
+            cursos_count?: number | null;
+            taxa_aprovacao?: number | null;
         };
         /** CampusTransport */
         CampusTransport: {
@@ -1946,6 +1957,10 @@ export interface components {
              * @default 0
              */
             pas_cycles_count: number;
+            vestibular_latest?: number | null;
+            vestibular_average?: number | null;
+            vestibular_edition?: string | null;
+            vestibular_editions_count?: number;
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
         };
         /** CourseIndicatorsCatalog */
@@ -1976,6 +1991,11 @@ export interface components {
              * @default []
              */
             pas_history: components["schemas"]["PasCycleEntry"][];
+            vestibular_latest?: number | null;
+            vestibular_average?: number | null;
+            vestibular_edition?: string | null;
+            vestibular_history?: components["schemas"]["CutScoreEntry"][];
+            enem_editions?: components["schemas"]["EnemEditionInfo"][];
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
             /**
              * Historical Metrics
@@ -2162,6 +2182,7 @@ export interface components {
             corequisites?: components["schemas"]["CatalogRequirements"] | null;
             equivalences?: components["schemas"]["CatalogRequirements"] | null;
             specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            specific_equivalences_end_semester?: string | null;
         };
         /**
          * DailyMenu
@@ -2755,6 +2776,45 @@ export interface components {
             /** Kind */
             kind?: ("mandatory" | "optional" | "complementary" | "free") | null;
         };
+        /** ExamStatItem */
+        ExamStatItem: {
+            prova: string;
+            media: number;
+            desvio_padrao: number;
+        };
+        /** CutScoreEntry */
+        CutScoreEntry: {
+            edicao: string;
+            ano?: number | null;
+            processo?: "pas" | "vestibular" | "enem";
+            sistema: string;
+            url: string;
+            fonte_origem?: "cebraspe-oficial" | "tamburetei-cache";
+            observacao?: string | null;
+            modalidades: components["schemas"]["PasModality"][];
+            nome: string;
+            campus: string;
+            grau: string;
+            graus: string[];
+            turno: string;
+            minimo?: string | null;
+            maximo?: string | null;
+            pagina: number;
+            ingresso_conjunto: boolean;
+            cotas: {
+                [key: string]: components["schemas"]["PasQuotaScore"];
+            };
+            estatisticas_prova?: components["schemas"]["ExamStatItem"][];
+        };
+        /** EnemEditionInfo */
+        EnemEditionInfo: {
+            edicao: string;
+            ano: number;
+            url: string;
+            status: string;
+            observacao: string;
+            cursos?: number;
+        };
         /** PasCycleEntry */
         PasCycleEntry: {
             /** Ciclo */
@@ -2763,6 +2823,7 @@ export interface components {
             sistema: string;
             /** Url */
             url: string;
+            fonte_origem?: "cebraspe-oficial" | "tamburetei-cache";
             /** Observacao */
             observacao?: string | null;
             /**
@@ -5399,7 +5460,9 @@ export interface operations {
     };
     list_course_indicators_public_courses_indicators_get: {
         parameters: {
-            query?: never;
+            query?: {
+                preliminar?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5461,6 +5524,7 @@ export interface operations {
             query?: {
                 degree?: string | null;
                 modality?: string | null;
+                preliminar?: boolean | null;
             };
             header?: never;
             path: {
@@ -5918,6 +5982,7 @@ export interface operations {
         parameters: {
             query?: {
                 course?: number | null;
+                preliminar?: boolean | null;
             };
             header?: never;
             path?: never;

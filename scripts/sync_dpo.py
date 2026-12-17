@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 _ENV = os.environ.get("DPO_DATA_DIR", "").strip()
 DEFAULT_OUTPUT_DIR = Path(_ENV) if _ENV else ROOT / ".local" / "data" / "dpo"
 MAX_RESPONSE_BYTES = 12 * 1024 * 1024
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Primeira edição publicada como página web (ano-base 2020, edição 2021). As anteriores são PDF e
 # já estão no arquivo `apps/api/api/data/dpo_historico.json`, lido uma vez por `extract_dpo_pdfs.py`.
@@ -57,7 +57,40 @@ TABLES = {
     "3.26 ": "pcd",
     "3.27 ": "extra_327",
 }
-LABEL = re.compile(r"^(?P<nome>.+?)\s*\((?P<grau>ABI|[BL/]+)\s*-\s*(?P<turno>[^)]+)\)$")
+LABEL = re.compile(
+    r"^(?P<nome>.+?)\s*\((?P<grau>ABI|[BL/]+)\s*[-–—]\s*(?P<turno>[^)]+)\)$"
+)
+
+_UNIT_HEADER = re.compile(r"^(.+?)\s*[-–—]\s*([A-Za-zÀ-ÿ0-9]{2,10})$")
+_CAMPUS_UNITS = {
+    "FCTE": "FCTE",
+    "FGA": "FCTE",
+    "FCTS": "FCE",
+    "FCE": "FCE",
+    "FUP": "FUP",
+}
+
+
+def _unit_info(text: str) -> tuple[str | None, str | None]:
+    """Extrai sigla da unidade acadêmica (ex.: FCTS, FCTE, FT) e campus UnB a partir de cabeçalho de seção."""
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean or LABEL.match(clean):
+        return None, None
+    norm = _norm_header(clean)
+    if norm.startswith(("unidade", "total geral", "fonte", "observa")):
+        return None, None
+    match = _UNIT_HEADER.match(clean)
+    if match:
+        acronym = match.group(2).strip().upper()
+        campus = _CAMPUS_UNITS.get(acronym, "Darcy Ribeiro")
+        return acronym, campus
+    if "ceilandia" in norm or "saude fcts" in norm:
+        return "FCTS", "FCE"
+    if "gama" in norm or "engenharia fcte" in norm:
+        return "FCTE", "FCTE"
+    if "planaltina" in norm:
+        return "FUP", "FUP"
+    return None, None
 
 
 def number(text: str) -> int:
@@ -372,20 +405,41 @@ def parse_edition(page: str) -> dict[str, dict[str, Any]]:
     tables, titles = _split_tables_with_titles(page)
     courses: dict[str, dict[str, Any]] = {}
     aliases: dict[str, str] = {}
+    section_unit: dict[str, str | None] = {"unidade": None, "campus": None}
+
+    def track_header(label: str) -> None:
+        unit, campus = _unit_info(label)
+        if unit:
+            section_unit["unidade"] = unit
+            section_unit["campus"] = campus
+
+    def reset_unit() -> None:
+        section_unit["unidade"] = None
+        section_unit["campus"] = None
 
     def entry(label: str) -> dict[str, Any] | None:
-        match = LABEL.match(label.strip())
+        clean = label.strip()
+        match = LABEL.match(clean)
         if not match:
+            track_header(clean)
             return None
         nome = match["nome"].strip()
         grau = match["grau"]
         turno = match["turno"].strip()
         canonical = _canonical_key(nome, grau, turno)
         key = aliases.setdefault(canonical, f"{nome}|{grau}|{turno}")
-        return courses.setdefault(key, {"nome": nome, "grau": grau, "turno": turno})
+        record = courses.setdefault(key, {"nome": nome, "grau": grau, "turno": turno})
+        if section_unit["unidade"] and "unidade" not in record:
+            record["unidade"] = section_unit["unidade"]
+        if section_unit["campus"] and "campus" not in record:
+            record["campus"] = section_unit["campus"]
+        return record
 
+    reset_unit()
     for cells in tables.get("ingresso_formados", []):
-        item = entry(cells[0]) if len(cells) >= 7 else None
+        if not cells:
+            continue
+        item = entry(cells[0]) if len(cells) >= 7 else (track_header(cells[0]) and None)
         if item:
             item["ingressantes"] = [
                 number(cells[1]),
@@ -401,11 +455,14 @@ def parse_edition(page: str) -> dict[str, dict[str, Any]]:
     )
     if sexes is not None:
         sizes = _blocks(sexes[1:])
+        reset_unit()
         for cells in active:
+            if not cells:
+                continue
             item = (
                 entry(cells[0])
                 if len(cells) == 1 + sum(sizes) and len(sizes) == 6
-                else None
+                else (track_header(cells[0]) and None)
             )
             if not item:
                 continue
@@ -427,8 +484,15 @@ def parse_edition(page: str) -> dict[str, dict[str, Any]]:
     )
     if header is not None:
         groups = [_movement_group(name) for name in header[1:]]
+        reset_unit()
         for cells in movement:
-            item = entry(cells[0]) if len(cells) == 1 + 2 * len(groups) else None
+            if not cells:
+                continue
+            item = (
+                entry(cells[0])
+                if len(cells) == 1 + 2 * len(groups)
+                else (track_header(cells[0]) and None)
+            )
             if not item:
                 continue
             sums = {"desligados": [0, 0]}

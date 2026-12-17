@@ -66,11 +66,20 @@ async def list_courses(
 )
 async def list_course_indicators(
     service: PublicCourseServiceDep,
+    preliminar: Annotated[
+        bool | None,
+        Query(
+            description="Se omitido, usa a política padrão do painel administrativo."
+        ),
+    ] = None,
 ) -> Response:
-    key = f"catalog|{tamburetei.snapshot_version()}"
+    effective_prelim = await service.resolve_preliminary(preliminar)
+    key = f"catalog|{tamburetei.snapshot_version()}|{int(effective_prelim)}"
 
     async def render() -> bytes:
-        data = await service.get_indicators_catalog()
+        data = await service.get_indicators_catalog(
+            include_preliminary=effective_prelim
+        )
         return _CATALOG_ADAPTER.dump_json(data)
 
     body = await INDICATORS_CATALOG_CACHE.get(
@@ -79,7 +88,7 @@ async def list_course_indicators(
     return Response(
         body,
         media_type="application/json",
-        headers={"Cache-Control": "public, max-age=300"},
+        headers={"Cache-Control": "no-cache"},
     )
 
 
@@ -118,12 +127,22 @@ async def get_course_indicators(
     ],
     degree: Annotated[str | None, Query(max_length=80)] = None,
     modality: Annotated[str | None, Query(max_length=80)] = None,
+    preliminar: Annotated[
+        bool | None,
+        Query(
+            description="Se omitido, usa a política padrão do painel administrativo."
+        ),
+    ] = None,
 ) -> Response:
-    key = f"detail|{tamburetei.snapshot_version()}|{course_id}|{degree}|{modality}"
+    effective_prelim = await service.resolve_preliminary(preliminar)
+    key = f"detail|{tamburetei.snapshot_version()}|{course_id}|{degree}|{modality}|{int(effective_prelim)}"
 
     async def render() -> bytes:
         data = await service.get_course_indicators(
-            course_id, degree=degree, modality=modality
+            course_id,
+            degree=degree,
+            modality=modality,
+            include_preliminary=effective_prelim,
         )
         return _DETAIL_ADAPTER.dump_json(data)
 
@@ -133,7 +152,7 @@ async def get_course_indicators(
     return Response(
         body,
         media_type="application/json",
-        headers={"Cache-Control": "public, max-age=300"},
+        headers={"Cache-Control": "no-cache"},
     )
 
 

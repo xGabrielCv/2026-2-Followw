@@ -69,11 +69,26 @@ def _history_item(value: str) -> HistoryItem:
 async def get_comparison(
     db: DatabaseDep,
     course: Annotated[int | None, Query(gt=0, le=2**31 - 1)] = None,
+    preliminar: Annotated[
+        bool | None,
+        Query(
+            description="Se omitido, usa a política padrão do painel administrativo."
+        ),
+    ] = None,
 ) -> Response:
-    key = f"comparison|{tamburetei.snapshot_version()}|{course}"
+    from api.modules.public_courses.service import resolve_include_preliminary
+
+    effective_prelim = await db.read(
+        lambda session: resolve_include_preliminary(session, preliminar)
+    )
+    key = f"comparison|{tamburetei.snapshot_version()}|{course}|{int(effective_prelim)}"
 
     async def render() -> bytes:
-        data = await db.read(lambda session: comparison(session, course))
+        data = await db.read(
+            lambda session: comparison(
+                session, course, include_preliminary=effective_prelim
+            )
+        )
         return _COMPARISON_JSON.dump_json(data)
 
     body = await COMPARISON_RESPONSES.get(
@@ -82,7 +97,7 @@ async def get_comparison(
     return Response(
         body,
         media_type="application/json",
-        headers={"Cache-Control": "public, max-age=300"},
+        headers={"Cache-Control": "no-cache"},
     )
 
 

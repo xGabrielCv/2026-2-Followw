@@ -15,7 +15,7 @@ const RESOURCE_HELP = {
     old_curricula: 'Relê só as estruturas curriculares inativas. Funciona mesmo com a releitura automática delas desligada.',
     units: 'Só a lista de departamentos, faculdades e institutos.',
 };
-const SOURCE_LABELS = { catalog: 'Catálogo', equivalences: 'Disciplinas e equivalências', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO' };
+const SOURCE_LABELS = { catalog: 'Catálogo', equivalences: 'Disciplinas e equivalências', restaurant: 'Cardápio do RU', tamburetei: 'Tamburetei (PAS e taxas)', transport: 'Circular Darcy Ribeiro', dpo: 'Anuário do DPO', cebraspe: 'Boletins Cebraspe' };
 const TRIGGER = { schedule: 'Agendada', manual: 'Manual' };
 const NUMBERS = [
     ['timeout_seconds', 'Tempo limite do catálogo (segundos)', 60, 7200],
@@ -100,12 +100,14 @@ function settingsForm(settings, render) {
             transport_enabled: data.get('transport_enabled') === 'on',
             tamburetei_enabled: data.get('tamburetei_enabled') === 'on',
             dpo_enabled: data.get('dpo_enabled') === 'on',
+            cebraspe_enabled: data.get('cebraspe_enabled') === 'on',
             old_curricula_enabled: data.get('old_curricula_enabled') === 'on',
             catalog_times: String(data.get('catalog_times')).split(',').map((value) => value.trim()).filter(Boolean),
             restaurant_time: String(data.get('restaurant_time')).trim(),
             transport_time: String(data.get('transport_time')).trim(),
             tamburetei_time: String(data.get('tamburetei_time')).trim(),
             dpo_time: String(data.get('dpo_time')).trim(),
+            cebraspe_time: String(data.get('cebraspe_time')).trim(),
         };
         for (const [key] of NUMBERS) body[key] = Number(data.get(key));
         if (!await confirmation('Salvar a configuração?', 'Os próximos horários são recalculados agora. Exige MFA recente.')) return;
@@ -127,6 +129,8 @@ function settingsForm(settings, render) {
         field('tamburetei_time', 'Horário do Tamburetei (HH:MM)', { value: settings.tamburetei_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         toggle('dpo_enabled', 'Anuário do DPO ligado'),
         field('dpo_time', 'Horário do Anuário do DPO (HH:MM)', { value: settings.dpo_time, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
+        toggle('cebraspe_enabled', 'Boletins Cebraspe (PAS/Vestibular/Enem) ligados'),
+        field('cebraspe_time', 'Horário do Cebraspe (HH:MM)', { value: settings.cebraspe_time || '02:00', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
         NUMBERS.map(([key, label, min, max]) => el('label', {}, label,
             el('input', { name: key, type: 'number', min, max, step: 1, required: true, value: settings[key] }),
             el('small', { class: 'muted' }, `Entre ${fmt(min)} e ${fmt(max)}`)))),
@@ -254,16 +258,67 @@ function schedulerPanel(overview, render) {
         el('label', { class: 'switch' }, el('span', { 'data-help': 'Liga ou desliga todas as atualizações automáticas de uma vez, sem perder os horários.' }, 'Atualizações automáticas ligadas'), toggle));
 }
 
+function cebraspePanel(info, render) {
+    if (!info) return null;
+    const sources = (info.extra_sources || []).map((item) => ({ ...item }));
+    const editable = hasPermission('configure');
+    const list = el('div', { class: 'field-stack' });
+    const dpoDiag = info.diagnostics?.dpo || {};
+    const cebDiag = info.diagnostics?.cebraspe || {};
+
+    function draw() {
+        list.replaceChildren(...sources.map((src, index) => el('div', { class: 'grid g3', style: 'align-items:end;margin-bottom:.5rem' },
+            el('label', { class: 'form-field' }, 'Modalidade',
+                el('select', { disabled: !editable, onchange: (e) => { src.kind = e.target.value; } },
+                    [['pas', 'PAS UnB'], ['vestibular', 'Vestibular UnB'], ['enem', 'Acesso Enem UnB']].map(([val, lbl]) => el('option', { value: val, selected: src.kind === val }, lbl)))),
+            el('label', { class: 'form-field' }, 'Ciclo / Ano (opcional)',
+                el('input', { type: 'text', maxlength: '24', placeholder: 'Ex.: 2024–2026 ou 2027', value: src.label || '', disabled: !editable, oninput: (e) => { src.label = e.target.value; } })),
+            el('div', { class: 'toolbar' },
+                el('input', { type: 'url', class: 'grow', placeholder: 'https://cdn.cebraspe.org.br/...pdf', value: src.url || '', disabled: !editable, oninput: (e) => { src.url = e.target.value; } }),
+                editable ? el('button', { type: 'button', onclick: () => { sources.splice(index, 1); draw(); } }, 'Remover') : null))));
+    }
+    draw();
+
+    const save = async () => {
+        try {
+            await call('/sync/cebraspe-sources', { method: 'PUT', body: JSON.stringify(sources.filter((s) => s.url?.trim())) });
+            notice('Fontes extras do Cebraspe salvas e registradas na auditoria.');
+            render();
+        } catch (error) { notice(error.message, true); }
+    };
+
+    const diagRows = (dpoDiag.unmatched_items || []).map((item) => [
+        'DPO Anuário', item.name, item.unit, item.shift, item.degree,
+    ]).concat((cebDiag.unmatched_items || []).map((item) => [
+        'Cebraspe PAS/Vest', item.name, item.unit, item.shift, item.degree,
+    ]));
+
+    return el('section', { class: 'panel' },
+        el('h3', { 'data-help': 'Permite cadastrar boletins oficiais adicionais do Cebraspe (PAS, Vestibular UnB ou Acesso Enem) em HTTPS e mostra cursos ainda sem par direto no DPO/Cebraspe.' }, 'Fontes oficiais do Cebraspe e casamento de cursos'),
+        el('p', { class: 'muted' }, `Ligação direta atual: DPO ${fmt(dpoDiag.matched)}/${fmt(dpoDiag.total)} cursos · Cebraspe PAS ${fmt(cebDiag.matched_pas)}/${fmt(cebDiag.eligible)} · Vestibular ${fmt(cebDiag.matched_vestibular)}/${fmt(cebDiag.eligible)}.`),
+        editable ? el('div', { class: 'field-stack' },
+            list,
+            el('div', { class: 'toolbar' },
+                el('button', { type: 'button', onclick: () => { sources.push({ kind: 'pas', label: '', url: '' }); draw(); } }, 'Adicionar boletim oficial (HTTPS)'),
+                el('button', { type: 'button', class: 'primary', onclick: save }, 'Salvar fontes do Cebraspe'))) : null,
+        diagRows.length ? el('details', { style: 'margin-top:.75rem' },
+            el('summary', {}, `Diagnóstico de cursos sem par direto (${fmt(diagRows.length)})`),
+            el('div', { class: 'table-scroll' }, el('table', {},
+                el('thead', {}, el('tr', {}, ['Origem', 'Curso (Followw)', 'Unidade', 'Turno', 'Grau'].map((col) => el('th', {}, col)))),
+                el('tbody', {}, diagRows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell)))))))) : null);
+}
+
 export async function syncView(render) {
     clearTimeout(refreshTimer);
     const query = new URLSearchParams({ page: String(historyState.page), page_size: '15' });
     for (const key of ['source', 'status']) if (historyState[key]) query.set(key, historyState[key]);
-    const [overview, history, resources, calendar, details] = await Promise.all([
+    const [overview, history, resources, calendar, details, cebInfo] = await Promise.all([
         call('/sync'),
         call(`/sync/history?${query}`),
         call('/sync/resources'),
         hasPermission('configure') ? call('/calendar').catch(() => null) : Promise.resolve(null),
         call('/sync/details').catch(() => ({})),
+        call('/sync/cebraspe-sources').catch(() => null),
     ]);
     if (overview.sources.some((source) => source.running)) {
         const refresh = () => {
@@ -278,6 +333,7 @@ export async function syncView(render) {
     }
     const sources = el('div', { class: 'grid g2 sources' }, overview.sources.map((source) => sourceCard(source, render, details[source.key])));
     const calendarSection = calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render);
+    const cebSection = cebraspePanel(cebInfo, render);
     const activity = el('section', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
         el('p', { class: 'muted' }, 'Só números somados: a última atividade aparece em hora cheia e nada liga um item a quem o publicou.'),
         el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Recurso', 'Última atividade (hora)', 'Nas últimas 24 h', 'Total'].map((label) => el('th', {}, label)))),
@@ -287,9 +343,10 @@ export async function syncView(render) {
     const scheduler = schedulerPanel(overview, render);
     return [
         pageHeader('Sincronização e catálogos', 'Atualização dos dados públicos da UnB. Se uma fonte falhar, o último dado válido continua valendo.', el('button', { onclick: render }, 'Atualizar')),
-        sectionNav([['Agendador', scheduler], ['Fontes', sources], ['Calendário', calendarSection], ['Atividade', activity], ['Configuração', settings], ['Histórico', historySection]]),
+        sectionNav([['Agendador', scheduler], ['Fontes', sources], ['Cebraspe e DPO', cebSection], ['Calendário', calendarSection], ['Atividade', activity], ['Configuração', settings], ['Histórico', historySection]]),
         scheduler,
         sources,
+        cebSection,
         calendarSection,
         activity,
         settings,

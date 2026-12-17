@@ -160,6 +160,7 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_auto": 90,
         "ui_scale_mobile": 85,
         "ui_scale_desktop": 100,
+        "dpo_preliminar_padrao": "incluir",
     }
     novo = {
         "anonymous_page": "/ru",
@@ -167,6 +168,7 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_auto": 88,
         "ui_scale_mobile": 80,
         "ui_scale_desktop": 104,
+        "dpo_preliminar_padrao": "incluir",
     }
     assert (
         client.put("/admin/api/app-entry", json=novo, headers=HEADERS).status_code

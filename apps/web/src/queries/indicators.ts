@@ -11,6 +11,8 @@ export type CourseYearMetrics = Omit<
     'preliminar' | 'confiavel'
 > & { preliminar?: boolean; confiavel?: boolean };
 export type PasCycleEntry = components['schemas']['PasCycleEntry'];
+export type CutScoreEntry = components['schemas']['CutScoreEntry'];
+export type EnemEditionInfo = components['schemas']['EnemEditionInfo'];
 export type UnbDashboardSummary = components['schemas']['UnbDashboardSummary'];
 
 const STALE_TIME = 30 * 60_000;
@@ -22,10 +24,19 @@ export const coursesIndicatorsSummaryQueryOptions = api.queryOptions(
     { staleTime: STALE_TIME }
 );
 
+export const coursesIndicatorsSummaryWithPreliminaryOptions = (preliminary?: boolean) =>
+    api.queryOptions(
+        'get',
+        '/public/courses/indicators',
+        preliminary !== undefined ? { params: { query: { preliminar: preliminary } } } : {},
+        { staleTime: STALE_TIME }
+    );
+
 export const courseIndicatorsQueryOptions = (
     courseId: number,
     degree?: string | null,
-    modality?: string | null
+    modality?: string | null,
+    preliminary?: boolean
 ) =>
     api.queryOptions(
         'get',
@@ -35,7 +46,8 @@ export const courseIndicatorsQueryOptions = (
                 path: { course_id: courseId },
                 query: {
                     ...(degree ? { degree } : {}),
-                    ...(modality ? { modality } : {})
+                    ...(modality ? { modality } : {}),
+                    ...(preliminary !== undefined ? { preliminar: preliminary } : {})
                 }
             }
         },

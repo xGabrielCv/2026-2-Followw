@@ -37,6 +37,14 @@ FLAGS: dict[str, str] = {
     "absence_hours": "Simulador de faltas abre contando por hora-aula (o padrão é por dia)",
     "compact_cards": "Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)",
     "graduation_notice": "Pop-up obrigatório de aviso ao abrir o Planejamento de formatura",
+    "dpo_preliminar": "Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app",
+    "campus_radar": "Radar DPO por campus em Estatísticas comparadas",
+    "retention_ranking": "Ranking público de retenção e aprovação em Estatísticas",
+    "specific_eq_alerts": "Alertas de validade em equivalências específicas de matriz",
+    "free_credit_sim": "Estimador geral de créditos livres, extensão e complementares",
+    "pas_simulator": "Simulador local de nota de corte do PAS",
+    "course_compare": "Comparador lado a lado de cursos e turnos",
+    "mural_favorites": "Favoritos locais no Mural UnB (fixar até 4 cartões)",
 }
 
 UNB_LINKS = {
@@ -243,6 +251,42 @@ UNB_LINKS = {
         "UnB em números",
         "https://unb.br/institucional-rodape/unb-em-numeros",
     ),
+    "unb_dados_abertos": (
+        "Portal de Dados Abertos da UnB",
+        "https://dados.unb.br/",
+    ),
+    "unb_repositorio_dpo": (
+        "Repositório de Dados do DPO",
+        "https://repositoriodpo.unb.br/",
+    ),
+    "unb_dpo": (
+        "Diretoria de Planejamento e Orçamento (DPO)",
+        "https://dpo.unb.br/",
+    ),
+    "unb_anuario": (
+        "Anuário Estatístico da UnB",
+        "https://anuariounb2026.netlify.app/grad.html",
+    ),
+    "unb_extensao_fazer": (
+        "Como fazer extensão na UnB (DEX)",
+        "https://dex.unb.br/fazerextensao/",
+    ),
+    "unb_extensao_fcte": (
+        "Campus Gama (FCTE) — Portal e cursos",
+        "https://fcte.unb.br/",
+    ),
+    "unb_extensao_fce": (
+        "Campus Ceilândia (FCE/FCTS) — Extensão",
+        "https://fcts.unb.br/extensao/",
+    ),
+    "unb_complementares_fce": (
+        "Atividades complementares (FCE/FCTS)",
+        "https://fcts.unb.br/atividades-complementares/",
+    ),
+    "unb_extensao_sigaa": (
+        "Ações de extensão no SIGAA público",
+        "https://sigaa.unb.br/sigaa/public/extensao/paginaListaProgramasAcoesExtensao.jsf",
+    ),
 }
 
 # Destinos extras configuráveis para cartões com mais de um site oficial.
@@ -340,16 +384,6 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "unb_diplomas_mec",
                 "Validação de diploma digital",
                 "https://diplomaies.unb.br/",
-            ),
-        ),
-    ),
-    "unb_vestibular": (
-        "Publicações do Vestibular (Cebraspe)",
-        (
-            (
-                "unb_vestibular_pas",
-                "Portal do PAS UnB (Cebraspe)",
-                "https://cebraspe.org.br/pas-unb/",
             ),
         ),
     ),
@@ -903,6 +937,21 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
             ),
         ),
     ),
+    "unb_vestibular": (
+        "Vestibular UnB (Cebraspe)",
+        (
+            (
+                "unb_vestibular_pas",
+                "PAS UnB — Editais e boletins (Cebraspe)",
+                "https://www.cebraspe.org.br/pas-unb/publicacoes/",
+            ),
+            (
+                "unb_vestibular_ingresso",
+                "Formas de ingresso (SAA)",
+                "https://saa.unb.br/formas-de-ingresso/",
+            ),
+        ),
+    ),
 }
 
 
@@ -913,7 +962,9 @@ MENU: dict[str, tuple[str, bool]] = {
     "formatura": ("Planejamento de formatura", True),
     "fluxo": ("Fluxo acadêmico", True),
     "estatisticas": ("Estatísticas comparadas", True),
+    "comparar_cursos": ("Comparar cursos e turnos", True),
     "simulador_ira": ("Simular IRA e MP", True),
+    "simulador_pas": ("Simulador de nota do PAS", True),
     "notas_pas": ("Notas de corte e indicadores", True),
     "equivalencias": ("Mapa de equivalências", True),
     "formatura_previsao": ("Planejamento de formatura · Previsão de formatura", True),
@@ -985,7 +1036,9 @@ MENU_GROUPS = {
         "formatura",
         "fluxo",
         "estatisticas",
+        "comparar_cursos",
         "simulador_ira",
+        "simulador_pas",
         "notas_pas",
         "equivalencias",
     ),

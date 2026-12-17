@@ -1,4 +1,7 @@
+import csv
 from collections.abc import Collection, Mapping
+from functools import lru_cache
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import (
@@ -12,8 +15,46 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.academic_calendar import equivalence_ended, parse_semester
 from api.db.models import CurriculumEquivalence, Requirements, Subject
 from api.schemas import normalize
+
+_CURRICULUM_EQUIVALENCES_CSV = (
+    Path(__file__).resolve().parents[3]
+    / "packages"
+    / "sigaa-client"
+    / "data"
+    / "curriculum_equivalences.csv"
+)
+
+
+@lru_cache(maxsize=1)
+def specific_equivalence_end_semesters() -> dict[tuple[int, str], str]:
+    """Semestre limite (ex.: `2026.2`) de equivalências específicas por `(curriculum_sigaa_id, subject_code)`."""
+    result: dict[tuple[int, str], str] = {}
+    if not _CURRICULUM_EQUIVALENCES_CSV.exists():
+        return result
+    try:
+        with _CURRICULUM_EQUIVALENCES_CSV.open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file):
+                end_sem = (row.get("end_semester") or "").strip()
+                if not end_sem or parse_semester(end_sem) is None:
+                    continue
+                if equivalence_ended(end_sem):
+                    continue
+                sigaa_raw = (row.get("curriculum_sigaa_id") or "").strip()
+                code_raw = (row.get("subject_code") or "").strip().upper()
+                if not sigaa_raw.isdigit() or not code_raw:
+                    continue
+                key = (int(sigaa_raw), normalize(code_raw))
+                prev = result.get(key)
+                if prev is None or (parse_semester(end_sem) or (0, 0)) > (
+                    parse_semester(prev) or (0, 0)
+                ):
+                    result[key] = end_sem
+    except OSError:
+        return {}
+    return result
 
 
 def merge_equivalences(

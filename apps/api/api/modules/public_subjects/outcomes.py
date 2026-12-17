@@ -263,8 +263,16 @@ def summarize_external(items: list[ExternalSubjectRate]) -> ExternalOutcomeRates
     )
 
 
-async def comparison(session: AsyncSession, course_id: int | None) -> Comparison:
+async def comparison(
+    session: AsyncSession,
+    course_id: int | None,
+    *,
+    include_preliminary: bool | None = None,
+) -> Comparison:
     from api.db.models import Curriculum, CurriculumComponent
+    from api.modules.public_courses.service import resolve_include_preliminary
+
+    prelim = await resolve_include_preliminary(session, include_preliminary)
 
     samples = await _samples(session)
     course_codes: set[str] | None = None
@@ -306,6 +314,9 @@ async def comparison(session: AsyncSession, course_id: int | None) -> Comparison
                 shift=course.shift,
                 unit_code=course.unit.code if course.unit else None,
                 unit_name=course.unit.name if course.unit else None,
+                degree=course.degree,
+                modality=course.modality,
+                include_preliminary=prelim,
             ).latest_metrics
     subjects.sort(key=lambda item: (-item.rates.failed, item.code))
     external_all = all_external_subject_rates()
@@ -327,5 +338,5 @@ async def comparison(session: AsyncSession, course_id: int | None) -> Comparison
         if course_codes is not None
         else None,
         course_indicators=course_metrics,
-        dashboard=dashboard_summary(),
+        dashboard=dashboard_summary(include_preliminary=prelim),
     )

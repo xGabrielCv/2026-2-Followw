@@ -18,6 +18,7 @@ import { Route as AppAchadosEPerdidosRouteImport } from './routes/_app/achados-e
 import { Route as AppAvaliacoesRouteImport } from './routes/_app/avaliacoes'
 import { Route as AppBuscarRouteImport } from './routes/_app/buscar'
 import { Route as AppCalendarioRouteImport } from './routes/_app/calendario'
+import { Route as AppCompararCursosRouteImport } from './routes/_app/comparar-cursos'
 import { Route as AppComunidadeRouteImport } from './routes/_app/comunidade'
 import { Route as AppEquivalenciasRouteImport } from './routes/_app/equivalencias'
 import { Route as AppEstagiosRouteImport } from './routes/_app/estagios'
@@ -33,6 +34,7 @@ import { Route as AppMuralUnbRouteImport } from './routes/_app/mural-unb'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRuRouteImport } from './routes/_app/ru'
 import { Route as AppSimuladorRouteImport } from './routes/_app/simulador'
+import { Route as AppSimuladorPasRouteImport } from './routes/_app/simulador-pas'
 import { Route as AppSuporteRouteImport } from './routes/_app/suporte'
 import { Route as AppTesteAvisoRouteImport } from './routes/_app/teste-aviso'
 import { Route as AppTurmasRouteImport } from './routes/_app/turmas'
@@ -94,6 +96,11 @@ const AppBuscarRoute = AppBuscarRouteImport.update({
 const AppCalendarioRoute = AppCalendarioRouteImport.update({
   id: '/calendario',
   path: '/calendario',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompararCursosRoute = AppCompararCursosRouteImport.update({
+  id: '/comparar-cursos',
+  path: '/comparar-cursos',
   getParentRoute: () => AppRoute,
 } as any)
 const AppComunidadeRoute = AppComunidadeRouteImport.update({
@@ -169,6 +176,11 @@ const AppRuRoute = AppRuRouteImport.update({
 const AppSimuladorRoute = AppSimuladorRouteImport.update({
   id: '/simulador',
   path: '/simulador',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSimuladorPasRoute = AppSimuladorPasRouteImport.update({
+  id: '/simulador-pas',
+  path: '/simulador-pas',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSuporteRoute = AppSuporteRouteImport.update({
@@ -271,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
+  '/comparar-cursos': typeof AppCompararCursosRoute
   '/comunidade': typeof AppComunidadeRoute
   '/equivalencias': typeof AppEquivalenciasRoute
   '/estagios': typeof AppEstagiosRoute
@@ -286,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AppPerfilRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
+  '/simulador-pas': typeof AppSimuladorPasRoute
   '/suporte': typeof AppSuporteRoute
   '/teste-aviso': typeof AppTesteAvisoRoute
   '/turmas': typeof AppTurmasRoute
@@ -313,6 +327,7 @@ export interface FileRoutesByTo {
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
   '/calendario': typeof AppCalendarioRoute
+  '/comparar-cursos': typeof AppCompararCursosRoute
   '/comunidade': typeof AppComunidadeRoute
   '/equivalencias': typeof AppEquivalenciasRoute
   '/estagios': typeof AppEstagiosRoute
@@ -328,6 +343,7 @@ export interface FileRoutesByTo {
   '/perfil': typeof AppPerfilRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
+  '/simulador-pas': typeof AppSimuladorPasRoute
   '/suporte': typeof AppSuporteRoute
   '/teste-aviso': typeof AppTesteAvisoRoute
   '/turmas': typeof AppTurmasRoute
@@ -358,6 +374,7 @@ export interface FileRoutesById {
   '/_app/avaliacoes': typeof AppAvaliacoesRoute
   '/_app/buscar': typeof AppBuscarRoute
   '/_app/calendario': typeof AppCalendarioRoute
+  '/_app/comparar-cursos': typeof AppCompararCursosRoute
   '/_app/comunidade': typeof AppComunidadeRoute
   '/_app/equivalencias': typeof AppEquivalenciasRoute
   '/_app/estagios': typeof AppEstagiosRoute
@@ -373,6 +390,7 @@ export interface FileRoutesById {
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/ru': typeof AppRuRoute
   '/_app/simulador': typeof AppSimuladorRoute
+  '/_app/simulador-pas': typeof AppSimuladorPasRoute
   '/_app/suporte': typeof AppSuporteRoute
   '/_app/teste-aviso': typeof AppTesteAvisoRoute
   '/_app/turmas': typeof AppTurmasRoute
@@ -404,6 +422,7 @@ export interface FileRouteTypes {
     | '/avaliacoes'
     | '/buscar'
     | '/calendario'
+    | '/comparar-cursos'
     | '/comunidade'
     | '/equivalencias'
     | '/estagios'
@@ -419,6 +438,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/ru'
     | '/simulador'
+    | '/simulador-pas'
     | '/suporte'
     | '/teste-aviso'
     | '/turmas'
@@ -446,6 +466,7 @@ export interface FileRouteTypes {
     | '/avaliacoes'
     | '/buscar'
     | '/calendario'
+    | '/comparar-cursos'
     | '/comunidade'
     | '/equivalencias'
     | '/estagios'
@@ -461,6 +482,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/ru'
     | '/simulador'
+    | '/simulador-pas'
     | '/suporte'
     | '/teste-aviso'
     | '/turmas'
@@ -490,6 +512,7 @@ export interface FileRouteTypes {
     | '/_app/avaliacoes'
     | '/_app/buscar'
     | '/_app/calendario'
+    | '/_app/comparar-cursos'
     | '/_app/comunidade'
     | '/_app/equivalencias'
     | '/_app/estagios'
@@ -505,6 +528,7 @@ export interface FileRouteTypes {
     | '/_app/perfil'
     | '/_app/ru'
     | '/_app/simulador'
+    | '/_app/simulador-pas'
     | '/_app/suporte'
     | '/_app/teste-aviso'
     | '/_app/turmas'
@@ -598,6 +622,13 @@ declare module '@tanstack/react-router' {
       path: '/calendario'
       fullPath: '/calendario'
       preLoaderRoute: typeof AppCalendarioRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/comparar-cursos': {
+      id: '/_app/comparar-cursos'
+      path: '/comparar-cursos'
+      fullPath: '/comparar-cursos'
+      preLoaderRoute: typeof AppCompararCursosRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/comunidade': {
@@ -703,6 +734,13 @@ declare module '@tanstack/react-router' {
       path: '/simulador'
       fullPath: '/simulador'
       preLoaderRoute: typeof AppSimuladorRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/simulador-pas': {
+      id: '/_app/simulador-pas'
+      path: '/simulador-pas'
+      fullPath: '/simulador-pas'
+      preLoaderRoute: typeof AppSimuladorPasRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/suporte': {
@@ -839,6 +877,7 @@ interface AppRouteChildren {
   AppAvaliacoesRoute: typeof AppAvaliacoesRoute
   AppBuscarRoute: typeof AppBuscarRoute
   AppCalendarioRoute: typeof AppCalendarioRoute
+  AppCompararCursosRoute: typeof AppCompararCursosRoute
   AppComunidadeRoute: typeof AppComunidadeRoute
   AppEquivalenciasRoute: typeof AppEquivalenciasRoute
   AppEstagiosRoute: typeof AppEstagiosRoute
@@ -854,6 +893,7 @@ interface AppRouteChildren {
   AppPerfilRoute: typeof AppPerfilRoute
   AppRuRoute: typeof AppRuRoute
   AppSimuladorRoute: typeof AppSimuladorRoute
+  AppSimuladorPasRoute: typeof AppSimuladorPasRoute
   AppSuporteRoute: typeof AppSuporteRoute
   AppTesteAvisoRoute: typeof AppTesteAvisoRoute
   AppTurmasRoute: typeof AppTurmasRoute
@@ -878,6 +918,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAvaliacoesRoute: AppAvaliacoesRoute,
   AppBuscarRoute: AppBuscarRoute,
   AppCalendarioRoute: AppCalendarioRoute,
+  AppCompararCursosRoute: AppCompararCursosRoute,
   AppComunidadeRoute: AppComunidadeRoute,
   AppEquivalenciasRoute: AppEquivalenciasRoute,
   AppEstagiosRoute: AppEstagiosRoute,
@@ -893,6 +934,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPerfilRoute: AppPerfilRoute,
   AppRuRoute: AppRuRoute,
   AppSimuladorRoute: AppSimuladorRoute,
+  AppSimuladorPasRoute: AppSimuladorPasRoute,
   AppSuporteRoute: AppSuporteRoute,
   AppTesteAvisoRoute: AppTesteAvisoRoute,
   AppTurmasRoute: AppTurmasRoute,

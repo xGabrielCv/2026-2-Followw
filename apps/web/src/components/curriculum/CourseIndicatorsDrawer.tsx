@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useHydrated } from '@tanstack/react-router';
-import { Award, BarChart3, Download, ExternalLink } from 'lucide-react';
+import { Link, useHydrated } from '@tanstack/react-router';
+import { Award, BarChart3, Download, ExternalLink, Info } from 'lucide-react';
 import { useState } from 'react';
 
 import type {
     CourseIndicatorsDetail,
     CourseYearMetrics,
+    CutScoreEntry,
+    EnemEditionInfo,
     PasCycleEntry
 } from '#/queries/indicators';
 
@@ -19,6 +21,12 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
+import {
+    preliminaryQueryParam,
+    resolveEffectiveDpoPreliminary,
+    saveDpoPreliminaryMode,
+    useDpoPreliminaryMode
+} from '#/lib/dpo-preliminary';
 import { downloadOpenData } from '#/lib/open-data';
 import { cn } from '#/lib/shadcn';
 import {
@@ -27,6 +35,7 @@ import {
     resolveComparisonData,
     useStatisticsSource
 } from '#/lib/statistics-source';
+import { useAppConfig } from '#/queries/app-config';
 import { comparisonQueryOptions } from '#/queries/comparison';
 import {
     courseIndicatorsQueryOptions,
@@ -63,26 +72,36 @@ export function CourseIndicatorsDrawer({
     extra
 }: CourseIndicatorsDrawerProps) {
     const hydrated = useHydrated();
-    const { data } = useQuery(courseIndicatorsQueryOptions(courseId, degree, modality));
+    const { config } = useAppConfig();
+    const dpoMode = useDpoPreliminaryMode();
+    const preliminary = resolveEffectiveDpoPreliminary(dpoMode, config);
+    const prelimParam = preliminaryQueryParam(dpoMode);
+    const { data } = useQuery(
+        courseIndicatorsQueryOptions(courseId, degree, modality, prelimParam)
+    );
     const alone = extra ? <div className={cn('mt-3', tileRow)}>{extra}</div> : null;
     if (!hydrated || !data) return alone;
 
     const history = data.pas_history ?? [];
+    const vestHistory = data.vestibular_history ?? [];
+    const enemEditions = data.enem_editions ?? [];
     const metricsHistory = data.historical_metrics ?? [];
-    const hasPas = history.length > 0;
+    const hasCutScores = history.length > 0 || vestHistory.length > 0;
     const hasDpo = metricsHistory.length > 0 || data.latest_metrics != null;
-    if (!hasPas && !hasDpo) return alone;
+    if (!hasCutScores && !hasDpo) return alone;
 
     const slugBase = slugifyCourse(courseName, courseId);
 
     return (
         <div className={cn('mt-3', tileRow)}>
-            {hasPas && (
+            {hasCutScores && (
                 <CoursePasDialog
                     courseName={courseName}
                     slugBase={slugBase}
                     data={data}
                     history={history}
+                    vestHistory={vestHistory}
+                    enemEditions={enemEditions}
                 />
             )}
             <CourseStatisticsDialog
@@ -91,53 +110,94 @@ export function CourseIndicatorsDrawer({
                 slugBase={slugBase}
                 latestMetrics={data.latest_metrics ?? metricsHistory[0] ?? null}
                 metricsHistory={metricsHistory}
+                preliminary={preliminary}
             />
             {extra}
         </div>
     );
 }
 
+const ORIGIN_BADGE_LABELS: Record<'cebraspe-oficial' | 'tamburetei-cache', string> = {
+    'cebraspe-oficial': 'Cebraspe (oficial)',
+    'tamburetei-cache': 'Tamburetei (cache)'
+};
+
 function CoursePasDialog({
     courseName,
     slugBase,
     data,
-    history
+    history,
+    vestHistory,
+    enemEditions
 }: {
     courseName: string;
     slugBase: string;
     data: CourseIndicatorsDetail;
     history: PasCycleEntry[];
+    vestHistory: CutScoreEntry[];
+    enemEditions: EnemEditionInfo[];
 }) {
     const [open, setOpen] = useState(false);
+    const defaultVia: 'pas' | 'vestibular' | 'enem' = history.length > 0 ? 'pas' : 'vestibular';
+    const [via, setVia] = useState<'pas' | 'vestibular' | 'enem'>(defaultVia);
     const [selectedCycle, setSelectedCycle] = useState('');
+    const [selectedVest, setSelectedVest] = useState('');
 
     const currentPas =
         history.find((entry) => entry.ciclo === selectedCycle) ??
         history.find((entry) => entry.minimo != null) ??
         history[0];
-    if (!currentPas) return null;
-
-    const currentPdfUrl = `${currentPas.url}${currentPas.pagina ? `#page=${currentPas.pagina}` : ''}`;
+    const currentVest =
+        vestHistory.find((entry) => entry.edicao === selectedVest) ??
+        vestHistory.find((entry) => entry.minimo != null) ??
+        vestHistory[0];
 
     const pasSummaryText =
         data.pas_latest != null
-            ? `Sistema Universal: ${formatPasScore(data.pas_latest)}${
-                  data.pas_average != null && history.length > 1
-                      ? ` · Média: ${formatPasScore(data.pas_average)}`
-                      : ''
+            ? `Universal: ${formatPasScore(data.pas_latest)}${
+                  vestHistory.length > 0 && data.vestibular_latest != null
+                      ? ` · Vest: ${formatPasScore(data.vestibular_latest)}`
+                      : data.pas_average != null && history.length > 1
+                        ? ` · Média: ${formatPasScore(data.pas_average)}`
+                        : ''
               }`
-            : 'Ver histórico e cotas';
+            : vestHistory.length > 0 && data.vestibular_latest != null
+              ? `Vestibular: ${formatPasScore(data.vestibular_latest)}`
+              : 'Ver histórico e cotas';
+
+    const activeEntry = via === 'vestibular' ? currentVest : currentPas;
+    const currentPdfUrl = activeEntry
+        ? `${activeEntry.url}${activeEntry.pagina ? `#page=${activeEntry.pagina}` : ''}`
+        : '';
 
     const exportRows = () =>
-        history.map((entry) => ({
-            curso: courseName,
-            ciclo: entry.ciclo,
-            sistema_universal_min: entry.minimo ?? null,
-            sistema_universal_max: entry.maximo ?? null,
-            media_pas_ciclos: data.pas_average ?? null,
-            ingresso_conjunto_fcte: entry.ingresso_conjunto ?? false,
-            fonte: 'Cebraspe/UnB (boletins PAS via Tamburetei UnB)'
-        }));
+        via === 'vestibular'
+            ? vestHistory.map((entry) => ({
+                  curso: courseName,
+                  processo: 'Vestibular Tradicional',
+                  edicao: entry.edicao,
+                  sistema_universal_min: entry.minimo ?? null,
+                  sistema_universal_max: entry.maximo ?? null,
+                  media_vestibular_edicoes: data.vestibular_average ?? null,
+                  ingresso_conjunto_fcte: entry.ingresso_conjunto ?? false,
+                  procedencia: ORIGIN_BADGE_LABELS[entry.fonte_origem ?? 'cebraspe-oficial']
+              }))
+            : history.map((entry) => ({
+                  curso: courseName,
+                  processo: 'PAS',
+                  ciclo: entry.ciclo,
+                  sistema_universal_min: entry.minimo ?? null,
+                  sistema_universal_max: entry.maximo ?? null,
+                  media_pas_ciclos: data.pas_average ?? null,
+                  ingresso_conjunto_fcte: entry.ingresso_conjunto ?? false,
+                  procedencia: ORIGIN_BADGE_LABELS[entry.fonte_origem ?? 'tamburetei-cache']
+              }));
+
+    const availableTabs: { id: 'pas' | 'vestibular' | 'enem'; label: string }[] = [
+        ...(history.length > 0 ? [{ id: 'pas' as const, label: 'PAS' }] : []),
+        ...(vestHistory.length > 0 ? [{ id: 'vestibular' as const, label: 'Vestibular' }] : []),
+        ...(enemEditions.length > 0 ? [{ id: 'enem' as const, label: 'Acesso Enem' }] : [])
+    ];
 
     return (
         <>
@@ -151,187 +211,364 @@ function CoursePasDialog({
                 <TileContent
                     tone="green"
                     icon={Award}
-                    title={`Nota de corte PAS (${data.pas_cycle ?? history[0]?.ciclo})`}
+                    title={`Notas de corte (${data.pas_cycle ?? history[0]?.ciclo ?? vestHistory[0]?.edicao})`}
                     detail={pasSummaryText}
                 />
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
-                        <DialogTitle>Notas de corte do PAS · UnB</DialogTitle>
+                        <DialogTitle>Notas de corte · Cebraspe UnB</DialogTitle>
                         <DialogDescription>
                             Menor argumento final dos selecionados nos boletins oficiais do Cebraspe
-                            (PAS 3ª etapa).
+                            (PAS 3ª etapa desde 2018 e Vestibular Tradicional). Disponível sem
+                            login.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 text-xs">
-                        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                <div className="min-w-0">
-                                    <p className="font-semibold text-primary">
-                                        PAS {data.pas_cycle ?? history[0]?.ciclo} · Sistema
-                                        Universal
-                                    </p>
-                                    {data.pas_average != null && history.length > 1 && (
-                                        <p className="mt-0.5 text-muted-foreground">
-                                            Média dos ciclos disponíveis:{' '}
-                                            <strong className="text-foreground tabular-nums">
-                                                {formatPasScore(data.pas_average)}
-                                            </strong>
-                                        </p>
-                                    )}
-                                    {history[0]?.ingresso_conjunto && (
-                                        <p className="mt-0.5 text-muted-foreground">
-                                            Ingresso conjunto das Engenharias do Gama (FCTE)
-                                        </p>
-                                    )}
-                                </div>
-                                <strong className="text-xl font-bold text-primary tabular-nums">
-                                    {data.pas_latest != null
-                                        ? formatPasScore(data.pas_latest)
-                                        : 'Não disponível'}
-                                </strong>
-                            </div>
-                            <p className="mt-2 leading-relaxed text-muted-foreground">
-                                Argumentos negativos são válidos. “Não informado” indica que o
-                                boletim oficial do Cebraspe não registrou selecionado nessa cota
-                                (não significa nota zero).
-                            </p>
-                        </div>
-
-                        <section
-                            aria-label="Notas por modalidade de concorrência"
-                            className="space-y-2"
+                    {availableTabs.length > 1 && (
+                        <div
+                            role="tablist"
+                            aria-label="Via de ingresso"
+                            className="flex flex-wrap gap-1.5"
                         >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-sm font-semibold text-foreground">
-                                    Modalidades e cotas
-                                </h3>
-                                <label className="flex items-center gap-1.5 text-muted-foreground">
-                                    <span>Ciclo:</span>
-                                    <select
-                                        aria-label="Ciclo do PAS"
-                                        value={currentPas.ciclo}
-                                        onChange={(event) => setSelectedCycle(event.target.value)}
-                                        className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                            {availableTabs.map((tab) => {
+                                const selected = via === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={selected}
+                                        onClick={() => setVia(tab.id)}
+                                        className={cn(
+                                            'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                                            selected
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
+                                        )}
                                     >
-                                        {history.map((entry) => (
-                                            <option key={entry.ciclo} value={entry.ciclo}>
-                                                {entry.ciclo}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
+                                        {tab.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                    <div className="flex max-h-[60dvh] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 text-xs">
+                        {via === 'enem' ? (
+                            <div className="space-y-2.5">
+                                {enemEditions.map((ed) => (
+                                    <div
+                                        key={ed.edicao}
+                                        className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100"
+                                    >
+                                        <p className="font-semibold">
+                                            Acesso Enem UnB {ed.edicao} · Sem tabela por curso
+                                        </p>
+                                        <p className="mt-1 leading-relaxed opacity-90">
+                                            {ed.observacao ||
+                                                'O boletim oficial deste processo não publica tabela determinística de notas mínimas e máximas por curso e cota. Por confiabilidade, o Followw não estima nem exibe cortes distorcidos.'}
+                                        </p>
+                                        {ed.url && (
+                                            <a
+                                                href={ed.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                referrerPolicy="no-referrer"
+                                                className="mt-2 inline-flex items-center gap-1 font-medium underline underline-offset-4"
+                                            >
+                                                Abrir boletim oficial ({ed.edicao})
+                                                <ExternalLink
+                                                    className="size-3"
+                                                    aria-hidden="true"
+                                                />
+                                            </a>
+                                        )}
+                                    </div>
+                                ))}
                             </div>
-                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-                                {(currentPas.modalidades ?? []).map((item) => {
-                                    const score = currentPas.cotas?.[item.id];
-                                    return (
-                                        <li key={item.id} className="p-3">
-                                            <p className="text-[11px] text-muted-foreground">
-                                                {item.sistema}
-                                            </p>
-                                            <p className="mt-0.5 font-semibold wrap-anywhere text-foreground">
-                                                {item.descricao}
-                                            </p>
-                                            <dl className="mt-1.5 grid grid-cols-2 gap-2">
-                                                <div>
-                                                    <dt className="text-muted-foreground">
-                                                        Mínimo
-                                                    </dt>
-                                                    <dd className="font-semibold tabular-nums">
-                                                        {formatPasScore(score?.minimo)}
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt className="text-muted-foreground">
-                                                        Máximo
-                                                    </dt>
-                                                    <dd className="font-semibold tabular-nums">
-                                                        {formatPasScore(score?.maximo)}
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                            <a
-                                href={currentPdfUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                referrerPolicy="no-referrer"
-                                className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4"
-                            >
-                                Boletim Cebraspe · {currentPas.ciclo} (p. {currentPas.pagina})
-                                <ExternalLink className="size-3" aria-hidden="true" />
-                            </a>
-                        </section>
-
-                        <section aria-label="Histórico por ciclo" className="space-y-2">
-                            <h3 className="text-sm font-semibold text-foreground">
-                                Histórico do PAS ({history.length}{' '}
-                                {history.length === 1 ? 'ciclo' : 'ciclos'})
-                            </h3>
-                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-                                {history.map((entry) => (
-                                    <li
-                                        key={entry.ciclo}
-                                        className="flex items-center justify-between gap-3 px-3 py-2"
-                                    >
+                        ) : activeEntry ? (
+                            <>
+                                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                                         <div className="min-w-0">
-                                            <p className="font-semibold text-foreground">
-                                                {entry.ciclo}
-                                            </p>
-                                            {entry.ingresso_conjunto && (
-                                                <p className="text-[11px] text-muted-foreground">
-                                                    Ingresso conjunto (FCTE)
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <p className="font-semibold text-primary">
+                                                    {via === 'vestibular'
+                                                        ? `Vestibular ${data.vestibular_edition ?? currentVest?.edicao}`
+                                                        : `PAS ${data.pas_cycle ?? currentPas?.ciclo}`}{' '}
+                                                    · Sistema Universal
+                                                </p>
+                                                <span className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-foreground">
+                                                    {
+                                                        ORIGIN_BADGE_LABELS[
+                                                            activeEntry.fonte_origem ??
+                                                                (via === 'vestibular'
+                                                                    ? 'cebraspe-oficial'
+                                                                    : 'tamburetei-cache')
+                                                        ]
+                                                    }
+                                                </span>
+                                            </div>
+                                            {via === 'pas' &&
+                                                data.pas_average != null &&
+                                                history.length > 1 && (
+                                                    <p className="mt-0.5 text-muted-foreground">
+                                                        Média dos ciclos disponíveis:{' '}
+                                                        <strong className="text-foreground tabular-nums">
+                                                            {formatPasScore(data.pas_average)}
+                                                        </strong>
+                                                    </p>
+                                                )}
+                                            {via === 'vestibular' &&
+                                                data.vestibular_average != null &&
+                                                vestHistory.length > 1 && (
+                                                    <p className="mt-0.5 text-muted-foreground">
+                                                        Média das edições disponíveis:{' '}
+                                                        <strong className="text-foreground tabular-nums">
+                                                            {formatPasScore(
+                                                                data.vestibular_average
+                                                            )}
+                                                        </strong>
+                                                    </p>
+                                                )}
+                                            {activeEntry.ingresso_conjunto && (
+                                                <p className="mt-0.5 text-muted-foreground">
+                                                    Ingresso conjunto das Engenharias do Gama (FCTE)
                                                 </p>
                                             )}
                                         </div>
-                                        <span className="shrink-0 font-bold text-foreground tabular-nums">
-                                            {formatPasScore(entry.minimo)}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
+                                        <strong className="text-xl font-bold text-primary tabular-nums">
+                                            {via === 'vestibular'
+                                                ? data.vestibular_latest != null
+                                                    ? formatPasScore(data.vestibular_latest)
+                                                    : 'Não disponível'
+                                                : data.pas_latest != null
+                                                  ? formatPasScore(data.pas_latest)
+                                                  : 'Não disponível'}
+                                        </strong>
+                                    </div>
+                                    <p className="mt-2 leading-relaxed text-muted-foreground">
+                                        Argumentos negativos são válidos. “Não informado” indica que
+                                        o boletim oficial do Cebraspe não registrou selecionado
+                                        nessa cota (não significa nota zero).
+                                    </p>
+                                </div>
 
-                        <section aria-label="Exportar notas do PAS" className="space-y-2">
-                            <h3 className="text-sm font-semibold text-foreground">Dados abertos</h3>
-                            <div className="flex flex-wrap gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() =>
-                                        downloadOpenData(
-                                            `followw-pas-${slugBase}`,
-                                            exportRows(),
-                                            'csv'
-                                        )
-                                    }
+                                <section
+                                    aria-label="Notas por modalidade de concorrência"
+                                    className="space-y-2"
                                 >
-                                    <Download className="size-3.5" aria-hidden="true" />
-                                    Exportar CSV
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() =>
-                                        downloadOpenData(
-                                            `followw-pas-${slugBase}`,
-                                            exportRows(),
-                                            'json'
-                                        )
-                                    }
-                                >
-                                    <Download className="size-3.5" aria-hidden="true" />
-                                    Exportar JSON
-                                </Button>
-                            </div>
-                        </section>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="text-sm font-semibold text-foreground">
+                                            Modalidades e cotas
+                                        </h3>
+                                        <label className="flex items-center gap-1.5 text-muted-foreground">
+                                            <span>
+                                                {via === 'vestibular' ? 'Edição:' : 'Ciclo:'}
+                                            </span>
+                                            {via === 'vestibular' ? (
+                                                <select
+                                                    aria-label="Edição do Vestibular"
+                                                    value={currentVest?.edicao ?? ''}
+                                                    onChange={(event) =>
+                                                        setSelectedVest(event.target.value)
+                                                    }
+                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                >
+                                                    {vestHistory.map((entry) => (
+                                                        <option
+                                                            key={entry.edicao}
+                                                            value={entry.edicao}
+                                                        >
+                                                            {entry.edicao}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                <select
+                                                    aria-label="Ciclo do PAS"
+                                                    value={currentPas?.ciclo ?? ''}
+                                                    onChange={(event) =>
+                                                        setSelectedCycle(event.target.value)
+                                                    }
+                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                >
+                                                    {history.map((entry) => (
+                                                        <option
+                                                            key={entry.ciclo}
+                                                            value={entry.ciclo}
+                                                        >
+                                                            {entry.ciclo}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            )}
+                                        </label>
+                                    </div>
+                                    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                                        {(activeEntry.modalidades ?? []).map((item) => {
+                                            const score = activeEntry.cotas?.[item.id];
+                                            return (
+                                                <li key={item.id} className="p-3">
+                                                    <p className="text-[11px] text-muted-foreground">
+                                                        {item.sistema}
+                                                    </p>
+                                                    <p className="mt-0.5 font-semibold wrap-anywhere text-foreground">
+                                                        {item.descricao}
+                                                    </p>
+                                                    <dl className="mt-1.5 grid grid-cols-2 gap-2">
+                                                        <div>
+                                                            <dt className="text-muted-foreground">
+                                                                Mínimo
+                                                            </dt>
+                                                            <dd className="font-semibold tabular-nums">
+                                                                {formatPasScore(score?.minimo)}
+                                                            </dd>
+                                                        </div>
+                                                        <div>
+                                                            <dt className="text-muted-foreground">
+                                                                Máximo
+                                                            </dt>
+                                                            <dd className="font-semibold tabular-nums">
+                                                                {formatPasScore(score?.maximo)}
+                                                            </dd>
+                                                        </div>
+                                                    </dl>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                    {currentPdfUrl && (
+                                        <a
+                                            href={currentPdfUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            referrerPolicy="no-referrer"
+                                            className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4"
+                                        >
+                                            Boletim Cebraspe ·{' '}
+                                            {via === 'vestibular'
+                                                ? currentVest?.edicao
+                                                : currentPas?.ciclo}{' '}
+                                            (p. {activeEntry.pagina})
+                                            <ExternalLink className="size-3" aria-hidden="true" />
+                                        </a>
+                                    )}
+                                </section>
+
+                                {via === 'vestibular' &&
+                                    (currentVest?.estatisticas_prova?.length ?? 0) > 0 && (
+                                        <section
+                                            aria-label="Parâmetros das provas do Vestibular"
+                                            className="space-y-1.5"
+                                        >
+                                            <h3 className="text-sm font-semibold text-foreground">
+                                                Média e desvio-padrão ({currentVest?.edicao})
+                                            </h3>
+                                            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                                                {currentVest?.estatisticas_prova?.map((st) => (
+                                                    <li
+                                                        key={st.prova}
+                                                        className="flex items-center justify-between gap-2 px-3 py-2 tabular-nums"
+                                                    >
+                                                        <span className="font-medium text-foreground">
+                                                            {st.prova}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                            Média {st.media.toFixed(3)} · DP{' '}
+                                                            {st.desvio_padrao.toFixed(3)}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    )}
+
+                                <section aria-label="Histórico por edição" className="space-y-2">
+                                    <h3 className="text-sm font-semibold text-foreground">
+                                        {via === 'vestibular'
+                                            ? `Histórico do Vestibular (${vestHistory.length} ${vestHistory.length === 1 ? 'edição' : 'edições'})`
+                                            : `Histórico do PAS (${history.length} ${history.length === 1 ? 'ciclo' : 'ciclos'})`}
+                                    </h3>
+                                    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+                                        {(via === 'vestibular' ? vestHistory : history).map(
+                                            (entry) => {
+                                                const key =
+                                                    'edicao' in entry ? entry.edicao : entry.ciclo;
+                                                const src =
+                                                    entry.fonte_origem ??
+                                                    (via === 'vestibular'
+                                                        ? 'cebraspe-oficial'
+                                                        : 'tamburetei-cache');
+                                                return (
+                                                    <li
+                                                        key={key}
+                                                        className="flex items-center justify-between gap-3 px-3 py-2"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <p className="font-semibold text-foreground">
+                                                                    {key}
+                                                                </p>
+                                                                <span className="text-[10px] text-muted-foreground">
+                                                                    · {ORIGIN_BADGE_LABELS[src]}
+                                                                </span>
+                                                            </div>
+                                                            {entry.ingresso_conjunto && (
+                                                                <p className="text-[11px] text-muted-foreground">
+                                                                    Ingresso conjunto (FCTE)
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                        <span className="shrink-0 font-bold text-foreground tabular-nums">
+                                                            {formatPasScore(entry.minimo)}
+                                                        </span>
+                                                    </li>
+                                                );
+                                            }
+                                        )}
+                                    </ul>
+                                </section>
+
+                                <section aria-label="Exportar notas de corte" className="space-y-2">
+                                    <h3 className="text-sm font-semibold text-foreground">
+                                        Dados abertos
+                                    </h3>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                downloadOpenData(
+                                                    `followw-${via}-${slugBase}`,
+                                                    exportRows(),
+                                                    'csv'
+                                                )
+                                            }
+                                        >
+                                            <Download className="size-3.5" aria-hidden="true" />
+                                            Exportar CSV
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                downloadOpenData(
+                                                    `followw-${via}-${slugBase}`,
+                                                    exportRows(),
+                                                    'json'
+                                                )
+                                            }
+                                        >
+                                            <Download className="size-3.5" aria-hidden="true" />
+                                            Exportar JSON
+                                        </Button>
+                                    </div>
+                                </section>
+                            </>
+                        ) : null}
                     </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
@@ -349,20 +586,23 @@ function CourseStatisticsDialog({
     courseName,
     slugBase,
     latestMetrics,
-    metricsHistory
+    metricsHistory,
+    preliminary
 }: {
     courseId: number;
     courseName: string;
     slugBase: string;
     latestMetrics: CourseYearMetrics | null;
     metricsHistory: CourseYearMetrics[];
+    preliminary: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [selectedYear, setSelectedYear] = useState('');
     const sourceMode = useStatisticsSource();
+    const { dpoPreliminaryEnabled, courseCompare } = useAppConfig();
     // Carrega os índices públicos das matérias do curso sob demanda (disponível sem login).
     const comparison = useQuery({
-        ...comparisonQueryOptions(courseId),
+        ...comparisonQueryOptions(courseId, preliminary),
         enabled: open
     });
 
@@ -477,32 +717,66 @@ function CourseStatisticsDialog({
                                             Indicadores DPO/UnB
                                         </h3>
                                         {currentMetrics.preliminar && (
-                                            <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                                Ed. {currentMetrics.ano + 1} · preliminar
+                                            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                                                Prévia / Preliminar · Ed. {currentMetrics.ano + 1}
                                             </span>
                                         )}
                                     </div>
-                                    {metricsHistory.length > 1 && (
-                                        <label className="flex items-center gap-1.5 text-muted-foreground">
-                                            <span>Ano:</span>
-                                            <select
-                                                aria-label="Ano dos indicadores institucionais"
-                                                value={String(currentMetrics.ano)}
-                                                onChange={(event) =>
-                                                    setSelectedYear(event.target.value)
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {dpoPreliminaryEnabled && (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    saveDpoPreliminaryMode(
+                                                        preliminary ? 'fechados' : 'incluir'
+                                                    )
                                                 }
-                                                className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
                                             >
-                                                {metricsHistory.map((item) => (
-                                                    <option key={item.ano} value={String(item.ano)}>
-                                                        {item.ano}
-                                                        {item.preliminar ? ' (prelim.)' : ''}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                    )}
+                                                {preliminary
+                                                    ? 'Ocultar prévia (só fechados)'
+                                                    : 'Incluir prévia preliminar'}
+                                            </button>
+                                        )}
+                                        {metricsHistory.length > 1 && (
+                                            <label className="flex items-center gap-1.5 text-muted-foreground">
+                                                <span>Ano:</span>
+                                                <select
+                                                    aria-label="Ano dos indicadores institucionais"
+                                                    value={String(currentMetrics.ano)}
+                                                    onChange={(event) =>
+                                                        setSelectedYear(event.target.value)
+                                                    }
+                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                >
+                                                    {metricsHistory.map((item) => (
+                                                        <option
+                                                            key={item.ano}
+                                                            value={String(item.ano)}
+                                                        >
+                                                            {item.ano}
+                                                            {item.preliminar ? ' (prelim.)' : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                        )}
+                                    </div>
                                 </div>
+                                {currentMetrics.preliminar && (
+                                    <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+                                        <Info
+                                            className="mt-0.5 size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span>
+                                            Dados em caráter de <strong>Prévia / Preliminar</strong>
+                                            : o 2º semestre ainda pode mudar até a consolidação
+                                            final pelo DPO e a evasão anual herda o último ano
+                                            fechado.
+                                        </span>
+                                    </p>
+                                )}
                                 <dl className="grid grid-cols-2 gap-2">
                                     <MetricTile
                                         label="Matriculados"
@@ -709,7 +983,8 @@ function CourseStatisticsDialog({
                         </section>
 
                         <p className="text-[11px] text-muted-foreground">
-                            Fontes: DPO/UnB (compilação aberta{' '}
+                            Fontes: Anuário Estatístico do DPO/UnB (ligação direta, com apoio
+                            histórico do{' '}
                             <a
                                 href="https://github.com/unb-mds/2026-02-TambureteiUnB"
                                 target="_blank"
@@ -722,7 +997,17 @@ function CourseStatisticsDialog({
                             ) e turmas compartilhadas anonimamente no Followw.
                         </p>
                     </div>
-                    <DialogFooter>
+                    <DialogFooter className="flex-wrap gap-2">
+                        {courseCompare && (
+                            <Link
+                                to="/comparar-cursos"
+                                search={{ cursoA: courseId }}
+                                onClick={() => setOpen(false)}
+                                className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                            >
+                                Comparar com outro curso
+                            </Link>
+                        )}
                         <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                             Fechar
                         </Button>

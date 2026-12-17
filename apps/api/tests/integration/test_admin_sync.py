@@ -47,6 +47,7 @@ def agendador(client, monkeypatch, tmp_path):
         sessionmaker,
         executors={
             "catalog": fonte,
+            "cebraspe": fonte,
             "restaurant": fonte,
             "tamburetei": fonte,
             "transport": fonte,
@@ -107,6 +108,7 @@ def test_visao_mostra_padroes_e_so_as_fontes_conhecidas(roles, agendador):
         "transport",
         "tamburetei",
         "dpo",
+        "cebraspe",
     ]
     assert dados["settings"]["dpo_time"] == "01:00"
     assert dados["history"] == []
@@ -568,6 +570,7 @@ def test_detalhes_das_fontes_mostram_anos_do_dpo_e_numeros_do_catalogo(
     dados = detalhes.json()
     assert set(dados) == {
         "catalog",
+        "cebraspe",
         "equivalences",
         "restaurant",
         "transport",

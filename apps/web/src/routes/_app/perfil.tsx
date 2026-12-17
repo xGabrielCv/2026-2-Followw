@@ -9,6 +9,7 @@ import { InstitutionalEvaluation } from '#/components/InstitutionalEvaluation';
 import { ListCard } from '#/components/ListCard';
 import { BackupSetting } from '#/components/profile/BackupSetting';
 import { DocumentDownloads } from '#/components/profile/DocumentDownloads';
+import { DpoPreliminarySetting } from '#/components/profile/DpoPreliminarySetting';
 import { EditProfile } from '#/components/profile/EditProfile';
 import { InstallPromptCard } from '#/components/profile/InstallPromptCard';
 import { LayoutModeSetting } from '#/components/profile/LayoutModeSetting';
@@ -161,6 +162,7 @@ function AccountSection({
                 <DocumentDownloads />
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />
+                <DpoPreliminarySetting />
                 <LayoutModeSetting />
                 <ScaleSetting />
                 <BackupSetting registration={registration} />

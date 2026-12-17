@@ -24,6 +24,7 @@ SOURCES = {
     "transport": "Circular Darcy Ribeiro (Prefeitura da UnB)",
     "tamburetei": "Dados públicos Tamburetei UnB (PAS e taxas por matéria)",
     "dpo": "Anuário Estatístico do DPO/UnB (números por curso)",
+    "cebraspe": "Boletins oficiais do Cebraspe (PAS, Vestibular UnB e Acesso Enem)",
 }
 HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 MIN_GAP = timedelta(hours=1)
@@ -61,6 +62,8 @@ class SyncSettings(BaseModel):
     # O Anuário sai uma vez por ano (e a preliminar muda pouco): uma conferência por dia basta.
     dpo_enabled: bool = True
     dpo_time: HHMM = "01:00"
+    cebraspe_enabled: bool = True
+    cebraspe_time: HHMM = "02:00"
     timeout_seconds: int = Field(default=5400, ge=60, le=7200)
     backoff_minutes: int = Field(default=15, ge=5, le=120)
     max_backoff_hours: int = Field(default=6, ge=1, le=24)
@@ -93,6 +96,8 @@ class SyncSettings(BaseModel):
             return [self.tamburetei_time]
         if source == "dpo":
             return [self.dpo_time]
+        if source == "cebraspe":
+            return [self.cebraspe_time]
         return [self.restaurant_time]
 
     def enabled_for(self, source: str) -> bool:
@@ -106,6 +111,8 @@ class SyncSettings(BaseModel):
             return self.tamburetei_enabled
         if source == "dpo":
             return self.dpo_enabled
+        if source == "cebraspe":
+            return self.cebraspe_enabled
         return self.restaurant_enabled
 
 

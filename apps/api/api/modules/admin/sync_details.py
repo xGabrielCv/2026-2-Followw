@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api import dpo_anuario, tamburetei
+from api import cebraspe, dpo_anuario, tamburetei
 from api.db.models import (
     Classroom,
     Course,
@@ -312,6 +312,67 @@ def _dpo() -> SourceDetails:
     )
 
 
+def _cebraspe() -> SourceDetails:
+    ov = cebraspe.overview()
+    pas = ov.get("pas_cycles") or []
+    vest = ov.get("vestibular_editions") or []
+    enem = ov.get("enem_editions") or []
+    return SourceDetails(
+        facts=[
+            Fact(label="Última gravação Cebraspe", value=_when(ov.get("updated_at"))),
+            Fact(label="Ciclos do PAS coletados", value=_n(len(pas))),
+            Fact(label="Edições do Vestibular coletadas", value=_n(len(vest))),
+            Fact(label="Edições do Acesso Enem inspecionadas", value=_n(len(enem))),
+            Fact(
+                label="Fontes oficiais extras cadastradas",
+                value=_n(len(ov.get("extra_sources") or [])),
+            ),
+        ],
+        tables=[
+            Table(
+                title="Boletins coletados direto do Cebraspe",
+                columns=["Via", "Edição / Ciclo", "Situação", "Cursos extraídos"],
+                rows=[
+                    *[
+                        [
+                            "PAS",
+                            item["ciclo"],
+                            "Tabela extraída" if item["cursos"] > 0 else item["status"],
+                            _n(item["cursos"]),
+                        ]
+                        for item in pas
+                    ],
+                    *[
+                        [
+                            "Vestibular Tradicional",
+                            item["edicao"],
+                            "Tabela extraída"
+                            if item["status"] == "ok"
+                            else item["status"],
+                            _n(item["cursos"]),
+                        ]
+                        for item in vest
+                    ],
+                    *[
+                        [
+                            "Acesso Enem UnB",
+                            item["edicao"],
+                            item["status"],
+                            _n(item["cursos"]),
+                        ]
+                        for item in enem
+                    ],
+                ],
+            )
+        ],
+        note=(
+            "Coleta direta em cebraspe.org.br e cdn.cebraspe.org.br a partir de 2018. "
+            "Quando o boletim oficial não publica tabela por curso/cota (caso do Acesso Enem 2026), "
+            "o registro fica marcado sem notas para não distorcer os cortes reais."
+        ),
+    )
+
+
 async def details(session: AsyncSession) -> dict[str, SourceDetails]:
     return {
         "catalog": await _catalog(session),
@@ -322,4 +383,5 @@ async def details(session: AsyncSession) -> dict[str, SourceDetails]:
         ),
         "tamburetei": _tamburetei(),
         "dpo": _dpo(),
+        "cebraspe": _cebraspe(),
     }

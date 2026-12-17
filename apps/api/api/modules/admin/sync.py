@@ -8,10 +8,12 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api import cebraspe, dpo_anuario
 from api.core.config import settings as runtime_settings
 from api.db.main import DatabaseDep
 from api.db.models import (
     ClassroomGroup,
+    Course,
     ForumPost,
     ForumReply,
     LostItem,
@@ -20,6 +22,7 @@ from api.db.models import (
     Report,
     SystemText,
     Tutorial,
+    Unit,
 )
 from api.modules.admin import auth
 from api.modules.admin.service import log
@@ -32,7 +35,13 @@ from api.modules.sync.scheduler import get_scheduler
 
 router = APIRouter()
 Source = Literal[
-    "catalog", "equivalences", "restaurant", "tamburetei", "transport", "dpo"
+    "catalog",
+    "equivalences",
+    "restaurant",
+    "tamburetei",
+    "transport",
+    "dpo",
+    "cebraspe",
 ]
 Resource = Literal[
     "all",
@@ -332,3 +341,71 @@ async def resources(db: DatabaseDep) -> list[Activity]:
         return items
 
     return await db.read(read)
+
+
+class CebraspeSourceInput(BaseModel):
+    kind: Literal["pas", "vestibular", "enem"]
+    label: str = ""
+    url: str
+
+
+@router.get("/cebraspe-sources", dependencies=[auth.require_permission("operations")])
+async def cebraspe_sources(db: DatabaseDep) -> dict:
+    async def read(session: AsyncSession) -> list[dict]:
+        rows = (
+            await session.execute(
+                select(
+                    Course.id,
+                    Course.name,
+                    Course.shift,
+                    Course.degree,
+                    Course.modality,
+                    Unit.code,
+                    Unit.name.label("unit_name"),
+                ).join(Unit, Course.unit_id == Unit.id)
+            )
+        ).all()
+        return [
+            {
+                "id": r.id,
+                "name": r.name,
+                "shift": r.shift,
+                "degree": r.degree,
+                "modality": r.modality,
+                "unit_code": r.code,
+                "unit_name": r.unit_name,
+            }
+            for r in rows
+        ]
+
+    courses = await db.read(read)
+    return {
+        "extra_sources": cebraspe.load_extra_sources(),
+        "diagnostics": {
+            "dpo": dpo_anuario.match_diagnostics(courses),
+            "cebraspe": cebraspe.match_diagnostics(courses),
+        },
+    }
+
+
+@router.put("/cebraspe-sources", dependencies=[auth.require_permission("configure")])
+async def save_cebraspe_sources(
+    body: list[CebraspeSourceInput], request: Request, db: DatabaseDep
+) -> dict:
+    if len(body) > 30:
+        raise HTTPException(422, "Limite de 30 fontes extras do Cebraspe.")
+    try:
+        saved = cebraspe.save_extra_sources([item.model_dump() for item in body])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    async def write(session: AsyncSession) -> None:
+        await log(
+            session,
+            "sync.cebraspe_sources",
+            detail=f"{len(saved)} fontes oficiais",
+            actor=request.state.admin,
+        )
+
+    await db.write(write)
+    return {"extra_sources": saved}

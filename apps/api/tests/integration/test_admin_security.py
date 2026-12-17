@@ -790,7 +790,7 @@ def test_botao_restaura_a_ordem_padrao_dos_cartoes(roles):
     public = client.get("/public/config").json()
     assert public["menu_order"]["Planejamento"] == list(MENU_GROUPS["Planejamento"])
     # Planejamento tem 8 cartões (inclui o mapa de equivalências); o hub de formatura, 16
-    assert len(MENU_GROUPS["Planejamento"]) == 8
+    assert len(MENU_GROUPS["Planejamento"]) == 10
 
 
 def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
@@ -800,7 +800,7 @@ def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
     keys = list(reversed(MENU_GROUPS["Mural UnB"]))
-    assert len(keys) == 72
+    assert len(keys) == 81
     assert (
         client.put(
             "/admin/api/menu-order",
