@@ -148,6 +148,7 @@ DatabaseDep = Annotated[Database, Depends(get_database)]
 
 def create_schema(conn: Connection) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
+    conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     Base.metadata.create_all(conn)
     apply_updates(conn)
     # O `create_all` só cria os índices junto de uma tabela nova.

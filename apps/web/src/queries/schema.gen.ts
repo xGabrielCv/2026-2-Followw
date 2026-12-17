@@ -1668,7 +1668,10 @@ export interface components {
         CatalogSubject: {
             curriculum_prerequisites?: components["schemas"]["CatalogRequirements"] | null;
             curriculum_corequisites?: components["schemas"]["CatalogRequirements"] | null;
+            offered_prerequisites?: components["schemas"]["CatalogRequirements"] | null;
+            offered_corequisites?: components["schemas"]["CatalogRequirements"] | null;
             offered_equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            offered_specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
             /** Code */
             code: string;
             /** Name */
@@ -1679,6 +1682,7 @@ export interface components {
             prerequisites?: components["schemas"]["CatalogRequirements"] | null;
             corequisites?: components["schemas"]["CatalogRequirements"] | null;
             equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
             /** Classrooms */
             classrooms: components["schemas"]["SubjectClassroom"][];
             /** Kind */
@@ -2010,6 +2014,49 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AdmissionWays */
+        AdmissionWays: {
+            /** Vestibular */
+            vestibular?: number;
+            /** Pas */
+            pas?: number;
+            /** Enem */
+            enem?: number;
+            /** Outras */
+            outras?: number;
+            /** Total */
+            total?: number;
+        };
+        /** DisciplineMetrics */
+        DisciplineMetrics: {
+            /** Matriculas */
+            matriculas: number;
+            /** Aprovados */
+            aprovados: number;
+            /** Reprovados */
+            reprovados?: number | null;
+            /** Trancados */
+            trancados?: number | null;
+            /** Taxa Aprovacao */
+            taxa_aprovacao?: number | null;
+            /** Taxa Reprovacao */
+            taxa_reprovacao?: number | null;
+            /** Taxa Trancamento */
+            taxa_trancamento?: number | null;
+        };
+        /** InclusionMetrics */
+        InclusionMetrics: {
+            /** Ppi */
+            ppi?: number;
+            /** Renda */
+            renda?: number;
+            /** Pcd */
+            pcd?: number;
+            /** Escola Publica */
+            escola_publica?: number;
+            /** Total */
+            total?: number;
+        };
         /** CourseYearMetrics */
         CourseYearMetrics: {
             /** Ano */
@@ -2054,6 +2101,14 @@ export interface components {
             matriculados_area?: number | null;
             /** Taxa Sucesso Area */
             taxa_sucesso_area?: number | null;
+            ingresso_vias?: components["schemas"]["AdmissionWays"] | null;
+            ingresso_vias_area?: components["schemas"]["AdmissionWays"] | null;
+            disciplinas?: components["schemas"]["DisciplineMetrics"] | null;
+            inclusao?: components["schemas"]["InclusionMetrics"] | null;
+            /** Pcd */
+            pcd?: number | null;
+            /** Bolsas Pesquisa */
+            bolsas_pesquisa?: number | null;
         };
         /** CreatedReview */
         CreatedReview: {
@@ -2090,7 +2145,10 @@ export interface components {
         CurriculumSubject: {
             curriculum_prerequisites?: components["schemas"]["CatalogRequirements"] | null;
             curriculum_corequisites?: components["schemas"]["CatalogRequirements"] | null;
+            offered_prerequisites?: components["schemas"]["CatalogRequirements"] | null;
+            offered_corequisites?: components["schemas"]["CatalogRequirements"] | null;
             offered_equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            offered_specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
             /** Offered As */
             offered_as?: components["schemas"]["SubjectReference"][];
             /** Code */
@@ -2103,6 +2161,7 @@ export interface components {
             prerequisites?: components["schemas"]["CatalogRequirements"] | null;
             corequisites?: components["schemas"]["CatalogRequirements"] | null;
             equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
         };
         /**
          * DailyMenu
@@ -3864,6 +3923,8 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+            /** Same Name Equivalents */
+            same_name_equivalents?: string[];
         };
         /** SubjectRequirement */
         SubjectRequirement: {
@@ -4194,6 +4255,20 @@ export interface components {
             /** Ano Referencia */
             ano_referencia?: number | null;
             /**
+             * Preliminar
+             * @default false
+             */
+            preliminar?: boolean;
+            /** Ano Evasao */
+            ano_evasao?: number | null;
+            ingresso_vias?: components["schemas"]["AdmissionWays"] | null;
+            disciplinas?: components["schemas"]["DisciplineMetrics"] | null;
+            inclusao?: components["schemas"]["InclusionMetrics"] | null;
+            /** Pcd */
+            pcd?: number | null;
+            /** Bolsas Pesquisa */
+            bolsas_pesquisa?: number | null;
+            /**
              * Fonte
              * @default tamburetei
              * @enum {string}
@@ -4230,6 +4305,13 @@ export interface components {
              * @default false
              */
             preliminar: boolean;
+            ingresso_vias?: components["schemas"]["AdmissionWays"] | null;
+            disciplinas?: components["schemas"]["DisciplineMetrics"] | null;
+            inclusao?: components["schemas"]["InclusionMetrics"] | null;
+            /** Pcd */
+            pcd?: number | null;
+            /** Bolsas Pesquisa */
+            bolsas_pesquisa?: number | null;
         };
         /**
          * UnitRef

@@ -14,9 +14,13 @@ type RequirementFields = Pick<
     | 'prerequisites'
     | 'corequisites'
     | 'equivalences'
+    | 'specific_equivalences'
     | 'curriculum_prerequisites'
     | 'curriculum_corequisites'
+    | 'offered_prerequisites'
+    | 'offered_corequisites'
     | 'offered_equivalences'
+    | 'offered_specific_equivalences'
 >;
 
 export const subjectKindLabels: Record<SubjectKind, string> = {
@@ -28,12 +32,25 @@ export type SubjectsQuery = NonNullable<
     operations['search_subjects_public_subjects_get']['parameters']['query']
 >;
 
-/** Requisitos que a API filtra para exibição; sem o filtro, os completos. */
+function groupKey(group: Requirements[number]) {
+    return [...new Set(group.map(({ code }) => code.trim().toUpperCase()))].toSorted().join('|');
+}
+
+/** Requisitos que a API filtra para exibição; sem grupo com oferta, preserva os do SIGAA. */
 export function displayedRequirements(subject: RequirementFields) {
+    const curriculum = subject.curriculum_prerequisites;
+    const recent = subject.offered_prerequisites;
+    const equivalences = subject.offered_equivalences ?? subject.equivalences;
+    const shown = new Set((equivalences ?? []).map(groupKey));
+    const specific = subject.specific_equivalences?.filter(
+        (group) => group.length > 0 && !shown.has(groupKey(group))
+    );
     return {
-        prerequisites: subject.curriculum_prerequisites ?? subject.prerequisites,
-        corequisites: subject.curriculum_corequisites ?? subject.corequisites,
-        equivalences: subject.offered_equivalences ?? subject.equivalences
+        prerequisites: curriculum ?? (recent?.length ? recent : subject.prerequisites),
+        corequisites:
+            subject.curriculum_corequisites ?? subject.offered_corequisites ?? subject.corequisites,
+        equivalences,
+        specificEquivalences: specific?.length ? specific : null
     };
 }
 
@@ -68,16 +85,22 @@ export function takenCodes(history: Classroom[], approved = approvedCodes(histor
     return taken;
 }
 
-/** Feita pela própria matéria ou por um grupo inteiro de equivalências (grupo vazio não vale). */
+/** Feita pela própria matéria ou por um grupo inteiro de equivalências (gerais ou específicas). */
 export function covered(
     codes: Set<string> | null | undefined,
-    { code, equivalences }: Pick<CatalogSubject, 'code' | 'equivalences'>
+    {
+        code,
+        equivalences,
+        specific_equivalences
+    }: Pick<CatalogSubject, 'code' | 'equivalences'> & {
+        specific_equivalences?: CatalogSubject['specific_equivalences'];
+    }
 ): boolean {
     if (!codes) return false;
+    const all = [...(equivalences ?? []), ...(specific_equivalences ?? [])];
     return (
         codes.has(code) ||
-        (equivalences?.some((group) => group.length > 0 && group.every((r) => codes.has(r.code))) ??
-            false)
+        all.some((group) => group.length > 0 && group.every((r) => codes.has(r.code)))
     );
 }
 

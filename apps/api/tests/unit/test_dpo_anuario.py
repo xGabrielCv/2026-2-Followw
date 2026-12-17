@@ -223,11 +223,15 @@ def test_painel_soma_so_o_ano_de_referencia(tmp_path, monkeypatch):
     dashboard = tamburetei.dashboard_summary()
     assert dashboard is not None
     assert dashboard.fonte == "anuario-dpo"
-    assert dashboard.ano_referencia == 2024
-    # os 5 anos não se somam: vale o último ano fechado (2 cursos de 100 ativos)
-    assert dashboard.matriculados == 200
-    assert dashboard.ingressantes == 60
-    assert dashboard.concluintes == 25
+    # Prioriza o ano mais novo disponível (mesmo preliminar), preservando evasão do último fechado.
+    assert dashboard.ano_referencia == 2025
+    assert dashboard.preliminar is True
+    assert dashboard.ano_evasao == 2024
+    # os 5 anos não se somam: vale apenas o ano de referência (2025: 1 curso de 100 ativos)
+    assert dashboard.matriculados == 100
+    assert dashboard.ingressantes == 1
+    assert dashboard.concluintes == 1
+    assert dashboard.evadidos == 10
     assert [item.ano for item in dashboard.fluxo_estudantes] == [2023, 2024, 2025]
     assert dashboard.fluxo_estudantes[-1].preliminar is True
 
@@ -487,3 +491,161 @@ def test_ingresso_conjunto_traz_os_numeros_da_area_basica(tmp_path, monkeypatch)
     # o curso sozinho continua sem a razão (2 ingressantes, 81 formados)
     assert software["taxa_sucesso"] is None
     assert "area" not in series["Engenharia Civil|B|Integral"][2024]
+
+
+def test_parse_edition_extrai_tabelas_ampliadas_com_variacao_de_hifen(sync_dpo):
+    html = (
+        "<title>3 Graduação | ANUÁRIO ESTATÍSTICO 2026 (Versão Preliminar)</title>"
+        + table(
+            "3.2 Ingresso nos cursos de graduação pelo vestibular, PAS, ENEM e outras vias",
+            [
+                [
+                    "UNIDADE ACADÊMICA / CURSO / HABILITAÇÃO",
+                    "VESTIBULAR",
+                    "PAS",
+                    "ENEM",
+                    "TR.OB.",
+                    "Total Geral",
+                ],
+                [
+                    "",
+                    "1º SEM",
+                    "2º SEM",
+                    "1º SEM",
+                    "2º SEM",
+                    "1º SEM",
+                    "2º SEM",
+                    "1º SEM",
+                    "2º SEM",
+                ],
+                [
+                    "Comunicação Social-Jornalismo (B - Integral)",
+                    "10",
+                    "5",
+                    "12",
+                    "8",
+                    "9",
+                    "6",
+                    "1",
+                    "2",
+                    "53",
+                ],
+            ],
+        )
+        + table(
+            "3.4 Ingresso de alunos e número de formados",
+            [
+                ["UNIDADE / CURSO", "I1", "I2", "TOTAL", "F1", "F2", "TOTAL"],
+                [
+                    "Comunicação Social - Jornalismo (B - Integral)",
+                    "32",
+                    "21",
+                    "53",
+                    "20",
+                    "15",
+                    "35",
+                ],
+            ],
+        )
+        + table(
+            "3.15 Alunos regulares ativos, matrículas e aprovados em disciplinas",
+            [
+                [
+                    "UNIDADE ACADÊMICA / CURSO / HABILITAÇÃO",
+                    "ALUNOS ATIVOS",
+                    "MATRÍCULAS EM DISCIPLINAS",
+                    "APROVADOS EM DISCIPLINAS",
+                    "REPROVADOS EM DISCIPLINAS",
+                    "TRANCADOS EM DISCIPLINAS",
+                ],
+                ["", "1º SEM", "2º SEM"] * 5,
+                [
+                    "Comunicação Social - Jornalismo (B - Integral)",
+                    "200",
+                    "210",
+                    "1000",
+                    "1000",
+                    "750",
+                    "750",
+                    "150",
+                    "150",
+                    "100",
+                    "100",
+                ],
+            ],
+        )
+        + table(
+            "3.21 Alunos regulares registrados por cota",
+            [
+                [
+                    "UNIDADE ACADÊMICA / CURSO / HABILITAÇÃO",
+                    "PPI",
+                    "RENDA",
+                    "PCD",
+                    "ESCOLA PÚBLICA",
+                    "TOTAL GERAL",
+                ],
+                [
+                    "Comunicação Social - Jornalismo (B - Integral)",
+                    "24",
+                    "4",
+                    "1",
+                    "110",
+                    "139",
+                ],
+            ],
+        )
+        + table(
+            "3.26 Alunos regulares com deficiência (PcD)",
+            [
+                [
+                    "UNIDADE ACADÊMICA / CURSO / HABILITAÇÃO",
+                    "AUDITIVA",
+                    "VISUAL",
+                    "TOTAL",
+                ],
+                ["Comunicação Social - Jornalismo (B - Integral)", "1", "2", "3"],
+            ],
+        )
+        + table(
+            "3.27 Bolsas acadêmicas de pesquisa concedidas",
+            [
+                [
+                    "UNIDADE ACADÊMICA / CURSO / HABILITAÇÃO",
+                    "REM 1º SEM",
+                    "NÃO REM 1º SEM",
+                    "REM 2º SEM",
+                    "NÃO REM 2º SEM",
+                ],
+                ["Comunicação Social - Jornalismo (B - Integral)", "4", "2", "5", "1"],
+            ],
+        )
+    )
+    parsed = sync_dpo.parse_edition(html)
+    assert len(parsed) == 1
+    row = next(iter(parsed.values()))
+    assert row["ingresso_vias"] == {
+        "vestibular": 15,
+        "pas": 20,
+        "enem": 15,
+        "outras": 3,
+        "total": 53,
+    }
+    assert row["disciplinas"] == {
+        "matriculas": 2000,
+        "aprovados": 1500,
+        "reprovados": 300,
+        "trancados": 200,
+        "taxa_aprovacao": 75.0,
+        "taxa_reprovacao": 15.0,
+        "taxa_trancamento": 10.0,
+    }
+    assert row["inclusao"] == {
+        "ppi": 24,
+        "renda": 4,
+        "pcd": 1,
+        "escola_publica": 110,
+        "total": 139,
+    }
+    assert row["pcd"] == 3
+    assert row["bolsas_pesquisa"] == 12

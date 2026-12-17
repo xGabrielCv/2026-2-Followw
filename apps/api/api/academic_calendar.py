@@ -313,5 +313,28 @@ def shift_regular_semester(semester: str, offset: int) -> str:
     return f"{index // 2}.{index % 2 + 1}"
 
 
+def unlock_semesters(calendar: AcademicCalendar | None = None) -> list[str]:
+    """Dois períodos regulares já iniciados, o próximo e os verões entre eles."""
+    semesters = (calendar or default_calendar()).semesters
+    day = today()
+    regular = sorted(code for code in semesters if code.endswith((".1", ".2")))
+    started = sum(semesters[code].classes.start <= day for code in regular)
+    window = regular[max(0, started - 2) : started + 1]
+    if not window:
+        return []
+    return [
+        code
+        for code in sorted(semesters)
+        if code in window or (code.endswith(".4") and window[0] < code < window[-1])
+    ]
+
+
+def equivalence_ended(
+    end_semester: str, calendar: AcademicCalendar | None = None
+) -> bool:
+    """Equivalências específicas encerram ao fim inclusivo de `end_semester`."""
+    return ended(end_semester, Event.SEMESTER_END, calendar=calendar)
+
+
 def default_calendar() -> AcademicCalendar:
     return _load_collected()[1]

@@ -222,8 +222,12 @@ def test_componente_traz_as_turmas_do_semestre_mais_recente(catalog):
             "corequisites": None,
             "curriculum_prerequisites": None,
             "curriculum_corequisites": None,
+            "offered_prerequisites": [],
+            "offered_corequisites": None,
             "equivalences": [[{"code": "CIC0004", "subject": None}]],
+            "specific_equivalences": None,
             "offered_equivalences": [],
+            "offered_specific_equivalences": None,
             "classrooms": [
                 {
                     "sigaa_id": 10,
@@ -446,6 +450,16 @@ def test_desbloqueia_apenas_dependentes_diretos_da_oferta_selecionada(
                 Subject(
                     code="DEP2", name="Dependente dois", prerequisites=[["FGA0003"]]
                 ),
+                Subject(
+                    code="DEP_INATIVA",
+                    name="Dependente inativa",
+                    prerequisites=[["FGA0003"]],
+                ),
+                Subject(
+                    code="DEP_DISTANTE",
+                    name="Dependente distante",
+                    prerequisites=[["FGA0003"]],
+                ),
                 Subject(code="INDIRETA", name="Indireta", prerequisites=[["DEP1"]]),
                 Subject(code="CORREQ", name="Correquisito", corequisites=[["FGA0003"]]),
             ]
@@ -456,17 +470,26 @@ def test_desbloqueia_apenas_dependentes_diretos_da_oferta_selecionada(
                 Classroom(subject_code="DEP1", number="01", semester="2026.2"),
                 Classroom(subject_code="DEP2", number="01", semester="2027.1"),
                 Classroom(
-                    subject_code="DEP2",
+                    subject_code="DEP_INATIVA",
                     number="01",
                     semester="2026.2",
                     offer_active=False,
                 ),
+                Classroom(subject_code="DEP_DISTANTE", number="01", semester="2028.1"),
             ]
         )
+    # Na janela do calendário acadêmico (2026.1, 2026.2, 2027.1) entram DEP2 e DEP1,
+    # mas ficam de fora ofertas inativas e semestres distantes (2028.1).
     (item,) = _search(catalog, code="FGA0003", semester="2026.2")
-    assert item["unlocks"] == [{"code": "DEP1", "name": "Dependente um"}]
+    assert item["unlocks"] == [
+        {"code": "DEP2", "name": "Dependente dois"},
+        {"code": "DEP1", "name": "Dependente um"},
+    ]
     (next_item,) = _search(catalog, code="FGA0003", semester="2027.1")
-    assert next_item["unlocks"] == [{"code": "DEP2", "name": "Dependente dois"}]
+    assert next_item["unlocks"] == [
+        {"code": "DEP2", "name": "Dependente dois"},
+        {"code": "DEP1", "name": "Dependente um"},
+    ]
     assert _search(catalog, code="XYZ0001")[0]["unlocks"] == []
 
 

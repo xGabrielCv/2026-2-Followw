@@ -1,14 +1,13 @@
 import type { Middleware } from 'openapi-fetch';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
+import { useLayoutEffect } from 'react';
 
 import type { CourseSummaryProps } from '#/components/curriculum/CourseSummary';
 import type { PublicCourse } from '#/queries/courses';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
-import { CourseSummary } from '#/components/curriculum/CourseSummary';
-import { MatrixPicker } from '#/components/curriculum/MatrixPicker';
 import { apiClient } from '#/queries/client';
 import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
@@ -17,6 +16,23 @@ import { type CourseIndicatorsDetail, courseIndicatorsQueryOptions } from '#/que
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+let CourseSummary: typeof import('#/components/curriculum/CourseSummary').CourseSummary;
+let MatrixPicker: typeof import('#/components/curriculum/MatrixPicker').MatrixPicker;
+let restoreLayoutEffect: () => Promise<void>;
+
+beforeAll(async () => {
+    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
+    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
+        useIsoLayoutEffect: useLayoutEffect
+    }));
+    restoreLayoutEffect = async () => {
+        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
+    };
+    ({ CourseSummary } = await import('#/components/curriculum/CourseSummary'));
+    ({ MatrixPicker } = await import('#/components/curriculum/MatrixPicker'));
+});
+
+afterAll(() => restoreLayoutEffect?.());
 const course: PublicCourse = {
     id: 42,
     sigaa_id: 100,
@@ -282,9 +298,71 @@ test('exibe nota de corte PAS, média histórica, indicadores DPO e exportação
     expect(pasTrigger.getAttribute('aria-expanded')).toBe('false');
     dom.testing.fireEvent.click(pasTrigger);
     await dom.testing.waitFor(() => expect(pasTrigger.getAttribute('aria-expanded')).toBe('true'));
+    dom.testing.fireEvent.click(page.getByRole('button', { name: 'Fechar' }));
+    await dom.testing.waitFor(() => expect(pasTrigger.getAttribute('aria-expanded')).toBe('false'));
 
     const statsTrigger = await page.findByRole('button', { name: /Estatísticas do curso/ });
     expect(statsTrigger.textContent).toContain('1.193 matriculados');
     expect(statsTrigger.textContent).toContain('69,8%');
     expect(statsTrigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('exibe edição preliminar e métricas expandidas do DPO no diálogo do curso', async () => {
+    const previewMetrics = {
+        ano: 2025,
+        preliminar: true,
+        ano_evasao: 2024,
+        matriculados: 1210,
+        ingressantes: 260,
+        concluintes: null,
+        trancados: null,
+        desvinculados: null,
+        taxa_sucesso: null,
+        taxa_evasao: 5.36,
+        pcd: 14,
+        bolsas_pesquisa: 42,
+        disciplinas: {
+            matriculas: 3100,
+            aprovados: 2468,
+            reprovados: 432,
+            trancados: 200,
+            taxa_aprovacao: 79.6,
+            taxa_reprovacao: 13.9,
+            taxa_trancamento: 6.5
+        },
+        ingresso_vias: { vestibular: 55, pas: 110, enem: 80, outras: 15, total: 260 },
+        inclusao: {
+            escola_publica: 120,
+            baixa_renda: 60,
+            ppi: 95,
+            quilombola: 2,
+            pcd_cota: 8,
+            ampla_concorrencia: 140
+        }
+    };
+    client.setQueryData(
+        courseIndicatorsQueryOptions(course.id, matrix.degree, matrix.modality).queryKey,
+        {
+            ...emptyIndicators(course.id),
+            latest_metrics: previewMetrics,
+            historical_metrics: [previewMetrics]
+        }
+    );
+
+    const page = renderSummary();
+    const statsTrigger = await page.findByRole('button', { name: /Estatísticas do curso/ });
+    expect(statsTrigger.textContent).toContain('DPO 2025 (preliminar)');
+    expect(statsTrigger.textContent).toContain('Aprovação nas matérias 79,6%');
+
+    dom.testing.fireEvent.click(statsTrigger);
+    await dom.testing.waitFor(() =>
+        expect(page.getByText('Estatísticas e indicadores do curso')).toBeDefined()
+    );
+    const dialogText = page.container.ownerDocument.body.textContent ?? '';
+    expect(dialogText).toContain('Ed. 2026 · preliminar');
+    expect(dialogText).toContain('Rendimento oficial nas disciplinas (2025)');
+    expect(dialogText).toContain('Vias de ingresso (2025)');
+    expect(dialogText).toContain('Inclusão, PcD e pesquisa (2025)');
+    expect(dialogText).toContain('Estudantes PcD: 14');
+    expect(dialogText).toContain('Bolsas de pesquisa: 42');
 });

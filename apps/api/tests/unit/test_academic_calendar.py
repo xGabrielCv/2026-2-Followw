@@ -185,3 +185,93 @@ def test_operacao_multi_ano_dinamica_em_2028_e_2029_sem_semestre_fixo(hoje):
     assert current_regular_semester() == "2029.2"
     assert shift_regular_semester("2029.2", 1) == "2030.1"
     assert oldest_semester() == "2027.1"
+
+
+def test_janela_desbloqueio_inclui_dois_iniciados_proximo_e_verao(hoje):
+    from unb_browser import AcademicCalendar, SemesterCalendar
+
+    from api.academic_calendar import unlock_semesters
+
+    cal = AcademicCalendar(
+        semesters={
+            "2025.2": SemesterCalendar.model_validate(
+                {
+                    "semester": "2025.2",
+                    "name": "2025.2",
+                    "period": {"start": "2025-08-01", "end": "2025-12-15"},
+                    "classes": {
+                        "start": "2025-08-01",
+                        "end": "2025-12-10",
+                        "instructional_days": 90,
+                    },
+                    "events": [],
+                }
+            ),
+            "2026.1": SemesterCalendar.model_validate(
+                {
+                    "semester": "2026.1",
+                    "name": "2026.1",
+                    "period": {"start": "2026-03-01", "end": "2026-07-15"},
+                    "classes": {
+                        "start": "2026-03-01",
+                        "end": "2026-07-10",
+                        "instructional_days": 90,
+                    },
+                    "events": [],
+                }
+            ),
+            "2026.2": SemesterCalendar.model_validate(
+                {
+                    "semester": "2026.2",
+                    "name": "2026.2",
+                    "period": {"start": "2026-08-10", "end": "2026-12-15"},
+                    "classes": {
+                        "start": "2026-08-10",
+                        "end": "2026-12-10",
+                        "instructional_days": 90,
+                    },
+                    "events": [],
+                }
+            ),
+            "2026.4": SemesterCalendar.model_validate(
+                {
+                    "semester": "2026.4",
+                    "name": "2026.4",
+                    "period": {"start": "2027-01-05", "end": "2027-02-15"},
+                    "classes": {
+                        "start": "2027-01-05",
+                        "end": "2027-02-10",
+                        "instructional_days": 30,
+                    },
+                    "events": [],
+                }
+            ),
+            "2027.1": SemesterCalendar.model_validate(
+                {
+                    "semester": "2027.1",
+                    "name": "2027.1",
+                    "period": {"start": "2027-03-10", "end": "2027-07-20"},
+                    "classes": {
+                        "start": "2027-03-10",
+                        "end": "2027-07-15",
+                        "instructional_days": 90,
+                    },
+                    "events": [],
+                }
+            ),
+        },
+        holidays=(),
+    )
+
+    hoje(date(2026, 9, 1))
+    assert unlock_semesters(calendar=cal) == ["2026.1", "2026.2", "2026.4", "2027.1"]
+
+
+def test_equivalencia_especifica_encerra_ao_fim_inclusivo_do_semestre(hoje):
+    from api.academic_calendar import equivalence_ended
+
+    hoje(date(2026, 12, 19))
+    assert equivalence_ended("2026.2") is False
+
+    hoje(date(2026, 12, 20))
+    assert equivalence_ended("2026.2") is True

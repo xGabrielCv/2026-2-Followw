@@ -10,7 +10,7 @@ from api.account import Account
 from api.db.main import DatabaseDep
 from api.db.models import Subject
 from api.db.units import find_unit_id
-from api.equivalences import effective_equivalences, load_curriculum_equivalences
+from api.equivalences import load_curriculum_equivalences
 from api.modules.me.profile import enrollment
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.modules.recommendations.ranking import (
@@ -71,6 +71,7 @@ class CatalogSubject(UserSubject, DisplayedRequirements):
     prerequisites: CatalogRequirements | None = None
     corequisites: CatalogRequirements | None = None
     equivalences: CatalogRequirements | None = None
+    specific_equivalences: CatalogRequirements | None = None
     classrooms: list[SubjectClassroom]
     # Tipo na matriz estimada de quem está logado; nulo sem login ou sem matriz.
     kind: Literal["mandatory", "optional", "free"] | None = None
@@ -259,11 +260,10 @@ async def _catalog(
         session, curriculum_id, {subject.code for subject in subjects}
     )
     codes = requirement_codes(subjects, specific.values())
-    names = await repository.subject_names(codes)
-    offered = {
-        normalize(code)
-        for code in await repository.offered_subject_codes(codes, semester)
-    }
+    refs = await repository.subject_references(
+        codes | {code for items in unlocks.values() for code in items}
+    )
+    offers = await repository.requirement_offers(codes, semester)
     # Código novo que vale por uma matéria da matriz conta como ela, não como módulo livre.
     stands = await _stand_ins(session, curriculum, curriculum_id)
 
@@ -276,21 +276,21 @@ async def _catalog(
             name=subject.name,
             hours=subject.hours,
             unit=unit_ref(subject.unit),
-            prerequisites=named_requirements(subject.prerequisites, names),
-            corequisites=named_requirements(subject.corequisites, names),
-            equivalences=named_requirements(
-                (resolved_rules := effective_equivalences(subject, specific)), names
+            prerequisites=named_requirements(subject.prerequisites, refs),
+            corequisites=named_requirements(subject.corequisites, refs),
+            equivalences=named_requirements(subject.equivalences, refs),
+            specific_equivalences=named_requirements(
+                (specific_groups := specific.get(normalize(subject.code))), refs
             ),
             **displayed_requirements(
-                subject, names, curriculum, offered, equivalences=resolved_rules
+                subject, refs, curriculum, offers, specific_equivalences=specific_groups
             ),
             classrooms=[
                 SubjectClassroom.model_validate(classroom)
                 for classroom in sorted(subject.classrooms, key=lambda c: c.number)
             ],
             unlocks=[
-                SubjectReference(code=code, name=name)
-                for code, name in unlocks.get(subject.code, [])
+                refs[code] for code in unlocks.get(subject.code, []) if code in refs
             ],
             curriculum_period=component.period
             if curriculum is not None

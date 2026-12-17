@@ -1,4 +1,5 @@
-from collections.abc import Container, Iterable
+from collections.abc import Container, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -63,6 +64,11 @@ class UserSubject(BaseModel):
 class SubjectReference(BaseModel):
     code: str
     name: str
+    same_name_equivalents: list[str] = Field(
+        default_factory=list,
+        exclude_if=lambda codes: not codes,
+        description="Outros códigos da consulta com mesmo nome e equivalência geral individual nos dois sentidos.",
+    )
 
 
 class SubjectRequirement(BaseModel):
@@ -73,19 +79,24 @@ class SubjectRequirement(BaseModel):
 type CatalogRequirements = list[list[SubjectRequirement]]
 
 
+def _ref_entry(
+    code: str, refs: Mapping[str, SubjectReference | str]
+) -> SubjectReference | None:
+    entry = refs.get(code)
+    if entry is None or isinstance(entry, SubjectReference):
+        return entry
+    return SubjectReference(code=code, name=entry)
+
+
 def named_requirements(
-    requirements: Requirements | None, names: dict[str, str]
+    requirements: Requirements | None,
+    refs: Mapping[str, SubjectReference | str],
 ) -> CatalogRequirements | None:
     if requirements is None:
         return None
     return [
         [
-            SubjectRequirement(
-                code=code,
-                subject=SubjectReference(code=code, name=names[code])
-                if code in names
-                else None,
-            )
+            SubjectRequirement(code=code, subject=_ref_entry(code, refs))
             for code in group
         ]
         for group in requirements
@@ -96,51 +107,75 @@ def normalize(code: str) -> str:
     return code.strip().upper()
 
 
+@dataclass
+class RequirementOffers:
+    recent: set[str]
+    semester: set[str]
+
+
 class DisplayedRequirements(BaseModel):
     """Requisitos só para exibição; os completos continuam valendo na validação."""
 
     # Grupos inteiros na matriz ou, sem nenhum, os com turmas; nulo sem matriz.
     curriculum_prerequisites: CatalogRequirements | None = None
     curriculum_corequisites: CatalogRequirements | None = None
-    # Só os grupos com turmas no semestre.
+    # Pré-requisitos com oferta regular recente e demais grupos com oferta no semestre.
+    offered_prerequisites: CatalogRequirements | None = None
+    offered_corequisites: CatalogRequirements | None = None
     offered_equivalences: CatalogRequirements | None = None
+    offered_specific_equivalences: CatalogRequirements | None = None
 
 
 def displayed_requirements(
     subject: Subject,
-    names: dict[str, str],
+    refs: Mapping[str, SubjectReference | str],
     curriculum: Container[str] | None,
-    offered: set[str],
+    offered: RequirementOffers | set[str],
     *,
     equivalences: Requirements | None = None,
+    specific_equivalences: Requirements | None = None,
 ) -> dict[str, CatalogRequirements | None]:
     """Campos de `DisplayedRequirements`; `curriculum` e `offered` normalizados."""
+    offers = (
+        offered
+        if isinstance(offered, RequirementOffers)
+        else RequirementOffers(recent=offered, semester=offered)
+    )
     return {
         "curriculum_prerequisites": _curriculum_requirements(
-            subject.prerequisites, names, curriculum, offered
+            subject.prerequisites, refs, curriculum, offers.semester
         ),
         "curriculum_corequisites": _curriculum_requirements(
-            subject.corequisites, names, curriculum, offered
+            subject.corequisites, refs, curriculum, offers.semester
+        ),
+        "offered_prerequisites": _requirements_within(
+            subject.prerequisites, refs, offers.recent
+        ),
+        "offered_corequisites": _requirements_within(
+            subject.corequisites, refs, offers.semester
         ),
         "offered_equivalences": _requirements_within(
             subject.equivalences if equivalences is None else equivalences,
-            names,
-            offered,
+            refs,
+            offers.semester,
+        ),
+        "offered_specific_equivalences": _requirements_within(
+            specific_equivalences, refs, offers.semester
         ),
     }
 
 
 def _curriculum_requirements(
     requirements: Requirements | None,
-    names: dict[str, str],
+    refs: Mapping[str, SubjectReference | str],
     curriculum: Container[str] | None,
     offered: set[str],
 ) -> CatalogRequirements | None:
     if not curriculum or requirements is None:
         return None
-    return _requirements_within(
-        requirements, names, curriculum
-    ) or _requirements_within(requirements, names, offered)
+    return _requirements_within(requirements, refs, curriculum) or _requirements_within(
+        requirements, refs, offered
+    )
 
 
 def groups_within(requirements: Requirements, codes: Container[str]) -> Requirements:
@@ -153,11 +188,13 @@ def groups_within(requirements: Requirements, codes: Container[str]) -> Requirem
 
 
 def _requirements_within(
-    requirements: Requirements | None, names: dict[str, str], codes: Container[str]
+    requirements: Requirements | None,
+    refs: Mapping[str, SubjectReference | str],
+    codes: Container[str],
 ) -> CatalogRequirements | None:
     if requirements is None:
         return None
-    return named_requirements(groups_within(requirements, codes), names)
+    return named_requirements(groups_within(requirements, codes), refs)
 
 
 def requirement_codes(

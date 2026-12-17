@@ -144,6 +144,38 @@ class PasCycleEntry(BaseModel):
     cotas: dict[str, PasQuotaScore] = {}
 
 
+class AdmissionWays(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    vestibular: int = 0
+    pas: int = 0
+    enem: int = 0
+    outras: int = 0
+    total: int = 0
+
+
+class DisciplineMetrics(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    matriculas: int
+    aprovados: int
+    reprovados: int | None = None
+    trancados: int | None = None
+    taxa_aprovacao: float | None = None
+    taxa_reprovacao: float | None = None
+    taxa_trancamento: float | None = None
+
+
+class InclusionMetrics(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    ppi: int = 0
+    renda: int = 0
+    pcd: int = 0
+    escola_publica: int = 0
+    total: int = 0
+
+
 class CourseYearMetrics(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -171,6 +203,12 @@ class CourseYearMetrics(BaseModel):
     concluintes_area: int | None = None
     matriculados_area: int | None = None
     taxa_sucesso_area: float | None = None
+    ingresso_vias: AdmissionWays | None = None
+    ingresso_vias_area: AdmissionWays | None = None
+    disciplinas: DisciplineMetrics | None = None
+    inclusao: InclusionMetrics | None = None
+    pcd: int | None = None
+    bolsas_pesquisa: int | None = None
 
 
 class CourseIndicatorSummary(BaseModel):
@@ -220,6 +258,11 @@ class UnbYearFlow(BaseModel):
     taxa_formacao: float | None = None
     taxa_evasao: float | None = None
     preliminar: bool = False
+    ingresso_vias: AdmissionWays | None = None
+    disciplinas: DisciplineMetrics | None = None
+    inclusao: InclusionMetrics | None = None
+    pcd: int | None = None
+    bolsas_pesquisa: int | None = None
 
 
 class UnbDashboardSummary(BaseModel):
@@ -237,8 +280,15 @@ class UnbDashboardSummary(BaseModel):
     resumo_campi: list[CampusDashboardSummary] = []
     fluxo_estudantes: list[UnbYearFlow] = []
     updated_at: str | None = None
-    # Ano a que se referem os totais acima (o último fechado do Anuário).
+    # Ano mais novo disponível no Anuário (inclusive preliminar/preview).
     ano_referencia: int | None = None
+    preliminar: bool = False
+    ano_evasao: int | None = None
+    ingresso_vias: AdmissionWays | None = None
+    disciplinas: DisciplineMetrics | None = None
+    inclusao: InclusionMetrics | None = None
+    pcd: int | None = None
+    bolsas_pesquisa: int | None = None
     fonte: Literal["anuario-dpo", "tamburetei"] = "tamburetei"
 
 
@@ -620,12 +670,10 @@ def course_indicators(
     )
     anuario = _anuario_series(matched_dpo, snapshot)
     if anuario:
-        # Um ou outro, nunca misturados: com o curso no Anuário do DPO, a série inteira é dele; os
-        # números do Tamburetei só aparecem para curso que o Anuário não tem.
+        # Um ou outro, nunca misturados: com o curso no Anuário do DPO, a série inteira é dele;
+        # prioriza sempre a edição mais recente (mesmo preliminar/preview).
         historical_metrics = anuario
-        latest_metrics = next(
-            (item for item in anuario if not item.preliminar), anuario[0]
-        )
+        latest_metrics = anuario[0]
 
     return CourseIndicatorsDetail(
         course_id=course_id,
@@ -674,19 +722,21 @@ def course_indicator_summary(
 
 def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
     flow = dpo_anuario.national_flow()
-    closed = [
-        item
-        for item in flow
-        if not item["preliminar"] and item["matriculados"] is not None
-    ]
-    if not closed:
+    with_enrolled = [item for item in flow if item["matriculados"] is not None]
+    if not with_enrolled:
         return None
-    reference = closed[-1]
-    with_evasion = [item for item in closed if item["evasao_publicada"]]
+    # Prioriza sempre o ano mais novo disponível (inclusive edição preliminar/preview).
+    reference = with_enrolled[-1]
+    closed = [item for item in with_enrolled if not item["preliminar"]]
+    evasion_ref = (
+        reference
+        if reference["evasao_publicada"]
+        else next((item for item in reversed(closed) if item["evasao_publicada"]), None)
+    )
     # Por campus: cursos do catálogo casados com o Anuário, no último ano com evasão publicada.
     campuses: dict[str, dict[str, int]] = {}
-    if with_evasion:
-        year = with_evasion[-1]["ano"]
+    if evasion_ref is not None:
+        year = evasion_ref["ano"]
         series = dpo_anuario.series_by_key()
         bridge = _bridge(snapshot)
         for course in snapshot.get("courses") or []:
@@ -717,9 +767,9 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
         matriculados=reference["matriculados"],
         concluintes=reference["concluintes"],
         trancados=reference["trancados"],
-        evadidos=with_evasion[-1]["evadidos"] if with_evasion else 0,
+        evadidos=evasion_ref["evadidos"] if evasion_ref else 0,
         taxa_media_formacao=reference["taxa_formacao"],
-        taxa_media_evasao=with_evasion[-1]["taxa_evasao"] if with_evasion else None,
+        taxa_media_evasao=evasion_ref["taxa_evasao"] if evasion_ref else None,
         resumo_campi=[
             CampusDashboardSummary(
                 campus=name,
@@ -744,11 +794,23 @@ def _anuario_dashboard(snapshot: dict[str, Any]) -> UnbDashboardSummary | None:
                 taxa_formacao=item["taxa_formacao"],
                 taxa_evasao=item["taxa_evasao"],
                 preliminar=item["preliminar"],
+                ingresso_vias=item.get("ingresso_vias"),
+                disciplinas=item.get("disciplinas"),
+                inclusao=item.get("inclusao"),
+                pcd=item.get("pcd"),
+                bolsas_pesquisa=item.get("bolsas_pesquisa"),
             )
             for item in flow
         ],
         updated_at=dpo_anuario.updated_at(),
         ano_referencia=reference["ano"],
+        preliminar=bool(reference["preliminar"]),
+        ano_evasao=evasion_ref["ano"] if evasion_ref else None,
+        ingresso_vias=reference.get("ingresso_vias"),
+        disciplinas=reference.get("disciplinas"),
+        inclusao=reference.get("inclusao"),
+        pcd=reference.get("pcd"),
+        bolsas_pesquisa=reference.get("bolsas_pesquisa"),
         fonte="anuario-dpo",
     )
 

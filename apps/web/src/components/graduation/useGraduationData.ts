@@ -23,14 +23,15 @@ function resolveEffectiveWorkload(
     completedMap: ReturnType<typeof buildCompletedMap>
 ): UserProfile['workload'] {
     const base = user.workload;
-    const sameTotal = base != null && matrix.total_workload === base.total;
-    if (!isCustomMatrix && base && (sameTotal || !matrix.total_workload)) {
+    const matrixTotal = matrix.total_workload;
+    const sameTotal = base != null && matrixTotal != null && matrixTotal === base.total;
+    if (!isCustomMatrix && base && (sameTotal || !matrixTotal)) {
         const inferredOptional =
-            sameTotal && matrix.required_workload != null
+            sameTotal && matrixTotal != null && matrix.required_workload != null
                 ? (matrix.optional_min_workload ??
                   Math.max(
                       0,
-                      matrix.total_workload -
+                      matrixTotal -
                           matrix.required_workload -
                           (matrix.complementary_min_workload ?? 0)
                   ))

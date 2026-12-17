@@ -43,7 +43,9 @@ def _pdf(*pages):
     return output.getvalue()
 
 
-async def test_le_componentes_cump_em_multiplas_paginas(monkeypatch):
+async def test_le_componentes_aproveitados_e_aprovados_em_multiplas_paginas(
+    monkeypatch,
+):
     pdf = _pdf(
         [
             "Matrícula: 251000000",
@@ -51,14 +53,15 @@ async def test_le_componentes_cump_em_multiplas_paginas(monkeypatch):
             "2024.1 * MAT0001 Álgebra 60 01 80,0 MM APR",
             "– # * MAT0002 Geometria 60 -- -- -- CUMP",
             "2024.2 MAT0003 Cálculo 60 01 80,0 -- MATR",
+            "2024.1 MAT0009 Química 60 01 75,0 II REP",
         ],
         [
             "Componentes Curriculares Cursados/Cursando",
             "MAT0004 Estatística 60 -- -- -- DISP",
-            "MAT0005 Lógica 60 -- -- -- CUMP",
+            "§ MAT0005 Lógica 60 -- -- -- CUMP",
             "MAT0007 Disciplina longa 60 -- -- --",
             "CUMP",
-            "MAT0008 Outra 60 01 80,0 APR",
+            "MAT0008 Outra 60 01 80,0 REP",
             "CUMP",
             "Legenda",
             "MAT0006 Fora da tabela 60 -- -- -- CUMP",
@@ -68,7 +71,7 @@ async def test_le_componentes_cump_em_multiplas_paginas(monkeypatch):
 
     result = await Documents(AsyncMock()).get_completed_subjects("251000000")
 
-    assert result == {"MAT0002", "MAT0005", "MAT0007"}
+    assert result == {"MAT0001", "MAT0002", "MAT0004", "MAT0005", "MAT0007"}
 
 
 async def test_rejeita_historico_de_outra_matricula(monkeypatch):

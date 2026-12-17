@@ -215,6 +215,79 @@ function usePendingSubjects(): ReadonlySet<string> | undefined {
     }, [matrix, history, completedCodes]);
 }
 
+function CourseExtraDpoDetails({
+    courseIndicators,
+    admission,
+    admissionFromArea
+}: {
+    courseIndicators: CourseYearMetrics;
+    admission: CourseYearMetrics['ingresso_vias'] | null | undefined;
+    admissionFromArea: boolean;
+}) {
+    if (!(admission && (admission.total ?? 0) > 0) && !courseIndicators.disciplinas) return null;
+    return (
+        <div className="flex flex-col gap-3">
+            {admission && (admission.total ?? 0) > 0 && (
+                <div className="rounded-lg border border-border p-2.5">
+                    <p className="mb-1.5 font-semibold text-foreground">
+                        Vias de ingresso ({courseIndicators.ano}
+                        {admissionFromArea ? ` · área ${courseIndicators.area}` : ''})
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 text-muted-foreground sm:grid-cols-4">
+                        <span>Vestibular: {formatIndicatorNumber(admission.vestibular)}</span>
+                        <span>PAS: {formatIndicatorNumber(admission.pas)}</span>
+                        <span>ENEM: {formatIndicatorNumber(admission.enem)}</span>
+                        <span>Outras: {formatIndicatorNumber(admission.outras)}</span>
+                    </div>
+                </div>
+            )}
+            {courseIndicators.disciplinas && (
+                <div className="rounded-lg border border-border p-2.5">
+                    <p className="mb-1.5 font-semibold text-foreground">
+                        Rendimento oficial nas disciplinas do curso ({courseIndicators.ano})
+                    </p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground tabular-nums">
+                        <span>
+                            Matrículas:{' '}
+                            <strong className="text-foreground">
+                                {formatIndicatorNumber(courseIndicators.disciplinas.matriculas)}
+                            </strong>
+                        </span>
+                        <span>
+                            Aprovação:{' '}
+                            <strong className="text-primary">
+                                {formatIndicatorPercent(
+                                    courseIndicators.disciplinas.taxa_aprovacao
+                                )}
+                            </strong>
+                        </span>
+                        {courseIndicators.disciplinas.taxa_reprovacao != null && (
+                            <span>
+                                Reprovação:{' '}
+                                <strong className="text-destructive">
+                                    {formatIndicatorPercent(
+                                        courseIndicators.disciplinas.taxa_reprovacao
+                                    )}
+                                </strong>
+                            </span>
+                        )}
+                        {courseIndicators.disciplinas.taxa_trancamento != null && (
+                            <span>
+                                Trancamentos:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorPercent(
+                                        courseIndicators.disciplinas.taxa_trancamento
+                                    )}
+                                </strong>
+                            </span>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
 function InstitutionalPanorama({
     scope,
     courseIndicators,
@@ -225,12 +298,19 @@ function InstitutionalPanorama({
     dashboard?: UnbDashboardSummary | null;
 }) {
     if (scope === 'course' && courseIndicators) {
+        const admission = courseIndicators.ingresso_vias_area ?? courseIndicators.ingresso_vias;
+        const admissionFromArea =
+            courseIndicators.ingresso_vias_area != null && Boolean(courseIndicators.area);
         return (
             <Card className="flex flex-col gap-3 p-4 text-xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <BarChart3 className="size-4 text-primary" aria-hidden="true" />
                     <h2 className="text-sm font-semibold text-foreground">
-                        Panorama institucional do curso (DPO/UnB · {courseIndicators.ano})
+                        Panorama institucional do curso (DPO/UnB · {courseIndicators.ano}
+                        {courseIndicators.preliminar
+                            ? ` · Ed. ${courseIndicators.ano + 1} preliminar`
+                            : ''}
+                        )
                     </h2>
                 </div>
                 <dl className="grid grid-cols-2 gap-2">
@@ -268,6 +348,11 @@ function InstitutionalPanorama({
                         </dd>
                     </div>
                 </dl>
+                <CourseExtraDpoDetails
+                    courseIndicators={courseIndicators}
+                    admission={admission}
+                    admissionFromArea={admissionFromArea}
+                />
             </Card>
         );
     }
@@ -279,8 +364,10 @@ function InstitutionalPanorama({
                     <BarChart3 className="size-4 text-primary" aria-hidden="true" />
                     <h2 className="text-sm font-semibold text-foreground">
                         Panorama da UnB
-                        {dashboard.ano_referencia ? ` em ${dashboard.ano_referencia}` : ''} (Anuário
-                        do DPO · {dashboard.total_cursos} cursos)
+                        {dashboard.ano_referencia
+                            ? ` em ${dashboard.ano_referencia}${dashboard.preliminar ? ` (Ed. ${dashboard.ano_referencia + 1} preliminar)` : ''}`
+                            : ''}{' '}
+                        (Anuário do DPO · {dashboard.total_cursos} cursos)
                     </h2>
                 </div>
                 <dl className="grid grid-cols-2 gap-2">
@@ -304,12 +391,92 @@ function InstitutionalPanorama({
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
                         <dt className="text-muted-foreground">
-                            Desligados no ano (% dos registrados)
+                            Desligados no ano
+                            {dashboard.ano_evasao &&
+                            dashboard.ano_referencia &&
+                            dashboard.ano_evasao !== dashboard.ano_referencia
+                                ? ` (${dashboard.ano_evasao})`
+                                : ''}{' '}
+                            (% dos registrados)
                         </dt>
                         <dd className="text-base font-bold text-destructive tabular-nums">
                             {formatIndicatorPercent(dashboard.taxa_media_evasao)}
                         </dd>
                     </div>
+                    {dashboard.disciplinas && (
+                        <div className="col-span-2 rounded-lg border border-border p-2.5">
+                            <dt className="text-muted-foreground">
+                                Rendimento oficial nas disciplinas da UnB
+                            </dt>
+                            <dd className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-foreground tabular-nums">
+                                <span>
+                                    Matrículas:{' '}
+                                    <strong>
+                                        {formatIndicatorNumber(dashboard.disciplinas.matriculas)}
+                                    </strong>
+                                </span>
+                                <span className="text-primary">
+                                    Aprovação:{' '}
+                                    <strong>
+                                        {formatIndicatorPercent(
+                                            dashboard.disciplinas.taxa_aprovacao
+                                        )}
+                                    </strong>
+                                </span>
+                                {dashboard.disciplinas.taxa_reprovacao != null && (
+                                    <span className="text-destructive">
+                                        Reprovação:{' '}
+                                        <strong>
+                                            {formatIndicatorPercent(
+                                                dashboard.disciplinas.taxa_reprovacao
+                                            )}
+                                        </strong>
+                                    </span>
+                                )}
+                                {dashboard.disciplinas.taxa_trancamento != null && (
+                                    <span className="text-muted-foreground">
+                                        Trancamentos:{' '}
+                                        <strong>
+                                            {formatIndicatorPercent(
+                                                dashboard.disciplinas.taxa_trancamento
+                                            )}
+                                        </strong>
+                                    </span>
+                                )}
+                            </dd>
+                        </div>
+                    )}
+                    {dashboard.ingresso_vias && (
+                        <div className="col-span-2 rounded-lg border border-border p-2.5">
+                            <dt className="text-muted-foreground">Ingressantes por seleção</dt>
+                            <dd className="mt-1 grid grid-cols-2 gap-1.5 text-foreground tabular-nums sm:grid-cols-4">
+                                <span>
+                                    Vestibular:{' '}
+                                    <strong>
+                                        {formatIndicatorNumber(dashboard.ingresso_vias.vestibular)}
+                                    </strong>
+                                </span>
+                                <span>
+                                    PAS:{' '}
+                                    <strong>
+                                        {formatIndicatorNumber(dashboard.ingresso_vias.pas)}
+                                    </strong>
+                                </span>
+                                <span>
+                                    ENEM:{' '}
+                                    <strong>
+                                        {formatIndicatorNumber(dashboard.ingresso_vias.enem)}
+                                    </strong>
+                                </span>
+                                <span>
+                                    Outras:{' '}
+                                    <strong>
+                                        {formatIndicatorNumber(dashboard.ingresso_vias.outras)}
+                                    </strong>
+                                </span>
+                            </dd>
+                        </div>
+                    )}
                 </dl>
                 {dashboard.resumo_campi && dashboard.resumo_campi.length > 0 && (
                     <ul className="divide-y divide-border rounded-lg border border-border">

@@ -13,8 +13,8 @@ _END_OF_COURSEWORK_RE = re.compile(
     re.IGNORECASE,
 )
 _CUMP_ROW_RE = re.compile(
-    r"^(?:(?:\d{4}\.\d|[-–—]+)\s+)?(?:[*#@&%+]+\s*)*"
-    r"(?P<code>[A-Z]{2,}[0-9]+)\s+.*\s+CUMP$"
+    r"^(?:(?:\d{4}\.\d|[-–—]+)\s+)?(?:[*#@&%+e§]+\s*)*"
+    r"(?P<code>[A-Z]{2,}[0-9]+)\s+.*\s+(?:CUMP|DISP|APR)$"
 )
 
 
@@ -38,7 +38,7 @@ def parse_completed_subjects(pdf: bytes, registration: str) -> set[str]:
             continue
         if (
             in_coursework
-            and re.fullmatch(r"(?:\d+h?\s+)?(?:--\s+)*CUMP", line)
+            and re.fullmatch(r"(?:\d+h?\s+)?(?:--\s+)*(?:CUMP|DISP|APR)", line)
             and re.search(r"(?:\d|--)$", previous)
         ):
             line = f"{previous} {line}"

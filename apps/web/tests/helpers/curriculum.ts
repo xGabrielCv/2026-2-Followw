@@ -5,9 +5,13 @@ const REQUIREMENTS = [
     'prerequisites',
     'corequisites',
     'equivalences',
+    'specific_equivalences',
     'curriculum_prerequisites',
     'curriculum_corequisites',
-    'offered_equivalences'
+    'offered_prerequisites',
+    'offered_corequisites',
+    'offered_equivalences',
+    'offered_specific_equivalences'
 ] as const;
 export type RawSubject = Omit<CurriculumSubject, (typeof REQUIREMENTS)[number]> &
     Partial<Record<(typeof REQUIREMENTS)[number], Codes>>;
@@ -46,9 +50,13 @@ export function curriculum(
         prerequisites: named(item.prerequisites),
         corequisites: named(item.corequisites),
         equivalences: named(item.equivalences),
+        specific_equivalences: named(item.specific_equivalences),
         curriculum_prerequisites: named(item.curriculum_prerequisites),
         curriculum_corequisites: named(item.curriculum_corequisites),
-        offered_equivalences: named(item.offered_equivalences)
+        offered_prerequisites: named(item.offered_prerequisites),
+        offered_corequisites: named(item.offered_corequisites),
+        offered_equivalences: named(item.offered_equivalences),
+        offered_specific_equivalences: named(item.offered_specific_equivalences)
     });
     return {
         degree: 'Bacharelado',

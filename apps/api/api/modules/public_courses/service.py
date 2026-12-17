@@ -10,13 +10,14 @@ from api.academic_calendar import parse_semester
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum, Requirements, Subject
 from api.db.units import find_unit_id
-from api.equivalences import effective_equivalences, load_curriculum_equivalences
+from api.equivalences import load_curriculum_equivalences
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.schemas import (
     CatalogRequirements,
     DisplayedRequirements,
+    RequirementOffers,
     SubjectReference,
     UnitRef,
     displayed_requirements,
@@ -81,6 +82,7 @@ class CurriculumSubject(DisplayedRequirements):
     prerequisites: CatalogRequirements | None = None
     corequisites: CatalogRequirements | None = None
     equivalences: CatalogRequirements | None = None
+    specific_equivalences: CatalogRequirements | None = None
     # Sem turma com este código, as equivalentes que têm no semestre da oferta mais recente.
     offered_as: list[SubjectReference] = Field(default_factory=list)
 
@@ -273,23 +275,16 @@ async def _load(
         (subject for _, subject in components if subject), specific.values()
     )
     codes |= {code for items in reverse.values() for code in items}
-    names = await catalog.subject_names(codes)
-    offered = {
-        normalize(code) for code in await catalog.offered_subject_codes(codes, None)
-    }
+    refs = await catalog.subject_references(codes)
+    offers = await catalog.requirement_offers(codes, None)
     semester = await ClassroomRepository(session).offer_semester()
-    current = {
-        normalize(code)
-        for code in await catalog.offered_subject_codes(codes | matrix, semester)
-    }
+    current = (await catalog.requirement_offers(codes | matrix, semester)).semester
     periods: dict[int, list[CurriculumSubject]] = {0: []}
     complementary = []
     for component, subject in components:
-        item = _subject(
-            component.subject_code, subject, names, matrix, offered, specific
-        )
+        item = _subject(component.subject_code, subject, refs, matrix, offers, specific)
         if extra := reverse.get(normalize(component.subject_code)):
-            item = _with_reverse(item, extra, names)
+            item = _with_reverse(item, extra, refs)
         item = _with_offered_as(item, current)
         if component.kind == "complementary":
             complementary.append(item)
@@ -397,35 +392,36 @@ def revision(item: Versioned) -> tuple[int, int]:
 def _subject(
     code: str,
     subject: Subject | None,
-    names: dict[str, str],
+    refs: dict[str, SubjectReference],
     matrix: Container[str],
-    offered: set[str],
+    offers: RequirementOffers,
     specific: dict[str, Requirements],
 ) -> CurriculumSubject:
     if subject is None:
         return CurriculumSubject(code=code)
-    resolved = effective_equivalences(subject, specific)
+    specific_groups = specific.get(normalize(subject.code))
     return CurriculumSubject(
         code=code,
         name=subject.name,
         hours=subject.hours,
         unit=unit_ref(subject.unit),
-        prerequisites=named_requirements(subject.prerequisites, names),
-        corequisites=named_requirements(subject.corequisites, names),
-        equivalences=named_requirements(resolved, names),
+        prerequisites=named_requirements(subject.prerequisites, refs),
+        corequisites=named_requirements(subject.corequisites, refs),
+        equivalences=named_requirements(subject.equivalences, refs),
+        specific_equivalences=named_requirements(specific_groups, refs),
         **displayed_requirements(
-            subject, names, matrix, offered, equivalences=resolved
+            subject, refs, matrix, offers, specific_equivalences=specific_groups
         ),
     )
 
 
 def _with_reverse(
-    item: CurriculumSubject, codes: list[str], names: dict[str, str]
+    item: CurriculumSubject, codes: list[str], refs: dict[str, SubjectReference]
 ) -> CurriculumSubject:
     """Códigos renovados (ex.: FGA0161 cita FGA0302) valem nos dois sentidos."""
     groups = item.equivalences or []
     known = {group[0].code for group in groups if len(group) == 1}
-    extra = named_requirements([[code] for code in codes if code not in known], names)
+    extra = named_requirements([[code] for code in codes if code not in known], refs)
     if not extra:
         return item
     return item.model_copy(update={"equivalences": [*groups, *extra]})
@@ -436,7 +432,7 @@ def _with_offered_as(item: CurriculumSubject, current: set[str]) -> CurriculumSu
         return item
     found = {
         other.code: other.subject
-        for group in item.equivalences or []
+        for group in (*(item.equivalences or []), *(item.specific_equivalences or []))
         if len(group) == 1
         for other in group
         if other.subject and normalize(other.code) in current

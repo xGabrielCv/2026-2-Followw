@@ -258,7 +258,13 @@ def _dpo() -> SourceDetails:
             ),
             Fact(
                 label="Próxima edição procurada",
-                value=f"ano-base {newest + 1}" if newest else "—",
+                value=f"ano-base {newest + 1} (ed. {newest + 2})" if newest else "—",
+            ),
+            Fact(
+                label="Referência atual no app",
+                value=f"{newest} ({'Edição ' + str(newest + 1) + ' preliminar' if newest in preliminary else 'fechada'})"
+                if newest
+                else "—",
             ),
             Fact(
                 label="Última gravação do arquivo baixado",

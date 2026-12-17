@@ -248,3 +248,18 @@ test('marcação manual pode ser desfeita, mas concluída pelo histórico não o
     const otherCourse = await renderDetails(subject, 'pending');
     expect(otherCourse.queryByRole('button', { name: 'Marcar como concluída' })).toBeNull();
 });
+
+test('separa equivalências específicas em seção própria', async () => {
+    const page = await renderDetails(
+        flowSubject({
+            code: 'B',
+            name: 'ESTRUTURAS DE DADOS 1',
+            equivalences: [['A']],
+            specific_equivalences: [['C']]
+        })
+    );
+    expect(page.getByText('Equivalências')).toBeDefined();
+    expect(page.getByText('Cálculo 1')).toBeDefined();
+    expect(page.getByText('Equivalências específicas')).toBeDefined();
+    expect(page.getByText('Programação')).toBeDefined();
+});

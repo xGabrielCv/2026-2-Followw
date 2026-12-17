@@ -378,8 +378,19 @@ function CourseStatisticsDialog({
     const maxEnrolled = Math.max(1, ...metricsHistory.map((item) => item.matriculados ?? 0));
     const orderedYears = [...metricsHistory].toSorted((a, b) => a.ano - b.ano);
 
+    const summaryHighlight =
+        latestMetrics?.taxa_sucesso != null
+            ? `Formação ${formatIndicatorPercent(latestMetrics.taxa_sucesso)}`
+            : latestMetrics?.disciplinas?.taxa_aprovacao != null
+              ? `Aprovação nas matérias ${formatIndicatorPercent(latestMetrics.disciplinas.taxa_aprovacao)}`
+              : null;
     const summarySubtitle = latestMetrics
-        ? `DPO ${latestMetrics.ano}: ${formatIndicatorNumber(latestMetrics.matriculados)} matriculados · Formados por 100 ingressantes ${formatIndicatorPercent(latestMetrics.taxa_sucesso)} · Evasão ${formatIndicatorPercent(latestMetrics.taxa_evasao)}`
+        ? [
+              `DPO ${latestMetrics.ano}${latestMetrics.preliminar ? ' (preliminar)' : ''}: ${formatIndicatorNumber(latestMetrics.matriculados)} matriculados`,
+              summaryHighlight
+          ]
+              .filter(Boolean)
+              .join(' · ')
         : 'Ver índices públicos das matérias e evolução do curso';
 
     const exportRows = () => {
@@ -396,10 +407,14 @@ function CourseStatisticsDialog({
                 trancados: item.trancados ?? null,
                 taxa_formacao_pct: item.taxa_sucesso ?? null,
                 taxa_evasao_pct: item.taxa_evasao ?? null,
-                aprovacao_pct: null,
-                reprovacao_pct: null,
-                trancamento_pct: null,
-                fonte: 'Anuário Estatístico do DPO/UnB'
+                aprovacao_pct: item.disciplinas?.taxa_aprovacao ?? null,
+                reprovacao_pct: item.disciplinas?.taxa_reprovacao ?? null,
+                trancamento_pct: item.disciplinas?.taxa_trancamento ?? null,
+                pcd: item.pcd ?? null,
+                bolsas_pesquisa: item.bolsas_pesquisa ?? null,
+                fonte: item.preliminar
+                    ? `Anuário Estatístico do DPO/UnB (Ed. ${item.ano + 1} preliminar)`
+                    : 'Anuário Estatístico do DPO/UnB'
             });
         }
         for (const subject of subjects) {
@@ -457,9 +472,16 @@ function CourseStatisticsDialog({
                                 className="space-y-2.5"
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 className="text-sm font-semibold text-foreground">
-                                        Indicadores DPO/UnB
-                                    </h3>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <h3 className="text-sm font-semibold text-foreground">
+                                            Indicadores DPO/UnB
+                                        </h3>
+                                        {currentMetrics.preliminar && (
+                                            <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                                Ed. {currentMetrics.ano + 1} · preliminar
+                                            </span>
+                                        )}
+                                    </div>
                                     {metricsHistory.length > 1 && (
                                         <label className="flex items-center gap-1.5 text-muted-foreground">
                                             <span>Ano:</span>
@@ -474,6 +496,7 @@ function CourseStatisticsDialog({
                                                 {metricsHistory.map((item) => (
                                                     <option key={item.ano} value={String(item.ano)}>
                                                         {item.ano}
+                                                        {item.preliminar ? ' (prelim.)' : ''}
                                                     </option>
                                                 ))}
                                             </select>
@@ -499,7 +522,10 @@ function CourseStatisticsDialog({
                                     />
                                     <MetricTile
                                         label="Formados por 100 ingressantes"
-                                        value={formatIndicatorPercent(currentMetrics.taxa_sucesso)}
+                                        value={formatIndicatorPercent(
+                                            currentMetrics.taxa_sucesso ??
+                                                currentMetrics.taxa_sucesso_area
+                                        )}
                                         tone="text-primary"
                                     />
                                     <MetricTile
@@ -508,6 +534,14 @@ function CourseStatisticsDialog({
                                         tone="text-destructive"
                                     />
                                 </dl>
+                                {(currentMetrics.disciplinas ||
+                                    currentMetrics.ingresso_vias_area ||
+                                    currentMetrics.ingresso_vias ||
+                                    currentMetrics.inclusao ||
+                                    currentMetrics.pcd != null ||
+                                    currentMetrics.bolsas_pesquisa != null) && (
+                                    <CourseExtraCards metrics={currentMetrics} />
+                                )}
                                 {orderedYears.length > 1 && (
                                     <div className="space-y-1.5 rounded-xl border border-border bg-card p-3">
                                         <p className="font-semibold text-foreground">
@@ -696,6 +730,102 @@ function CourseStatisticsDialog({
                 </DialogContent>
             </Dialog>
         </>
+    );
+}
+
+function CourseExtraCards({ metrics }: { metrics: CourseYearMetrics }) {
+    const admission = metrics.ingresso_vias_area ?? metrics.ingresso_vias;
+    const fromArea = metrics.ingresso_vias_area != null && Boolean(metrics.area);
+    return (
+        <div className="space-y-2">
+            {metrics.disciplinas && (
+                <div className="rounded-xl border border-border bg-card p-3">
+                    <p className="mb-1.5 font-semibold text-foreground">
+                        Rendimento oficial nas disciplinas ({metrics.ano})
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground tabular-nums">
+                        <span>
+                            Matrículas:{' '}
+                            <strong className="text-foreground">
+                                {formatIndicatorNumber(metrics.disciplinas.matriculas)}
+                            </strong>
+                        </span>
+                        <span>
+                            Aprovação:{' '}
+                            <strong className="text-primary">
+                                {formatIndicatorPercent(metrics.disciplinas.taxa_aprovacao)}
+                            </strong>
+                        </span>
+                        {metrics.disciplinas.taxa_reprovacao != null && (
+                            <span>
+                                Reprovação:{' '}
+                                <strong className="text-destructive">
+                                    {formatIndicatorPercent(metrics.disciplinas.taxa_reprovacao)}
+                                </strong>
+                            </span>
+                        )}
+                        {metrics.disciplinas.taxa_trancamento != null && (
+                            <span>
+                                Trancamentos:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorPercent(metrics.disciplinas.taxa_trancamento)}
+                                </strong>
+                            </span>
+                        )}
+                    </div>
+                </div>
+            )}
+            {admission && (admission.total ?? 0) > 0 && (
+                <div className="rounded-xl border border-border bg-card p-3">
+                    <p className="mb-1.5 font-semibold text-foreground">
+                        Vias de ingresso ({metrics.ano}
+                        {fromArea ? ` · área ${metrics.area}` : ''})
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 text-muted-foreground tabular-nums sm:grid-cols-4">
+                        <span>Vestibular: {formatIndicatorNumber(admission.vestibular)}</span>
+                        <span>PAS: {formatIndicatorNumber(admission.pas)}</span>
+                        <span>ENEM: {formatIndicatorNumber(admission.enem)}</span>
+                        <span>Outras: {formatIndicatorNumber(admission.outras)}</span>
+                    </div>
+                </div>
+            )}
+            {(metrics.inclusao || metrics.pcd != null || metrics.bolsas_pesquisa != null) && (
+                <div className="rounded-xl border border-border bg-card p-3">
+                    <p className="mb-1.5 font-semibold text-foreground">
+                        Inclusão, PcD e pesquisa ({metrics.ano})
+                    </p>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground tabular-nums">
+                        {metrics.inclusao && (
+                            <span>
+                                Registros em cotas:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorNumber(metrics.inclusao.total)}
+                                </strong>{' '}
+                                (Esc. pública:{' '}
+                                {formatIndicatorNumber(metrics.inclusao.escola_publica)}, PPI:{' '}
+                                {formatIndicatorNumber(metrics.inclusao.ppi)})
+                            </span>
+                        )}
+                        {metrics.pcd != null && (
+                            <span>
+                                Estudantes PcD:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorNumber(metrics.pcd)}
+                                </strong>
+                            </span>
+                        )}
+                        {metrics.bolsas_pesquisa != null && (
+                            <span>
+                                Bolsas de pesquisa:{' '}
+                                <strong className="text-foreground">
+                                    {formatIndicatorNumber(metrics.bolsas_pesquisa)}
+                                </strong>
+                            </span>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }
 

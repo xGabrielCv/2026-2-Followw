@@ -3,7 +3,6 @@ from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
-    exists,
     func,
     literal,
     literal_column,
@@ -74,10 +73,9 @@ def matches_curriculum_equivalence(
 ) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     """Condições SQL: `Subject` tem `code` como equivalente específico, ou vice-versa."""
     codes_expr = curriculum_equivalent_codes_expr()
-    direct = exists(
-        select(1).where(
+    direct = Subject.code.in_(
+        select(CurriculumEquivalence.subject_code).where(
             CurriculumEquivalence.curriculum_id == curriculum_id,
-            CurriculumEquivalence.subject_code == Subject.code,
             codes_expr.has_key(code),
         )
     )

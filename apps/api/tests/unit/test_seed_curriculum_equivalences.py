@@ -69,3 +69,44 @@ def test_campo_obrigatorio_vazio_em_equivalencias_especificas_falha(tmp_path):
     )
     with pytest.raises(ValueError, match="sem `equivalences`"):
         read_curriculum_equivalences(path)
+
+
+def test_equivalencias_especificas_validam_colunas_vigencia_e_arquivo_vazio(tmp_path):
+    bad_cols = tmp_path / "bad_cols.csv"
+    bad_cols.write_text(
+        "curriculum_sigaa_id,subject_code\n101,FGA0158\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="colunas obrigatórias"):
+        read_curriculum_equivalences(bad_cols)
+
+    bad_sem = tmp_path / "bad_sem.csv"
+    bad_sem.write_text(
+        "curriculum_sigaa_id,subject_code,equivalences,start_semester,end_semester\n"
+        "101,FGA0158,CIC0151,2016.1,invalido\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="end_semester"):
+        read_curriculum_equivalences(bad_sem)
+
+    empty_active = tmp_path / "empty_active.csv"
+    empty_active.write_text(
+        "curriculum_sigaa_id,subject_code,equivalences,start_semester,end_semester\n"
+        "101,FGA0158,CIC0151,2010.1,2020.1\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="vazio"):
+        read_curriculum_equivalences(empty_active)
+
+    future_end = tmp_path / "future_end.csv"
+    future_end.write_text(
+        "curriculum_sigaa_id,subject_code,equivalences,start_semester,end_semester\n"
+        "101,FGA0158,( ( CIC0151 ) ),2020.1,2099.2\n",
+        encoding="utf-8",
+    )
+    assert read_curriculum_equivalences(future_end) == [
+        {
+            "curriculum_sigaa_id": 101,
+            "subject_code": "FGA0158",
+            "equivalences": [["CIC0151"]],
+        }
+    ]

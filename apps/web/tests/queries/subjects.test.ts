@@ -11,6 +11,7 @@ import {
     approvedCodes,
     covered,
     currentCurriculumPeriod,
+    displayedRequirements,
     withClassrooms,
     seats,
     subjectRequirementLabel,
@@ -93,6 +94,9 @@ const history = (code: string, grade: Classroom['grade'], current = false): Clas
     current
 });
 
+const codesOf = (groups: Requirements | null | undefined) =>
+    groups?.map((group) => group.map((item) => item.code)) ?? null;
+
 describe('pré-requisitos', () => {
     test('feita pela própria matéria ou por um grupo inteiro de equivalências', () => {
         const equivalences = [['E', 'F'], ['G']].map((group) =>
@@ -126,6 +130,31 @@ describe('pré-requisitos', () => {
             ]
         ];
         expect(groups[0].map(subjectRequirementLabel)).toEqual(['Cálculo 1', 'ANTIGO']);
+    });
+
+    test('considera equivalências específicas em covered e evita duplicar grupos exibidos', () => {
+        expect(
+            covered(new Set(['MAT0038']), {
+                code: 'FGA0108',
+                equivalences: null,
+                specific_equivalences: requirements([['MAT0038']])
+            })
+        ).toBe(true);
+
+        const hiddenGeneral = displayedRequirements({
+            equivalences: requirements([['SOL0036']]),
+            offered_equivalences: [],
+            specific_equivalences: requirements([['FIL0077'], ['SOL0036']])
+        });
+        expect(codesOf(hiddenGeneral.equivalences)).toEqual([]);
+        expect(codesOf(hiddenGeneral.specificEquivalences)).toEqual([['FIL0077'], ['SOL0036']]);
+
+        const shownGeneral = displayedRequirements({
+            equivalences: requirements([['A', 'B']]),
+            offered_equivalences: requirements([['A', 'B']]),
+            specific_equivalences: requirements([['B', 'A'], ['MAT0038']])
+        });
+        expect(codesOf(shownGeneral.specificEquivalences)).toEqual([['MAT0038']]);
     });
 });
 

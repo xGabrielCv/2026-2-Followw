@@ -5,6 +5,7 @@ import { CalendarPlus, CircleCheck, Undo2, X } from 'lucide-react';
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
 import { useManualCompletion } from '#/components/curriculum/ManualCompletion';
+import { Prerequisites } from '#/components/search/Prerequisites';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { DialogClose, DialogDescription, DialogTitle } from '#/components/ui/dialog';
 import { requirementGroups } from '#/lib/curriculum/format';
@@ -14,6 +15,7 @@ import { useOnline } from '#/lib/online';
 import { titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { displayUnlocks, subjectLabel } from '#/lib/subject-display';
 import { displayedRequirements, offerSemestersQueryOptions } from '#/queries/subjects';
 
 function NameList({ names }: { names: string[] }) {
@@ -53,19 +55,49 @@ export function SubjectDetails({
     unlocks?: FlowSubject[];
 }) {
     const displayed = displayedRequirements(subject);
-    // como na busca, requisito existente sem alternativa exibida ganha aviso
-    const requirements = (key: 'prerequisites' | 'corequisites') =>
-        list(requirementGroups(displayed[key])) ??
-        (requirementGroups(subject[key]) &&
+    const dependents = displayUnlocks(
+        (unlocks ?? []).map(({ code, name, equivalences }) => ({
+            code,
+            name,
+            same_name_equivalents: equivalences?.flatMap((group) =>
+                group.length === 1 ? [group[0].code] : []
+            )
+        }))
+    );
+    // como na busca, requisito existente sem alternativa exibida (e com nome no catálogo) ganha aviso
+    const preferredPrereqGroups = requirementGroups(displayed.prerequisites);
+    const hasCatalogPrereqs =
+        preferredPrereqGroups != null || requirementGroups(subject.prerequisites) != null;
+    const prerequisitesContent = !hasCatalogPrereqs ? null : preferredPrereqGroups &&
+      displayed.prerequisites?.length ? (
+        <Prerequisites
+            key={subject.code}
+            preferred={displayed.prerequisites}
+            all={subject.prerequisites}
+        >
+            {(groups) => list(requirementGroups(groups))}
+        </Prerequisites>
+    ) : (
+        'Nenhuma alternativa na matriz ou com turmas no semestre.'
+    );
+    const corequisitesContent =
+        list(requirementGroups(displayed.corequisites)) ??
+        (requirementGroups(subject.corequisites) &&
             'Nenhuma alternativa na matriz ou com turmas no semestre.');
     const sections = [
-        { label: 'Pré-requisitos', content: requirements('prerequisites') },
-        { label: 'Correquisitos', content: requirements('corequisites') },
+        { label: 'Pré-requisitos', content: prerequisitesContent },
+        { label: 'Correquisitos', content: corequisitesContent },
         { label: 'Equivalências', content: list(requirementGroups(displayed.equivalences)) },
         {
+            label: 'Equivalências específicas',
+            content: list(requirementGroups(displayed.specificEquivalences))
+        },
+        {
             label: 'Desbloqueia',
-            content: unlocks?.length ? (
-                <NameList names={unlocks.map((item) => titleCase(item.name))} />
+            content: dependents.length ? (
+                <NameList
+                    names={dependents.map((item) => subjectLabel(titleCase(item.name), item))}
+                />
             ) : null
         }
     ].filter((section) => section.content);

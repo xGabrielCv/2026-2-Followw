@@ -1,7 +1,12 @@
 from api.db.models import Subject
 from api.equivalences import effective_equivalences, merge_equivalences
 from api.modules.recommendations.ranking import CatalogSubject, Component, rank
-from api.schemas import displayed_requirements, requirement_codes
+from api.schemas import (
+    RequirementOffers,
+    SubjectReference,
+    displayed_requirements,
+    requirement_codes,
+)
 
 
 def test_combina_equivalencias_gerais_e_especificas_com_e_ou_sem_duplicar():
@@ -109,3 +114,45 @@ def test_ranking_md2_respeita_equivalencia_especifica_e_direcao_da_regra():
         unit_id=None,
     )
     assert [item.code for item in ranked_reverso] == ["MAT0038"]
+
+
+def test_requisitos_exibidos_separam_oferta_recente_especificas_e_homonimos():
+    subject = Subject(
+        code="FGA0200",
+        name="PROJETO INTEGRADOR",
+        prerequisites=[["OLD0001"], ["CIC0004"]],
+        corequisites=[["FGA0201"]],
+        equivalences=[["FGA0199"]],
+    )
+    refs = {
+        "OLD0001": SubjectReference(
+            code="OLD0001", name="ALGORITMOS", same_name_equivalents=["CIC0004"]
+        ),
+        "CIC0004": SubjectReference(
+            code="CIC0004", name="ALGORITMOS", same_name_equivalents=["OLD0001"]
+        ),
+        "FGA0201": SubjectReference(code="FGA0201", name="LABORATÓRIO"),
+        "FGA0199": SubjectReference(code="FGA0199", name="PI ANTIGO"),
+        "ESP0001": SubjectReference(code="ESP0001", name="ESPECÍFICA"),
+    }
+    displayed = displayed_requirements(
+        subject,
+        refs,
+        curriculum={"FGA0201"},
+        offered=RequirementOffers(recent={"OLD0001"}, semester={"ESP0001"}),
+        equivalences=[["FGA0199"]],
+        specific_equivalences=[["ESP0001"]],
+    )
+
+    assert [[r.code for r in g] for g in displayed["offered_prerequisites"] or []] == [
+        ["OLD0001"]
+    ]
+    assert displayed["offered_corequisites"] == []
+    assert [
+        [r.code for r in g] for g in displayed["curriculum_corequisites"] or []
+    ] == [["FGA0201"]]
+    assert [
+        [r.code for r in g] for g in displayed["offered_specific_equivalences"] or []
+    ] == [["ESP0001"]]
+    dumped = refs["OLD0001"].model_dump()
+    assert dumped["same_name_equivalents"] == ["CIC0004"]

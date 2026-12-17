@@ -101,6 +101,11 @@ _FIELDS = (
     ("ativos", "ativos"),
     ("trancados", "trancados"),
     ("desligados", "desligamentos"),
+    ("ingresso_vias", "vias de ingresso"),
+    ("disciplinas", "rendimento em disciplinas"),
+    ("inclusao", "cotas/inclusão"),
+    ("pcd", "PcD"),
+    ("bolsas_pesquisa", "bolsas de pesquisa"),
 )
 
 
@@ -149,7 +154,10 @@ def updated_at() -> str | None:
 
 def _published(row: dict[str, Any], name: str) -> bool:
     """A edição trouxe esse campo para o curso? (as edições em PDF só têm parte das tabelas)"""
-    return isinstance(row.get(name), list)
+    val = row.get(name)
+    if name in {"pcd", "bolsas_pesquisa"}:
+        return isinstance(val, int) and not isinstance(val, bool)
+    return isinstance(val, (list, dict))
 
 
 def _pair(row: dict[str, Any], name: str) -> tuple[int, int]:
@@ -235,6 +243,19 @@ def year_numbers(
         "taxa_evasao": evasion,
         "preliminar": preliminary,
         "confiavel": consistent,
+        "ingresso_vias": row.get("ingresso_vias")
+        if isinstance(row.get("ingresso_vias"), dict)
+        else None,
+        "disciplinas": row.get("disciplinas")
+        if isinstance(row.get("disciplinas"), dict)
+        else None,
+        "inclusao": row.get("inclusao")
+        if isinstance(row.get("inclusao"), dict)
+        else None,
+        "pcd": row.get("pcd") if _published(row, "pcd") else None,
+        "bolsas_pesquisa": row.get("bolsas_pesquisa")
+        if _published(row, "bolsas_pesquisa")
+        else None,
     }
 
 
@@ -293,7 +314,7 @@ def _areas(courses: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             if all(_published(row, "ativos") for row in rows)
             else None
         )
-        area = {
+        area: dict[str, Any] = {
             "area": str(abi.get("nome")),
             "cursos_area": len(members),
             "ingressantes_area": entrants,
@@ -303,6 +324,8 @@ def _areas(courses: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             if entrants >= _MIN_ENTRANTS_FOR_RATIO and graduates <= 2 * entrants
             else None,
         }
+        if isinstance(abi.get("ingresso_vias"), dict):
+            area["ingresso_vias_area"] = abi["ingresso_vias"]
         for row in members:
             result[course_key(row)] = area
     return result
@@ -332,6 +355,58 @@ def series_by_key() -> dict[str, dict[int, dict[str, Any]]]:
 def _sum(values: list[int | None]) -> int | None:
     present = [v for v in values if v is not None]
     return sum(present) if present else None
+
+
+def _sum_dict_fields(
+    items: list[dict[str, Any] | None], keys: tuple[str, ...]
+) -> dict[str, int] | None:
+    present = [item for item in items if isinstance(item, dict)]
+    if not present:
+        return None
+    return {key: sum(int(item.get(key) or 0) for item in present) for key in keys}
+
+
+def _aggregate_disciplines(items: list[dict[str, Any] | None]) -> dict[str, Any] | None:
+    present = [
+        item for item in items if isinstance(item, dict) and item.get("matriculas")
+    ]
+    if not present:
+        return None
+    matriculas = sum(int(item.get("matriculas") or 0) for item in present)
+    aprovados = sum(int(item.get("aprovados") or 0) for item in present)
+    has_rep = all(item.get("reprovados") is not None for item in present)
+    has_tranc = all(item.get("trancados") is not None for item in present)
+    reprovados = sum(int(item["reprovados"]) for item in present) if has_rep else None
+    trancados = sum(int(item["trancados"]) for item in present) if has_tranc else None
+    out: dict[str, Any] = {"matriculas": matriculas, "aprovados": aprovados}
+    if reprovados is not None:
+        out["reprovados"] = reprovados
+    if trancados is not None:
+        out["trancados"] = trancados
+    if reprovados is not None and trancados is not None and matriculas > 0:
+        out["taxa_aprovacao"] = round(aprovados / matriculas * 100, 2)
+        out["taxa_reprovacao"] = round(reprovados / matriculas * 100, 2)
+        out["taxa_trancamento"] = round(trancados / matriculas * 100, 2)
+    else:
+        weighted = [
+            (item["matriculas"], item["taxa_aprovacao"])
+            for item in present
+            if item.get("taxa_aprovacao") is not None
+        ]
+        if weighted:
+            w_total = sum(m for m, _ in weighted)
+            out["taxa_aprovacao"] = round(sum(m * t for m, t in weighted) / w_total, 2)
+        r_weighted = [
+            (item["matriculas"], item["taxa_reprovacao"])
+            for item in present
+            if item.get("taxa_reprovacao") is not None
+        ]
+        if r_weighted:
+            rw_total = sum(m for m, _ in r_weighted)
+            out["taxa_reprovacao"] = round(
+                sum(m * t for m, t in r_weighted) / rw_total, 2
+            )
+    return out
 
 
 def national_flow() -> list[dict[str, Any]]:
@@ -373,6 +448,19 @@ def national_flow() -> list[dict[str, Any]]:
                 ),
                 "preliminar": preliminary,
                 "evasao_publicada": published,
+                "ingresso_vias": _sum_dict_fields(
+                    [item["ingresso_vias"] for item in numbers],
+                    ("vestibular", "pas", "enem", "outras", "total"),
+                ),
+                "disciplinas": _aggregate_disciplines(
+                    [item["disciplinas"] for item in numbers]
+                ),
+                "inclusao": _sum_dict_fields(
+                    [item["inclusao"] for item in numbers],
+                    ("ppi", "renda", "pcd", "escola_publica", "total"),
+                ),
+                "pcd": _sum([item["pcd"] for item in numbers]),
+                "bolsas_pesquisa": _sum([item["bolsas_pesquisa"] for item in numbers]),
             }
         )
     return flow

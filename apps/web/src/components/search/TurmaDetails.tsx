@@ -6,6 +6,7 @@ import { ClassroomCommunity } from '#/components/community/ClassroomCommunity';
 import { ProfessorRatings } from '#/components/community/ProfessorRatings';
 import { useProfessorRatings } from '#/components/community/RatingBadge';
 import { SubjectOutcomesSection } from '#/components/OutcomeRates';
+import { Prerequisites } from '#/components/search/Prerequisites';
 import { RequirementList } from '#/components/search/RequirementList';
 import { OCCUPANCY_COLOR } from '#/components/search/Seats';
 import { SubjectDisclosure } from '#/components/search/SubjectDisclosure';
@@ -15,11 +16,14 @@ import { canAddToSchedule } from '#/lib/offer';
 import { unitLabel } from '#/lib/profile';
 import { describeSchedule, nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { displayUnlocks, subjectLabel } from '#/lib/subject-display';
 import { useAppConfig } from '#/queries/app-config';
 import { displayedRequirements, seats } from '#/queries/subjects';
 
 export function TurmaDetails({ subject, classroom }: TurmaProps) {
-    const { prerequisites, corequisites, equivalences } = displayedRequirements(subject);
+    const { prerequisites, corequisites, equivalences, specificEquivalences } =
+        displayedRequirements(subject);
+    const dependents = displayUnlocks(subject.unlocks ?? []);
     const status = seats(classroom);
     const ratings = useProfessorRatings(classroom.professors.map(({ siape }) => siape));
     const { calendar, allowCurrentSchedule } = useAppConfig();
@@ -67,7 +71,17 @@ export function TurmaDetails({ subject, classroom }: TurmaProps) {
                 </Detail>
                 {subject.prerequisites?.length ? (
                     <Detail label="Pré-requisitos" className="col-span-2">
-                        <RequirementList requirements={prerequisites ?? []} />
+                        {prerequisites?.length ? (
+                            <Prerequisites
+                                key={subject.code}
+                                preferred={prerequisites}
+                                all={subject.prerequisites}
+                            >
+                                {(groups) => <RequirementList requirements={groups} />}
+                            </Prerequisites>
+                        ) : (
+                            <RequirementList requirements={[]} />
+                        )}
                     </Detail>
                 ) : null}
                 {subject.corequisites?.length ? (
@@ -83,14 +97,19 @@ export function TurmaDetails({ subject, classroom }: TurmaProps) {
                         <RequirementList requirements={equivalences} />
                     </Detail>
                 ) : null}
-                {subject.unlocks?.length ? (
+                {specificEquivalences?.length ? (
+                    <Detail label="Equivalências específicas" className="col-span-2">
+                        <RequirementList requirements={specificEquivalences} />
+                    </Detail>
+                ) : null}
+                {dependents.length ? (
                     <Detail label="Desbloqueia" className="col-span-2">
-                        <SubjectDisclosure count={subject.unlocks.length}>
+                        <SubjectDisclosure count={dependents.length}>
                             <ul className="flex min-w-0 flex-col gap-1">
-                                {subject.unlocks.map((item) => (
+                                {dependents.map((item) => (
                                     <li key={item.code} className="min-w-0 wrap-anywhere">
                                         <SubjectSearchLink query={item.code}>
-                                            {item.name}
+                                            {subjectLabel(item.name, item)}
                                         </SubjectSearchLink>
                                     </li>
                                 ))}

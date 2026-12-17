@@ -28,7 +28,7 @@ def test_csv_do_repositorio_aponta_para_unidades_que_existem():
     subjects = read_subjects(SUBJECTS_CSV)
 
     assert {s.unit_id for s in subjects if s.unit_id is not None} <= units
-    assert all(s.hours for s in subjects)
+    assert all(s.hours is None or s.hours > 0 for s in subjects)
     assert any(s.prerequisites for s in subjects)
 
 

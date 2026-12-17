@@ -1,10 +1,11 @@
-import type { Requirements } from '#/queries/subjects';
+import type { DisplayRequirements } from '#/lib/subject-display';
 
 import { SubjectDisclosure } from '#/components/search/SubjectDisclosure';
 import { SubjectSearchLink } from '#/components/search/SubjectSearchLink';
+import { subjectLabel } from '#/lib/subject-display';
 import { subjectRequirementLabel } from '#/queries/subjects';
 
-export function RequirementList({ requirements }: { requirements: Requirements }) {
+export function RequirementList({ requirements }: { requirements: DisplayRequirements }) {
     if (!requirements.length)
         return (
             <p className="text-xs text-muted-foreground">
@@ -37,7 +38,10 @@ export function RequirementList({ requirements }: { requirements: Requirements }
                         {group.map((requirement) => (
                             <li key={requirement.code} className="min-w-0 wrap-anywhere">
                                 <SubjectSearchLink query={requirement.code}>
-                                    {subjectRequirementLabel(requirement)}
+                                    {subjectLabel(
+                                        subjectRequirementLabel(requirement),
+                                        requirement
+                                    )}
                                 </SubjectSearchLink>
                             </li>
                         ))}

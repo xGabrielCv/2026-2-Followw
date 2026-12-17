@@ -18,7 +18,7 @@ import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
 import { useImportTranscriptSubjects } from '#/queries/documents';
 import { ApiError } from '#/queries/errors';
-import { useCompletedSubjects } from '#/queries/settings';
+import { useCompletedSubjects, useUserSettings } from '#/queries/settings';
 
 export function CurriculumView({
     courseId,
@@ -49,6 +49,7 @@ export function CurriculumView({
     );
     const history = useQuery({ ...allClassroomsQueryOptions, enabled: loggedIn });
     const completion = useCompletedSubjects();
+    const { transcriptSubjects } = useUserSettings();
     const imported = useImportTranscriptSubjects();
     const online = useOnline();
     const hydrated = useHydrated();
@@ -63,6 +64,13 @@ export function CurriculumView({
     const model = useMemo(
         () => (matrix.data ? normalizeCurriculum(matrix.data) : null),
         [matrix.data]
+    );
+    const showTransferHint = Boolean(
+        model &&
+        manual &&
+        transcriptSubjects === undefined &&
+        state &&
+        model.subjects.some((item) => state(item) === 'overdue')
     );
     const initialPeriod = model
         ? initialMobilePeriod(model.periods, ownCourse, currentPeriod)
@@ -152,6 +160,12 @@ export function CurriculumView({
                     )}
                     {imported.isError && manual && (
                         <p role="alert">Não foi possível atualizar os aproveitamentos.</p>
+                    )}
+                    {showTransferHint && (
+                        <p className="text-xs text-muted-foreground">
+                            Cursou ou aproveitou matérias de outro vínculo? Use «Atualizar
+                            aproveitamentos» para incluí-las no fluxo.
+                        </p>
                     )}
                     <QueryState
                         query={matrix}

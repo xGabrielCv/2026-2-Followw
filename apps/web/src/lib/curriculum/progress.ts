@@ -47,10 +47,9 @@ export function matrixSubjectCategory(
     const normalized = code.trim().toUpperCase();
     const matches = (subject: CurriculumSubject) =>
         subject.code.trim().toUpperCase() === normalized ||
-        (subject.equivalences?.some(
+        [...(subject.equivalences ?? []), ...(subject.specific_equivalences ?? [])].some(
             (group) => group.length === 1 && group[0].code.trim().toUpperCase() === normalized
-        ) ??
-            false);
+        );
 
     if (matrix.periods.filter((p) => p.period > 0).some((p) => p.subjects.some(matches)))
         return 'mandatory';
@@ -93,7 +92,11 @@ export function estimatedProgressBreakdown(
             else unmatched.push(subject);
         }
         for (const subject of unmatched) {
-            const group = subject.equivalences?.find(
+            const equivalents = [
+                ...(subject.equivalences ?? []),
+                ...(subject.specific_equivalences ?? [])
+            ];
+            const group = equivalents.find(
                 (codes) =>
                     codes.length > 0 &&
                     codes.every(({ code }) => available.has(code.trim().toUpperCase()))

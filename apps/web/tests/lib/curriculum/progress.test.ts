@@ -80,4 +80,26 @@ describe('integralização estimada em outros cursos', () => {
         expect(matrixSubjectCategory(legacy, 'eqv0001')).toBe('mandatory');
         expect(matrixSubjectCategory(legacy, 'LIV9999')).toBe('free');
     });
+
+    test('reconhece equivalência específica do currículo no aproveitamento e classificação', () => {
+        const withSpecific: CourseCurriculum = {
+            ...MATRIX,
+            periods: [
+                {
+                    period: 1,
+                    subjects: [
+                        {
+                            code: 'OBR0001',
+                            name: 'Obrigatória 1',
+                            hours: 60,
+                            specific_equivalences: [[{ code: 'ESP0001', subject: null }]]
+                        }
+                    ]
+                }
+            ]
+        };
+        const breakdown = estimatedProgressBreakdown(withSpecific, { ESP0001: { hours: 60 } })!;
+        expect(breakdown.done.mandatory).toBe(60);
+        expect(matrixSubjectCategory(withSpecific, 'esp0001')).toBe('mandatory');
+    });
 });

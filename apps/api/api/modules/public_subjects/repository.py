@@ -1,15 +1,25 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, exists, func, literal_column, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload, undefer
 
-from api.db.models import Classroom, ClassroomProfessor, Professor, Subject
+from api.academic_calendar import parse_semester, unlock_semesters
+from api.db.models import (
+    PREREQUISITE_CODES,
+    Classroom,
+    ClassroomProfessor,
+    Professor,
+    Subject,
+)
 from api.db.search import all_terms, contains_term, lookup_sql
 from api.equivalences import matches_curriculum_equivalence
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_subjects.sharing import shared_statistics
+from api.schemas import RequirementOffers, SubjectReference, normalize
+
+REGULAR_SEMESTERS = 4
 
 
 def _matches_query(
@@ -108,6 +118,30 @@ class SubjectCatalogRepository:
             ).all()
         )
 
+    async def subject_references(self, codes: set[str]) -> dict[str, SubjectReference]:
+        if not codes:
+            return {}
+        rows = await self._session.execute(
+            select(Subject.code, Subject.name, Subject.equivalences).where(
+                Subject.code.in_(codes)
+            )
+        )
+        refs = {}
+        direct = {}
+        for code, name, groups in rows:
+            refs[code] = SubjectReference(code=code, name=name)
+            direct[code] = {group[0] for group in groups or [] if len(group) == 1}
+        for code, ref in refs.items():
+            ref.same_name_equivalents = sorted(
+                other
+                for other in direct[code]
+                if other != code
+                and other in refs
+                and refs[other].name == ref.name
+                and code in direct[other]
+            )
+        return refs
+
     async def reverse_equivalences(self, codes: set[str]) -> dict[str, list[str]]:
         """Quem cita sozinha uma de `codes` como equivalente: `X ≡ (A)` dá `A -> [X]`."""
         if not codes:
@@ -128,25 +162,25 @@ class SubjectCatalogRepository:
         return await ClassroomRepository(self._session).offer_semester()
 
     async def unlocked_subjects(
-        self, codes: set[str], semester: str | None
-    ) -> dict[str, list[tuple[str, str]]]:
-        if not codes or semester is None:
+        self, codes: set[str], semester: str | None = None
+    ) -> dict[str, list[str]]:
+        """Dependentes diretos com oferta na janela do calendário acadêmico."""
+        if not codes:
             return {}
-        prerequisite = func.jsonb_array_elements_text(
-            func.jsonb_path_query_array(
-                Subject.prerequisites, literal_column("'$[*][*]'")
-            )
-        ).column_valued("prerequisite")
+        prerequisite = func.jsonb_array_elements_text(PREREQUISITE_CODES).column_valued(
+            "prerequisite"
+        )
+        semesters = unlock_semesters() or ([semester] if semester else [])
         rows = await self._session.execute(
             select(prerequisite, Subject.code, Subject.name)
             .where(
-                Subject.prerequisites.is_not(None),
+                PREREQUISITE_CODES.has_any(array(sorted(codes))),
                 prerequisite.in_(codes),
                 prerequisite != Subject.code,
                 select(Classroom.id)
                 .where(
                     Classroom.subject_code == Subject.code,
-                    Classroom.semester == semester,
+                    Classroom.semester.in_(semesters) if semesters else True,
                     Classroom.offer_active.is_(True),
                 )
                 .exists(),
@@ -154,9 +188,9 @@ class SubjectCatalogRepository:
             .distinct()
             .order_by(Subject.name, Subject.code)
         )
-        result: dict[str, list[tuple[str, str]]] = {}
-        for req, code, name in rows:
-            result.setdefault(req, []).append((code, name))
+        result: dict[str, list[str]] = {}
+        for req, code, _ in rows:
+            result.setdefault(req, []).append(code)
         return result
 
     async def offer_semesters(self, limit: int) -> list[str]:
@@ -170,23 +204,44 @@ class SubjectCatalogRepository:
             )
         )
 
-    async def offered_subject_codes(
+    async def requirement_offers(
         self, codes: set[str], semester: str | None
-    ) -> set[str]:
+    ) -> RequirementOffers:
+        offers = RequirementOffers(recent=set(), semester=set())
         if not codes:
-            return set()
-        semester = semester or await self.latest_semester()
-        return set(
-            await self._session.scalars(
-                select(Classroom.subject_code)
-                .where(
-                    Classroom.subject_code.in_(codes),
-                    Classroom.semester == semester,
-                    Classroom.offer_active.is_(True),
-                )
-                .distinct()
-            )
+            return offers
+        selected = semester or await self.latest_semester()
+        parsed = parse_semester(selected) if selected else None
+        selected_terms = (
+            [selected, f"{parsed[0]}.2"]
+            if selected and parsed and parsed[1] == 4
+            else ([selected] if selected else [])
         )
+        regular = (
+            select(Classroom.semester)
+            .where(
+                Classroom.offer_active.is_(True),
+                func.right(Classroom.semester, 2).in_((".1", ".2")),
+            )
+            .distinct()
+            .order_by(Classroom.semester.desc())
+            .limit(REGULAR_SEMESTERS)
+        )
+        is_recent = Classroom.semester.in_(regular)
+        rows = await self._session.execute(
+            select(Classroom.subject_code, Classroom.semester, is_recent)
+            .where(
+                Classroom.subject_code.in_(codes),
+                Classroom.offer_active.is_(True),
+            )
+            .distinct()
+        )
+        for code, term, recent_offer in rows:
+            if recent_offer:
+                offers.recent.add(normalize(code))
+            if term in selected_terms:
+                offers.semester.add(normalize(code))
+        return offers
 
     async def offer_page(self, semester: str, page: int, size: int) -> list[Subject]:
         active = (Classroom.semester == semester, Classroom.offer_active.is_(True))
