@@ -1922,6 +1922,12 @@ export interface components {
             complementary_min_workload?: number | null;
             /** Elective Max Workload */
             elective_max_workload?: number | null;
+            /** Period Max Workload */
+            period_max_workload?: number | null;
+            /** Min Semesters */
+            min_semesters?: number | null;
+            /** Max Semesters */
+            max_semesters?: number | null;
         };
         /** CourseIndicatorSummary */
         CourseIndicatorSummary: {

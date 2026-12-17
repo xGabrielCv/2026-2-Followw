@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { buildCredits, matchCourses, type EquivalenceMap } from '#/lib/equivalences';
+import { buildCredits, courseCredit, matchCourses, type EquivalenceMap } from '#/lib/equivalences';
 
 const subject = (code: string, equivalences: string[][], courses: number[], hours = 60) => ({
     code,
@@ -96,4 +96,14 @@ test('equivalência específica vale só no curso dono da matriz', () => {
         matches.find((match) => match.course.id === id)?.credits.map((item) => item.subject.code);
     expect(only(1)).toEqual(['MD2']);
     expect(only(2)).toEqual(['DISC']);
+    const disc = special.subjects[1];
+    expect(disc).toBeDefined();
+    if (disc) {
+        expect(courseCredit(disc, 2, buildCredits(special.subjects, ['MD2']))).toMatchObject({
+            code: 'DISC',
+            onlyHere: true,
+            from: ['MD2']
+        });
+        expect(courseCredit(disc, 1, buildCredits(special.subjects, ['MD2']))).toBeUndefined();
+    }
 });

@@ -156,7 +156,9 @@ class SimulatedSource:
             if vacancies is not None and occupied is not None
         }
         for key, (vacancies, occupied) in forged.items():
-            code, number = key.split("|")
+            if "|" not in key:
+                continue
+            code, number = key.split("|", 1)
             if code in codes:
                 found[code, number] = Seats(vacancies, occupied)
         return found, 0
@@ -553,7 +555,7 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
         if testing
         else PublicSource(settings.workers, settings.request_gap_ms / 1000)
     )
-    failures, error, opened, classes = 0, None, 0, 0
+    failures, error, opened, classes, sent = 0, None, 0, 0, 0
     started = time.monotonic()
     try:
         if units:
@@ -579,11 +581,12 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
                         session, semester, seen, settings, period, datetime.now(UTC)
                     )
                 )
-    except Exception as failure:  # noqa: BLE001 — o ciclo nunca derruba a API
+        duration = int((time.monotonic() - started) * 1000)
+        sent = await deliver(courier)
+    except Exception as failure:  # noqa: BLE001 — o ciclo nunca derruba a API e sempre libera a trava
         error = type(failure).__name__
         event("seat_monitor.cycle_failed", level=logging.WARNING, error_type=error)
     duration = int((time.monotonic() - started) * 1000)
-    sent = await deliver(courier)
 
     async def finish(session):
         await session.execute(

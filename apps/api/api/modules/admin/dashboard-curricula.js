@@ -155,7 +155,7 @@ export async function curriculaView(render) {
     return [
         pageHeader('Matrizes curriculares', 'Todas as matrizes publicadas pela UnB no SIGAA, o que o app exibe de cada uma e o que vale conferir.', el('button', { onclick: render }, 'Atualizar')),
         el('div', { class: 'grid g3' },
-            card('Matrizes', rows.length, {}, { hint: `${fmt(courses.size)} cursos · vigências desde ${rows.reduce((first, row) => (row.valid_from < first ? row.valid_from : first), '9999')}` }),
+            card('Matrizes', rows.length, {}, { hint: `${fmt(courses.size)} cursos · vigências desde ${rows.length ? rows.reduce((first, row) => (row.valid_from < first ? row.valid_from : first), rows[0].valid_from) : '—'}` }),
             card('Ativas no SIGAA', count((row) => row.active), { status: 'true' }),
             card('Inativas no SIGAA', count((row) => !row.active), { status: 'false' }, { hint: 'Guardadas: alunos antigos continuam nelas.' }),
             card('Com problema', count((row) => row.level === 'problem'), { level: 'problem' }, { warn: count((row) => row.level === 'problem') > 0 }),

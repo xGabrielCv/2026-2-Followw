@@ -105,6 +105,9 @@ class CourseCurriculum(CurriculumOption):
     optional_min_workload: int | None = None
     complementary_min_workload: int | None = None
     elective_max_workload: int | None = None
+    period_max_workload: int | None = None
+    min_semesters: int | None = None
+    max_semesters: int | None = None
 
 
 class PublicCourseService:
@@ -297,7 +300,9 @@ async def _load(
         alternatives=[
             CurriculumOption.model_validate(item)
             for item in sorted(
-                viewable, key=lambda c: (c.valid_from, revision(c)), reverse=True
+                viewable,
+                key=lambda c: (parse_semester(c.valid_from) or (0, 0), revision(c)),
+                reverse=True,
             )
             if item.sigaa_id != selected.sigaa_id
         ],
@@ -315,6 +320,9 @@ async def _load(
         optional_min_workload=selected.optional_min_workload,
         complementary_min_workload=selected.complementary_min_workload,
         elective_max_workload=selected.elective_max_workload,
+        period_max_workload=selected.period_max_workload,
+        min_semesters=selected.min_semesters,
+        max_semesters=selected.max_semesters,
     )
 
 

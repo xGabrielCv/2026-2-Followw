@@ -426,6 +426,7 @@ const FLAG_INFO = {
   compact_cards:["Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)", "Ligado: todos os cartões do menu Mais, do Mural UnB e do Planejamento de formatura ficam do mesmo tamanho, menores, com a descrição em até 2 linhas. Desligado: o cartão mostra a descrição inteira, ainda com o mesmo tamanho para todos."],
   absence_hours:["Simulador de faltas abre contando por hora-aula (o padrão é por dia)", "Ligado: o simulador abre em horas-aula, como o SIGAA lança. Desligado: abre por dia de aula (2 horas-aula cada). O aluno pode trocar na tela."],
   current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
+  graduation_notice:["Pop-up obrigatório de aviso ao abrir o Planejamento de formatura", "Ligado: exibe sempre o aviso de estimativa ao entrar no Planejamento de formatura (sem reabrir ao navegar entre as opções). Desligado: oculta o pop-up inicial e mantém apenas o aviso amarelo nas telas."],
 };
 const UPLOAD_FLAGS = ["materials", "material_requests", "forum", "reviews", "groups", "tutorials", "lost_items"];
 const CLEANUP = { materials:"Materiais antigos", usage:"Registros de uso", reports:"Denúncias resolvidas", sessions:"Sessões encerradas", admin_sessions:"Sessões encerradas", rate_windows:"Janelas de cota vencidas", quotas:"Janelas de cota vencidas", events:"Eventos técnicos", app_events:"Eventos técnicos", active_users:"Registros de uso" };

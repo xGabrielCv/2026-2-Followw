@@ -13,11 +13,30 @@ import {
 import { cn } from '#/lib/shadcn';
 
 const OFFICIAL_LINKS = [
+    {
+        label: 'PPCs e Matrizes (SIGAA Público)',
+        href: 'https://sigaa.unb.br/sigaa/public/curso/lista.jsf?aba=p-ensino&nivel=G'
+    },
+    { label: 'Normas de Graduação (DEG)', href: 'https://deg.unb.br/legislacoes-estudante/' },
     { label: 'SIGAA UnB', href: 'https://sig.unb.br/sigaa/' },
     { label: 'SAA UnB', href: 'https://saa.unb.br/' }
 ] as const;
 
-/** Aviso obrigatório sempre exibido ao abrir o Planejamento de formatura. */
+let graduationNoticeAcknowledged = false;
+
+export function hasAcknowledgedGraduationNotice(): boolean {
+    return graduationNoticeAcknowledged;
+}
+
+export function acknowledgeGraduationNotice(): void {
+    graduationNoticeAcknowledged = true;
+}
+
+export function resetGraduationNoticeVisit(): void {
+    graduationNoticeAcknowledged = false;
+}
+
+/** Aviso obrigatório ao entrar no Planejamento de formatura (não reabre entre sub-opções). */
 export function GraduationMandatoryDialog({
     open,
     onOpenChange,
@@ -55,14 +74,15 @@ export function GraduationMandatoryDialog({
                             <strong className="text-foreground">
                                 não consegue validar normas específicas de cada PPC ou matriz
                             </strong>{' '}
-                            (ativa ou antiga) — como exigir{' '}
+                            (ativa ou antiga) —{' '}
                             <strong className="text-foreground">
-                                percentual mínimo de integralização (ex.: 70%) para cursar TCC ou
-                                Estágio Supervisionado
+                                por exemplo, exigir percentual mínimo de integralização (como 70%)
+                                para cursar TCC ou Estágio Supervisionado
                             </strong>
                             , limites próprios de horas complementares/extensão ou autorizações do
-                            colegiado. Por isso, o plano pode sugerir cursar TCC, estágio ou formar
-                            em um semestre em que seu curso ainda não permite.
+                            colegiado. Esses critérios variam de acordo com cada curso, e o plano
+                            pode sugerir cursar TCC, estágio ou formar em um semestre em que seu PPC
+                            ainda não permite.
                         </p>
                     </div>
 
@@ -137,9 +157,10 @@ export function GraduationEstimateNotice({ className }: { className?: string }) 
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <p className="min-w-0">
                 <strong>Ferramenta de estimativa:</strong> esta projeção não aplica travas próprias
-                do PPC da sua matriz (como mínimo de integralização de 70% para <strong>TCC</strong>{' '}
-                ou <strong>Estágio Supervisionado</strong>, nem limites internos de extensão e
-                complementares). Confira o PPC e a coordenação pelos{' '}
+                do PPC da sua matriz (por exemplo, mínimo de integralização como 70% para{' '}
+                <strong>TCC</strong> ou <strong>Estágio Supervisionado</strong>, nem limites
+                internos de extensão e complementares), pois essas regras{' '}
+                <strong>variam conforme cada curso</strong>. Confira o PPC pelos{' '}
                 <a href="/mural-unb" className="font-semibold text-primary underline">
                     links oficiais no Mural UnB
                 </a>

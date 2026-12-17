@@ -32,7 +32,8 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     await expect(page.getByRole('dialog')).not.toBeVisible();
     const backToHub = async () => {
         await page.goBack();
-        await page.getByRole('button', { name: 'Continuar' }).click();
+        await expect(page).toHaveURL(/\/formatura$/);
+        // Navegando de volta das sub-opções, o pop-up não deve reabrir.
         await expect(page.getByRole('dialog')).not.toBeVisible();
     };
     await expect(page.locator('a[href^="/formatura/"]')).toHaveCount(18);

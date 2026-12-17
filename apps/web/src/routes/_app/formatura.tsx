@@ -24,7 +24,10 @@ import { useState } from 'react';
 import { ErrorState } from '#/components/ErrorState';
 import {
     GraduationEstimateNotice,
-    GraduationMandatoryDialog
+    GraduationMandatoryDialog,
+    acknowledgeGraduationNotice,
+    hasAcknowledgedGraduationNotice,
+    resetGraduationNoticeVisit
 } from '#/components/graduation/GraduationNotice';
 import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
@@ -66,10 +69,19 @@ export const Route = createFileRoute('/_app/formatura')({
 
 function GraduationHub() {
     const navigate = useNavigate();
-    const [noticeOpen, setNoticeOpen] = useState(true);
     const grid = useCardGrid();
-    const { config } = useAppConfig();
+    const { config, graduationNotice } = useAppConfig();
     const data = useGraduationData();
+    const [dismissed, setDismissed] = useState(() => hasAcknowledgedGraduationNotice());
+    const handleNoticeChange = (open: boolean) => {
+        if (!open) acknowledgeGraduationNotice();
+        setDismissed(!open);
+    };
+    const handleNoticeBack = () => {
+        resetGraduationNoticeVisit();
+        setDismissed(true);
+        void navigate({ to: '/' });
+    };
     const order = config?.menu_order?.[GRADUATION_GROUP] ?? [];
     const rank = (slug: string) => {
         const index = order.indexOf(graduationKey(slug));
@@ -81,9 +93,9 @@ function GraduationHub() {
     return (
         <div className="flex flex-col gap-3 pb-6">
             <GraduationMandatoryDialog
-                open={noticeOpen}
-                onOpenChange={setNoticeOpen}
-                onBack={() => void navigate({ to: '/' })}
+                open={graduationNotice && !dismissed}
+                onOpenChange={handleNoticeChange}
+                onBack={handleNoticeBack}
             />
             <GraduationEstimateNotice />
             {data.automaticMatrix && data.matrix && (

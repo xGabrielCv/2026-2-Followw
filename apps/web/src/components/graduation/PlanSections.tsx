@@ -310,6 +310,7 @@ export function ProgressSection({ data }: { data: Ready }) {
 
     const [group, setGroup] = useState<Group>('geral');
     const [filter, setFilter] = useState<'todas' | 'completed' | 'enrolled' | 'pending'>('todas');
+    const [subjectQuery, setSubjectQuery] = useState('');
     const periods = [
         ...groupBy(model.subjects.map((subject) => [subject.period, subject] as const))
     ]
@@ -321,8 +322,10 @@ export function ProgressSection({ data }: { data: Ready }) {
             running: items.filter((item) => state(item) === 'enrolled').length
         }));
     const matches = (subject: (typeof model.subjects)[number]) =>
-        filter === 'todas' ||
-        (filter === 'pending' ? PENDING.has(state(subject)) : state(subject) === filter);
+        (filter === 'todas' ||
+            (filter === 'pending' ? PENDING.has(state(subject)) : state(subject) === filter)) &&
+        (!subjectQuery.trim() ||
+            fold(`${subject.name} ${subject.code}`).includes(fold(subjectQuery)));
     const FILTERS = ['todas', 'completed', 'enrolled', 'pending'] as const;
     const tile = (id: Group) =>
         id === 'geral'
@@ -387,6 +390,12 @@ export function ProgressSection({ data }: { data: Ready }) {
                             pending: 'Pendentes'
                         }}
                         onChange={setFilter}
+                    />
+                    <Input
+                        value={subjectQuery}
+                        placeholder="Filtrar obrigatória por nome ou código"
+                        aria-label="Filtrar obrigatória por nome ou código"
+                        onChange={(event) => setSubjectQuery(event.currentTarget.value)}
                     />
                     {periods.map((item) => {
                         const visible = item.items.filter(matches);
@@ -1002,7 +1011,10 @@ export function FreeHoursSection({ data }: { data: Ready }) {
 
 export function CourseNumbersSection({ data }: { data: Ready }) {
     const courseId = data.user.course?.id ?? 0;
-    const query = useQuery({ ...courseIndicatorsQueryOptions(courseId), enabled: courseId > 0 });
+    const query = useQuery({
+        ...courseIndicatorsQueryOptions(courseId, data.matrix?.degree, data.matrix?.modality),
+        enabled: courseId > 0
+    });
     if (query.isPending) return <LoadingText>Buscando os números do curso...</LoadingText>;
     if (query.isError || !query.data)
         return (

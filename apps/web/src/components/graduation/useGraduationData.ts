@@ -25,10 +25,20 @@ function resolveEffectiveWorkload(
     const base = user.workload;
     const sameTotal = base != null && matrix.total_workload === base.total;
     if (!isCustomMatrix && base && (sameTotal || !matrix.total_workload)) {
+        const inferredOptional =
+            sameTotal && matrix.required_workload != null
+                ? (matrix.optional_min_workload ??
+                  Math.max(
+                      0,
+                      matrix.total_workload -
+                          matrix.required_workload -
+                          (matrix.complementary_min_workload ?? 0)
+                  ))
+                : null;
         return {
             ...base,
             mandatory: base.mandatory ?? (sameTotal ? matrix.required_workload : null) ?? null,
-            optional: base.optional ?? (sameTotal ? matrix.optional_min_workload : null) ?? null,
+            optional: base.optional ?? inferredOptional,
             complementary:
                 base.complementary ?? (sameTotal ? matrix.complementary_min_workload : null) ?? null
         };
@@ -92,7 +102,10 @@ export function useGraduationData() {
         return {
             ...user,
             workload: effectiveWorkload,
-            elective_max_workload: activeMatrix.elective_max_workload ?? user.elective_max_workload
+            elective_max_workload: activeMatrix.elective_max_workload ?? user.elective_max_workload,
+            period_max_workload: activeMatrix.period_max_workload ?? user.period_max_workload,
+            min_semesters: activeMatrix.min_semesters ?? user.min_semesters,
+            max_semesters: activeMatrix.max_semesters ?? user.max_semesters
         };
     }, [user, activeMatrix, selectedId, effectiveWorkload]);
     const planning = useMemo(() => {

@@ -4,7 +4,6 @@ import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { CohortSection } from '#/components/graduation/CohortSection';
 import { DeadlineSection, FlowHeatSection } from '#/components/graduation/DeadlineSections';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
-import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import {
     ChecklistSection,
     ElectivesSection,
@@ -77,14 +76,6 @@ export function GraduationSection({ secao }: { secao: string }) {
                 <p className="text-sm text-muted-foreground">{page?.description}</p>
             </div>
             <GraduationEstimateNotice />
-            {data.automaticMatrix && data.matrix && (
-                <MatrixSelector
-                    automatic={data.automaticMatrix}
-                    active={data.matrix}
-                    matrixId={data.selectedMatrixId}
-                    onChange={data.setMatrixId}
-                />
-            )}
             {secao === 'previsao' && <ForecastSection data={ready} />}
             {secao === 'trajetoria-curta' && <FastestSection data={ready} />}
             {secao === 'proxima-grade' && <NextTermSection data={ready} />}

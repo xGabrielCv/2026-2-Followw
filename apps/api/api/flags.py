@@ -36,6 +36,7 @@ FLAGS: dict[str, str] = {
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
     "absence_hours": "Simulador de faltas abre contando por hora-aula (o padrão é por dia)",
     "compact_cards": "Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)",
+    "graduation_notice": "Pop-up obrigatório de aviso ao abrir o Planejamento de formatura",
 }
 
 UNB_LINKS = {

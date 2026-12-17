@@ -565,18 +565,23 @@ export function RemainingSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
     const rows = requirements(data.user.workload);
     const [view, setView] = useState<RemainingView>('todas');
+    const [periodFilter, setPeriodFilter] = useState('');
     const [query, setQuery] = useState('');
     const now = useMemo(
         () => new Set(availableNow(model, state).map((subject) => subject.code)),
         [model, state]
     );
     const pending = model.subjects.filter((subject) => PENDING.has(state(subject)));
+    const periods = [...new Set(pending.map((subject) => subject.period))].toSorted(
+        (a, b) => a - b
+    );
     const open = pending
         .filter(
             (subject) =>
                 view === 'todas' ||
                 (view === 'atrasadas' ? state(subject) === 'overdue' : now.has(subject.code))
         )
+        .filter((subject) => !periodFilter || String(subject.period) === periodFilter)
         .filter(
             (subject) =>
                 !query.trim() || fold(`${subject.name} ${subject.code}`).includes(fold(query))
@@ -613,7 +618,7 @@ export function RemainingSection({ data }: { data: Ready }) {
                 <span className="font-normal text-muted-foreground">
                     {open.length === pending.length
                         ? `${open.length} · ${hours(open.reduce((sum, subject) => sum + (subject.hours ?? 0), 0))}`
-                        : `${open.length} de ${pending.length}`}
+                        : `${open.length} de ${pending.length} · ${hours(open.reduce((sum, subject) => sum + (subject.hours ?? 0), 0))}`}
                 </span>
             </h2>
             <TabFilter
@@ -623,12 +628,29 @@ export function RemainingSection({ data }: { data: Ready }) {
                 labels={{ todas: 'Todas', atrasadas: 'Atrasadas', agora: 'Posso cursar agora' }}
                 onChange={setView}
             />
-            <Input
-                value={query}
-                placeholder="Buscar matéria pendente"
-                aria-label="Buscar matéria pendente"
-                onChange={(event) => setQuery(event.currentTarget.value)}
-            />
+            <div className="grid grid-cols-1 gap-2 desk:grid-cols-[minmax(0,1fr)_11rem]">
+                <Input
+                    value={query}
+                    placeholder="Buscar matéria pendente"
+                    aria-label="Buscar matéria pendente"
+                    onChange={(event) => setQuery(event.currentTarget.value)}
+                />
+                {periods.length > 1 && (
+                    <select
+                        className={field}
+                        aria-label="Filtrar por período"
+                        value={periodFilter}
+                        onChange={(event) => setPeriodFilter(event.currentTarget.value)}
+                    >
+                        <option value="">Todos os períodos</option>
+                        {periods.map((period) => (
+                            <option key={period} value={period}>
+                                {period}º período
+                            </option>
+                        ))}
+                    </select>
+                )}
+            </div>
             {open.length === 0 && <Note>Nenhuma obrigatória encontrada com esse filtro.</Note>}
             <FlowLink data={data} to="fluxo" label="Abrir o fluxograma do curso" />
             {[...byPeriod.entries()]
@@ -644,7 +666,10 @@ export function RemainingSection({ data }: { data: Ready }) {
                                     key={subject.code}
                                     className="flex justify-between gap-2 py-1.5"
                                 >
-                                    <span className="min-w-0 wrap-anywhere">{name(subject)}</span>
+                                    <span className="min-w-0 wrap-anywhere">
+                                        {name(subject)}
+                                        <OfferedAs subject={subject} />
+                                    </span>
                                     <span
                                         className={cn(
                                             'shrink-0 text-xs',

@@ -362,6 +362,9 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
         "optional_min_workload": None,
         "complementary_min_workload": None,
         "elective_max_workload": None,
+        "period_max_workload": None,
+        "min_semesters": None,
+        "max_semesters": None,
         "entry_semester": "2026.1",
         "periods": [
             {

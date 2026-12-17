@@ -21,10 +21,14 @@ export const BUILTIN_SCALE_DEFAULTS: ScaleByMode = {
 const MODES: LayoutMode[] = ['auto', 'mobile', 'desktop'];
 
 const valid = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value) && value >= SCALE.min && value <= SCALE.max;
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    Number.isFinite(value) &&
+    value >= SCALE.min &&
+    value <= SCALE.max;
 
 export const clampScale = (value: number): number =>
-    Math.max(SCALE.min, Math.min(SCALE.max, Math.round(value / SCALE.step) * SCALE.step));
+    Math.max(SCALE.min, Math.min(SCALE.max, Math.round(value)));
 
 const listeners = new Set<() => void>();
 

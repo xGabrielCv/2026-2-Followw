@@ -345,3 +345,11 @@ button.primary .help:hover { color: inherit; background: transparent; opacity: 1
 table.matrices .badge, table.matrices button { white-space: nowrap; overflow-wrap: normal; }
 table.matrices td:first-child { min-width: 220px; }
 table.matrices td:nth-child(6) { min-width: 240px; }
+.scale-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.scale-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.scale-input-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.scale-input-wrap input[type="number"] { width: 72px; padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.scale-slider { width: 100%; accent-color: var(--primary); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.scale-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.scale-chips button { padding: 3px 9px; font-size: 12px; border-radius: 999px; }
+.scale-chips button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-weight: 650; }

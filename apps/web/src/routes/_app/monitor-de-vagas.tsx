@@ -241,14 +241,16 @@ function Welcome({ state, onDone }: { state: MonitorState; onDone: () => void })
                                 </li>
                             ))}
                         </ul>
-                        <span className="flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-2 text-sm">
                             <Checkbox
+                                id="monitor-hide-intro"
                                 checked={never}
                                 onCheckedChange={setNever}
-                                aria-label="Não ver novamente"
                             />
-                            Não ver novamente
-                        </span>
+                            <label htmlFor="monitor-hide-intro" className="cursor-pointer">
+                                Não ver novamente
+                            </label>
+                        </div>
                         <DialogFooter>
                             <Button variant="ghost" onClick={() => void navigate({ to: '/' })}>
                                 Não aceito

@@ -77,7 +77,7 @@ export function CohortSection({ data }: { data: Ready }) {
         enabled: Boolean(courseId)
     });
     const indicators = useQuery({
-        ...courseIndicatorsQueryOptions(courseId ?? 0),
+        ...courseIndicatorsQueryOptions(courseId ?? 0, data.matrix?.degree, data.matrix?.modality),
         enabled: Boolean(courseId)
     });
 

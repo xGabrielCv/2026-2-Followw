@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.academic_calendar import parse_semester
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum, CurriculumComponent, Subject
 from api.modules.admin import auth
@@ -232,7 +233,10 @@ async def _list(session: AsyncSession) -> list[MatrixRow]:
                 )
             )
     # por curso e, dentro dele, da matriz mais nova para a mais antiga
-    rows.sort(key=lambda row: (row.valid_from, row.code), reverse=True)
+    rows.sort(
+        key=lambda row: (parse_semester(row.valid_from) or (0, 0), row.code),
+        reverse=True,
+    )
     rows.sort(key=lambda row: (row.course, row.unit, row.course_id))
     return rows
 

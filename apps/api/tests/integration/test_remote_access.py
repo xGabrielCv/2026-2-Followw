@@ -164,9 +164,9 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
     novo = {
         "anonymous_page": "/ru",
         "logged_page": "/turmas",
-        "ui_scale_auto": 95,
+        "ui_scale_auto": 88,
         "ui_scale_mobile": 80,
-        "ui_scale_desktop": 105,
+        "ui_scale_desktop": 104,
     }
     assert (
         client.put("/admin/api/app-entry", json=novo, headers=HEADERS).status_code
@@ -178,3 +178,12 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         client.put("/admin/api/app-entry", json=errado, headers=HEADERS).status_code
         == 422
     )
+    assert (
+        client.put(
+            "/admin/api/flags/graduation_notice",
+            json={"enabled": False},
+            headers=HEADERS,
+        ).status_code
+        == 200
+    )
+    assert client.get("/public/config").json()["flags"]["graduation_notice"] is False

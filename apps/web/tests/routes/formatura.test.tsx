@@ -10,10 +10,12 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { useLayoutEffect } from 'react';
 
+import { resetGraduationNoticeVisit } from '#/components/graduation/GraduationNotice';
 import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, type Classroom } from '#/queries/classrooms';
 import { curriculumQueryOptions, type CourseCurriculum } from '#/queries/curriculum';
 import { meQueryOptions, type UserProfile } from '#/queries/me';
+import { settingsStore } from '#/queries/settings';
 
 import { useDom } from '../helpers/dom';
 
@@ -38,7 +40,9 @@ afterAll(() => restoreLayoutEffect?.());
 
 afterEach(() => {
     dom.testing.cleanup();
+    settingsStore(USER.registration).set({});
     window.localStorage.clear();
+    resetGraduationNoticeVisit();
 });
 
 const MATRIX_2017: CourseCurriculum = {
@@ -147,12 +151,12 @@ const HISTORY: Classroom[] = [
     }
 ];
 
-function createClient() {
+function createClient(flags: Record<string, boolean> = {}) {
     const client = new QueryClient({
         defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } }
     });
     const config: AppConfig = {
-        flags: {},
+        flags,
         menu: {},
         menu_order: {},
         links: { automatricula: null, monitor: null, monitor_github: null },
@@ -187,8 +191,8 @@ function createClient() {
     return client;
 }
 
-async function renderPath(path: string) {
-    const client = createClient();
+async function renderPath(path: string, flags: Record<string, boolean> = {}) {
+    const client = createClient(flags);
     const root = createRootRoute({ component: () => <Outlet /> });
     const home = createRoute({
         getParentRoute: () => root,
@@ -242,16 +246,35 @@ describe('planejamento de formatura: aviso obrigatório e matrizes', () => {
         ).toBeTruthy();
     });
 
-    test('ao reabrir o planejamento o pop-up reaparece sempre e Fechar libera a tela', async () => {
-        const { view } = await renderPath('/formatura');
+    test('ao navegar para uma subopção e voltar ao planejamento o pop-up não reabre, só após sair de formatura', async () => {
+        const { view, router } = await renderPath('/formatura');
         await dom.testing.waitFor(() => {
             expect(view.getByRole('dialog')).toBeTruthy();
         });
+        expect(view.container.ownerDocument.body.textContent).toContain('por exemplo');
+
         dom.testing.act(() => {
-            dom.testing.fireEvent.click(view.getByRole('button', { name: 'Fechar janela' }));
+            dom.testing.fireEvent.click(view.getByRole('button', { name: 'Continuar' }));
         });
         expect(view.queryByRole('dialog')?.hasAttribute('data-open')).toBeFalsy();
-        expect(view.getByText('Previsão de formatura')).toBeTruthy();
+
+        await dom.testing.act(async () => {
+            await router.navigate({ to: '/formatura/$secao', params: { secao: 'progresso' } });
+        });
+        await dom.testing.act(async () => {
+            await router.navigate({ to: '/formatura' });
+        });
+        // Ao voltar da sub-opção para /formatura, o pop-up continua dispensado.
+        expect(view.queryByRole('dialog')?.hasAttribute('data-open')).toBeFalsy();
+    });
+
+    test('não exibe o pop-up obrigatório quando desabilitado pelo painel admin', async () => {
+        const { view } = await renderPath('/formatura', { graduation_notice: false });
+        await dom.testing.waitFor(() => {
+            expect(view.getByText('Previsão de formatura')).toBeTruthy();
+        });
+        expect(view.queryByRole('dialog')?.hasAttribute('data-open')).toBeFalsy();
+        expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
     });
 
     test('botão Voltar do pop-up retorna para a página inicial', async () => {
@@ -265,23 +288,38 @@ describe('planejamento de formatura: aviso obrigatório e matrizes', () => {
         });
     });
 
-    test('exibe aviso extra e calcula percentual real de optativas na matriz inativa e ao trocar de matriz', async () => {
-        const { view } = await renderPath('/formatura/progresso');
+    test('seletor de matriz fica só no hub master e aplica escolha dentro das seções sem duplicar lá', async () => {
+        const { view, router } = await renderPath('/formatura', { graduation_notice: false });
         await dom.testing.waitFor(() => {
-            expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
+            expect(view.getByLabelText('Matriz curricular do planejamento')).toBeTruthy();
         });
-        expect(view.container.textContent).toContain('Matriz 6360/1 (2017.1)');
-        // 900 exigidas - 270 pendentes = 630 feitas => 630/900 = 70% (não 76%)
-        expect(view.container.textContent).toContain('630h de 900h · faltam 270h');
-        expect(view.container.textContent).toContain('70%');
-        expect(view.container.textContent).not.toContain('76%');
-
         const picker = view.getByLabelText('Matriz curricular do planejamento');
         dom.testing.fireEvent.change(picker, { target: { value: '202401' } });
         await dom.testing.waitFor(() => {
             expect(view.container.textContent).toContain('Matriz 6360/2 (2024.1)');
         });
-        expect(view.container.textContent).toContain('Selecionada');
+
+        await dom.testing.act(async () => {
+            await router.navigate({ to: '/formatura/$secao', params: { secao: 'progresso' } });
+        });
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
+        });
+        // O seletor mestre não deve aparecer repetido dentro das sub-opções.
+        expect(view.queryByLabelText('Matriz curricular do planejamento')).toBeNull();
+        expect(view.container.textContent).toContain('variam conforme cada curso');
+    });
+
+    test('calcula percentual real de optativas na matriz inativa sem exibir seletor repetido', async () => {
+        const { view } = await renderPath('/formatura/progresso');
+        await dom.testing.waitFor(() => {
+            expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
+        });
+        expect(view.queryByLabelText('Matriz curricular do planejamento')).toBeNull();
+        // 900 exigidas - 270 pendentes = 630 feitas => 630/900 = 70% (não 76%)
+        expect(view.container.textContent).toContain('630h de 900h · faltam 270h');
+        expect(view.container.textContent).toContain('70%');
+        expect(view.container.textContent).not.toContain('76%');
     });
 
     test('exibe aviso de estimativa também dentro das outras opções (ex.: previsao)', async () => {
@@ -289,5 +327,6 @@ describe('planejamento de formatura: aviso obrigatório e matrizes', () => {
         await dom.testing.waitFor(() => {
             expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
         });
+        expect(view.container.textContent).toContain('por exemplo');
     });
 });

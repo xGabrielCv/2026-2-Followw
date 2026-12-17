@@ -180,7 +180,10 @@ function FlowStatisticsPage() {
                     registration={user.registration}
                     curriculum={matrix.data}
                     workload={effectiveWorkload}
-                    maxWorkload={user.period_max_workload}
+                    maxWorkload={
+                        (selectedId !== undefined ? matrix.data.period_max_workload : undefined) ??
+                        user.period_max_workload
+                    }
                     completedCodes={completedCodes}
                 />
             )}

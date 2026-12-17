@@ -519,3 +519,27 @@ def test_teste_com_atraso_e_agendado_para_depois(cenario, monkeypatch):
         "status": "scheduled"
     }
     assert agendados == [30] and courier.messages == []
+
+
+def test_ciclo_libera_trava_se_entrega_falhar(cenario):
+    from api.modules.seat_monitor.models import SeatStatus
+
+    client, database, _courier, source, _cycle, _ = cenario
+    _watch(client, secrets.token_hex(32))
+    source.seats = {("FGA0001", "01"): Seats(40, 40)}
+    asyncio.run(monitor.run_cycle(force=True, source=source, courier=FakeCourier()))
+    source.seats = {("FGA0001", "01"): Seats(40, 39)}
+
+    class Quebrado:
+        async def keys(self):
+            return {"sealing": "s", "vapid": "v"}
+
+        async def deliver(self, ticket, message, ttl=900):
+            raise RuntimeError("falha simulada no carteiro")
+
+    asyncio.run(monitor.run_cycle(force=True, source=source, courier=Quebrado()))
+    with database() as session:
+        status = session.get(SeatStatus, 1)
+        assert status is not None
+        assert status.lease_until is None
+        assert status.error == "RuntimeError"

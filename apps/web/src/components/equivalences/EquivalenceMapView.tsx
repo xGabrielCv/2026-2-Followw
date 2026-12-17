@@ -18,6 +18,7 @@ import {
     type EquivalenceMap,
     buildCredits,
     bySubject,
+    courseCredit,
     matchCourses
 } from '#/lib/equivalences';
 import { titleCase } from '#/lib/profile';
@@ -98,8 +99,12 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
         () => [...credits.values()].filter((credit) => credit.kind !== 'igual').length,
         [credits]
     );
+    const subjectRows = useMemo(
+        () => bySubject(graph, credits, completed),
+        [graph, credits, completed]
+    );
     const subjects = useMemo(() => {
-        const rows = bySubject(graph, credits, completed)
+        const rows = subjectRows
             .filter((row) => row.rendered.length > 0 || row.courses.length > 1)
             .filter(
                 (row) => !text || fold(`${row.subject.name} ${row.subject.code}`).includes(text)
@@ -113,25 +118,34 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         a.subject.name.localeCompare(b.subject.name)
             );
         return rows;
-    }, [graph, credits, completed, text, subjectSort]);
+    }, [subjectRows, text, subjectSort]);
     const withEquivalent = useMemo(
-        () => bySubject(graph, credits, completed).filter((row) => row.rendered.length > 0).length,
-        [graph, credits, completed]
+        () => subjectRows.filter((row) => row.rendered.length > 0).length,
+        [subjectRows]
     );
     const chained = useMemo(
         () => [...credits.values()].filter((credit) => credit.depth >= 2).length,
         [credits]
     );
     const best = matches.find((match) => match.course.id !== ownCourse) ?? matches[0] ?? null;
+    const byCode = useMemo(
+        () => new Map(graph.subjects.map((subject) => [subject.code, subject])),
+        [graph]
+    );
     const covered = useMemo(() => {
         const { model, state } = data.planning;
         return model.subjects
             .filter((subject) => state(subject) !== 'completed')
             .flatMap((subject) => {
-                const credit = credits.get(subject.code);
+                const entry = byCode.get(subject.code);
+                const credit =
+                    credits.get(subject.code) ??
+                    (entry && ownCourse != null
+                        ? courseCredit(entry, ownCourse, credits)
+                        : undefined);
                 return credit && credit.kind !== 'igual' ? [{ subject, credit }] : [];
             });
-    }, [data.planning, credits]);
+    }, [data.planning, credits, byCode, ownCourse]);
     const savedHours = covered.reduce((sum, { subject }) => sum + (subject.hours ?? 0), 0);
     const courseName = new Map(graph.courses.map((course) => [course.id, course]));
 
@@ -232,7 +246,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                 <select
                     className={field}
                     value={chain}
-                    onChange={(event) => setChain(event.currentTarget.value)}
+                    onChange={(event) => {
+                        setChain(event.currentTarget.value);
+                        setShown(PAGE);
+                    }}
                 >
                     <option value="1">Só as diretas (A vale por B)</option>
                     <option value="2">Diretas e uma em cadeia</option>
@@ -244,7 +261,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     type="checkbox"
                     className="size-4 accent-primary"
                     checked={confirmedOnly}
-                    onChange={(event) => setConfirmedOnly(event.currentTarget.checked)}
+                    onChange={(event) => {
+                        setConfirmedOnly(event.currentTarget.checked);
+                        setShown(PAGE);
+                    }}
                 />
                 Só as que o cadastro confirma nos dois sentidos
             </label>
@@ -269,7 +289,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                             <select
                                 className={field}
                                 value={unit}
-                                onChange={(event) => setUnit(event.currentTarget.value)}
+                                onChange={(event) => {
+                                    setUnit(event.currentTarget.value);
+                                    setShown(PAGE);
+                                }}
                             >
                                 <option value="">Todas</option>
                                 {units.map((item) => (
@@ -284,12 +307,13 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                             <select
                                 className={field}
                                 value={sort}
-                                onChange={(event) =>
+                                onChange={(event) => {
                                     setSort(
                                         SORTS.find((item) => item === event.currentTarget.value) ??
                                             'horas'
-                                    )
-                                }
+                                    );
+                                    setShown(PAGE);
+                                }}
                             >
                                 <option value="horas">Mais horas aproveitadas</option>
                                 <option value="percentual">Maior parte das obrigatórias</option>
@@ -304,7 +328,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                             <select
                                 className={field}
                                 value={minShare}
-                                onChange={(event) => setMinShare(event.currentTarget.value)}
+                                onChange={(event) => {
+                                    setMinShare(event.currentTarget.value);
+                                    setShown(PAGE);
+                                }}
                             >
                                 <option value="0">Qualquer</option>
                                 <option value="0.1">Pelo menos 10%</option>
@@ -317,7 +344,10 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                 type="checkbox"
                                 className="size-4 accent-primary"
                                 checked={hideOwn}
-                                onChange={(event) => setHideOwn(event.currentTarget.checked)}
+                                onChange={(event) => {
+                                    setHideOwn(event.currentTarget.checked);
+                                    setShown(PAGE);
+                                }}
                             />
                             Esconder o meu curso
                         </label>
@@ -482,6 +512,11 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                 </>
             )}
 
+            {data.matrix && (
+                <p className="mt-1 px-1 text-xs text-muted-foreground">
+                    Fluxo comparado: Matriz {data.matrix.code} ({data.matrix.valid_from})
+                </p>
+            )}
             {view === 'meu' && (
                 <>
                     <Note>

@@ -70,7 +70,7 @@ export interface CourseMatch {
 }
 
 /** O crédito que só existe pela equivalência específica da matriz do curso. */
-function courseCredit(
+export function courseCredit(
     subject: EquivalenceSubject,
     course: number,
     credits: ReadonlyMap<string, Credit>

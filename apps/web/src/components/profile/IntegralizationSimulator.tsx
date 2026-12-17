@@ -226,9 +226,18 @@ export function IntegralizationSimulator({
                             </div>
                         </dl>
                         <p className="text-sm">
-                            {result.added}h adicionais aproveitáveis de {hours.format(result.total)}
+                            {result.added}h adicionais aproveitáveis (~
+                            {Math.round(result.added / 15)} créditos) de{' '}
+                            {hours.format(result.total)}
                             h exigidas.
                         </p>
+                        {effectiveUser.elective_max_workload != null && (
+                            <p className="text-xs text-muted-foreground">
+                                Teto de módulo livre da matriz considerada:{' '}
+                                {hours.format(effectiveUser.elective_max_workload)}h (~
+                                {Math.round(effectiveUser.elective_max_workload / 15)} créditos).
+                            </p>
+                        )}
                         <dl className="divide-y divide-border rounded-lg border border-border px-3 text-xs">
                             {categoryRows.map((row) => (
                                 <div
