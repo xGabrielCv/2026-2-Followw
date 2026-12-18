@@ -115,6 +115,8 @@ export interface WrappedExtras {
     busiestDay: { weekday: number; lessons: number } | null;
     busiestMonth: { month: number; lessons: number } | null;
     streak: { days: number; from: string; to: string } | null;
+    campusDays: { days: number } | null;
+    hours: { hours: number } | null;
     timeline: { semester: string; subjects: number; hours: number; ss: number }[];
 }
 

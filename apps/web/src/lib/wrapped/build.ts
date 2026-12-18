@@ -285,6 +285,10 @@ function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
     }
     const [weekday, weekdayLessons] = top(byWeekday) ?? [0, 0];
     const [month, monthLessons] = top(byMonth) ?? [0, 0];
+    const presentDays = new Set(
+        done.filter((l) => l.status === 'presente').map((l) => l.occurred_on)
+    );
+    const attendedHours = sum(done.filter((l) => l.status === 'presente').map(length));
     let best: { days: number; from: string; to: string } | null = null;
     let run: string[] = [];
     const close = () => {
@@ -306,6 +310,8 @@ function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
             weekdayLessons >= MIN_EXTRA_LESSONS ? { weekday, lessons: weekdayLessons } : null,
         busiestMonth: monthLessons >= MIN_EXTRA_LESSONS ? { month, lessons: monthLessons } : null,
         streak: best && (best as { days: number }).days >= MIN_STREAK_DAYS ? best : null,
+        campusDays: presentDays.size >= MIN_STREAK_DAYS ? { days: presentDays.size } : null,
+        hours: attendedHours >= MIN_EXTRA_LESSONS ? { hours: attendedHours } : null,
         timeline:
             semesters.length > 1
                 ? semesters.map((semester) => {

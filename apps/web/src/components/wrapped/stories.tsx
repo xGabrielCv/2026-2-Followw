@@ -1439,6 +1439,8 @@ export function buildStories(
             render: () => <Subjects wrapped={wrapped} />
         },
         extra.timeline,
+        extra.campusDays,
+        extra.hours,
         wrapped.courseProgress && {
             id: 'course',
             file: file('progresso-no-curso'),

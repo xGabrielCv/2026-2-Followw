@@ -51,6 +51,8 @@ FLAGS: dict[str, str] = {
     "wrapped_card_busy_month": "Wrapped (carta extra): mês mais cheio de aulas",
     "wrapped_card_streak": "Wrapped (carta extra): maior sequência de dias sem falta",
     "wrapped_card_timeline": "Wrapped (carta extra): linha do tempo dos semestres",
+    "wrapped_card_campus_days": "Wrapped (carta extra): dias em que foi à aula",
+    "wrapped_card_hours": "Wrapped (carta extra): horas em sala de aula",
     "demand_ranking": "Ranking de concorrência e vagas sem preencher em Estatísticas comparadas",
     "semester_quick_actions": "Mural UnB destaca os serviços da época do semestre (calendário acadêmico)",
     "unb_contacts": "Diretório de contatos oficiais por unidade no Mural UnB",
@@ -1243,6 +1245,8 @@ _DEFAULT_OFF = {
     "wrapped_card_busy_month",
     "wrapped_card_streak",
     "wrapped_card_timeline",
+    "wrapped_card_campus_days",
+    "wrapped_card_hours",
 }
 
 

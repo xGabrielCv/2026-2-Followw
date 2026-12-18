@@ -87,16 +87,22 @@ const days = (from: string, to: string) =>
 /** Fase do semestre em `today` (AAAA-MM-DD), a partir do calendário acadêmico; indefinida sem dados. */
 export function currentSemesterPhase(
     today: string,
-    semesters: SemesterCalendar[]
+    allSemesters: SemesterCalendar[]
 ): SemesterPhase | undefined {
-    const inEnrollment = semesters.some((semester) =>
-        semester.events.some(
-            (event) =>
-                event.category === 'enrollment' &&
-                event.start_date <= today &&
-                today <= event.end_date
-        )
-    );
+    // períodos de verão e afins não mudam o que o Mural deve destacar
+    const semesters = allSemesters.filter(({ semester }) => /\.[12]$/.test(semester));
+    // a matrícula é uma janela só, do primeiro ao último dia das etapas: os dias entre uma
+    // etapa e outra (fim de semana, por exemplo) continuam sendo de matrícula
+    const inEnrollment = semesters.some((semester) => {
+        const stages = semester.events.filter((event) => event.category === 'enrollment');
+        if (stages.length === 0) return false;
+        const start = stages.map((event) => event.start_date).toSorted()[0]!;
+        const end = stages
+            .map((event) => event.end_date)
+            .toSorted()
+            .at(-1)!;
+        return start <= today && today <= end;
+    });
     if (inEnrollment) return PHASES.matricula;
 
     const running = semesters.find(({ classes }) => classes.start <= today && today <= classes.end);

@@ -56,7 +56,9 @@ export function useAppConfig() {
             busyDay: query.data?.flags?.wrapped_card_busy_day === true,
             busyMonth: query.data?.flags?.wrapped_card_busy_month === true,
             streak: query.data?.flags?.wrapped_card_streak === true,
-            timeline: query.data?.flags?.wrapped_card_timeline === true
+            timeline: query.data?.flags?.wrapped_card_timeline === true,
+            campusDays: query.data?.flags?.wrapped_card_campus_days === true,
+            hours: query.data?.flags?.wrapped_card_hours === true
         },
         wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',

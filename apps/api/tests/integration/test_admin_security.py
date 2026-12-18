@@ -226,7 +226,14 @@ def test_matriz_de_permissoes_e_verificada_diretamente_nos_endpoints(roles, role
         ("GET", "/reports", None, {"moderator", "administrator", "owner"}),
         ("GET", "/tutorials", None, {"moderator", "administrator", "owner"}),
         ("GET", "/moderation/summary", None, {"moderator", "administrator", "owner"}),
+        ("GET", "/flags", None, {"administrator", "owner"}),
         ("PUT", "/flags/forum", {"enabled": True}, {"administrator", "owner"}),
+        (
+            "PUT",
+            "/flags/wrapped_card_streak",
+            {"enabled": True},
+            {"administrator", "owner"},
+        ),
         ("PUT", "/menu/grupos", {"visible": True}, {"administrator", "owner"}),
         ("PUT", "/texts/monitor_url", {"value": ""}, {"administrator", "owner"}),
         ("POST", "/maintenance", {}, {"owner"}),
@@ -1008,3 +1015,31 @@ def test_apenas_configurador_publica_canais_com_fonte_da_unb(roles):
     assert client.put(endpoint, json=[], headers=HEADERS).status_code == 204
     assert client.get("/public/config").json()["unb_channels"] == []
     assert client.get("/public/config/version").json() != before
+
+
+def test_cartas_extras_do_wrapped_nascem_desligadas_e_o_painel_liga_uma_a_uma(owner):
+    client = owner["client"]
+    inicial = client.get("/admin/api/flags", headers=HEADERS)
+    assert inicial.status_code == 200, inicial.text
+    assert inicial.json()["wrapped"] is True
+    extras = {chave for chave in inicial.json() if chave.startswith("wrapped_card_")}
+    assert extras >= {
+        "wrapped_card_busy_day",
+        "wrapped_card_busy_month",
+        "wrapped_card_streak",
+        "wrapped_card_timeline",
+        "wrapped_card_campus_days",
+        "wrapped_card_hours",
+    }
+    assert not any(inicial.json()[chave] for chave in extras)
+
+    ligada = client.put(
+        "/admin/api/flags/wrapped_card_streak", json={"enabled": True}, headers=HEADERS
+    )
+    assert ligada.status_code == 200, ligada.text
+    depois = client.get("/admin/api/flags", headers=HEADERS).json()
+    assert depois["wrapped_card_streak"] is True
+    assert depois["wrapped_card_hours"] is False
+    publico = client.get("/public/config").json()["flags"]
+    assert publico["wrapped_card_streak"] is True
+    assert publico["wrapped_card_timeline"] is False

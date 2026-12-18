@@ -285,6 +285,14 @@ describe('Dados das cartas extras', () => {
         expect(montarExtras([turma({ lessons: dias(2, 3) })]).streak).toBeNull();
     });
 
+    test('dias de aula e horas em sala contam só as presenças registradas', () => {
+        const aulas = [...dias(2, 8), aula('2026-03-12', 'falta')];
+        const extras = montarExtras([turma({ lessons: aulas })]);
+        expect(extras.campusDays).toEqual({ days: 8 });
+        expect(extras.hours?.hours).toBeGreaterThanOrEqual(8);
+        expect(montarExtras([turma({ lessons: dias(2, 3) })]).campusDays).toBeNull();
+    });
+
     test('linha do tempo só com mais de um semestre', () => {
         expect(montarExtras([turma()]).timeline).toEqual([]);
         const duas = montarExtras([
@@ -340,7 +348,14 @@ describe('Interruptores das cartas extras', () => {
             integralization: null,
             profile: { firstName: 'Ana', photo: null, course: null, period: null }
         });
-        const todas = { busyDay: true, busyMonth: true, streak: true, timeline: true };
+        const todas = {
+            busyDay: true,
+            busyMonth: true,
+            streak: true,
+            timeline: true,
+            campusDays: true,
+            hours: true
+        };
         expect(
             Object.values(buildExtraStories(vazio, todas, arquivo)).every((c) => c === false)
         ).toBe(true);

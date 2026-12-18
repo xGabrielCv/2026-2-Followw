@@ -21,13 +21,17 @@ export interface ExtraCards {
     busyMonth: boolean;
     streak: boolean;
     timeline: boolean;
+    campusDays: boolean;
+    hours: boolean;
 }
 
 export const NO_EXTRA_CARDS: ExtraCards = {
     busyDay: false,
     busyMonth: false,
     streak: false,
-    timeline: false
+    timeline: false,
+    campusDays: false,
+    hours: false
 };
 
 const WEEKDAYS = [
@@ -152,6 +156,41 @@ function Streak({ data }: { data: NonNullable<Wrapped['extras']['streak']> }) {
     );
 }
 
+function CampusDays({ data }: { data: NonNullable<Wrapped['extras']['campusDays']> }) {
+    return (
+        <>
+            <CalendarGrid />
+            <Page className="items-center text-center">
+                <Title text="Dias em que você foi à aula:" className="text-3xl" />
+                <Pop delay={0.7} className="text-9xl leading-none font-black tracking-tighter">
+                    <CountUp value={data.days} delay={0.7} />
+                </Pop>
+                <Rise delay={1.4} className="max-w-xs text-xl font-medium">
+                    {data.days === 1 ? 'dia' : 'dias'} diferentes com aula registrada. O campus já
+                    te conhece pelo nome.
+                </Rise>
+            </Page>
+        </>
+    );
+}
+
+function Hours({ data }: { data: NonNullable<Wrapped['extras']['hours']> }) {
+    const days = Math.round((data.hours / 24) * 10) / 10;
+    return (
+        <Page>
+            <Title text="Você passou em sala de aula" />
+            <Pop delay={0.6} className="text-8xl leading-none font-black tracking-tighter">
+                <CountUp value={data.hours} delay={0.6} />h
+            </Pop>
+            <Rise delay={1.3} className="max-w-xs text-xl font-medium">
+                {days >= 1
+                    ? `Dá ${String(days).replace('.', ',')} dias inteiros, sem dormir nem comer.`
+                    : 'Cada hora contou.'}
+            </Rise>
+        </Page>
+    );
+}
+
 function Timeline({ data }: { data: Wrapped['extras']['timeline'] }) {
     const max = Math.max(...data.map((item) => item.hours), 1);
     return (
@@ -191,7 +230,7 @@ function Timeline({ data }: { data: Wrapped['extras']['timeline'] }) {
     );
 }
 
-type Placed = 'timeline' | 'busyDay' | 'busyMonth' | 'streak';
+type Placed = 'timeline' | 'busyDay' | 'busyMonth' | 'streak' | 'campusDays' | 'hours';
 
 /** As cartas extras ligadas e com dado suficiente; cada uma entra no ponto certo da sequência. */
 export function buildExtraStories(
@@ -199,7 +238,7 @@ export function buildExtraStories(
     cards: ExtraCards,
     file: (slug: string) => string
 ): Record<Placed, Story | false> {
-    const { busiestDay, busiestMonth, streak, timeline } = wrapped.extras;
+    const { busiestDay, busiestMonth, streak, timeline, campusDays, hours } = wrapped.extras;
     return {
         timeline: cards.timeline &&
             timeline.length > 1 && {
@@ -228,6 +267,26 @@ export function buildExtraStories(
                 label: 'Mês mais cheio',
                 className: 'bg-wrapped-lilac text-white',
                 render: () => <BusiestMonth data={busiestMonth} />
+            },
+        campusDays: cards.campusDays &&
+            campusDays != null && {
+                id: 'extra-campus-days',
+                file: file('dias-de-aula'),
+                shareAfter: 2.4,
+                label: 'Dias de aula',
+                light: true,
+                className: 'bg-wrapped-yellow text-wrapped-ink',
+                render: () => <CampusDays data={campusDays} />
+            },
+        hours: cards.hours &&
+            hours != null && {
+                id: 'extra-hours',
+                file: file('horas-em-sala'),
+                shareAfter: 2.2,
+                label: 'Horas em sala',
+                light: true,
+                className: 'bg-wrapped-ipe text-wrapped-ink',
+                render: () => <Hours data={hours} />
             },
         streak: cards.streak &&
             streak != null && {

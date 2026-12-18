@@ -14,6 +14,7 @@ from api.cache import NoStore
 from api.db.context import set_context
 from api.db.main import DatabaseDep
 from api.flags import MENU_GROUPS
+from api.flags import flags as read_all_flags
 from api.modules.admin import auth
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
@@ -124,6 +125,7 @@ async def dashboard_asset(
         "dashboard-network.js",
         "dashboard-whats-new.js",
         "dashboard-update-popups.js",
+        "dashboard-wrapped.js",
         "dashboard-search.js",
         "dashboard-links.js",
     ],
@@ -346,6 +348,11 @@ async def edit_tutorial(
     service: AdminServiceDep, tutorial_id: UUID, body: TutorialEditInput
 ) -> None:
     await service.edit_tutorial(tutorial_id, body)
+
+
+@api.get("/flags", dependencies=[auth.require_permission("operations")])
+async def read_flags(db: DatabaseDep) -> dict[str, bool]:
+    return await db.read(read_all_flags)
 
 
 @api.put("/flags/{key}", dependencies=[auth.require_permission("configure")])

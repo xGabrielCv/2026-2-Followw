@@ -435,6 +435,7 @@ export const HELP = {
     'Envios recusados pela segurança': 'Arquivos barrados pelo antivírus. Nada identifica quem enviou.',
     'Acesso pela sua rede': 'Publica o app em HTTPS só para os aparelhos da sua conta do Tailscale.',
     'Permitir o painel nos outros aparelhos': 'Desligado: o painel do administrador só abre neste computador.',
+    'Wrapped': 'Liga e desliga a retrospectiva do período, escolhe o período e libera as cartas extras em teste.',
     'Entrada e aparência': 'Página inicial de quem abre o app e tamanho padrão da tela.',
     'Página inicial': 'Para onde o app vai ao ser aberto.',
     'Quem abre sem login': 'Primeira tela de quem ainda não entrou.',
