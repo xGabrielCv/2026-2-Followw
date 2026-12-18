@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api import cebraspe
 from api.academic_calendar import parse_semester
 from api.app_entry import read_entry
 from api.db.main import DatabaseDep
@@ -118,9 +119,20 @@ class CourseCurriculum(CurriculumOption):
     max_semesters: int | None = None
 
 
+class PasParametersCatalog(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    updated_at: str | None = None
+    pas_parameters: list[dict] = Field(default_factory=list)
+    subprogramas_pas: list[dict] = Field(default_factory=list)
+
+
 class PublicCourseService:
     def __init__(self, db: DatabaseDep) -> None:
         self._db = db
+
+    async def list_catalog(self) -> list[PublicCourse]:
+        return await self._db.read(_list_catalog)
 
     async def list_courses(
         self,
@@ -135,6 +147,14 @@ class PublicCourseService:
 
     async def get_course(self, course_id: int) -> PublicCourse:
         return await self._db.read(lambda session: _get_course(session, course_id))
+
+    async def get_pas_parameters(self) -> PasParametersCatalog:
+        data = cebraspe.pas_parameters()
+        return PasParametersCatalog(
+            updated_at=data.get("updated_at"),
+            pas_parameters=data.get("pas_parameters") or [],
+            subprogramas_pas=data.get("subprogramas_pas") or [],
+        )
 
     async def resolve_preliminary(self, requested: bool | None) -> bool:
         return await self._db.read(
@@ -180,6 +200,11 @@ class PublicCourseService:
                 session, course_id, entry_semester, curriculum_sigaa_id, total_workload
             )
         )
+
+
+async def _list_catalog(session: AsyncSession) -> list[PublicCourse]:
+    courses = await PublicCourseRepository(session).list_all_courses()
+    return [_course(course) for course in courses]
 
 
 async def _list_courses(

@@ -364,6 +364,11 @@ class MenuOrderInput(BaseModel):
     keys: list[str] = Field(max_length=max(map(len, MENU_GROUPS.values())))
 
 
+class MenuLayoutInput(BaseModel):
+    groups: dict[str, list[str]]
+    visible: dict[str, bool] | None = None
+
+
 @api.get("/unb-channels", dependencies=[auth.require_permission("configure")])
 async def official_channels(service: AdminServiceDep) -> list[OfficialChannel]:
     return await service.official_channels()
@@ -385,6 +390,22 @@ async def reorder_menu(
     request: Request, service: AdminServiceDep, body: MenuOrderInput
 ) -> None:
     await service.reorder_menu(body.group, body.keys, actor=request.state.admin)
+
+
+@api.put(
+    "/menu-layout", dependencies=[auth.require_permission("configure")], status_code=204
+)
+async def save_menu_layout_route(
+    request: Request, service: AdminServiceDep, body: MenuLayoutInput
+) -> None:
+    await service.save_menu_layout(body.groups, body.visible, actor=request.state.admin)
+
+
+@api.delete(
+    "/menu-layout", dependencies=[auth.require_permission("configure")], status_code=204
+)
+async def reset_main_menu(request: Request, service: AdminServiceDep) -> None:
+    await service.reset_main_menu(actor=request.state.admin)
 
 
 @api.delete(

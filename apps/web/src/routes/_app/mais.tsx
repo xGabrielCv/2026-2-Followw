@@ -2,7 +2,6 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import {
     ArrowLeftRight,
-    Award,
     BellRing,
     BookOpenText,
     Bot,
@@ -72,7 +71,7 @@ function MaisPage() {
                     icon={<CalendarRange className="size-5" aria-hidden="true" />}
                     tone="bg-primary/10 text-primary"
                     title="Simulador de grades"
-                    description="Monte várias grades do próximo semestre e compare."
+                    description="Monte e compare suas próximas grades."
                 />
             ),
             faltas: show('faltas') && (
@@ -81,11 +80,7 @@ function MaisPage() {
                     icon={<CalendarX2 className="size-5" aria-hidden="true" />}
                     tone="bg-destructive/10 text-destructive"
                     title="Simulador de faltas e trancamento"
-                    description={
-                        user
-                            ? 'Faltas por turma e o efeito de trancar no IRA.'
-                            : 'Entre com o SIGAA para simular suas faltas e trancamentos.'
-                    }
+                    description="Controle suas faltas e simule trancamentos."
                 />
             ),
             formatura: show('formatura') && (
@@ -94,11 +89,7 @@ function MaisPage() {
                     icon={<GraduationCap className="size-5" aria-hidden="true" />}
                     tone="bg-success/10 text-success"
                     title="Planejamento de formatura"
-                    description={
-                        user
-                            ? 'Previsão, trajetória e tudo o que falta para formar.'
-                            : 'Entre com o SIGAA para planejar sua formatura.'
-                    }
+                    description="Acompanhe sua trajetória até a conclusão."
                 />
             ),
             fluxo: show('fluxo') && (
@@ -111,11 +102,7 @@ function MaisPage() {
                     icon={<GitFork className="size-5" aria-hidden="true" />}
                     tone="bg-flow-3/15 text-flow-3"
                     title="Fluxo acadêmico"
-                    description={
-                        courseId != null
-                            ? 'Seu fluxo, o que falta e as estatísticas do curso.'
-                            : 'Entre com o SIGAA para ver o fluxo do seu curso.'
-                    }
+                    description="Consulte disciplinas e pré-requisitos."
                 />
             ),
             estatisticas: show('estatisticas') && (
@@ -124,47 +111,7 @@ function MaisPage() {
                     icon={<ChartColumn className="size-5" aria-hidden="true" />}
                     tone="bg-flow-2/15 text-flow-2"
                     title="Estatísticas comparadas"
-                    description="Você, seu curso e a UnB, comparados no seu aparelho."
-                />
-            ),
-            comparar_cursos: show('comparar_cursos') && config?.flags?.course_compare !== false && (
-                <MenuCard
-                    link={{ to: '/comparar-cursos' }}
-                    icon={<ArrowLeftRight className="size-5" aria-hidden="true" />}
-                    tone="bg-info/10 text-info"
-                    title="Comparar cursos e turnos"
-                    description="Notas de corte (PAS/Vestibular) e indicadores DPO lado a lado."
-                />
-            ),
-            simulador_ira: (!user || user.level === 'Graduação') && show('simulador_ira') && (
-                <MenuCard
-                    link={user ? { to: '/perfil/simulador' } : { to: '/login' }}
-                    icon={<Calculator className="size-5" aria-hidden="true" />}
-                    tone="bg-flow-6/15 text-flow-6"
-                    title="Simular IRA e MP"
-                    description={
-                        user
-                            ? 'Simule suas menções e veja o impacto no IRA e no MP.'
-                            : 'Entre com o SIGAA para simular seu IRA e MP.'
-                    }
-                />
-            ),
-            simulador_pas: show('simulador_pas') && config?.flags?.pas_simulator !== false && (
-                <MenuCard
-                    link={{ to: '/simulador-pas' }}
-                    icon={<Compass className="size-5" aria-hidden="true" />}
-                    tone="bg-warning/10 text-warning"
-                    title="Simulador de nota do PAS"
-                    description="Calcule seu argumento final e compare com os cortes do Cebraspe."
-                />
-            ),
-            notas_pas: show('notas_pas') && (
-                <MenuCard
-                    link={{ to: '/buscar', search: { category: 'courses' } }}
-                    icon={<Award className="size-5" aria-hidden="true" />}
-                    tone="bg-flow-5/15 text-flow-5"
-                    title="Notas de corte e indicadores"
-                    description="PAS, evasão e dados públicos dos cursos."
+                    description="Compare você, seu curso e a UnB."
                 />
             ),
             equivalencias: show('equivalencias') && (
@@ -173,11 +120,7 @@ function MaisPage() {
                     icon={<Network className="size-5" aria-hidden="true" />}
                     tone="bg-info/10 text-info"
                     title="Mapa de equivalências"
-                    description={
-                        user
-                            ? 'O que o seu histórico vale em outras matérias e cursos.'
-                            : 'Entre com o SIGAA para ver suas equivalências.'
-                    }
+                    description="Descubra onde seu histórico pode ser aproveitado."
                 />
             )
         },
@@ -188,7 +131,7 @@ function MaisPage() {
                     icon={<WhatsAppIcon className="size-5" />}
                     tone="bg-success/10 text-success"
                     title="Grupos das turmas"
-                    description="WhatsApp, Telegram, Teams e Aprender 3 de cada turma."
+                    description="WhatsApp, Telegram, Teams e Aprender 3."
                 />
             ),
             avaliacoes: show('avaliacoes') && (
@@ -197,7 +140,7 @@ function MaisPage() {
                     icon={<Star className="size-5" aria-hidden="true" />}
                     tone="bg-warning/10 text-warning"
                     title="Avaliações de professores"
-                    description="Notas anônimas, ranking e busca por matéria."
+                    description="Avaliações, rankings e busca por matéria."
                 />
             ),
             materiais: show('materiais') && (
@@ -215,25 +158,7 @@ function MaisPage() {
                     icon={<MessagesSquare className="size-5" aria-hidden="true" />}
                     tone="bg-flow-5/15 text-flow-5"
                     title="Dúvidas e posts"
-                    description="Pergunte e converse com outros alunos, anonimamente."
-                />
-            ),
-            achados: show('achados') && (
-                <MenuCard
-                    link={{ to: '/achados-e-perdidos' }}
-                    icon={<Search className="size-5" aria-hidden="true" />}
-                    tone="bg-flow-3/15 text-flow-3"
-                    title="Achados e perdidos"
-                    description="Consulte ou publique avisos de objetos no campus."
-                />
-            ),
-            guias: show('guias') && (
-                <MenuCard
-                    link={{ to: '/guias' }}
-                    icon={<BookOpenText className="size-5" aria-hidden="true" />}
-                    tone="bg-flow-1/15 text-flow-1"
-                    title="Guias da UnB"
-                    description="Estágio, matrícula, documentos e mais, pela comunidade."
+                    description="Converse com outros estudantes."
                 />
             ),
             estagios: show('estagios') && (
@@ -242,7 +167,7 @@ function MaisPage() {
                     icon={<BriefcaseBusiness className="size-5" aria-hidden="true" />}
                     tone="bg-flow-4/15 text-flow-4"
                     title="Estágios"
-                    description="Vagas do mural do SIGAA, com filtros e bolsa."
+                    description="Encontre oportunidades de estágio."
                 />
             ),
             mural_unb: show('mural_unb') && (
@@ -251,11 +176,65 @@ function MaisPage() {
                     icon={<University className="size-5" aria-hidden="true" />}
                     tone="bg-info/10 text-info"
                     title="Mural UnB"
-                    description="Transporte, mapas, bolsas e serviços oficiais da universidade."
+                    description="Bolsas, transporte e serviços oficiais."
+                />
+            ),
+            guias: show('guias') && (
+                <MenuCard
+                    link={{ to: '/guias' }}
+                    icon={<BookOpenText className="size-5" aria-hidden="true" />}
+                    tone="bg-flow-1/15 text-flow-1"
+                    title="Guias da UnB"
+                    description="Informações úteis sobre a universidade."
+                />
+            ),
+            achados: show('achados') && (
+                <MenuCard
+                    link={{ to: '/achados-e-perdidos' }}
+                    icon={<Search className="size-5" aria-hidden="true" />}
+                    tone="bg-flow-3/15 text-flow-3"
+                    title="Achados e perdidos"
+                    description="Consulte e publique avisos de objetos."
                 />
             )
         },
         Ferramentas: {
+            monitor: show('monitor') && (
+                <MenuCard
+                    link={{ to: '/monitor-de-vagas' }}
+                    icon={<BellRing className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Monitor de vagas (Extraordinária)"
+                    description="Receba avisos quando surgirem vagas."
+                />
+            ),
+            simulador_pas: show('simulador_pas') && config?.flags?.pas_simulator !== false && (
+                <MenuCard
+                    link={{ to: '/simulador-pas' }}
+                    icon={<Compass className="size-5" aria-hidden="true" />}
+                    tone="bg-warning/10 text-warning"
+                    title="Simulador de nota do PAS"
+                    description="Calcule sua nota e planeje seu ingresso."
+                />
+            ),
+            comparar_cursos: show('comparar_cursos') && config?.flags?.course_compare !== false && (
+                <MenuCard
+                    link={{ to: '/comparar-cursos' }}
+                    icon={<ArrowLeftRight className="size-5" aria-hidden="true" />}
+                    tone="bg-info/10 text-info"
+                    title="Comparar cursos e turnos"
+                    description="Compare cortes, currículos e indicadores."
+                />
+            ),
+            simulador_ira: (!user || user.level === 'Graduação') && show('simulador_ira') && (
+                <MenuCard
+                    link={user ? { to: '/perfil/simulador' } : { to: '/login' }}
+                    icon={<Calculator className="size-5" aria-hidden="true" />}
+                    tone="bg-flow-6/15 text-flow-6"
+                    title="Simular IRA e MP"
+                    description="Simule suas menções e índices acadêmicos."
+                />
+            ),
             ...Object.fromEntries(
                 tools.map((key) => [
                     key,
@@ -267,15 +246,6 @@ function MaisPage() {
                         description="Robô de matrícula extraordinária, no seu computador."
                     />
                 ])
-            ),
-            monitor: show('monitor') && (
-                <MenuCard
-                    link={{ to: '/monitor-de-vagas' }}
-                    icon={<BellRing className="size-5" aria-hidden="true" />}
-                    tone="bg-info/10 text-info"
-                    title="Monitor de vagas (Extraordinária)"
-                    description="Aviso no celular ou computador quando abrir vaga."
-                />
             )
         },
         Ajuda: {
@@ -285,23 +255,47 @@ function MaisPage() {
                     icon={<CircleHelp className="size-5" aria-hidden="true" />}
                     tone="bg-destructive/10 text-destructive"
                     title="Suporte e ajuda"
-                    description="Envie sugestões, relate problemas e acompanhe seus pedidos."
+                    description="Envie sugestões e relate problemas."
                 />
             ),
             contribua: show('contribua') && <ContributeCard />
         }
     };
 
+    const cardsByKey: Record<string, ReactNode> = Object.assign({}, ...Object.values(groups));
+    const configuredOrder = config?.menu_order;
+    const assignedElsewhere = (group: string) => {
+        if (!configuredOrder) return new Set<string>();
+        const set = new Set<string>();
+        for (const [otherGroup, keys] of Object.entries(configuredOrder)) {
+            if (otherGroup !== group) {
+                for (const key of keys) set.add(key);
+            }
+        }
+        return set;
+    };
+
     return (
         <div className="flex flex-col gap-5 pb-8">
-            {Object.entries(groups).map(([title, cards]) => (
-                <MenuGroup
-                    key={title}
-                    title={title}
-                    cards={cards}
-                    order={config?.menu_order?.[title]}
-                />
-            ))}
+            {[...new Set([...Object.keys(configuredOrder ?? {}), ...Object.keys(groups)])]
+                .filter((title) => Object.hasOwn(groups, title))
+                .map((title) => {
+                    const defaultGroupCards = groups[title];
+                    const explicit = configuredOrder?.[title] ?? [];
+                    const elsewhere = assignedElsewhere(title);
+                    const fallbackDefaults = Object.keys(defaultGroupCards).filter(
+                        (k) => !elsewhere.has(k)
+                    );
+                    const order = [...new Set([...explicit, ...fallbackDefaults])];
+                    const resolvedCards: Record<string, ReactNode> = {};
+                    for (const key of order) {
+                        const node = cardsByKey[key];
+                        if (node) resolvedCards[key] = node;
+                    }
+                    return (
+                        <MenuGroup key={title} title={title} cards={resolvedCards} order={order} />
+                    );
+                })}
             {/* quem não entrou não tem perfil: o ajuste de tamanho fica aqui */}
             {!user && (
                 <Card className="px-4 py-1">
@@ -321,7 +315,7 @@ function ContributeCard() {
                     icon={<GitHubIcon className="size-5" />}
                     tone="bg-primary/10 text-primary"
                     title="Contribua com o Followw"
-                    description="Sugira melhorias ou relate um problema no GitHub."
+                    description="Ajude a melhorar o projeto no GitHub."
                 />
             </button>
             <Dialog open={open} onOpenChange={setOpen}>

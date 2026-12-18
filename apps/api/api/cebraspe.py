@@ -319,6 +319,97 @@ def enem_status_list() -> list[dict[str, Any]]:
     return out
 
 
+def pas_parameters() -> dict[str, Any]:
+    """Parâmetros oficiais do PAS (média e desvio-padrão por subprograma/etapa/parte) do Cebraspe."""
+    catalog = load_catalog()
+    raw_params = [
+        item
+        for item in (catalog.get("pas_parameters") or [])
+        if isinstance(item, dict) and item.get("ciclo")
+    ]
+    subprogramas = [
+        item
+        for item in (catalog.get("subprogramas_pas") or [])
+        if isinstance(item, dict) and item.get("ciclo")
+    ]
+    return {
+        "updated_at": catalog.get("updated_at"),
+        "pas_parameters": raw_params,
+        "subprogramas_pas": subprogramas,
+    }
+
+
+def zero_vacancy_cycles_for_course(
+    *,
+    name: str,
+    shift: str | None,
+    degree: str | None,
+    modality: str | None,
+    unit_code: str | None,
+    unit_name: str | None,
+) -> list[dict[str, Any]]:
+    """Lista ciclos em que o curso constou apenas na tabela de 0 selecionados / vagas não preenchidas."""
+    if modality and dpo_anuario._normalize_term(modality) in {"a distancia", "ead"}:
+        return []
+    campus = dpo_anuario.canonical_campus(f"{unit_code or ''} {unit_name or ''}")
+    canon_name = dpo_anuario.canonical_course_name(name)
+    canon_shift = dpo_anuario.canonical_shift(shift)
+    canon_degree = dpo_anuario.canonical_degree(canon_name, degree)
+    catalog = load_catalog()
+    hits: list[dict[str, Any]] = []
+    for source in catalog.get("pas_cycles") or []:
+        if not isinstance(source, dict):
+            continue
+        zeros = source.get("vagas_zeradas") or []
+        if not zeros:
+            continue
+        fake_source = {"registros": zeros}
+        matched = match_record(
+            name=name,
+            shift=shift,
+            degree=canon_degree or degree,
+            modality=modality,
+            unit_code=unit_code,
+            unit_name=unit_name,
+            source=fake_source,
+        )
+        if matched is None:
+            # Alguns registros de vagas_zeradas vêm sem `graus`; compara campus+turno+nome diretamente.
+            for item in zeros:
+                if not isinstance(item, dict):
+                    continue
+                if (
+                    dpo_anuario.canonical_campus(str(item.get("campus") or ""))
+                    != campus
+                ):
+                    continue
+                if (
+                    canon_shift
+                    and dpo_anuario.canonical_shift(str(item.get("turno") or ""))
+                    != canon_shift
+                ):
+                    continue
+                if _cebraspe_name_matches(
+                    canon_name,
+                    dpo_anuario.canonical_course_name(str(item.get("nome") or "")),
+                    item_raw=dpo_anuario._normalized_name(str(item.get("nome") or "")),
+                    canon_degree=canon_degree,
+                ):
+                    matched = item
+                    break
+        if matched is not None:
+            hits.append(
+                {
+                    "ciclo": str(source.get("ciclo") or ""),
+                    "url": str(source.get("url") or ""),
+                    "vagas_ofertadas": matched.get("vagas_ofertadas"),
+                    "selecionados": matched.get("selecionados", 0),
+                    "vagas_nao_preenchidas": matched.get("vagas_nao_preenchidas"),
+                }
+            )
+    return hits
+
+
 def overview() -> dict[str, Any]:
     catalog = load_catalog()
     return {
@@ -329,10 +420,30 @@ def overview() -> dict[str, Any]:
                 "ciclo": str(item.get("ciclo") or ""),
                 "status": str(item.get("status") or "ok"),
                 "cursos": len(item.get("registros") or []),
+                "demanda_cursos": sum(
+                    1
+                    for r in (item.get("registros") or [])
+                    if isinstance(r, dict) and r.get("demanda_total") is not None
+                ),
+                "vagas_cursos": sum(
+                    1
+                    for r in (item.get("registros") or [])
+                    if isinstance(r, dict) and r.get("vagas_ofertadas") is not None
+                ),
                 "url": str(item.get("url") or ""),
             }
             for item in (catalog.get("pas_cycles") or [])
             if isinstance(item, dict)
+        ],
+        "pas_parameters": [
+            {
+                "ciclo": str(p.get("ciclo") or ""),
+                "fonte_parametros": str(p.get("fonte_parametros") or ""),
+                "etapas": sorted((p.get("etapas") or {}).keys()),
+                "n_candidatos": p.get("n_candidatos"),
+            }
+            for p in (catalog.get("pas_parameters") or [])
+            if isinstance(p, dict)
         ],
         "vestibular_editions": [
             {

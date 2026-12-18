@@ -556,8 +556,23 @@ def match_followw_course(
             ):
                 return key
 
+    # Saúde Coletiva Noturno (DSC / FS) aparece no Anuário como "Gestão de Saúde Coletiva".
+    if (
+        canon_name == "saude coletiva"
+        and campus == "Darcy Ribeiro"
+        and (shift_group in {None, "noite"})
+    ):
+        for key in series:
+            dpo_nome, dpo_grau, dpo_turno = key.split("|", 2)
+            if (
+                canonical_course_name(dpo_nome) == "gestao de saude coletiva"
+                and _SHIFT_GROUP.get(_norm(dpo_turno)) == "noite"
+                and _dpo_degree_matches(dpo_grau, canon_deg)
+            ):
+                return key
+
     # Habilitações musicais (ex.: "Música - ClarinetA") casam com Música se não houver linha própria;
-    # e Saúde Coletiva Noturno / Design ABI sem linha dedicada aproveitam o irmão compatível.
+    # e Design ABI sem linha dedicada aproveita o irmão compatível.
     if canon_name.startswith("musica "):
         for key in series:
             dpo_nome, dpo_grau, dpo_turno = key.split("|", 2)

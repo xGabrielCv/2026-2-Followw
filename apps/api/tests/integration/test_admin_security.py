@@ -729,7 +729,12 @@ def test_todos_os_cartoes_podem_ser_ocultados_e_reordenados_por_secao(roles):
     public = client.get("/public/config").json()
     assert not any(public["menu"].values())
     assert public["menu_order"]["Comunidade"] == payload["keys"]
-    assert list(public["menu_order"])[-1] == "Ajuda"
+    assert list(public["menu_order"])[:4] == [
+        "Planejamento",
+        "Comunidade",
+        "Ferramentas",
+        "Ajuda",
+    ]
     assert set().union(*public["menu_order"].values()) == set(MENU)
 
 
@@ -789,8 +794,92 @@ def test_botao_restaura_a_ordem_padrao_dos_cartoes(roles):
     assert client.delete("/admin/api/menu-order", headers=HEADERS).status_code == 204
     public = client.get("/public/config").json()
     assert public["menu_order"]["Planejamento"] == list(MENU_GROUPS["Planejamento"])
-    # Planejamento tem 8 cartões (inclui o mapa de equivalências); o hub de formatura, 16
-    assert len(MENU_GROUPS["Planejamento"]) == 10
+    assert public["menu_order"]["Ferramentas"] == [
+        "monitor",
+        "simulador_pas",
+        "comparar_cursos",
+        "simulador_ira",
+        "automatricula",
+    ]
+    assert len(MENU_GROUPS["Planejamento"]) == 6
+
+
+def test_admin_organiza_abas_compativeis_com_menu_layout(roles, database):
+    from sqlalchemy import select
+
+    from api.db.models import AdminLog
+    from api.flags import MENU_GROUPS
+
+    client, cookies, _ = roles
+    groups = {
+        "Comunidade": [*MENU_GROUPS["Comunidade"], "simulador"],
+        "Planejamento": [k for k in MENU_GROUPS["Planejamento"] if k != "simulador"],
+        "Ferramentas": list(reversed(MENU_GROUPS["Ferramentas"])),
+        "Ajuda": list(MENU_GROUPS["Ajuda"]),
+    }
+    visible = {"simulador": True, "simulador_pas": False}
+
+    # Moderador não pode alterar a organização
+    client.cookies.clear()
+    client.cookies.update(cookies["moderator"])
+    assert (
+        client.put(
+            "/admin/api/menu-layout",
+            json={"groups": groups, "visible": visible},
+            headers=HEADERS,
+        ).status_code
+        == 403
+    )
+
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+    # Não permite mover aba fora do conjunto compatível
+    bad = client.put(
+        "/admin/api/menu-layout",
+        json={
+            "groups": {**groups, "Outra": []},
+            "visible": visible,
+        },
+        headers=HEADERS,
+    )
+    assert bad.status_code == 422
+
+    ok = client.put(
+        "/admin/api/menu-layout",
+        json={"groups": groups, "visible": visible},
+        headers=HEADERS,
+    )
+    assert ok.status_code == 204
+
+    public = client.get("/public/config").json()
+    assert list(public["menu_order"])[:4] == list(groups)
+    assert "simulador" in public["menu_order"]["Comunidade"]
+    assert "simulador" not in public["menu_order"]["Planejamento"]
+    assert public["menu_order"]["Ferramentas"] == list(
+        reversed(MENU_GROUPS["Ferramentas"])
+    )
+    assert public["menu"]["simulador_pas"] is False
+
+    with database() as session:
+        audit = session.scalars(
+            select(AdminLog)
+            .where(AdminLog.action == "menu.layout")
+            .order_by(AdminLog.created_at.desc())
+        ).first()
+        assert audit is not None
+
+    assert client.delete("/admin/api/menu-layout", headers=HEADERS).status_code == 204
+    restored = client.get("/public/config").json()
+    assert list(restored["menu_order"])[:4] == [
+        "Planejamento",
+        "Comunidade",
+        "Ferramentas",
+        "Ajuda",
+    ]
+    assert restored["menu"]["simulador_pas"] is True
+    assert restored["menu"]["automatricula"] is False
+    assert restored["menu_order"]["Planejamento"] == list(MENU_GROUPS["Planejamento"])
+    assert restored["menu_order"]["Ferramentas"] == list(MENU_GROUPS["Ferramentas"])
 
 
 def test_admin_configura_visibilidade_ordem_e_destino_do_mural(roles):

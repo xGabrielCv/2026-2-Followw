@@ -166,13 +166,26 @@ describe('Mural UnB', () => {
         }
 
         const view = await renderMuralPage();
-        expect(view.getByRole('button', { name: /Boas-vindas aos calouros/ })).toBeTruthy();
-        expect(view.getByRole('button', { name: /Portal SIGAA UnB/ })).toBeTruthy();
+        expect(view.getByRole('button', { name: 'Boas-vindas aos calouros' })).toBeTruthy();
+        expect(view.getByRole('button', { name: 'Portal SIGAA UnB' })).toBeTruthy();
         dom.testing.fireEvent.change(view.getByRole('searchbox', { name: 'Buscar no Mural UnB' }), {
             target: { value: 'noticias' }
         });
-        expect(view.getByRole('button', { name: /UnB Notícias/ })).toBeTruthy();
-        expect(view.queryByRole('button', { name: /Passe Livre Estudantil/ })).toBeNull();
+        expect(view.getByRole('button', { name: 'UnB Notícias' })).toBeTruthy();
+        expect(view.queryByRole('button', { name: 'Passe Livre Estudantil' })).toBeNull();
+    });
+
+    test('fixa um cartão sem abrir o serviço e pode removê-lo dos fixados', async () => {
+        const view = await renderMuralPage();
+        const title = 'Boas-vindas aos calouros';
+        const pin = view.getByRole('button', { name: 'Fixar ' + title });
+        expect(pin.getAttribute('aria-pressed')).toBe('false');
+        dom.testing.fireEvent.click(pin);
+        expect(view.queryByRole('dialog')).toBeNull();
+        const unpin = view.getByRole('button', { name: 'Desafixar ' + title });
+        expect(unpin.getAttribute('aria-pressed')).toBe('true');
+        dom.testing.fireEvent.click(unpin);
+        expect(view.getByRole('button', { name: 'Fixar ' + title })).toBeTruthy();
     });
 
     test('cartão com um link abre destino direto no diálogo', () => {

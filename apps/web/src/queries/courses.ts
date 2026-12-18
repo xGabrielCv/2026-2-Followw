@@ -4,6 +4,13 @@ import { api } from '#/queries/api';
 
 export type PublicCourse = components['schemas']['PublicCourse'];
 
+export const allCoursesCatalogQueryOptions = api.queryOptions(
+    'get',
+    '/public/courses/catalog',
+    {},
+    { staleTime: 30 * 60_000 }
+);
+
 export const courseQueryOptions = (courseId: number) =>
     api.queryOptions('get', '/public/courses/{course_id}', {
         params: { path: { course_id: courseId } }

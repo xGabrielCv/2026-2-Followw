@@ -296,6 +296,182 @@ async function database() {
         info.enabled ? el('a', {class:'btn-link primary', href:info.url, target:'_blank', rel:'noopener noreferrer'}, 'Abrir CloudBeaver com autenticação adicional') : el('p', {class:'muted'}, 'Para usar, instale o gerenciador no computador do servidor e inicie o app sem a opção -SkipCloudBeaver.')))];
 }
 
+const COMPATIBLE_MENU_TABS = ['Planejamento', 'Comunidade', 'Ferramentas', 'Ajuda'];
+
+function compatibleTabsOrganizer(allItems, groupOrder, onReload) {
+    const canConfigure = hasPermission('configure');
+    const compatibleKeys = new Set(allItems.filter((i) => COMPATIBLE_MENU_TABS.includes(i.group)).map((i) => i.key));
+    const itemByKey = new Map(allItems.filter((i) => compatibleKeys.has(i.key)).map((i) => [i.key, { ...i }]));
+    const buildInitialGroups = () => Object.fromEntries(
+        COMPATIBLE_MENU_TABS.map((tab) => [tab, allItems.filter((i) => i.group === tab).map((i) => i.key)])
+    );
+    let draftTabs = [...new Set([...groupOrder.filter((tab) => COMPATIBLE_MENU_TABS.includes(tab)), ...COMPATIBLE_MENU_TABS])];
+    const initialTabs = [...draftTabs];
+    let draftGroups = buildInitialGroups();
+    let draftVisible = Object.fromEntries([...itemByKey.entries()].map(([k, i]) => [k, Boolean(i.visible)]));
+    let dirty = false;
+
+    const root = el('div', { class: 'field-stack' });
+    const previewBox = el('div', { class: 'group' });
+    let previewColumns = 2;
+    const expandedTabs = new Set(['Ferramentas']);
+
+    const renderPreview = () => {
+        const badge = dirty
+            ? el('span', { class: 'badge warn' }, 'Alterações não salvas')
+            : el('span', { class: 'badge ok' }, 'Publicado no app');
+        previewBox.replaceChildren(
+            el('div', { class: 'toolbar' },
+                el('strong', {}, 'Prévia antes de salvar'),
+                badge,
+                el('select', { 'aria-label': 'Formato da prévia', onchange: (event) => { previewColumns = Number(event.target.value); renderPreview(); } },
+                    el('option', { value: '2', selected: previewColumns === 2 }, 'Celular · 2 colunas'),
+                    el('option', { value: '3', selected: previewColumns === 3 }, 'Computador · 3 colunas'))),
+            el('div', { class: 'grid' },
+                ...draftTabs.map((tab) => {
+                    const keys = draftGroups[tab] || [];
+                    const shown = keys.filter((k) => draftVisible[k]);
+                    const hidden = keys.filter((k) => !draftVisible[k]);
+                    return el('div', { class: 'panel' },
+                        el('h4', {}, tab, ' ', el('span', { class: 'badge' }, `${shown.length} visíveis`)),
+                        shown.length
+                            ? el('div', { class: 'grid menu-preview menu-preview-' + previewColumns }, ...shown.map((k) => el('div', { class: 'panel' }, itemByKey.get(k)?.label || k)))
+                            : el('p', { class: 'muted' }, 'Nenhum cartão visível nesta aba.'),
+                        shown.length % 2 ? el('p', { class: 'muted' }, 'Um cartão ficará sozinho na última linha no celular.') : null,
+                        hidden.length
+                            ? el('p', { class: 'muted' }, `Ocultos (${hidden.length}): ${hidden.map((k) => itemByKey.get(k)?.label || k).join(', ')}`)
+                            : null);
+                }))
+        );
+    };
+
+    const redraw = () => {
+        const tabSections = draftTabs.map((tab, tabIndex) => {
+            const keys = draftGroups[tab] || [];
+            const rows = keys.map((key, idx) => {
+                const item = itemByKey.get(key);
+                if (!item) return null;
+                const moveInTab = (offset) => {
+                    const list = [...draftGroups[tab]];
+                    [list[idx], list[idx + offset]] = [list[idx + offset], list[idx]];
+                    draftGroups[tab] = list;
+                    dirty = true;
+                    redraw();
+                };
+                const moveToTab = (nextTab) => {
+                    if (nextTab === tab || !COMPATIBLE_MENU_TABS.includes(nextTab)) return;
+                    draftGroups[tab] = draftGroups[tab].filter((k) => k !== key);
+                    draftGroups[nextTab] = [...(draftGroups[nextTab] || []), key];
+                    dirty = true;
+                    redraw();
+                };
+                return el('div', { class: 'switch', 'data-search': item.label.toLowerCase() },
+                    el('label', { class: 'inline-check grow', 'data-help': `Marcado: exibe "${item.label}". Você pode alterar a aba ou reordenar e visualizar na prévia antes de salvar.` },
+                        el('input', {
+                            type: 'checkbox',
+                            checked: Boolean(draftVisible[key]),
+                            disabled: !canConfigure,
+                            'aria-label': item.label,
+                            onchange: (ev) => {
+                                draftVisible[key] = ev.target.checked;
+                                dirty = true;
+                                redraw();
+                            }
+                        }), ' ', item.label),
+                    el('div', { class: 'toolbar' },
+                        el('select', {
+                            'aria-label': `Aba de destino de ${item.label}`,
+                            disabled: !canConfigure,
+                            onchange: (ev) => moveToTab(ev.target.value)
+                        }, COMPATIBLE_MENU_TABS.map((opt) => el('option', { value: opt, selected: opt === tab }, opt))),
+                        [-1, 1].map((offset) => el('button', {
+                            type: 'button',
+                            disabled: !canConfigure || idx + offset < 0 || idx + offset >= keys.length,
+                            'aria-label': `${offset === -1 ? 'Subir' : 'Descer'} ${item.label}`,
+                            onclick: () => moveInTab(offset)
+                        }, offset === -1 ? '↑' : '↓'))
+                    ));
+            }).filter(Boolean);
+            return el('details', { class: 'group', open: expandedTabs.has(tab),
+                ontoggle: (event) => {
+                    if (!event.currentTarget.isConnected) return;
+                    if (event.currentTarget.open) expandedTabs.add(tab);
+                    else expandedTabs.delete(tab);
+                }
+            },
+                el('summary', {}, tab, el('span', { class: 'badge' }, `${keys.length}`)),
+                el('div', { class: 'toolbar' }, [-1, 1].map((offset) => el('button', { type: 'button',
+                    disabled: !canConfigure || tabIndex + offset < 0 || tabIndex + offset >= draftTabs.length,
+                    onclick: () => { [draftTabs[tabIndex], draftTabs[tabIndex + offset]] = [draftTabs[tabIndex + offset], draftTabs[tabIndex]]; dirty = true; redraw(); }
+                }, offset < 0 ? 'Subir categoria' : 'Descer categoria'))),
+                rows.length ? el('div', { class: 'field-stack' }, ...rows) : el('p', { class: 'muted' }, 'Sem cartões nesta aba.'));
+        });
+
+        const actions = el('div', { class: 'toolbar' },
+            el('button', {
+                type: 'button',
+                class: 'primary',
+                disabled: !canConfigure || !dirty,
+                'data-help': 'Aplica a visibilidade, ordem e troca de abas configuradas na prévia para todo o app.',
+                onclick: async (ev) => {
+                    const btn = ev.currentTarget;
+                    btn.disabled = true;
+                    try {
+                        await call('/menu-layout', {
+                            method: 'PUT',
+                            body: JSON.stringify({ groups: Object.fromEntries(draftTabs.map((tab) => [tab, draftGroups[tab]])), visible: Object.fromEntries(Object.values(draftGroups).flat().map((key) => [key, draftVisible[key]])) })
+                        });
+                        dirty = false;
+                        notice('Organização das abas compatíveis salva.');
+                        onReload();
+                    } catch (error) {
+                        notice(error.message, true);
+                        btn.disabled = false;
+                    }
+                }
+            }, 'Salvar organização'),
+            el('button', {
+                type: 'button',
+                disabled: !canConfigure,
+                onclick: async (event) => {
+                    const button = event.currentTarget;
+                    if (!(await confirmation('Restaurar a aba Mais?', 'A ordem, a categoria e a visibilidade dos cartões da aba Mais voltarão ao padrão.', { label: 'Restaurar' }))) return;
+                    button.disabled = true;
+                    try {
+                        await call('/menu-layout', { method: 'DELETE' });
+                        notice('Organização padrão da aba Mais restaurada.');
+                        onReload();
+                    } catch (error) {
+                        notice(error.message, true);
+                        button.disabled = false;
+                    }
+                }
+            }, 'Restaurar padrão da aba Mais'),
+            dirty ? el('button', {
+                type: 'button',
+                onclick: () => {
+                    draftTabs = [...initialTabs];
+                    draftGroups = buildInitialGroups();
+                    draftVisible = Object.fromEntries([...itemByKey.entries()].map(([k, i]) => [k, Boolean(i.visible)]));
+                    dirty = false;
+                    redraw();
+                }
+            }, 'Descartar rascunho') : null
+        );
+
+        renderPreview();
+        root.replaceChildren(
+            el('p', { class: 'muted' }, 'Organize a visibilidade, a ordem e a aba de destino, confira na prévia e salve.'),
+            ...tabSections,
+            previewBox,
+            actions
+        );
+    };
+
+    redraw();
+    return root;
+}
+
 function menuOrderPanel(group, items) {
     const form = el('div', { class: 'field-stack' });
     const move = async (index, offset) => {
@@ -509,22 +685,13 @@ async function system() {
     el("p", { class:"muted" }, `Servidor: ${bytes(o.process.memory_bytes)} de memória, ${o.process.threads} tarefas paralelas, ligado há ${duration(o.uptime_seconds)}. Computador ligado há ${duration(sys.boot_seconds)}.`),
     el("p", { class:"muted" }, `Banco: ${bytes(o.database_bytes)} e ${o.database_connections} conexões. Materiais: ${fmt(o.materials_files)} arquivos, ${bytes(o.materials_bytes)}.`),
     el("p", { class:"muted" }, `${o.platform} · Python ${o.python} · ambiente ${o.environment}`));
+  const fixedGroups = [...new Set(o.menu.map((item) => item.group))].filter((g) => !COMPATIBLE_MENU_TABS.includes(g));
   const cards = el("section", { class:"panel" }, el("h3", {}, "Cartões do menu Mais"),
-    el("p", { class:"muted" }, "Vale para todos os alunos em até 1 minuto."),
-    el("div", { class:"toolbar" }, el("button", { type:"button", onclick: async (event) => {
-      const button = event.currentTarget;
-      if (!(await confirmation("Restaurar a ordem padrão?", "Todos os cartões do menu Mais voltam para a ordem que o Followw recomenda. Cartões escondidos continuam escondidos.", { label: "Restaurar" }))) return;
-      button.disabled = true;
-      try {
-        await call("/menu-order", { method:"DELETE" });
-        notice("Ordem padrão restaurada.");
-        void render();
-      } catch (error) {
-        notice(error.message, true);
-        button.disabled = false;
-      }
-    } }, "Restaurar a ordem padrão")),
-    searchable("Procurar um cartão", [...new Set(o.menu.map((item) => item.group))].map((group) => menuOrderPanel(group, o.menu.filter((item) => item.group === group)))));
+    el("p", { class:"muted" }, "Vale para todos os alunos em até 1 minuto. Abas compatíveis permitem mover funcionalidades entre si com prévia antes de salvar."),
+    searchable("Procurar um cartão", [
+      compatibleTabsOrganizer(o.menu, o.menu_groups, () => void render()),
+      ...fixedGroups.map((group) => menuOrderPanel(group, o.menu.filter((item) => item.group === group)))
+    ]));
   const linkRow = (item) => {
     const input = el("input", { type:"url", "aria-label":item.label, value:item.value, placeholder:"https://", maxlength:"300", class:"grow" });
     const status = el("span", { class:"muted", role:"status" });

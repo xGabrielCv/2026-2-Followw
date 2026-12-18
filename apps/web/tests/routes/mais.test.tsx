@@ -34,10 +34,15 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
         },
         menu: {
             simulador: true,
+            faltas: true,
+            formatura: true,
+            equivalencias: true,
             fluxo: true,
             estatisticas: true,
             simulador_ira: true,
             notas_pas: true,
+            simulador_pas: true,
+            comparar_cursos: true,
             grupos: true,
             avaliacoes: true,
             materiais: true,
@@ -52,18 +57,31 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
             monitor: true
         },
         menu_order: {
-            Planejamento: ['simulador', 'fluxo', 'estatisticas', 'simulador_ira', 'notas_pas'],
+            Planejamento: [
+                'simulador',
+                'faltas',
+                'formatura',
+                'fluxo',
+                'estatisticas',
+                'equivalencias'
+            ],
             Comunidade: [
                 'grupos',
                 'avaliacoes',
                 'materiais',
                 'comunidade',
-                'achados',
-                'guias',
                 'estagios',
-                'mural_unb'
+                'mural_unb',
+                'guias',
+                'achados'
             ],
-            Ferramentas: ['automatricula', 'monitor'],
+            Ferramentas: [
+                'monitor',
+                'simulador_pas',
+                'comparar_cursos',
+                'simulador_ira',
+                'automatricula'
+            ],
             Ajuda: ['suporte', 'contribua']
         },
         links: {
@@ -147,12 +165,40 @@ describe('aba Mais e ferramentas', () => {
         expect(view.getByRole('heading', { name: 'Ajuda' })).toBeTruthy();
     });
 
-    test('mostra só o Monitor de vagas em Ferramentas por padrão', async () => {
+    test('exibe em Ferramentas a ordem padrão Monitor, Simulador do PAS e Comparador', async () => {
         const view = await renderMais(baseConfig());
         expect(view.getByText('Achados e perdidos')).toBeTruthy();
         expect(view.getByRole('link', { name: /Mural UnB/ })).toBeTruthy();
         expect(view.queryByText('Automatrícula UnB')).toBeNull();
-        const monitor = view.getByRole('link', { name: /Monitor de vagas \(Extraordinária\)/ });
-        expect(monitor.getAttribute('href')).toBe('/monitor-de-vagas');
+        const ferramentasNav = view.getByRole('navigation', { name: 'Ferramentas' });
+        const titles = [...ferramentasNav.querySelectorAll('a')].map(
+            (a) => a.getAttribute('href') ?? ''
+        );
+        expect(titles).toEqual([
+            '/monitor-de-vagas',
+            '/simulador-pas',
+            '/comparar-cursos',
+            '/login'
+        ]);
+        const navigations = ['Planejamento', 'Comunidade', 'Ferramentas', 'Ajuda'].map(
+            (name) => view.getByRole('navigation', { name }).children.length
+        );
+        expect(navigations).toEqual([6, 8, 4, 2]);
+    });
+
+    test('move cartão entre abas compatíveis sem duplicar na origem', async () => {
+        const cfg = baseConfig({
+            menu_order: {
+                Planejamento: ['fluxo', 'estatisticas', 'simulador_ira', 'notas_pas'],
+                Comunidade: ['simulador', 'grupos', 'avaliacoes'],
+                Ferramentas: ['monitor', 'simulador_pas', 'comparar_cursos', 'automatricula'],
+                Ajuda: ['suporte', 'contribua']
+            }
+        });
+        const view = await renderMais(cfg);
+        const planejamento = view.getByRole('navigation', { name: 'Planejamento' });
+        const comunidade = view.getByRole('navigation', { name: 'Comunidade' });
+        expect(planejamento.textContent).not.toContain('Simulador de grades');
+        expect(comunidade.textContent).toContain('Simulador de grades');
     });
 });

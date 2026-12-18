@@ -112,6 +112,14 @@ class PasCycleEntry(BaseModel):
     ingresso_conjunto: bool = False
     oferta_original: str | None = None
     cotas: dict[str, PasQuotaScore] = {}
+    vagas_ofertadas: int | None = None
+    selecionados: int | None = None
+    vagas_nao_preenchidas: int | None = None
+    inscritos_total: int | None = None
+    demanda_total: float | None = None
+    vagas_universal: int | None = None
+    inscritos_universal: int | None = None
+    demanda_universal: float | None = None
 
 
 class ExamStatItem(BaseModel):
@@ -144,6 +152,9 @@ class CutScoreEntry(BaseModel):
     ingresso_conjunto: bool = False
     cotas: dict[str, PasQuotaScore] = {}
     estatisticas_prova: list[ExamStatItem] = []
+    vagas_ofertadas: int | None = None
+    selecionados: int | None = None
+    vagas_nao_preenchidas: int | None = None
 
 
 class EnemEditionInfo(BaseModel):
@@ -235,6 +246,8 @@ class CourseIndicatorSummary(BaseModel):
     vestibular_average: float | None = None
     vestibular_edition: str | None = None
     vestibular_editions_count: int = 0
+    demanda_pas: float | None = None
+    vagas_pas: int | None = None
     latest_metrics: CourseYearMetrics | None = None
 
 
@@ -253,6 +266,7 @@ class CourseIndicatorsDetail(BaseModel):
     enem_editions: list[EnemEditionInfo] = []
     latest_metrics: CourseYearMetrics | None = None
     historical_metrics: list[CourseYearMetrics] = []
+    vagas_zeradas_pas: list[dict[str, Any]] = []
     tamburetei_slug: str | None = None
     updated_at: str | None = None
 
@@ -624,6 +638,14 @@ def _build_pas_entry(
         ingresso_conjunto=bool(record.get("ingressoConjunto")),
         oferta_original=record.get("ofertaOriginal"),
         cotas=cotas,
+        vagas_ofertadas=record.get("vagas_ofertadas"),
+        selecionados=record.get("selecionados"),
+        vagas_nao_preenchidas=record.get("vagas_nao_preenchidas"),
+        inscritos_total=record.get("inscritos_total"),
+        demanda_total=record.get("demanda_total"),
+        vagas_universal=record.get("vagas_universal"),
+        inscritos_universal=record.get("inscritos_universal"),
+        demanda_universal=record.get("demanda_universal"),
     )
 
 
@@ -737,6 +759,9 @@ def course_indicators(
                 ingresso_conjunto=bool(record.get("ingressoConjunto")),
                 cotas=cotas,
                 estatisticas_prova=stats_prova,
+                vagas_ofertadas=record.get("vagas_ofertadas"),
+                selecionados=record.get("selecionados"),
+                vagas_nao_preenchidas=record.get("vagas_nao_preenchidas"),
             )
         )
 
@@ -753,6 +778,14 @@ def course_indicators(
         else None
     )
     enem_editions = [EnemEditionInfo(**item) for item in cebraspe.enem_status_list()]
+    zero_vac_notices = cebraspe.zero_vacancy_cycles_for_course(
+        name=name,
+        shift=shift,
+        degree=degree,
+        modality=modality,
+        unit_code=unit_code,
+        unit_name=unit_name,
+    )
     # 1º tenta ligação direta DPO ↔ Followw (independe do Tamburetei);
     # 2º só recorre ao Tamburetei como fallback para cursos fora do casamento direto.
     direct_key, anuario = _direct_dpo_series(
@@ -826,6 +859,7 @@ def course_indicators(
         enem_editions=enem_editions,
         latest_metrics=latest_metrics,
         historical_metrics=historical_metrics,
+        vagas_zeradas_pas=zero_vac_notices,
         tamburetei_slug=direct_key
         or (
             str(matched_dpo["slug"])
@@ -873,6 +907,22 @@ def course_indicator_summary(
             1
             for entry in detail.vestibular_history
             if _parse_float(entry.minimo) is not None
+        ),
+        demanda_pas=next(
+            (
+                e.demanda_total
+                for e in detail.pas_history
+                if e.demanda_total is not None
+            ),
+            None,
+        ),
+        vagas_pas=next(
+            (
+                e.vagas_ofertadas
+                for e in detail.pas_history
+                if e.vagas_ofertadas is not None
+            ),
+            None,
         ),
         latest_metrics=detail.latest_metrics,
     )

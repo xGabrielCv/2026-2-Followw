@@ -240,11 +240,39 @@ def _tamburetei() -> SourceDetails:
     )
 
 
-def _dpo() -> SourceDetails:
+async def _course_dicts(session: AsyncSession) -> list[dict[str, Any]]:
+    courses = list(await session.scalars(select(Course).order_by(Course.id)))
+    return [
+        {
+            "id": c.id,
+            "name": c.name,
+            "shift": c.shift,
+            "degree": c.degree,
+            "modality": c.modality,
+            "unit_code": c.unit.code if c.unit else None,
+            "unit_name": c.unit.name if c.unit else None,
+        }
+        for c in courses
+    ]
+
+
+async def _dpo(courses: list[dict[str, Any]]) -> SourceDetails:
     editions = dpo_anuario.editions_overview()
     closed = [item["ano"] for item in editions if not item["preliminar"]]
     preliminary = [item["ano"] for item in editions if item["preliminar"]]
     newest = max((item["ano"] for item in editions), default=None)
+    matched_dpo = sum(
+        1
+        for c in courses
+        if dpo_anuario.series_for_followw_course(
+            name=c["name"],
+            shift=c["shift"],
+            unit_code=c["unit_code"],
+            unit_name=c["unit_name"],
+            degree=c["degree"],
+            modality=c["modality"],
+        )[1]
+    )
     return SourceDetails(
         facts=[
             Fact(
@@ -273,6 +301,10 @@ def _dpo() -> SourceDetails:
             Fact(
                 label="Formato",
                 value="JSON por ano (semente versionada + arquivo baixado)",
+            ),
+            Fact(
+                label="Casamento direto Followw ↔ DPO",
+                value=f"{_n(matched_dpo)} / {_n(len(courses))} cursos",
             ),
         ],
         tables=[
@@ -312,35 +344,69 @@ def _dpo() -> SourceDetails:
     )
 
 
-def _cebraspe() -> SourceDetails:
+def _cebraspe(courses: list[dict[str, Any]]) -> SourceDetails:
     ov = cebraspe.overview()
     pas = ov.get("pas_cycles") or []
+    pas_params = ov.get("pas_parameters") or []
     vest = ov.get("vestibular_editions") or []
     enem = ov.get("enem_editions") or []
+    diag = cebraspe.match_diagnostics(courses) if courses else None
     return SourceDetails(
         facts=[
             Fact(label="Última gravação Cebraspe", value=_when(ov.get("updated_at"))),
             Fact(label="Ciclos do PAS coletados", value=_n(len(pas))),
+            Fact(
+                label="Subprogramas PAS com Média/DP",
+                value=_n(len(pas_params)),
+            ),
             Fact(label="Edições do Vestibular coletadas", value=_n(len(vest))),
             Fact(label="Edições do Acesso Enem inspecionadas", value=_n(len(enem))),
             Fact(
                 label="Fontes oficiais extras cadastradas",
                 value=_n(len(ov.get("extra_sources") or [])),
             ),
+            *(
+                [
+                    Fact(
+                        label="Casamento PAS (cursos presenciais)",
+                        value=f"{_n(diag['matched_pas'])} / {_n(diag['eligible'])}",
+                    ),
+                    Fact(
+                        label="Casamento Vestibular (presenciais)",
+                        value=f"{_n(diag['matched_vestibular'])} / {_n(diag['eligible'])}",
+                    ),
+                ]
+                if diag
+                else []
+            ),
         ],
         tables=[
             Table(
                 title="Boletins coletados direto do Cebraspe",
-                columns=["Via", "Edição / Ciclo", "Situação", "Cursos extraídos"],
+                columns=[
+                    "Via",
+                    "Edição / Ciclo",
+                    "Situação",
+                    "Cursos / Demanda / Vagas",
+                ],
                 rows=[
                     *[
                         [
                             "PAS",
                             item["ciclo"],
                             "Tabela extraída" if item["cursos"] > 0 else item["status"],
-                            _n(item["cursos"]),
+                            f"{_n(item['cursos'])} (dem: {_n(item.get('demanda_cursos'))}, vag: {_n(item.get('vagas_cursos'))})",
                         ]
                         for item in pas
+                    ],
+                    *[
+                        [
+                            "Parâmetros PAS",
+                            p["ciclo"],
+                            p.get("fonte_parametros") or "—",
+                            f"Etapas {', '.join(p.get('etapas') or [])}",
+                        ]
+                        for p in pas_params
                     ],
                     *[
                         [
@@ -367,13 +433,13 @@ def _cebraspe() -> SourceDetails:
         ],
         note=(
             "Coleta direta em cebraspe.org.br e cdn.cebraspe.org.br a partir de 2018. "
-            "Quando o boletim oficial não publica tabela por curso/cota (caso do Acesso Enem 2026), "
-            "o registro fica marcado sem notas para não distorcer os cortes reais."
+            "Inclui boletins de corte, vagas não preenchidas, demanda por curso e parâmetros oficiais (Média/DP) do PAS."
         ),
     )
 
 
 async def details(session: AsyncSession) -> dict[str, SourceDetails]:
+    courses = await _course_dicts(session)
     return {
         "catalog": await _catalog(session),
         "equivalences": await _equivalences(session),
@@ -382,6 +448,6 @@ async def details(session: AsyncSession) -> dict[str, SourceDetails]:
             note="Horários do Circular lidos da página da Prefeitura da UnB e guardados no banco."
         ),
         "tamburetei": _tamburetei(),
-        "dpo": _dpo(),
-        "cebraspe": _cebraspe(),
+        "dpo": await _dpo(courses),
+        "cebraspe": _cebraspe(courses),
     }

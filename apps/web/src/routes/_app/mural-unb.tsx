@@ -241,7 +241,9 @@ function MuralPage() {
                                         <div key={`pin-${key}`} className="relative flex min-w-0">
                                             <button
                                                 type="button"
-                                                className={cn(CARD_CLASS, 'w-full pr-10')}
+                                                aria-label={title}
+                                                aria-describedby={`mural-description-${key}`}
+                                                className={cn(CARD_CLASS, 'w-full')}
                                                 onClick={() => openCard(key)}
                                             >
                                                 <CardBody
@@ -254,15 +256,16 @@ function MuralPage() {
                                                     tone={tone}
                                                     title={title}
                                                     description={description}
+                                                    showChevron={false}
+                                                    descriptionId={`mural-description-${key}`}
                                                 />
                                             </button>
                                             <button
                                                 type="button"
-                                                role="switch"
-                                                aria-checked="true"
+                                                aria-pressed={favorites.includes(key)}
                                                 aria-label={`Desafixar ${title}`}
                                                 onClick={() => toggleFavorite(key)}
-                                                className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-lg text-primary hover:bg-muted"
+                                                className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-lg text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                                             >
                                                 <PinOff className="size-3.5" aria-hidden="true" />
                                             </button>
@@ -279,11 +282,9 @@ function MuralPage() {
                                 <div key={key} className="relative flex min-w-0">
                                     <button
                                         type="button"
-                                        className={cn(
-                                            CARD_CLASS,
-                                            'w-full',
-                                            muralFavorites ? 'pr-10' : ''
-                                        )}
+                                        aria-label={title}
+                                        aria-describedby={`mural-description-${key}`}
+                                        className={cn(CARD_CLASS, 'w-full')}
                                         onClick={() => openCard(key)}
                                     >
                                         <CardBody
@@ -293,16 +294,17 @@ function MuralPage() {
                                             tone={tone}
                                             title={title}
                                             description={description}
+                                            showChevron={false}
+                                            descriptionId={`mural-description-${key}`}
                                         />
                                     </button>
                                     {muralFavorites && (
                                         <button
                                             type="button"
-                                            role="switch"
-                                            aria-checked={favorites.includes(key)}
+                                            aria-pressed={favorites.includes(key)}
                                             aria-label={`Fixar ${title}`}
                                             onClick={() => toggleFavorite(key)}
-                                            className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                                            className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                                         >
                                             <Pin className="size-3.5" aria-hidden="true" />
                                         </button>

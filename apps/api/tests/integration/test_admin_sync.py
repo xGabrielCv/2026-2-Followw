@@ -192,7 +192,7 @@ def test_configuracao_valida_e_auditada(roles, agendador):
     assert "sync.settings" in acoes
 
 
-def test_admin_configura_horario_e_dispara_tamburetei_e_oculta_notas_pas(
+def test_admin_configura_horario_e_dispara_tamburetei_e_oculta_comparador(
     roles, agendador
 ):
     client, cookies, _ = roles
@@ -214,12 +214,12 @@ def test_admin_configura_horario_e_dispara_tamburetei_e_oculta_notas_pas(
     esperar(client, agendador, 1)
 
     ocultar = client.put(
-        "/admin/api/menu/notas_pas", json={"visible": False}, headers=HEADERS
+        "/admin/api/menu/comparar_cursos", json={"visible": False}, headers=HEADERS
     )
     assert ocultar.status_code == 200
-    assert ocultar.json()["notas_pas"] is False
+    assert ocultar.json()["comparar_cursos"] is False
     publico = client.get("/public/config").json()
-    assert publico["menu"]["notas_pas"] is False
+    assert publico["menu"]["comparar_cursos"] is False
 
 
 def test_admin_configura_e_dispara_politica_de_compartilhamento_e_reflete_no_config_publico(

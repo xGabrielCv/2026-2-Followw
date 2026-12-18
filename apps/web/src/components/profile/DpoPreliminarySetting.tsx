@@ -65,7 +65,7 @@ export function DpoPreliminarySetting() {
                 onClick={() => handleOpenChange(true)}
                 className="-mx-3 h-auto min-h-12 w-[calc(100%+1.5rem)] justify-start gap-3 rounded-none px-3 py-2.5"
             >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
                     <CalendarClock className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1 text-left">

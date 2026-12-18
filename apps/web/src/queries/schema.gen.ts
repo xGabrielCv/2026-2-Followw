@@ -348,6 +348,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/courses/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_courses_catalog_public_courses_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/courses/pas-parameters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_pas_parameters_public_courses_pas_parameters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/courses/indicators": {
         parameters: {
             query?: never;
@@ -1961,6 +1993,8 @@ export interface components {
             vestibular_average?: number | null;
             vestibular_edition?: string | null;
             vestibular_editions_count?: number;
+            demanda_pas?: number | null;
+            vagas_pas?: number | null;
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
         };
         /** CourseIndicatorsCatalog */
@@ -2002,6 +2036,10 @@ export interface components {
              * @default []
              */
             historical_metrics: components["schemas"]["CourseYearMetrics"][];
+            /** Vagas Zeradas Pas */
+            vagas_zeradas_pas?: {
+                [key: string]: unknown;
+            }[];
             /** Tamburetei Slug */
             tamburetei_slug?: string | null;
             /** Updated At */
@@ -2805,6 +2843,9 @@ export interface components {
                 [key: string]: components["schemas"]["PasQuotaScore"];
             };
             estatisticas_prova?: components["schemas"]["ExamStatItem"][];
+            vagas_ofertadas?: number | null;
+            selecionados?: number | null;
+            vagas_nao_preenchidas?: number | null;
         };
         /** EnemEditionInfo */
         EnemEditionInfo: {
@@ -2864,6 +2905,24 @@ export interface components {
             cotas: {
                 [key: string]: components["schemas"]["PasQuotaScore"];
             };
+            vagas_ofertadas?: number | null;
+            selecionados?: number | null;
+            vagas_nao_preenchidas?: number | null;
+            inscritos_total?: number | null;
+            demanda_total?: number | null;
+            vagas_universal?: number | null;
+            inscritos_universal?: number | null;
+            demanda_universal?: number | null;
+        };
+        /** PasParametersCatalog */
+        PasParametersCatalog: {
+            updated_at?: string | null;
+            pas_parameters?: {
+                [key: string]: unknown;
+            }[];
+            subprogramas_pas?: {
+                [key: string]: unknown;
+            }[];
         };
         /** PasModality */
         PasModality: {
@@ -5455,6 +5514,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_courses_catalog_public_courses_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCourse"][];
+                };
+            };
+        };
+    };
+    get_pas_parameters_public_courses_pas_parameters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasParametersCatalog"];
+                };
             };
         };
     };

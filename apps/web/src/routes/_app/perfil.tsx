@@ -160,9 +160,9 @@ function AccountSection({
                     </div>
                 )}
                 <DocumentDownloads />
+                <DpoPreliminarySetting />
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />
-                <DpoPreliminarySetting />
                 <LayoutModeSetting />
                 <ScaleSetting />
                 <BackupSetting registration={registration} />

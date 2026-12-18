@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 import { login } from './helpers/student';
 
-const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
+const artifacts =
+    process.env.FOLLOWW_E2E_ARTIFACTS ??
+    fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
 test('planejamento de formatura: menu com dezoito opções e cada uma abre com dados do curso', async ({
     browser
@@ -14,6 +16,17 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     ).newPage();
     page.on('pageerror', (error) => failures.push(error.message));
     await login(page);
+    const documents = page.getByText('Histórico acadêmico', { exact: true });
+    const preference = page.getByRole('button', { name: /Prévia preliminar do Anuário DPO/ });
+    const sharing = page.getByText('Compartilhar índices das minhas turmas', { exact: true });
+    const verticalPosition = async (locator: typeof documents) =>
+        locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+    expect(await verticalPosition(documents)).toBeLessThan(await verticalPosition(preference));
+    expect(await verticalPosition(preference)).toBeLessThan(await verticalPosition(sharing));
+    await preference.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
     await page.goto('/mais');
     // todos os cartões do Mais têm a mesma altura, em todas as seções
     const heights = await page

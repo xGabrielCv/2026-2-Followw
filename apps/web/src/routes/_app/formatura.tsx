@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import {
     CalendarCheck,
     ChartNoAxesColumn,
@@ -32,7 +32,7 @@ import {
 import { MatrixSelector } from '#/components/graduation/MatrixSelector';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
-import { CARD_CLASS, CardBody, useCardGrid } from '#/components/MenuCard';
+import { MenuCard, useCardGrid } from '#/components/MenuCard';
 import { GRADUATION_GROUP, GRADUATION_PAGES, graduationKey } from '#/lib/graduation-pages';
 import { menuVisible, useAppConfig } from '#/queries/app-config';
 import { loadQuery } from '#/queries/load';
@@ -119,19 +119,14 @@ function GraduationHub() {
                 {pages.map((page) => {
                     const Icon = ICONS[page.slug];
                     return (
-                        <Link
+                        <MenuCard
                             key={page.slug}
-                            to="/formatura/$secao"
-                            params={{ secao: page.slug }}
-                            className={CARD_CLASS}
-                        >
-                            <CardBody
-                                icon={<Icon className="size-5" aria-hidden="true" />}
-                                tone={page.tone}
-                                title={page.title}
-                                description={page.description}
-                            />
-                        </Link>
+                            link={{ to: '/formatura/$secao', params: { secao: page.slug } }}
+                            icon={<Icon className="size-5" aria-hidden="true" />}
+                            tone={page.tone}
+                            title={page.title}
+                            description={page.description}
+                        />
                     );
                 })}
             </nav>

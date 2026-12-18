@@ -6,7 +6,9 @@ import { resetAdmin } from './helpers/admin';
 import { ready } from './helpers/student';
 
 const password = 'senha-sintetica-apenas-para-e2e';
-const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
+const artifacts =
+    process.env.FOLLOWW_E2E_ARTIFACTS ??
+    fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 
 function totp(secret: string) {
     const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -133,38 +135,63 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         name: 'Material das matérias',
         exact: true
     });
+    const saveOrganization = page.getByRole('button', { name: 'Salvar organização' });
+    const preview = page.getByLabel('Formato da prévia');
+    await preview.selectOption('3');
+    await expect(preview).toHaveValue('3');
+    const previewGrid = page.locator('.menu-preview').first();
+    const columns = () =>
+        previewGrid.evaluate(
+            (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length
+        );
+    expect(await columns()).toBe(3);
+    await preview.selectOption('2');
+    expect(await columns()).toBe(2);
     await materialsToggle.uncheck();
-    await expect
-        .poll(
-            async () => (await (await page.request.get('/api/public/config')).json()).menu.materiais
-        )
-        .toBe(false);
+    await saveOrganization.click();
     const publicMenu = await page.context().newPage();
     await publicMenu.goto('/mais');
     await expect(publicMenu.getByRole('navigation', { name: 'Comunidade' })).toBeVisible();
     await expect(publicMenu.getByRole('link', { name: /Material das matérias/ })).toHaveCount(0);
+
+    const community = page
+        .locator('details')
+        .filter({
+            has: page.locator('select[aria-label="Aba de destino de Material das matérias"]')
+        })
+        .last();
+    if ((await community.getAttribute('open')) === null) await community.locator('summary').click();
     await materialsToggle.check();
-    await page.getByRole('button', { name: 'Subir Material das matérias', exact: true }).click();
-    await expect(page.locator('#notice')).toContainText('Ordem dos cartões atualizada');
-    await publicMenu.reload();
-    const links = publicMenu.getByRole('navigation', { name: 'Comunidade' }).getByRole('link');
-    await expect(links.nth(1)).toContainText('Material das matérias');
-    await expect(links.nth(2)).toContainText('Avaliações de professores');
-    const muralToggle = page.getByRole('checkbox', { name: 'Mural UnB', exact: true });
-    await muralToggle.uncheck();
+    await community.getByRole('button', { name: 'Subir categoria' }).click();
+    await page.getByLabel('Aba de destino de Material das matérias').selectOption('Ajuda');
+    await saveOrganization.click();
     await expect
-        .poll(
-            async () => (await (await page.request.get('/api/public/config')).json()).menu.mural_unb
-        )
-        .toBe(false);
-    await publicMenu.reload();
-    await expect(publicMenu.getByRole('link', { name: /Mural UnB/ })).toHaveCount(0);
-    await muralToggle.check();
+        .poll(async () => {
+            const config = await (await page.request.get('/api/public/config')).json();
+            return [
+                Object.keys(config.menu_order)[0],
+                config.menu_order.Ajuda.at(-1),
+                config.menu.materiais
+            ];
+        })
+        .toEqual(['Comunidade', 'materiais', true]);
+
+    await page.getByRole('button', { name: 'Restaurar padrão da aba Mais' }).click();
+    await page
+        .locator('#confirmation')
+        .getByRole('button', { name: 'Restaurar', exact: true })
+        .click();
     await expect
-        .poll(
-            async () => (await (await page.request.get('/api/public/config')).json()).menu.mural_unb
-        )
-        .toBe(true);
+        .poll(async () => {
+            const config = await (await page.request.get('/api/public/config')).json();
+            return [
+                Object.keys(config.menu_order)[0],
+                config.menu_order.Comunidade[2],
+                config.menu.automatricula
+            ];
+        })
+        .toEqual(['Planejamento', 'materiais', false]);
+    await openAll.first().click();
     const mapsToggle = page.getByRole('checkbox', { name: 'Mapas dos campi', exact: true });
     await mapsToggle.uncheck();
     await expect
@@ -173,15 +200,24 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         )
         .toBe(false);
     await publicMenu.goto('/mural-unb');
-    await expect(publicMenu.getByRole('button', { name: /Mapas dos campi/ })).toHaveCount(0);
-    await expect(publicMenu.getByRole('button', { name: /Assistência estudantil/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Subir Calendário da graduação', exact: true }).click();
+    await expect(
+        publicMenu.getByRole('button', { name: 'Mapas dos campi', exact: true })
+    ).toHaveCount(0);
+    await expect(
+        publicMenu.getByRole('button', { name: 'Assistência estudantil', exact: true })
+    ).toBeVisible();
+    await page.bringToFront();
+    const calendarOrder = page.locator('button[aria-label="Subir Calendário da graduação"]');
+    const muralMenu = page.locator('details').filter({ has: calendarOrder }).last();
+    if ((await muralMenu.getAttribute('open')) === null) await muralMenu.locator('summary').click();
+    await calendarOrder.click({ timeout: 5000 });
     await expect
         .poll(async () => {
             const config = await (await page.request.get('/api/public/config')).json();
             return config.menu_order['Mural UnB'][0];
         })
         .toBe('unb_calendario');
+    await page.getByRole('searchbox', { name: 'Procurar um link' }).fill('TCC e depósito');
     const tccUrl = page.getByRole('textbox', {
         name: 'Mural UnB · TCC e depósito na biblioteca',
         exact: true
@@ -196,7 +232,9 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
         .toBe('https://bdm.unb.br/');
     await publicMenu.reload();
     await ready(publicMenu);
-    await publicMenu.getByRole('button', { name: /TCC e depósito na biblioteca/ }).click();
+    await publicMenu
+        .getByRole('button', { name: 'TCC e depósito na biblioteca', exact: true })
+        .click();
     await publicMenu.getByText('Depósito de TCC (BDM)').click();
     await expect(publicMenu.getByRole('link', { name: 'Abrir página externa' })).toHaveAttribute(
         'href',
@@ -214,7 +252,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await expect(page.locator('#notice')).toContainText('Canais oficiais salvos.');
     await publicMenu.reload();
     await ready(publicMenu);
-    await publicMenu.getByRole('button', { name: /Canais oficiais da UnB/ }).click();
+    await publicMenu.getByRole('button', { name: 'Canais oficiais da UnB', exact: true }).click();
     await expect(
         publicMenu.getByRole('dialog').getByText('Canal institucional de teste')
     ).toBeVisible();

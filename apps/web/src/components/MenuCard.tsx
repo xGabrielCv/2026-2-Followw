@@ -40,12 +40,16 @@ export function CardBody({
     icon,
     tone,
     title,
-    description
+    description,
+    showChevron = true,
+    descriptionId
 }: {
     icon: React.ReactNode;
     tone: string;
     title: string;
     description: string;
+    showChevron?: boolean;
+    descriptionId?: string;
 }) {
     return (
         <>
@@ -53,16 +57,19 @@ export function CardBody({
                 <span className={cn('flex size-10 items-center justify-center rounded-xl', tone)}>
                     {icon}
                 </span>
-                <ChevronRight
-                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                    aria-hidden="true"
-                />
+                {showChevron && (
+                    <ChevronRight
+                        className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                        aria-hidden="true"
+                    />
+                )}
             </span>
             <span className="flex flex-col gap-1">
-                <span className="text-sm leading-tight font-semibold in-data-[compact=true]:line-clamp-2">
+                <span className="text-sm leading-tight font-semibold wrap-anywhere in-data-[compact=true]:line-clamp-2">
                     {title}
                 </span>
                 <span
+                    id={descriptionId}
                     title={description}
                     className="text-xs wrap-anywhere text-muted-foreground in-data-[compact=true]:line-clamp-2"
                 >

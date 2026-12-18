@@ -14,8 +14,39 @@ export type PasCycleEntry = components['schemas']['PasCycleEntry'];
 export type CutScoreEntry = components['schemas']['CutScoreEntry'];
 export type EnemEditionInfo = components['schemas']['EnemEditionInfo'];
 export type UnbDashboardSummary = components['schemas']['UnbDashboardSummary'];
+export type PasParametersCatalog = components['schemas']['PasParametersCatalog'];
+
+export interface PasPartStats {
+    media: number;
+    desvio_padrao: number;
+}
+
+export interface PasStageParameters {
+    parte1_geral?: PasPartStats;
+    ingles?: PasPartStats;
+    espanhol?: PasPartStats;
+    frances?: PasPartStats;
+    parte2?: PasPartStats;
+    redacao?: PasPartStats;
+}
+
+export interface PasProgramParameters {
+    ciclo: string;
+    fonte_parametros?: string;
+    url?: string;
+    linguagem_agrupada?: boolean;
+    n_candidatos?: number;
+    etapas: Record<string, PasStageParameters>;
+}
 
 const STALE_TIME = 30 * 60_000;
+
+export const pasParametersQueryOptions = api.queryOptions(
+    'get',
+    '/public/courses/pas-parameters',
+    {},
+    { staleTime: STALE_TIME }
+);
 
 export const coursesIndicatorsSummaryQueryOptions = api.queryOptions(
     'get',

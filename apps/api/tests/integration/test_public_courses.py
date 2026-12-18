@@ -800,3 +800,32 @@ def test_carga_total_do_aluno_leva_a_matriz_que_fecha_com_ela(catalog, database)
     assert response.json()["sigaa_id"] == 101
     # total que nenhuma matriz tem: segue o ingresso
     assert _get(catalog, "2026.1", total_workload=1).status_code == 200
+
+
+def test_catalogo_completo_e_parametros_pas_respondem_sem_dados_pessoais(
+    catalog, monkeypatch
+):
+    from api import cebraspe
+
+    all_courses = catalog.get("/public/courses/catalog")
+    assert all_courses.status_code == 200
+    items = all_courses.json()
+    assert len(items) == 3
+    names = {c["name"] for c in items}
+    assert "SEM CURRÍCULO" in names
+    assert all(
+        "cpf" not in str(c).lower() and "matricula" not in str(c).lower() for c in items
+    )
+
+    monkeypatch.setattr(
+        cebraspe,
+        "pas_parameters",
+        lambda: {
+            "updated_at": "2026-12-17T00:00:00+00:00",
+            "pas_parameters": [{"ciclo": "2023–2025", "etapas": {}}],
+            "subprogramas_pas": [{"ciclo": "2023–2025"}],
+        },
+    )
+    params_res = catalog.get("/public/courses/pas-parameters")
+    assert params_res.status_code == 200
+    assert params_res.json()["pas_parameters"][0]["ciclo"] == "2023–2025"

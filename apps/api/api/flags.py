@@ -965,7 +965,6 @@ MENU: dict[str, tuple[str, bool]] = {
     "comparar_cursos": ("Comparar cursos e turnos", True),
     "simulador_ira": ("Simular IRA e MP", True),
     "simulador_pas": ("Simulador de nota do PAS", True),
-    "notas_pas": ("Notas de corte e indicadores", True),
     "equivalencias": ("Mapa de equivalências", True),
     "formatura_previsao": ("Planejamento de formatura · Previsão de formatura", True),
     "formatura_meta_semestre": ("Planejamento de formatura · Quero formar em…", True),
@@ -1036,10 +1035,6 @@ MENU_GROUPS = {
         "formatura",
         "fluxo",
         "estatisticas",
-        "comparar_cursos",
-        "simulador_ira",
-        "simulador_pas",
-        "notas_pas",
         "equivalencias",
     ),
     "Comunidade": (
@@ -1047,10 +1042,10 @@ MENU_GROUPS = {
         "avaliacoes",
         "materiais",
         "comunidade",
-        "achados",
-        "guias",
         "estagios",
         "mural_unb",
+        "guias",
+        "achados",
     ),
     "Mural UnB": (
         "unb_calouros",
@@ -1078,9 +1073,16 @@ MENU_GROUPS = {
         "formatura_mapa_do_fluxo",
         "formatura_checklist",
     ),
-    "Ferramentas": ("automatricula", "monitor"),
+    "Ferramentas": (
+        "monitor",
+        "simulador_pas",
+        "comparar_cursos",
+        "simulador_ira",
+        "automatricula",
+    ),
     "Ajuda": ("suporte", "contribua"),
 }
+COMPATIBLE_MENU_TABS = ("Planejamento", "Comunidade", "Ferramentas", "Ajuda")
 _MENU_ORDER_KEY = "menu_order"
 
 
@@ -1092,8 +1094,35 @@ async def menu_order(session: AsyncSession) -> dict[str, list[str]]:
         saved = {}
     if not isinstance(saved, dict):
         saved = {}
-    groups = {}
+    groups: dict[str, list[str]] = {}
+    eligible = {key for tab in COMPATIBLE_MENU_TABS for key in MENU_GROUPS[tab]}
+    placed: set[str] = set()
+    tabs = tuple(
+        dict.fromkeys(
+            (
+                *[key for key in saved if key in COMPATIBLE_MENU_TABS],
+                *COMPATIBLE_MENU_TABS,
+            )
+        )
+    )
+    for tab in tabs:
+        configured = saved.get(tab)
+        chosen: list[str] = []
+        if isinstance(configured, list):
+            for key in configured:
+                if key in eligible and key not in placed:
+                    chosen.append(key)
+                    placed.add(key)
+        groups[tab] = chosen
+    for tab in COMPATIBLE_MENU_TABS:
+        for key in MENU_GROUPS[tab]:
+            if key not in placed:
+                groups[tab].append(key)
+                placed.add(key)
+
     for group, defaults in MENU_GROUPS.items():
+        if group in COMPATIBLE_MENU_TABS:
+            continue
         configured = saved.get(group)
         order = (
             dict.fromkeys(key for key in configured if key in defaults)
@@ -1106,7 +1135,14 @@ async def menu_order(session: AsyncSession) -> dict[str, list[str]]:
 
 async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) -> None:
     defaults = MENU_GROUPS.get(group)
-    if defaults is None or len(keys) != len(defaults) or set(keys) != set(defaults):
+    if defaults is None:
+        raise HTTPException(422, "Seção desconhecida.")
+    current_groups = await menu_order(session)
+    if group in COMPATIBLE_MENU_TABS:
+        expected = current_groups[group]
+        if len(keys) != len(expected) or set(keys) != set(expected):
+            raise HTTPException(422, "Envie cada cartão da seção uma vez.")
+    elif len(keys) != len(defaults) or set(keys) != set(defaults):
         raise HTTPException(422, "Envie cada cartão da seção uma vez.")
     statement = insert(SystemText).values(key=_MENU_ORDER_KEY, value="{}")
     await session.execute(
@@ -1114,9 +1150,51 @@ async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) ->
     )
     row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
     assert row is not None
-    groups = await menu_order(session)
-    groups[group] = keys
-    row.value = json.dumps(groups, ensure_ascii=False)
+    current_groups[group] = keys
+    row.value = json.dumps(current_groups, ensure_ascii=False)
+
+
+async def save_menu_layout(
+    session: AsyncSession,
+    layout: dict[str, list[str]],
+    visible: dict[str, bool] | None = None,
+) -> dict[str, list[str]]:
+    if set(layout) != set(COMPATIBLE_MENU_TABS):
+        raise HTTPException(422, "Envie exatamente as abas compatíveis.")
+    eligible = {key for tab in COMPATIBLE_MENU_TABS for key in MENU_GROUPS[tab]}
+    combined: list[str] = []
+    for tab in COMPATIBLE_MENU_TABS:
+        items = layout.get(tab) or []
+        if len(items) != len(set(items)):
+            raise HTTPException(422, "Não repita cartões na organização do menu.")
+        combined.extend(items)
+    if len(combined) != len(eligible) or set(combined) != eligible:
+        raise HTTPException(
+            422, "Mantenha todas as ferramentas distribuídas sem duplicidade."
+        )
+    if visible is not None:
+        unknown = set(visible) - set(MENU)
+        if unknown:
+            raise HTTPException(422, "Cartão desconhecido na visibilidade.")
+        for key, flag_val in visible.items():
+            existing = await session.get(SystemFlag, f"menu.{key}")
+            if existing is None:
+                session.add(SystemFlag(key=f"menu.{key}", enabled=bool(flag_val)))
+            else:
+                existing.enabled = bool(flag_val)
+    statement = insert(SystemText).values(key=_MENU_ORDER_KEY, value="{}")
+    await session.execute(
+        statement.on_conflict_do_nothing(index_elements=[SystemText.key])
+    )
+    row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
+    assert row is not None
+    current_groups = await menu_order(session)
+    ordered = {
+        **layout,
+        **{key: value for key, value in current_groups.items() if key not in layout},
+    }
+    row.value = json.dumps(ordered, ensure_ascii=False)
+    return ordered
 
 
 async def reset_menu_order(session: AsyncSession) -> None:

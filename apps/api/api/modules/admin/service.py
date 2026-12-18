@@ -42,13 +42,16 @@ from api.db.models import (
     Tutorial,
 )
 from api.flags import (
+    COMPATIBLE_MENU_TABS,
     FLAGS,
     MENU,
+    MENU_GROUPS,
     TEXTS,
     flags,
     menu,
     menu_order,
     reset_menu_order,
+    save_menu_layout,
     save_menu_order,
     texts,
 )
@@ -117,6 +120,7 @@ class Overview(BaseModel):
     users: dict[str, int]
     flags: dict[str, bool]
     menu: list[dict[str, Any]]
+    menu_groups: list[str]
     texts: list[dict[str, Any]]
 
 
@@ -481,6 +485,7 @@ class AdminService:
             pending=pending,
             users=users,
             flags=current,
+            menu_groups=list(order),
             menu=[
                 {
                     "key": key,
@@ -814,6 +819,24 @@ class AdminService:
             await log(session, "menu.reorder", "menu", group, actor=actor)
 
         await self._db.write(write)
+
+    async def save_menu_layout(
+        self,
+        groups: dict[str, list[str]],
+        visible: dict[str, bool] | None = None,
+        *,
+        actor: AdminAccount | None = None,
+    ) -> None:
+        async def write(session: AsyncSession) -> None:
+            await save_menu_layout(session, groups, visible)
+            await log(session, "menu.layout", "menu", "organizacao", actor=actor)
+
+        await self._db.write(write)
+
+    async def reset_main_menu(self, *, actor: AdminAccount | None = None) -> None:
+        defaults = {tab: list(MENU_GROUPS[tab]) for tab in COMPATIBLE_MENU_TABS}
+        visibility = {key: MENU[key][1] for keys in defaults.values() for key in keys}
+        await self.save_menu_layout(defaults, visibility, actor=actor)
 
     async def reset_menu(self, *, actor: AdminAccount | None = None) -> None:
         async def write(session: AsyncSession) -> None:

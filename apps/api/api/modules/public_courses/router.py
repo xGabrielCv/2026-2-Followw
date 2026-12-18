@@ -9,6 +9,7 @@ from api.modules.public_courses.service import (
     COURSES_PAGE_SIZE,
     CourseCurriculum,
     CoursePage,
+    PasParametersCatalog,
     PublicCourse,
     PublicCourseServiceDep,
 )
@@ -17,9 +18,13 @@ from api.schemas import SearchText, UnitFilter
 from api.tamburetei import CourseIndicatorsCatalog, CourseIndicatorsDetail
 
 router = APIRouter()
+_CATALOG_COURSES_ADAPTER = TypeAdapter(list[PublicCourse])
+_PAS_PARAMS_ADAPTER = TypeAdapter(PasParametersCatalog)
 _CATALOG_ADAPTER = TypeAdapter(CourseIndicatorsCatalog)
 _DETAIL_ADAPTER = TypeAdapter(CourseIndicatorsDetail)
 _INDICATORS_FLIGHT = SingleFlight()
+CATALOG_COURSES_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=4)
+PAS_PARAMS_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=4)
 INDICATORS_CATALOG_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=8)
 COURSE_INDICATORS_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=512)
 
@@ -85,6 +90,50 @@ async def list_course_indicators(
     body = await INDICATORS_CATALOG_CACHE.get(
         key, lambda: _INDICATORS_FLIGHT.run(key, render)
     )
+    return Response(
+        body,
+        media_type="application/json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@router.get(
+    "/catalog",
+    response_model=list[PublicCourse],
+    summary="Catálogo completo de cursos para busca unificada local",
+    description="Lista leve e em cache com todos os cursos gravados no Followw (inclusive os sem métricas do DPO/PAS), sem dados pessoais.",
+)
+async def list_courses_catalog(service: PublicCourseServiceDep) -> Response:
+    key = "courses_catalog"
+
+    async def render() -> bytes:
+        data = await service.list_catalog()
+        return _CATALOG_COURSES_ADAPTER.dump_json(data)
+
+    body = await CATALOG_COURSES_CACHE.get(
+        key, lambda: _INDICATORS_FLIGHT.run(key, render)
+    )
+    return Response(
+        body,
+        media_type="application/json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@router.get(
+    "/pas-parameters",
+    response_model=PasParametersCatalog,
+    summary="Parâmetros oficiais do PAS (médias e desvios-padrão por subprograma/etapa)",
+    description="Lê os parâmetros oficiais (Média/DP por parte e redação) extraídos dos editais/microdados do Cebraspe, sem dados pessoais.",
+)
+async def get_pas_parameters(service: PublicCourseServiceDep) -> Response:
+    key = f"pas_params|{tamburetei.snapshot_version()}"
+
+    async def render() -> bytes:
+        data = await service.get_pas_parameters()
+        return _PAS_PARAMS_ADAPTER.dump_json(data)
+
+    body = await PAS_PARAMS_CACHE.get(key, lambda: _INDICATORS_FLIGHT.run(key, render))
     return Response(
         body,
         media_type="application/json",
