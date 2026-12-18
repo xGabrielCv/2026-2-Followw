@@ -123,9 +123,10 @@ function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, h
 function windowPanel(entry, calendar, editable, render) {
     const rules = { opens: parseRule(entry.wrapped_opens), closes: parseRule(entry.wrapped_closes) };
     const known = [...new Set((calendar?.semesters || []).filter((item) => isRegular(item.semester)).map((item) => item.semester.slice(0, 4)))].sort().reverse();
-    const choices = [...known.map((year) => [year, `Ano ${year} (${year}.1 e ${year}.2)`]), ...(calendar?.semesters || []).filter((item) => isRegular(item.semester)).map((item) => [item.semester, `Só o semestre ${item.semester}`]).reverse()];
+    // por enquanto só o Wrapped anual (os dois semestres do ano); o semestral ainda será desenhado
+    const choices = known.map((year) => [year, `Ano ${year} (${year}.1 e ${year}.2)`]);
     const current = entry.wrapped_period || 'auto';
-    if (current !== 'auto' && !choices.some(([value]) => value === current)) choices.push([current, current]);
+    if (current !== 'auto' && !choices.some(([value]) => value === current)) choices.push([current, `${current} (semestral, em desenvolvimento)`]);
     const autoPeriod = resolvePeriod('auto', calendar);
     const periodInput = el('select', { name: 'wrapped_period', disabled: !editable, 'data-help': 'Qual período o Wrapped mostra. Automático acompanha o ano do semestre atual.', onchange: () => redraw(true) },
         el('option', { value: 'auto', selected: current === 'auto' }, `Automático${autoPeriod.key ? ` (hoje: ${autoPeriod.key})` : ''}`),
@@ -179,7 +180,7 @@ function windowPanel(entry, calendar, editable, render) {
     el('h3', {}, 'Período e janela'),
     el('label', { class: 'form-field' }, 'Período do Wrapped', periodInput),
     periodNote,
-    el('p', { class: 'muted' }, 'Os períodos passados continuam disponíveis em Conta.'),
+    el('p', { class: 'muted' }, 'O Wrapped é anual: junta os dois semestres do ano. A versão por semestre, com cartas próprias, ainda será desenvolvida. Os períodos passados continuam disponíveis em Conta.'),
     el('h4', {}, 'Quando abre e quando fecha'),
     el('p', { class: 'muted' }, 'Escolha data exata ou percentual das aulas de um semestre. A regra base abre aos 98% do último semestre do período e fecha aos 10% do semestre seguinte; o semestre de férias é ignorado a menos que você o escolha. Fechado, o cartão da Início some e o período atual sai de Conta; os anteriores continuam lá.'),
     editable ? el('div', { class: 'toolbar' },
