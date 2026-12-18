@@ -1380,7 +1380,8 @@ export function buildStories(
     const claimedPersona = PERSONAS.find((key) => key === claimedBadge?.key);
     const persona = claimedPersona
         ? previewPersona(claimedPersona)
-        : wrapped.unlockedPersonas.find((card) => card.key === chosenKey);
+        : // sem escolha da pessoa, vale a personalidade principal do período, nunca "não definida"
+          (wrapped.unlockedPersonas.find((card) => card.key === chosenKey) ?? wrapped.persona);
     const selectBadge = (key: string) => {
         const match = wrapped.unlockedPersonas.find((card) => card.key === key);
         if (match) onSelect?.(match.key);

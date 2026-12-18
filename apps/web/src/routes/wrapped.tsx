@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, Navigate, redirect } from '@tanstack/react-router';
 import { startTransition, useCallback, useMemo, useState } from 'react';
 
 import type { UserProfile } from '#/queries/me';
@@ -17,6 +17,7 @@ import {
     type PersonaKey,
     useWrapped
 } from '#/lib/wrapped/model';
+import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { loadQuery } from '#/queries/load';
@@ -38,7 +39,11 @@ export const Route = createFileRoute('/wrapped')({
 
 function WrappedPage() {
     const { data: user } = useSuspenseQuery(meQueryOptions);
+    const { periodo } = Route.useSearch();
+    const inWindow = useWrappedOpen();
     if (!user) return null;
+    // fora da janela do painel, só os períodos anteriores (pedidos por Conta) continuam abertos
+    if (!periodo && !inWindow) return <Navigate to="/" replace />;
     return <WrappedContent user={user} />;
 }
 

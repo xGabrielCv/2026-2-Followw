@@ -227,6 +227,7 @@ def test_matriz_de_permissoes_e_verificada_diretamente_nos_endpoints(roles, role
         ("GET", "/tutorials", None, {"moderator", "administrator", "owner"}),
         ("GET", "/moderation/summary", None, {"moderator", "administrator", "owner"}),
         ("GET", "/flags", None, {"administrator", "owner"}),
+        ("GET", "/wrapped-preview/hours", None, {"administrator", "owner"}),
         ("PUT", "/flags/forum", {"enabled": True}, {"administrator", "owner"}),
         (
             "PUT",
@@ -1043,3 +1044,31 @@ def test_cartas_extras_do_wrapped_nascem_desligadas_e_o_painel_liga_uma_a_uma(ow
     publico = client.get("/public/config").json()["flags"]
     assert publico["wrapped_card_streak"] is True
     assert publico["wrapped_card_timeline"] is False
+
+
+def test_exemplos_das_cartas_extras_so_abrem_logado_e_com_nome_conhecido(owner):
+    client = owner["client"]
+    for nome in (
+        "busy_day",
+        "busy_month",
+        "streak",
+        "timeline",
+        "campus_days",
+        "hours",
+    ):
+        resposta = client.get(f"/admin/api/wrapped-preview/{nome}", headers=HEADERS)
+        assert resposta.status_code == 200, nome
+        assert resposta.headers["content-type"] == "image/jpeg"
+        assert resposta.content[:2] == b"\xff\xd8"
+    assert (
+        client.get(
+            "/admin/api/wrapped-preview/..%2Fdashboard", headers=HEADERS
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get("/admin/api/wrapped-preview/outro", headers=HEADERS).status_code
+        == 422
+    )
+    client.cookies.clear()
+    assert client.get("/admin/api/wrapped-preview/hours").status_code in {401, 403}

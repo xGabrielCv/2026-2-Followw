@@ -3,7 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
-import { getCurrentSemester } from '#/calendar';
+import { getCurrentSemester, getSemester } from '#/calendar';
 import { curriculumProgress } from '#/lib/integralization';
 import { coursePeriod, titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
@@ -217,6 +217,47 @@ export function withBadges(wrapped: Wrapped, registration: string): Wrapped {
 export const wrappedQueryKey = (registration: string, periodKey: string) =>
     ['wrapped', registration, periodKey] as const;
 
+/** Períodos já encerrados não mudam mais: o resultado salvo vale sempre. O atual é refeito de tempos em tempos. */
+const CURRENT_PERIOD_FRESH_MS = 6 * 60 * 60 * 1000;
+
+function isClosedPeriod(period: WrappedPeriod, today = nowInBrasilia().date) {
+    const last = period.semesters.at(-1);
+    const end = last ? getSemester(last)?.classes.end : undefined;
+    return end !== undefined && end < today;
+}
+
+/**
+ * Consulta única da retrospectiva, usada pela tela e pelo preparo em segundo plano: assim os dois
+ * dividem o mesmo andamento (barra de progresso) e o mesmo resultado, que fica salvo no cofre local
+ * do aparelho junto com o cache de turmas e abre na hora nas vezes seguintes.
+ */
+export function wrappedQueryOptions(
+    queryClient: QueryClient,
+    user: UserProfile,
+    period: WrappedPeriod,
+    withClassmates: boolean
+) {
+    const key = `${user.registration}:${period.key}`;
+    return {
+        queryKey: [...wrappedQueryKey(user.registration, period.key), withClassmates] as const,
+        queryFn: async () => {
+            try {
+                return await loadWrapped(
+                    queryClient,
+                    user,
+                    period,
+                    (next) => setProgress(key, next),
+                    withClassmates
+                );
+            } finally {
+                setProgress(key, null);
+            }
+        },
+        staleTime: isClosedPeriod(period) ? Infinity : CURRENT_PERIOD_FRESH_MS,
+        retry: false
+    };
+}
+
 /**
  * A retrospectiva do período, calculada aqui no navegador. Reaproveita o cache das telas de
  * frequência e de colegas, por isso a segunda abertura é imediata. Nada sai do aparelho.
@@ -225,26 +266,8 @@ export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedSt
     const queryClient = useQueryClient();
     const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
-    const key = `${user.registration}:${chosen.key}`;
-    const progress = useProgress(key);
-    const query = useQuery({
-        queryKey: wrappedQueryKey(user.registration, chosen.key),
-        queryFn: async () => {
-            try {
-                return await loadWrapped(
-                    queryClient,
-                    user,
-                    chosen,
-                    (next) => setProgress(key, next),
-                    wrappedClassmates
-                );
-            } finally {
-                setProgress(key, null);
-            }
-        },
-        staleTime: Infinity,
-        retry: false
-    });
+    const progress = useProgress(`${user.registration}:${chosen.key}`);
+    const query = useQuery(wrappedQueryOptions(queryClient, user, chosen, wrappedClassmates));
     if (query.data) {
         const fresh = withBadges(query.data, user.registration);
         return { status: 'success', wrapped: fresh };
@@ -256,12 +279,10 @@ export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedSt
 /** Prepara a retrospectiva em segundo plano, para o cartão abrir sem espera. */
 export function useWrappedSummary(user: UserProfile | null | undefined, period?: WrappedPeriod) {
     const queryClient = useQueryClient();
+    const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
     useQuery({
-        queryKey: wrappedQueryKey(user?.registration ?? '', chosen.key),
-        queryFn: () => loadWrapped(queryClient, user as UserProfile, chosen, () => {}),
-        enabled: !!user,
-        staleTime: Infinity,
-        retry: false
+        ...wrappedQueryOptions(queryClient, user as UserProfile, chosen, wrappedClassmates),
+        enabled: !!user
     });
 }

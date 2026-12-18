@@ -206,8 +206,6 @@ export function shouldPersistQuery(query: Query, now = Date.now()) {
         !isRecommendationsKey(query.queryKey) &&
         // monitor de vagas: uma cópia antiga esconderia o que o painel acabou de mudar
         query.queryKey[0] !== 'seat-monitor' &&
-        // Wrapped: o resultado é refeito a partir dos caches de turma; não ganha cópia própria
-        query.queryKey[0] !== 'wrapped' &&
         query.queryKey[1] !== '/me/institutional-evaluation' &&
         // chamados: a chave secreta vai nos parâmetros da consulta e o texto não precisa de cópia no cache
         !isSupportKey(query.queryKey) &&

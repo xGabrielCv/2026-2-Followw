@@ -159,6 +159,59 @@ async def test_portal_confirma_a_sessao_do_no_fixado(destino):
         assert await c.authenticate() == "app7~NO.sigaa07"
 
 
+def _aviso_de_logon(action: str = "/sigaa/telaAvisoLogon.jsf") -> str:
+    return f"""
+    <form action="{action}" id="j_id_jsp_1" method="post">
+      <input type="hidden" name="j_id_jsp_1" value="j_id_jsp_1"/>
+      <input type="submit" name="j_id_jsp_1:continuar" value="Continuar &gt;&gt;"/>
+      <input type="submit" name="j_id_jsp_1:nao_mostrar" value="Não visualizar mais essa mensagem"/>
+      <input type="hidden" name="javax.faces.ViewState" value="j_id5"/>
+    </form>
+    """
+
+
+def _transporte_com_aviso(sigaa: FakeSigaa, aviso: str, posts: list[httpx.Request]):
+    """O portal só abre depois que o aviso de logon recebe o `Continuar >>`."""
+    pinned = _recording(sigaa, [])
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sigaa/login/cas":
+            return httpx.Response(
+                302, headers={"location": "/sigaa/telaAvisoLogon.jsf"}
+            )
+        if request.url.path == "/sigaa/telaAvisoLogon.jsf":
+            if request.method == "GET":
+                return httpx.Response(200, text=aviso)
+            posts.append(request)
+            sigaa.valid_tokens.add(_cookie(request, "JSESSIONID"))
+            return httpx.Response(302, headers={"location": PORTAL_PATH})
+        return await pinned.handle_async_request(request)
+
+    return httpx.MockTransport(handle)
+
+
+async def test_aviso_de_logon_que_segura_o_portal_avanca_so_pelo_continuar():
+    posts: list[httpx.Request] = []
+    transport = _transporte_com_aviso(FakeSigaa(), _aviso_de_logon(), posts)
+    async with SigaaClient(CREDENTIALS, transport=transport) as c:
+        assert await c.authenticate() == "app7~NO.sigaa07"
+
+    assert len(posts) == 1
+    corpo = dict(httpx.QueryParams(posts[0].content.decode("iso-8859-1")))
+    assert corpo["j_id_jsp_1:continuar"] == "Continuar >>"
+    assert not any("nao_mostrar" in chave for chave in corpo)
+
+
+async def test_aviso_de_logon_nunca_envia_para_outro_endereco():
+    posts: list[httpx.Request] = []
+    aviso = _aviso_de_logon("https://outro.exemplo/coleta")
+    transport = _transporte_com_aviso(FakeSigaa(), aviso, posts)
+    async with SigaaClient(CREDENTIALS, transport=transport) as c:
+        with pytest.raises(SigaaParseError, match="parou em"):
+            await c.authenticate()
+    assert posts == []
+
+
 @pytest.mark.parametrize("destino", ["/sigaa/manutencao.jsf", DASHBOARD_PATH])
 async def test_redirecionamento_sem_sessao_aberta_e_barulhento(destino):
     transport = _parando_em(FakeSigaa(), destino, autentica=False)

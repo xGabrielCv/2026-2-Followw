@@ -440,6 +440,66 @@ describe('SemesterAlertPrompt', () => {
     });
 });
 
+describe('abrir a avaliação a partir do aviso', () => {
+    function montar(turmas: Classroom[]) {
+        const client = new QueryClient({
+            defaultOptions: { queries: { retry: false, staleTime: Infinity } }
+        });
+        const profile = {
+            registration: '251000000',
+            name: 'Estudante',
+            bio: null,
+            course: null,
+            entry_semester: '2025.1',
+            unit: null,
+            photo: null,
+            integralization: null,
+            workload: null,
+            period_max_workload: null,
+            ira: null,
+            mp: null,
+            level: 'Graduação'
+        } as UserProfile;
+        client.setQueryData(meQueryOptions.queryKey, profile);
+        client.setQueryData(appConfigQueryOptions.queryKey, {
+            menu: {},
+            links: { automatricula: null, monitor: null },
+            flags: {},
+            calendar: {},
+            alert: { ...baseAlert, always_on: true }
+        });
+        client.setQueryData(classroomsQueryOptions.queryKey, turmas);
+        client.setQueryData(allClassroomsQueryOptions.queryKey, turmas);
+        return dom.testing.render(
+            <QueryClientProvider client={client}>
+                <SemesterAlertPrompt />
+            </QueryClientProvider>
+        );
+    }
+
+    test('docente com uma matéria abre direto a avaliação desse docente', async () => {
+        const page = montar([classroom('FGA0030', [{ siape: 101, name: 'MAURICIO SERRANO' }])]);
+        await dom.testing.waitFor(() => expect(page.getByText(/0\/1 avaliada/)).toBeDefined());
+        dom.testing.fireEvent.click(page.getByRole('button', { name: /MAURICIO SERRANO/ }));
+        await dom.testing.waitFor(() => expect(page.getByText('Avaliar professor')).toBeDefined());
+        expect(page.queryByText(/algo deu errado|erro/i)).toBeNull();
+    });
+
+    test('docente com várias matérias: escolher a matéria abre a avaliação', async () => {
+        const page = montar([
+            classroom('FGA0030', [{ siape: 101, name: 'MAURICIO SERRANO' }]),
+            classroom('FGA0124', [{ siape: 101, name: 'MAURICIO SERRANO' }])
+        ]);
+        await dom.testing.waitFor(() => expect(page.getByText(/0\/2 avaliadas/)).toBeDefined());
+        dom.testing.fireEvent.click(page.getByRole('button', { name: /MAURICIO SERRANO/ }));
+        await dom.testing.waitFor(() =>
+            expect(page.getByText('Escolha a matéria para avaliar')).toBeDefined()
+        );
+        dom.testing.fireEvent.click(page.getAllByRole('button', { name: /FGA0124/ }).at(-1)!);
+        await dom.testing.waitFor(() => expect(page.getByText('Avaliar professor')).toBeDefined());
+    });
+});
+
 test('duas abas não disputam a cadência do lembrete nem mudam a vez uma da outra', async () => {
     const { registerVisit, visitCount } = await import('#/components/profile/SemesterAlertPrompt');
     const first = registerVisit({}, '2031.1', 'aba1');

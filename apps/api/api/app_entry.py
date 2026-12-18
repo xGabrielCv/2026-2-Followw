@@ -1,9 +1,16 @@
 """Como o app abre para quem chega: página inicial e tamanho padrão da tela, definidos no painel."""
 
 import json
+from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
@@ -24,6 +31,8 @@ PublicPage = Literal[
 ]
 MemberPage = PublicPage | Literal["/turmas", "/perfil"]
 
+_WINDOW = r"^(auto|\d{4}-\d{2}-\d{2}|(100|[1-9]?\d)%)$"
+
 
 class AppEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,6 +46,18 @@ class AppEntry(BaseModel):
     dpo_preliminar_padrao: Literal["incluir", "fechados"] = "incluir"
     # período do Wrapped: `auto` segue o calendário; ou um ano (`2026`) ou semestre (`2026.2`)
     wrapped_period: str = Field(default="auto", pattern=r"^(auto|\d{4}(\.[123])?)$")
+    # quando o Wrapped abre e fecha: `auto` (sem restrição), uma data (`2026-12-20`) ou um
+    # percentual do semestre (`98%`): na abertura, do último semestre do período; no fechamento,
+    # do semestre seguinte
+    wrapped_opens: str = Field(default="auto", pattern=_WINDOW)
+    wrapped_closes: str = Field(default="auto", pattern=_WINDOW)
+
+    @field_validator("wrapped_opens", "wrapped_closes")
+    @classmethod
+    def _valid_date(cls, value: str) -> str:
+        if value[:1].isdigit() and not value.endswith("%"):
+            date.fromisoformat(value)  # data que não existe vira 422
+        return value
 
 
 async def read_entry(session: AsyncSession) -> AppEntry:

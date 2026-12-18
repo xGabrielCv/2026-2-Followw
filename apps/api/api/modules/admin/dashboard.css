@@ -355,3 +355,9 @@ table.matrices td:nth-child(6) { min-width: 240px; }
 .scale-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .scale-chips button { padding: 3px 9px; font-size: 12px; border-radius: 999px; }
 .scale-chips button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-weight: 650; }
+
+.wrapped-extra { border-top: 1px solid var(--line); }
+.wrapped-extra .switch { border-top: 0; padding-bottom: 6px; }
+.wrapped-preview { padding: 0 0 12px; }
+.wrapped-preview summary { cursor: pointer; font-size: 13px; color: var(--muted, inherit); }
+.wrapped-preview img { display: block; width: 220px; max-width: 100%; height: auto; margin: 10px 0 6px; border-radius: 14px; border: 1px solid var(--line); }

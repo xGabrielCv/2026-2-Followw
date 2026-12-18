@@ -595,8 +595,10 @@ function AccountSemesterAlert() {
     if (!evaluation || !alert || !stable) {
         return null;
     }
-    // espera a vez: outro pop-up aberto ou de prioridade maior
-    if (evaluation.show && waiting) return null;
+    // Espera a vez: outro pop-up aberto ou de prioridade maior. Mas não com a avaliação do docente
+    // aberta: ela é uma janela e, ao abrir, faz este aviso esperar; se ele sumisse junto, a janela
+    // sumiria também, o aviso voltaria e abriria a janela de novo, em ciclo, até a tela de erro.
+    if (evaluation.show && waiting && !reviewTarget) return null;
 
     const closeSession = (next = dismissed) => {
         dismissedStore.set({
@@ -643,8 +645,10 @@ function AccountSemesterAlert() {
 
     return (
         <>
+            {/* Só um diálogo modal por vez: com a avaliação aberta por cima, os de baixo se escondem
+                (o estado fica guardado) e voltam quando ela fecha. Empilhar os três travava a tela. */}
             <Dialog
-                open
+                open={!reviewTarget}
                 onOpenChange={(open) => {
                     if (!open && !reviewTarget && !activePickerProf) closeSession();
                 }}
@@ -739,7 +743,7 @@ function AccountSemesterAlert() {
 
             {activePickerProf && (
                 <Dialog
-                    open
+                    open={!reviewTarget}
                     onOpenChange={(open) => {
                         if (!open) setSubjectPickerProf(null);
                     }}

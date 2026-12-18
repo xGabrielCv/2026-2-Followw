@@ -41,6 +41,32 @@ function progressLabel(progress: WrappedProgress | null) {
     return `${progress.synced} de ${progress.total} ${noun}`;
 }
 
+/**
+ * Quanto da barra mostrar. A leitura em duas fases (lista de turmas, depois cada turma) deixava a
+ * barra parada no começo, que é a parte mais lenta no celular. Aqui a barra segue o andamento real
+ * e, entre uma turma e outra, anda devagar até um teto, para nunca parecer travada.
+ */
+function useLoadingRatio(progress: WrappedProgress | null, ready: boolean) {
+    const reduced = useReducedMotionPreference();
+    const target = ready
+        ? 1
+        : progress && !progress.total
+          ? 0.95
+          : progress
+            ? 0.12 + 0.8 * (progress.synced / progress.total)
+            : 0.04;
+    const [creep, setCreep] = useState(0);
+    useEffect(() => {
+        if (ready || reduced) return undefined;
+        const timer = window.setInterval(
+            () => setCreep((value) => value + (Math.min(0.94, target + 0.1) - value) * 0.06),
+            300
+        );
+        return () => window.clearInterval(timer);
+    }, [ready, reduced, target]);
+    return ready ? 1 : Math.max(target, creep);
+}
+
 export function WrappedLoading({
     year,
     progress = null,
@@ -50,7 +76,7 @@ export function WrappedLoading({
 }: WrappedLoadingProps) {
     const reduced = useReducedMotionPreference();
     const total = progress?.total || 1;
-    const ratio = ready || (progress && !progress.total) ? 1 : (progress?.synced ?? 0) / total;
+    const ratio = useLoadingRatio(progress, ready);
     const [message, setMessage] = useState(0);
     useEffect(() => {
         if (ready) return undefined;

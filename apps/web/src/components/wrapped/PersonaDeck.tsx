@@ -371,9 +371,10 @@ function DeckCard({
             aria-atomic={leaving ? undefined : 'true'}
             data-wrapped-control={leaving ? '' : undefined}
             className={cn(
-                'absolute inset-0 will-change-transform',
+                // a camada própria só durante a animação: parada, ela é rasterizada em baixa resolução
+                'absolute inset-0',
                 leaving
-                    ? cn('pointer-events-none', tucked ? 'z-0' : 'z-10')
+                    ? cn('pointer-events-none will-change-transform', tucked ? 'z-0' : 'z-10')
                     : 'z-10 cursor-grab active:cursor-grabbing'
             )}
             onPointerDown={leaving ? undefined : onPointerDown}

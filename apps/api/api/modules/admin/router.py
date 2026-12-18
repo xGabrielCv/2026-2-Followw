@@ -5,7 +5,7 @@ from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
@@ -353,6 +353,21 @@ async def edit_tutorial(
 @api.get("/flags", dependencies=[auth.require_permission("operations")])
 async def read_flags(db: DatabaseDep) -> dict[str, bool]:
     return await db.read(read_all_flags)
+
+
+@api.get(
+    "/wrapped-preview/{name}", dependencies=[auth.require_permission("operations")]
+)
+async def wrapped_preview(
+    name: Literal[
+        "busy_day", "busy_month", "streak", "timeline", "campus_days", "hours"
+    ],
+) -> FileResponse:
+    """Imagem de exemplo de uma carta extra do Wrapped, feita com dados de mentira."""
+    return FileResponse(
+        Path(__file__).with_name("wrapped-previews") / f"{name}.jpg",
+        media_type="image/jpeg",
+    )
 
 
 @api.put("/flags/{key}", dependencies=[auth.require_permission("configure")])

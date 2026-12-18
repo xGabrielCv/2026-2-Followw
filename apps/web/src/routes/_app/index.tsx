@@ -28,6 +28,11 @@ const WrappedHomeCard = lazy(() =>
         default: module.WrappedHomeCard
     }))
 );
+const WrappedGuestCard = lazy(() =>
+    import('#/components/home/WrappedGuestCard').then((module) => ({
+        default: module.WrappedGuestCard
+    }))
+);
 const LatestNewsSection = lazy(() =>
     import('#/components/home/LatestNewsSection').then((module) => ({
         default: module.LatestNewsSection
@@ -145,9 +150,13 @@ function HomePage() {
     return (
         <div className="flex flex-col gap-6 desk:grid desk:grid-cols-[minmax(0,1fr)_22rem] desk:items-start desk:gap-8">
             <div className="flex min-w-0 flex-col gap-6">
-                {user && (
+                {user ? (
                     <Suspense fallback={null}>
                         <WrappedHomeCard />
+                    </Suspense>
+                ) : (
+                    <Suspense fallback={null}>
+                        <WrappedGuestCard />
                     </Suspense>
                 )}
                 {user && (

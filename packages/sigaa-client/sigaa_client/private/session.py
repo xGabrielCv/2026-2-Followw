@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import urlencode, urljoin
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from ..config import (
     CAS_BASE_URL,
@@ -14,6 +14,7 @@ from ..config import (
     CAS_SERVICE_URL,
     DASHBOARD_PATH,
     LOGIN_LANDING_PATH,
+    LOGON_NOTICE_PATH,
     LOGOUT_PATH,
     PIN_NODE_TIMEOUT,
     PORTAL_PATH,
@@ -28,10 +29,12 @@ from ..exceptions import (
     SigaaParseError,
 )
 from ..models import Credentials
+from ..utils.jsf import build_submit
 from ..utils.parsing import clean_text, lookup_key
 
 OnSessionRenewed = Callable[[str], None | Awaitable[None]]
 
+_LOGON_NOTICE_CONTINUE = "Continuar >>"
 # Só esta mensagem do CAS é senha errada; bloqueio, manutenção etc. são da origem.
 _CAS_ERROR_SELECTOR = "#errors"
 _CAS_INVALID_CREDENTIALS = "credenciais invalidas"
@@ -259,6 +262,12 @@ class Session:
             return response
         # Um aviso ou um redirecionamento direto pode vir com um JSESSIONID anônimo.
         if _is_unauthenticated(response) or not await self._session_opened():
+            # Aviso de logon que segura o portal: só "Continuar >>", nunca "não mostrar mais".
+            notice = _logon_notice_request(self._http, response)
+            if notice is not None:
+                await self._http.send(notice, follow_redirects=False)
+                if await self._session_opened():
+                    return response
             raise SigaaParseError(
                 f"Login aceito pelo CAS, mas o SIGAA parou em {_bare_path(response.url)}."
             )
@@ -356,6 +365,26 @@ def _login_shortcut(url: httpx.URL, origin: httpx.URL) -> httpx.URL:
     ):
         return _SIGAA.join(PORTAL_PATH)
     return url
+
+
+def _logon_notice_request(
+    http: httpx.AsyncClient, response: httpx.Response
+) -> httpx.Request | None:
+    """Se o SIGAA parou num aviso de logon, o pedido que clica em `Continuar >>`."""
+    if not _is_sigaa_page(response.url, LOGON_NOTICE_PATH):
+        return None
+    soup = BeautifulSoup(response.text, "lxml")
+    button = soup.find(
+        "input", attrs={"type": "submit", "value": _LOGON_NOTICE_CONTINUE}
+    )
+    form = button.find_parent("form") if isinstance(button, Tag) else None
+    if not isinstance(form, Tag):
+        return None
+    action, payload = build_submit(form, {}, _LOGON_NOTICE_CONTINUE)
+    # o formulário só pode voltar para o próprio aviso, nunca para outro endereço
+    if not _is_sigaa_page(httpx.URL(action), LOGON_NOTICE_PATH):
+        return None
+    return http.build_request("POST", action, data=payload)
 
 
 def _bare_path(url: httpx.URL) -> str:

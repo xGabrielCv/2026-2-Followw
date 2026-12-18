@@ -5,20 +5,22 @@ import { useEffect, useState } from 'react';
 import { WrappedCard } from '#/components/home/WrappedCard';
 import { WrappedPreload } from '#/components/wrapped/WrappedPreload';
 import { configuredPeriod, countsInWrapped } from '#/lib/wrapped/model';
+import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 
-/** Espera a Início assentar antes de preparar o Wrapped, para não disputar a vez com a navegação. */
-const WARM_DELAY_MS = 5000;
+/** Espera a Início assentar antes de baixar o código do Wrapped, para não disputar a vez com a navegação. */
+const PRELOAD_DELAY_MS = 5000;
 
 /**
  * Cartão da Início: só aparece com o Wrapped ligado no painel e com turma no período. A leitura
- * pesada começa quando a pessoa chega perto do cartão ou, sem esperar o toque, alguns segundos
- * depois de a Início assentar, em tempo ocioso: assim a primeira abertura já encontra o código e
- * os dados prontos. Usa só a lista de turmas que a Início já carrega.
+ * dos dados começa quando a pessoa chega perto do cartão (nunca sozinha, para não consultar o
+ * SIGAA sem ninguém pedir). Já o código da tela baixa sozinho, em tempo ocioso, alguns segundos
+ * depois de a Início assentar. Usa só a lista de turmas que a Início já carrega.
  */
 export function WrappedHomeCard() {
     const { wrapped, wrappedPeriod } = useAppConfig();
+    const inWindow = useWrappedOpen();
     const period = configuredPeriod(wrappedPeriod);
     const { data: classrooms } = useQuery({ ...classroomsQueryOptions, enabled: wrapped });
     const [warm, setWarm] = useState(false);
@@ -26,20 +28,14 @@ export function WrappedHomeCard() {
         (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
     );
     const router = useRouter();
-    const visible = wrapped && Boolean(hasClasses);
+    const visible = wrapped && inWindow && Boolean(hasClasses);
     useEffect(() => {
         if (!visible) return;
-        let idle: number | undefined;
-        const timer = window.setTimeout(() => {
-            void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
-            const start = () => setWarm(true);
-            if ('requestIdleCallback' in window) idle = window.requestIdleCallback(start);
-            else start();
-        }, WARM_DELAY_MS);
-        return () => {
-            window.clearTimeout(timer);
-            if (idle !== undefined) window.cancelIdleCallback(idle);
-        };
+        const timer = window.setTimeout(
+            () => void router.preloadRoute({ to: '/wrapped' }).catch(() => {}),
+            PRELOAD_DELAY_MS
+        );
+        return () => window.clearTimeout(timer);
     }, [router, visible]);
     if (!visible) return null;
     const heat = () => setWarm(true);

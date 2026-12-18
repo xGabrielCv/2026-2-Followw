@@ -88,6 +88,8 @@ export async function entryView(render) {
                     ui_scale_desktop: Number(values.get('ui_scale_desktop')),
                     dpo_preliminar_padrao: values.get('dpo_preliminar_padrao'),
                     wrapped_period: data.wrapped_period || 'auto',
+                    wrapped_opens: data.wrapped_opens || 'auto',
+                    wrapped_closes: data.wrapped_closes || 'auto',
                 }) });
                 notice('Salvo e registrado na auditoria.');
             } catch (error) {

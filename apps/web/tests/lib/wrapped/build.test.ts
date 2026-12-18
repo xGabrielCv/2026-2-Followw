@@ -361,3 +361,23 @@ describe('Interruptores das cartas extras', () => {
         ).toBe(true);
     });
 });
+
+test('a retrospectiva sobrevive ao salvamento local (JSON sem perda)', () => {
+    const wrapped = buildWrapped({
+        period: periodFromKey('2026')!,
+        today: '2026-12-01',
+        registration: '1',
+        classrooms: [
+            turma({
+                lessons: Array.from({ length: 12 }, (_, i) =>
+                    aula(`2026-03-${String(2 + i).padStart(2, '0')}`, 'presente')
+                )
+            }),
+            turma({ id: 't2', code: 'B', semester: '2026.2' })
+        ],
+        entrySemester: '2024.1',
+        integralization: 10,
+        profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+    });
+    expect(JSON.parse(JSON.stringify(wrapped))).toEqual(wrapped);
+});

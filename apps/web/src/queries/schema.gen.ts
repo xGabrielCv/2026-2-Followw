@@ -1559,6 +1559,10 @@ export interface components {
             dpo_preliminar_padrao?: "incluir" | "fechados";
             /** Wrapped Period */
             wrapped_period?: string;
+            /** Wrapped Opens */
+            wrapped_opens?: string;
+            /** Wrapped Closes */
+            wrapped_closes?: string;
         };
         /**
          * AppConfig
