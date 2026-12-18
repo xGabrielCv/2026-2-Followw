@@ -104,7 +104,7 @@ export function CourseSummary({
     );
 }
 
-function EstimatedCourseProgress({ curriculum }: { curriculum: CourseCurriculum }) {
+export function EstimatedCourseProgress({ curriculum }: { curriculum: CourseCurriculum }) {
     const history = useQuery(allClassroomsQueryOptions);
     const { codes: completedCodes } = useCompletedSubjects();
     const progress = useMemo(() => {
@@ -117,7 +117,7 @@ function EstimatedCourseProgress({ curriculum }: { curriculum: CourseCurriculum 
     return (
         <div
             aria-label="Integralização estimada neste curso"
-            className="mt-3 flex flex-col gap-1.5 rounded-xl border bg-card p-3"
+            className="flex flex-col gap-1.5 rounded-xl border bg-card p-3"
         >
             <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-medium text-foreground">

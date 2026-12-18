@@ -56,6 +56,67 @@ const EXTENSAO_UNIDADES_KEYS = new Set<CardKey>([
     'unb_extensao_sigaa'
 ]);
 
+const APOIO_ESTUDANTIL_KEYS = new Set<CardKey>([
+    'unb_assistencia',
+    'unb_moradia',
+    'unb_auxilios',
+    'unb_passe',
+    'unb_transporte',
+    'unb_circular',
+    'unb_ru_unidades',
+    'unb_acessibilidade',
+    'unb_transporte_acessivel',
+    'unb_saude',
+    'unb_direitos',
+    'unb_seguranca',
+    'unb_perdidos_oficial',
+    'unb_esporte',
+    'unb_cultura'
+]);
+const VIDA_ACADEMICA_KEYS = new Set<CardKey>([
+    'unb_matricula',
+    'unb_trancamento',
+    'unb_mudanca_curso',
+    'unb_aproveitamento',
+    'unb_aluno_especial',
+    'unb_normas',
+    'unb_formularios',
+    'unb_documentos',
+    'unb_conferir_documento',
+    'unb_curriculos',
+    'unb_calendario',
+    'unb_estagio',
+    'unb_estagio_documentos',
+    'unb_tcc',
+    'unb_enade',
+    'unb_diplomas'
+]);
+const PESQUISA_BIBLIOTECA_KEYS = new Set<CardKey>([
+    'unb_biblioteca',
+    'unb_acervo',
+    'unb_biblioteca_autosservico',
+    'unb_revistas',
+    'unb_pos_graduacao',
+    'unb_repositorio',
+    'unb_proic',
+    'unb_pet',
+    'unb_monitoria',
+    'unb_inovacao',
+    'unb_intercambio',
+    'unb_mobilidade_nacional',
+    'unb_idiomas'
+]);
+
+type SectionFilter = 'todos' | 'academico' | 'apoio' | 'pesquisa' | 'dados' | 'extensao';
+
+const SECTION_SETS: Record<Exclude<SectionFilter, 'todos'>, Set<CardKey>> = {
+    academico: VIDA_ACADEMICA_KEYS,
+    apoio: APOIO_ESTUDANTIL_KEYS,
+    pesquisa: PESQUISA_BIBLIOTECA_KEYS,
+    dados: DADOS_ABERTOS_KEYS,
+    extensao: EXTENSAO_UNIDADES_KEYS
+};
+
 function readFavorites(valid: CardKey[]): CardKey[] {
     const raw = localStorageRepository.get<string[]>(STORAGE_KEYS.MURAL_FAVORITES);
     if (!Array.isArray(raw)) return [];
@@ -114,16 +175,14 @@ function MuralPage() {
     const [selected, setSelected] = useState<CardKey>();
     const [selectedDestinationUrl, setSelectedDestinationUrl] = useState<string | null>(null);
     const [search, setSearch] = useState('');
-    const [sectionFilter, setSectionFilter] = useState<'todos' | 'dados' | 'extensao'>('todos');
+    const [sectionFilter, setSectionFilter] = useState<SectionFilter>('todos');
     const order = [...new Set([...(config?.menu_order?.['Mural UnB'] ?? []), ...defaultOrder])];
     const keys = order.filter(isCard).filter((key) => menuVisible(config, key));
     const [favorites, setFavorites] = useState<CardKey[]>(() => readFavorites(keys));
     const card = selected && keys.includes(selected) ? MURAL_CARDS[selected] : undefined;
     const terms = searchable(search).split(/\s+/).filter(Boolean);
     const filteredBySection = keys.filter((key) => {
-        if (sectionFilter === 'dados') return DADOS_ABERTOS_KEYS.has(key);
-        if (sectionFilter === 'extensao') return EXTENSAO_UNIDADES_KEYS.has(key);
-        return true;
+        return sectionFilter === 'todos' || SECTION_SETS[sectionFilter].has(key);
     });
     const results = filteredBySection.filter((key) => {
         const { title, description, details } = MURAL_CARDS[key];
@@ -204,6 +263,9 @@ function MuralPage() {
                         {(
                             [
                                 ['todos', 'Todos os serviços'],
+                                ['academico', 'Vida acadêmica'],
+                                ['apoio', 'Apoio e vida no campus'],
+                                ['pesquisa', 'Pesquisa e bibliotecas'],
                                 ['dados', 'Dados abertos e transparência'],
                                 ['extensao', 'Extensão e complementares']
                             ] as const

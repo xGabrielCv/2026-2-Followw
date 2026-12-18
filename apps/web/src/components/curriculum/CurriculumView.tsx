@@ -3,6 +3,7 @@ import { useHydrated } from '@tanstack/react-router';
 import { Download, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { EstimatedCourseProgress } from '#/components/curriculum/CourseSummary';
 import { DesktopDiagram, MobileDiagram } from '#/components/curriculum/Diagram';
 import { TileContent, tileClass, tileRow } from '#/components/curriculum/FlowTile';
 import { ManualCompletionContext } from '#/components/curriculum/ManualCompletion';
@@ -30,7 +31,8 @@ export function CurriculumView({
     selected,
     ownCourse,
     loggedIn,
-    desktop
+    desktop,
+    estimate = false
 }: {
     courseId: number;
     matrixId?: number;
@@ -43,6 +45,8 @@ export function CurriculumView({
     loggedIn: boolean;
     // nulo até medir a tela, para o SSR não escolher um diagrama
     desktop: boolean | null;
+    /** mostra a integralização estimada logo abaixo dos atalhos */
+    estimate?: boolean;
 }) {
     const matrix = useQuery(
         curriculumQueryOptions(courseId, entrySemester, matrixId, totalWorkload)
@@ -149,6 +153,9 @@ export function CurriculumView({
                                 </button>
                             )}
                         </div>
+                    )}
+                    {estimate && matrix.data && (
+                        <EstimatedCourseProgress curriculum={matrix.data} />
                     )}
                     {downloadFailed && <p role="alert">Não foi possível baixar o fluxograma.</p>}
                     {imported.isSuccess && manual && (

@@ -128,7 +128,6 @@ function FlowPage() {
                         totalWorkload={totalWorkload}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
-                        estimate={loggedIn && (!ownCourse || Boolean(matrixId))}
                         shortcut={
                             ownCourse && loggedIn && entrySemester && !matrixId ? (
                                 <StatisticsShortcut courseId={courseId} />
@@ -175,6 +174,7 @@ function FlowPage() {
                     ownCourse={ownCourse}
                     loggedIn={loggedIn}
                     desktop={desktop}
+                    estimate={loggedIn && (!ownCourse || Boolean(matrixId))}
                 />
             )}
         </div>

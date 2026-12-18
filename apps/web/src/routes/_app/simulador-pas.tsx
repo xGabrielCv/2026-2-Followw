@@ -158,6 +158,27 @@ function parsePasParamsList(rawList: unknown): PasProgramParameters[] {
     return out;
 }
 
+/** Aviso de preenchimento: só formato e limites que a própria tela já informa (sem regra acadêmica nova). */
+function fieldIssue(
+    raw: unknown,
+    kind: 'decimal' | 'integer',
+    example: string,
+    max?: number
+): string | null {
+    const text = String(raw ?? '').trim();
+    if (!text) return null;
+    if (kind === 'integer') {
+        if (!/^\d+$/.test(text))
+            return `Use só números inteiros, sem vírgula ou sinal (ex.: ${example}).`;
+    } else if (!/^\d+([.,]\d+)?$/.test(text)) {
+        return `Formato inválido. Use números com vírgula ou ponto, sem letras ou sinal (ex.: ${example}).`;
+    }
+    if (max !== undefined && Number(text.replace(',', '.')) > max) {
+        return `O valor máximo deste campo é ${String(max).replace('.', ',')}.`;
+    }
+    return null;
+}
+
 function LabeledNumberInput({
     label,
     help,
@@ -171,6 +192,23 @@ function LabeledNumberInput({
     inputClassName?: string;
 } & React.ComponentProps<typeof Input>) {
     const id = useId();
+    const decimal = inputProps.inputMode === 'decimal' || inputProps.step !== undefined;
+    const example =
+        typeof inputProps.placeholder === 'string' && inputProps.placeholder
+            ? inputProps.placeholder.replace(/^Ex\.:\s*/, '')
+            : decimal
+              ? '7,5'
+              : '10';
+    const maxValue = inputProps.max === undefined ? undefined : Number(inputProps.max);
+    const issue =
+        inputProps.disabled || inputProps.readOnly
+            ? null
+            : fieldIssue(
+                  inputProps.value,
+                  decimal ? 'decimal' : 'integer',
+                  example,
+                  Number.isFinite(maxValue) ? maxValue : undefined
+              );
     return (
         <div className={cn('flex flex-col gap-1', className)}>
             <div className="flex items-center gap-1">
@@ -179,7 +217,29 @@ function LabeledNumberInput({
                 </label>
                 {help}
             </div>
-            <Input id={id} className={inputClassName} {...inputProps} />
+            <Input
+                id={id}
+                {...inputProps}
+                type={inputProps.type === 'number' ? 'text' : inputProps.type}
+                inputMode={inputProps.inputMode ?? (decimal ? 'decimal' : 'numeric')}
+                placeholder={inputProps.placeholder ?? `Ex.: ${example}`}
+                aria-invalid={issue ? true : undefined}
+                aria-describedby={issue ? `${id}-issue` : undefined}
+                className={cn(
+                    inputClassName,
+                    issue &&
+                        'border-warning bg-warning/5 focus-visible:border-warning focus-visible:ring-warning/30 aria-invalid:border-warning aria-invalid:ring-warning/30 aria-invalid:focus-visible:ring-warning/40'
+                )}
+            />
+            {issue && (
+                <p
+                    id={`${id}-issue`}
+                    role="status"
+                    className="text-[11px] leading-snug text-warning"
+                >
+                    {issue}
+                </p>
+            )}
         </div>
     );
 }
@@ -588,35 +648,33 @@ function PasSimulatorContent() {
                 </Button>
             </div>
 
+            {/* Navegação dos 4 modos */}
+            {draft.tab !== 'meta' && (
+                <fieldset className="flex flex-wrap items-center gap-2">
+                    <legend className="mb-2 text-sm font-medium">Etapa a preencher</legend>
+                    {([1, 2, 3] as const).map((stage) => (
+                        <Button
+                            key={stage}
+                            type="button"
+                            className="min-h-10"
+                            variant={draft.activeQuestionStage === stage ? 'default' : 'outline'}
+                            aria-pressed={draft.activeQuestionStage === stage}
+                            onClick={() =>
+                                updateDraft((prev) => ({
+                                    ...prev,
+                                    activeQuestionStage: stage
+                                }))
+                            }
+                        >
+                            PAS {stage}
+                        </Button>
+                    ))}
+                </fieldset>
+            )}
+
             {/* No computador, o formulário fica à esquerda e o resultado acompanha a rolagem à direita */}
             <div className="grid gap-4 desk:grid-cols-[minmax(0,1fr)_23rem] desk:items-start">
                 <div className="flex min-w-0 flex-col gap-4">
-                    {/* Navegação dos 4 modos */}
-                    {draft.tab !== 'meta' && (
-                        <fieldset className="flex flex-wrap items-center gap-2">
-                            <legend className="mb-2 text-sm font-medium">Etapa a preencher</legend>
-                            {([1, 2, 3] as const).map((stage) => (
-                                <Button
-                                    key={stage}
-                                    type="button"
-                                    className="min-h-10"
-                                    variant={
-                                        draft.activeQuestionStage === stage ? 'default' : 'outline'
-                                    }
-                                    aria-pressed={draft.activeQuestionStage === stage}
-                                    onClick={() =>
-                                        updateDraft((prev) => ({
-                                            ...prev,
-                                            activeQuestionStage: stage
-                                        }))
-                                    }
-                                >
-                                    PAS {stage}
-                                </Button>
-                            ))}
-                        </fieldset>
-                    )}
-
                     {/* MODO 1: ARGUMENTOS PADRONIZADOS */}
                     {draft.tab === 'argumentos' && (
                         <Card className="flex flex-col gap-3 p-4">
@@ -1277,6 +1335,7 @@ function PasSimulatorContent() {
                                         {activeQStage.essayMode === 'direta' ? (
                                             <LabeledNumberInput
                                                 label="Nota estimada da Redação (0 a 10)"
+                                                max={10}
                                                 className="mt-2.5 max-w-xs text-xs"
                                                 type="text"
                                                 inputMode="decimal"
@@ -1941,6 +2000,17 @@ function PasSimulatorContent() {
                                 </tbody>
                             </table>
                         </div>
+                        {quotaCutoffs.some((r) => r.minimo !== null && r.minimo < 0) && (
+                            <p className="text-[11px] leading-snug text-muted-foreground">
+                                Valores negativos aparecem nos boletins oficiais: o argumento do PAS
+                                é uma nota padronizada (média e desvio-padrão), então pode ficar
+                                abaixo de zero. Confira o PDF do ciclo pelo link de origem.
+                            </p>
+                        )}
+                        <p className="text-[11px] leading-snug text-muted-foreground">
+                            Acesso Enem: o boletim oficial atual não publica tabela de notas por
+                            curso e cota, então o Followw não estima esse corte.
+                        </p>
                     </>
                 )}
             </Card>
@@ -2114,16 +2184,16 @@ function PartItemsEditor({
                             ['Anul.', 'naAnnulled']
                         ] as const
                     ).map(([lbl, key]) => (
-                        <label key={key} className="flex flex-col gap-0.5">
-                            <span className="text-muted-foreground">{lbl}</span>
-                            <Input
-                                type="number"
-                                min="0"
-                                value={value[key]}
-                                onChange={(e) => setField(key, e.target.value)}
-                                className="h-10 px-2 text-sm"
-                            />
-                        </label>
+                        <LabeledNumberInput
+                            key={key}
+                            label={lbl}
+                            type="number"
+                            inputMode="numeric"
+                            value={value[key]}
+                            onChange={(e) => setField(key, e.target.value)}
+                            inputClassName="h-10 px-2 text-sm"
+                            className="gap-0.5"
+                        />
                     ))}
                 </div>
             </div>
@@ -2153,16 +2223,16 @@ function PartItemsEditor({
                                     ['Anul.', 'nbAnnulled']
                                 ] as const
                             ).map(([lbl, key]) => (
-                                <label key={key} className="flex flex-col gap-0.5">
-                                    <span className="text-muted-foreground">{lbl}</span>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        value={value[key]}
-                                        onChange={(e) => setField(key, e.target.value)}
-                                        className="h-10 px-2 text-sm"
-                                    />
-                                </label>
+                                <LabeledNumberInput
+                                    key={key}
+                                    label={lbl}
+                                    type="number"
+                                    inputMode="numeric"
+                                    value={value[key]}
+                                    onChange={(e) => setField(key, e.target.value)}
+                                    inputClassName="h-10 px-2 text-sm"
+                                    className="gap-0.5"
+                                />
                             ))}
                         </div>
                     </div>
@@ -2181,16 +2251,16 @@ function PartItemsEditor({
                                     ['Anul.', 'ncAnnulled']
                                 ] as const
                             ).map(([lbl, key]) => (
-                                <label key={key} className="flex flex-col gap-0.5">
-                                    <span className="text-muted-foreground">{lbl}</span>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        value={value[key]}
-                                        onChange={(e) => setField(key, e.target.value)}
-                                        className="h-10 px-2 text-sm"
-                                    />
-                                </label>
+                                <LabeledNumberInput
+                                    key={key}
+                                    label={lbl}
+                                    type="number"
+                                    inputMode="numeric"
+                                    value={value[key]}
+                                    onChange={(e) => setField(key, e.target.value)}
+                                    inputClassName="h-10 px-2 text-sm"
+                                    className="gap-0.5"
+                                />
                             ))}
                         </div>
                     </div>
@@ -2199,7 +2269,7 @@ function PartItemsEditor({
                         <LabeledNumberInput
                             label="Itens Tipo D (qtd)"
                             type="number"
-                            min="0"
+                            placeholder="Ex.: 2"
                             value={value.ndTotal}
                             onChange={(e) => setField('ndTotal', e.target.value)}
                             inputClassName="h-10 px-2 text-sm"
@@ -2208,7 +2278,7 @@ function PartItemsEditor({
                             label="Pts Discursiva (ND)"
                             type="number"
                             step="0.01"
-                            min="0"
+                            placeholder="Ex.: 3,5"
                             value={value.ndScore}
                             onChange={(e) => setField('ndScore', e.target.value)}
                             inputClassName="h-10 px-2 text-sm"
