@@ -4,7 +4,14 @@ import { lessonHours } from '#/lib/lesson-marks';
 import { parseSchedule } from '#/lib/schedule';
 
 import type { WrappedPeriod } from './period';
-import type { Grade, PersonaKey, Wrapped, WrappedPerson, WrappedSubject } from './types';
+import type {
+    Grade,
+    PersonaKey,
+    Wrapped,
+    WrappedExtras,
+    WrappedPerson,
+    WrappedSubject
+} from './types';
 
 import { PERSONAS, previewPersona } from './personas';
 
@@ -255,6 +262,65 @@ function unlockedPersonas(input: {
     return unlocked.length ? unlocked : ['constante'];
 }
 
+const MIN_EXTRA_LESSONS = 10;
+const MIN_STREAK_DAYS = 5;
+
+/** Dados das cartas extras: dia e mês mais cheios, maior sequência sem faltas e semestre a semestre. */
+function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
+    const done = counted.filter(registered);
+    const top = (counts: Map<number, number>) =>
+        [...counts].toSorted((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    const byWeekday = new Map<number, number>();
+    const byMonth = new Map<number, number>();
+    const days = new Map<string, boolean>();
+    for (const lesson of done) {
+        const weekday = isoWeekday(lesson.occurred_on);
+        byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + 1);
+        const month = Number(lesson.occurred_on.slice(5, 7));
+        byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
+        days.set(
+            lesson.occurred_on,
+            (days.get(lesson.occurred_on) ?? false) || lesson.status === 'falta'
+        );
+    }
+    const [weekday, weekdayLessons] = top(byWeekday) ?? [0, 0];
+    const [month, monthLessons] = top(byMonth) ?? [0, 0];
+    let best: { days: number; from: string; to: string } | null = null;
+    let run: string[] = [];
+    const close = () => {
+        const first = run[0];
+        const last = run.at(-1);
+        if (first && last && (!best || run.length > best.days)) {
+            best = { days: run.length, from: first, to: last };
+        }
+        run = [];
+    };
+    for (const [date, missed] of [...days].toSorted((a, b) => a[0].localeCompare(b[0]))) {
+        if (missed) close();
+        else run.push(date);
+    }
+    close();
+    const semesters = [...new Set(own.map((item) => item.semester))].toSorted();
+    return {
+        busiestDay:
+            weekdayLessons >= MIN_EXTRA_LESSONS ? { weekday, lessons: weekdayLessons } : null,
+        busiestMonth: monthLessons >= MIN_EXTRA_LESSONS ? { month, lessons: monthLessons } : null,
+        streak: best && (best as { days: number }).days >= MIN_STREAK_DAYS ? best : null,
+        timeline:
+            semesters.length > 1
+                ? semesters.map((semester) => {
+                      const turmas = own.filter((item) => item.semester === semester);
+                      return {
+                          semester,
+                          subjects: new Set(turmas.map((item) => item.code)).size,
+                          hours: sum(turmas.map((item) => item.hours ?? 0)),
+                          ss: turmas.filter((item) => item.grade === 'SS').length
+                      };
+                  })
+                : []
+    };
+}
+
 export function buildWrapped(input: BuildInput): Wrapped {
     const { period, today, registration } = input;
     const own = input.classrooms.filter((item) => period.semesters.includes(item.semester));
@@ -353,6 +419,10 @@ export function buildWrapped(input: BuildInput): Wrapped {
         comparisons: input.comparisons ?? null,
         persona: unlocked[0] ?? previewPersona('constante'),
         unlockedPersonas: unlocked,
+        extras: extrasOf(
+            own,
+            own.flatMap((item) => lessons.get(item.id) ?? [])
+        ),
         badges: [],
         badgeClaimed: false
     };

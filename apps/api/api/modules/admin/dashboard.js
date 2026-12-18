@@ -614,6 +614,10 @@ const FLAG_INFO = {
   course_compare:["Comparador lado a lado de cursos e turnos", "Ligado: libera a tela de comparação lado a lado de cursos, notas de corte e séries do Anuário DPO."],
   wrapped:["Wrapped", "Ligado: aparece o cartão do Wrapped na Início e o item Wrapped em Conta. A retrospectiva é calculada no aparelho da pessoa, com os dados que o app já tem; nada é guardado no servidor. Desligado: o cartão, o item e a rota somem."],
   wrapped_classmates:["Wrapped: cartas de colegas", "Ligado: o Wrapped mostra com quem a pessoa mais dividiu turma. Os nomes só aparecem no aparelho dela, nunca na imagem de compartilhar. Desligado: as cartas de colegas e a personalidade Ímã de Gente somem."],
+  wrapped_card_busy_day:["Carta extra: dia mais cheio", "Ligado: o Wrapped ganha uma carta com o dia da semana em que a pessoa teve mais aulas. Nasce desligada, para testar antes de liberar."],
+  wrapped_card_busy_month:["Carta extra: mês mais cheio", "Ligado: o Wrapped ganha uma carta com o mês em que a pessoa teve mais aulas. Nasce desligada, para testar antes de liberar."],
+  wrapped_card_streak:["Carta extra: sequência sem faltas", "Ligado: o Wrapped ganha uma carta com a maior sequência de dias de aula sem nenhuma falta registrada. Nasce desligada, para testar antes de liberar."],
+  wrapped_card_timeline:["Carta extra: linha do tempo", "Ligado: em períodos com mais de um semestre, o Wrapped ganha uma carta comparando os semestres (matérias, horas e SS). Nasce desligada, para testar antes de liberar."],
   demand_ranking:["Ranking de concorrência e vagas sem preencher em Estatísticas comparadas", "Ligado: mostra os cursos com maior e menor concorrência e os que deixaram vagas sem preencher, só com dados públicos do Cebraspe."],
   semester_quick_actions:["Mural UnB destaca os serviços da época do semestre", "Ligado: o Mural sobe para o topo os cartões que importam na fase atual do calendário acadêmico (ex.: matrícula, trancamento). Desligado: mantém a ordem padrão."],
   unb_contacts:["Diretório de contatos oficiais por unidade", "Ligado: mostra no Mural UnB e-mails e canais públicos das secretarias, sem dado pessoal."],
@@ -683,10 +687,21 @@ async function system() {
     hasPermission("configure") ? el("div", { class:"toolbar" },
       el("button", { type:"button", class:"danger", "data-help":"Desliga de uma vez todos os envios de alunos. Útil em um ataque de spam.", onclick:() => void setUploads(false) }, "Pausar todos os envios"),
       el("button", { type:"button", "data-help":"Religa todos os envios de alunos.", onclick:() => void setUploads(true) }, "Retomar todos os envios")) : null,
-    Object.entries(o.flags).map(([key, enabled]) => {
+    Object.entries(o.flags).filter(([key]) => !key.startsWith("wrapped")).map(([key, enabled]) => {
       const [label, help] = FLAG_INFO[key] || [key, ""];
       return el("label", { class:"switch", "data-help":help }, el("span", {}, label), toggle(key, label, enabled));
     }));
+  const wrappedSwitch = ([key, enabled]) => {
+    const [label, help] = FLAG_INFO[key] || [key, ""];
+    return el("label", { class:"switch", "data-help":help }, el("span", {}, label), toggle(key, label, enabled));
+  };
+  const wrappedFlags = Object.entries(o.flags).filter(([key]) => key.startsWith("wrapped"));
+  const wrappedPanel = el("section", { class:"panel" }, el("h3", {}, "Wrapped"),
+    el("p", { class:"muted" }, "A retrospectiva do período, calculada no aparelho do aluno. O período (automático, um ano ou um semestre) fica em Entrada e aparência."),
+    wrappedFlags.filter(([key]) => !key.startsWith("wrapped_card_")).map(wrappedSwitch),
+    el("details", { class:"alert-version" }, el("summary", {}, "Cartas extras (em teste, desligadas por padrão)"),
+      el("p", { class:"muted" }, "O padrão são só as cartas do projeto original. Ligue uma por uma para testar; vale na hora."),
+      wrappedFlags.filter(([key]) => key.startsWith("wrapped_card_")).map(wrappedSwitch)));
   const resources = el("section", { class:"panel" }, el("h3", {}, "Recursos da instância"),
     meter("CPU da máquina", sys.cpu_percent, 100, `${sys.cpus} núcleos · carga ${sys.load_1m.toFixed(2)}`),
     meter("Memória", sys.memory_used_bytes, sys.memory_total_bytes, `${bytes(sys.memory_used_bytes)} de ${bytes(sys.memory_total_bytes)}`),
@@ -737,9 +752,10 @@ async function system() {
   const statistics = statisticsPanel(render);
   return [
     pageHeader("Sistema e armazenamento", "Saúde do servidor e as opções do app.", el("button", { onclick:render }, "Atualizar")),
-    sectionNav([["Saúde", healthPanel], ["Funções", flags], ["Cartões", cards], ["Links", links], ["Canais", channelPanel], ["Lembretes", reminders], ["Compartilhamento", sharing], ["Armazenamento", storage], ["Limpeza", maintenance], ["Estatísticas", statistics]]),
+    sectionNav([["Saúde", healthPanel], ["Funções", flags], ["Wrapped", wrappedPanel], ["Cartões", cards], ["Links", links], ["Canais", channelPanel], ["Lembretes", reminders], ["Compartilhamento", sharing], ["Armazenamento", storage], ["Limpeza", maintenance], ["Estatísticas", statistics]]),
     healthPanel,
     el("div", { class:"grid g2" }, flags, resources),
+    wrappedPanel,
     el("div", { class:"grid g2 top" }, cards, links),
     channelPanel,
     reminders,

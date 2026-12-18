@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { Grade } from '#/lib/wrapped/types';
 
+import { buildExtraStories, NO_EXTRA_CARDS } from '#/components/wrapped/extra-stories';
 import { buildWrapped, type LessonInput, type YearClassroom } from '#/lib/wrapped/build';
 import { buildComparisons } from '#/lib/wrapped/compare';
 import { availablePeriods, configuredPeriod, periodFromKey } from '#/lib/wrapped/period';
@@ -242,5 +243,106 @@ describe('Aulas previstas pelo calendário', () => {
             morning: 0,
             night: 0
         });
+    });
+});
+
+describe('Dados das cartas extras', () => {
+    const dias = (inicio: number, quantidade: number, status: LessonInput['status'] = 'presente') =>
+        Array.from({ length: quantidade }, (_, i) =>
+            aula(`2026-03-${String(inicio + i).padStart(2, '0')}`, status)
+        );
+    const montarExtras = (classrooms: YearClassroom[]) =>
+        buildWrapped({
+            period: periodFromKey('2026')!,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms,
+            entrySemester: '2024.1',
+            integralization: 10,
+            profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+        }).extras;
+
+    test('dia e mês mais cheios, só com aulas suficientes', () => {
+        const extras = montarExtras([turma({ lessons: dias(2, 12) })]);
+        expect(extras.busiestMonth).toEqual({ month: 3, lessons: 12 });
+        // 12 dias seguidos não bastam para um dia da semana chegar a 10 aulas
+        expect(extras.busiestDay).toBeNull();
+        const segundas = Array.from({ length: 12 }, (_, i) => {
+            const data = new Date(Date.UTC(2026, 2, 2 + i * 7));
+            return aula(data.toISOString().slice(0, 10), 'presente');
+        });
+        expect(montarExtras([turma({ lessons: segundas })]).busiestDay).toEqual({
+            weekday: 1,
+            lessons: 12
+        });
+        expect(montarExtras([turma({ lessons: dias(2, 3) })]).busiestMonth).toBeNull();
+    });
+
+    test('maior sequência de dias sem falta, interrompida pela falta', () => {
+        const aulas = [...dias(2, 6), aula('2026-03-09', 'falta'), ...dias(10, 7)];
+        const extras = montarExtras([turma({ lessons: aulas })]);
+        expect(extras.streak).toEqual({ days: 7, from: '2026-03-10', to: '2026-03-16' });
+        expect(montarExtras([turma({ lessons: dias(2, 3) })]).streak).toBeNull();
+    });
+
+    test('linha do tempo só com mais de um semestre', () => {
+        expect(montarExtras([turma()]).timeline).toEqual([]);
+        const duas = montarExtras([
+            turma(),
+            turma({ id: 't2', code: 'B', semester: '2026.2', grade: 'MM' })
+        ]);
+        expect(duas.timeline).toEqual([
+            { semester: '2026.1', subjects: 1, hours: 60, ss: 1 },
+            { semester: '2026.2', subjects: 1, hours: 60, ss: 0 }
+        ]);
+    });
+});
+
+describe('Interruptores das cartas extras', () => {
+    const wrapped = buildWrapped({
+        period: periodFromKey('2026')!,
+        today: '2026-12-01',
+        registration: '1',
+        classrooms: [
+            turma({
+                lessons: Array.from({ length: 12 }, (_, i) =>
+                    aula(`2026-03-${String(2 + i).padStart(2, '0')}`, 'presente')
+                )
+            }),
+            turma({ id: 't2', code: 'B', semester: '2026.2' })
+        ],
+        entrySemester: '2024.1',
+        integralization: 10,
+        profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+    });
+    const arquivo = (slug: string) => slug;
+
+    test('desligadas por padrão: nenhuma carta extra entra', () => {
+        const cartas = buildExtraStories(wrapped, NO_EXTRA_CARDS, arquivo);
+        expect(Object.values(cartas).every((carta) => carta === false)).toBe(true);
+    });
+
+    test('cada interruptor liga só a sua carta', () => {
+        const cartas = buildExtraStories(wrapped, { ...NO_EXTRA_CARDS, timeline: true }, arquivo);
+        expect(cartas.timeline).not.toBe(false);
+        expect(cartas.busyDay).toBe(false);
+        expect(cartas.busyMonth).toBe(false);
+        expect(cartas.streak).toBe(false);
+    });
+
+    test('ligada sem dado suficiente, a carta não aparece', () => {
+        const vazio = buildWrapped({
+            period: periodFromKey('2026')!,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms: [turma()],
+            entrySemester: null,
+            integralization: null,
+            profile: { firstName: 'Ana', photo: null, course: null, period: null }
+        });
+        const todas = { busyDay: true, busyMonth: true, streak: true, timeline: true };
+        expect(
+            Object.values(buildExtraStories(vazio, todas, arquivo)).every((c) => c === false)
+        ).toBe(true);
     });
 });

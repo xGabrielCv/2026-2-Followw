@@ -44,7 +44,7 @@ function WrappedPage() {
 
 function WrappedContent({ user }: { user: UserProfile }) {
     const { periodo } = Route.useSearch();
-    const { wrappedPeriod, wrappedClassmates } = useAppConfig();
+    const { wrappedPeriod, wrappedClassmates, wrappedExtras } = useAppConfig();
     const period = useMemo(
         () => periodFromKey(periodo) ?? configuredPeriod(wrappedPeriod),
         [wrappedPeriod, periodo]
@@ -77,10 +77,11 @@ function WrappedContent({ user }: { user: UserProfile }) {
                       onSelect: selectPersona,
                       yearClassrooms,
                       claimedBadge,
-                      onBadgeClaimed: setClaimedBadge
+                      onBadgeClaimed: setClaimedBadge,
+                      extraCards: wrappedExtras
                   })
                 : null,
-        [claimedBadge, selectPersona, selected, state, yearClassrooms]
+        [claimedBadge, selectPersona, selected, state, wrappedExtras, yearClassrooms]
     );
 
     if (state.status === 'error') return <WrappedError />;

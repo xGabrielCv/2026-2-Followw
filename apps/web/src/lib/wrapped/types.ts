@@ -104,9 +104,18 @@ export interface Wrapped {
     } | null;
     persona: { key: PersonaKey } & PersonaText;
     unlockedPersonas: Wrapped['persona'][];
+    extras: WrappedExtras;
     badges: WrappedBadge[];
     badgeClaimed: boolean;
     claimedBadge?: OwnedBadge;
+}
+
+/** Dados das cartas extras; calculados sempre, mostrados só com o interruptor ligado no painel. */
+export interface WrappedExtras {
+    busiestDay: { weekday: number; lessons: number } | null;
+    busiestMonth: { month: number; lessons: number } | null;
+    streak: { days: number; from: string; to: string } | null;
+    timeline: { semester: string; subjects: number; hours: number; ss: number }[];
 }
 
 export interface WrappedProgress {

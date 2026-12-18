@@ -30,6 +30,11 @@ import {
     Tape,
     Words
 } from '#/components/wrapped/effects';
+import {
+    buildExtraStories,
+    type ExtraCards,
+    NO_EXTRA_CARDS
+} from '#/components/wrapped/extra-stories';
 import { Landmark } from '#/components/wrapped/landmarks';
 import { PERSONAS, PersonaIcon } from '#/components/wrapped/PersonaArt';
 import { PersonaDeck } from '#/components/wrapped/PersonaDeck';
@@ -1358,7 +1363,8 @@ export function buildStories(
         onSelect,
         yearClassrooms,
         claimedBadge = wrapped.claimedBadge,
-        onBadgeClaimed = () => {}
+        onBadgeClaimed = () => {},
+        extraCards = NO_EXTRA_CARDS
     }: {
         selected?: PersonaKey;
         onSelect?: (key: PersonaKey) => void;
@@ -1366,6 +1372,8 @@ export function buildStories(
         /** Emblema resgatado nesta visita: o story segue até fechar o Wrapped. */
         claimedBadge?: OwnedBadge;
         onBadgeClaimed?: (badge: OwnedBadge) => void;
+        /** Cartas extras ligadas no painel do admin; sem elas valem só as cartas originais. */
+        extraCards?: ExtraCards;
     } = {}
 ): Story[] {
     const chosenKey = claimedBadge?.key ?? selected;
@@ -1380,6 +1388,7 @@ export function buildStories(
     const { attendance, subjects } = wrapped;
     const backdropCards = backdropSubjectCards(wrapped, yearClassrooms);
     const file = (slug: string) => `wrapped-${wrapped.year}-${slug}`;
+    const extra = buildExtraStories(wrapped, extraCards, file);
     const stories: (Story | false | null)[] = [
         {
             id: 'intro',
@@ -1429,6 +1438,7 @@ export function buildStories(
             className: 'bg-wrapped-sky text-white',
             render: () => <Subjects wrapped={wrapped} />
         },
+        extra.timeline,
         wrapped.courseProgress && {
             id: 'course',
             file: file('progresso-no-curso'),
@@ -1473,6 +1483,8 @@ export function buildStories(
             className: 'bg-wrapped-paper text-wrapped-ink',
             render: () => <Weekday attendance={attendance} />
         },
+        extra.busyDay,
+        extra.busyMonth,
         wrapped.leastLoved.length > 0 && {
             id: 'least-loved',
             file: file('menos-queridas'),
@@ -1495,6 +1507,7 @@ export function buildStories(
                 className: 'bg-wrapped-ipe text-wrapped-ink',
                 render: () => <Perfect attendance={attendance} />
             },
+        extra.streak,
         wrapped.mostLoved && {
             id: 'most-loved',
             file: file('mais-querida'),

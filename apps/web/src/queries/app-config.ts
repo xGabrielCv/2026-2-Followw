@@ -51,6 +51,13 @@ export function useAppConfig() {
         unbContacts: query.data?.flags?.unb_contacts !== false,
         semesterLock: query.data?.flags?.semester_lock !== false,
         wrapped: query.data?.flags?.wrapped !== false,
+        // cartas extras: nascem desligadas, o admin liga uma a uma
+        wrappedExtras: {
+            busyDay: query.data?.flags?.wrapped_card_busy_day === true,
+            busyMonth: query.data?.flags?.wrapped_card_busy_month === true,
+            streak: query.data?.flags?.wrapped_card_streak === true,
+            timeline: query.data?.flags?.wrapped_card_timeline === true
+        },
         wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
         // pedidos de material: o admin pode desligar a aba e o atendimento

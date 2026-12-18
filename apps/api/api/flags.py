@@ -47,6 +47,10 @@ FLAGS: dict[str, str] = {
     "mural_favorites": "Favoritos locais no Mural UnB (fixar até 4 cartões)",
     "wrapped": "Wrapped: retrospectiva do período, cartão na Início e item em Conta",
     "wrapped_classmates": "Cartas do Wrapped com colegas de turma",
+    "wrapped_card_busy_day": "Wrapped (carta extra): dia da semana mais cheio de aulas",
+    "wrapped_card_busy_month": "Wrapped (carta extra): mês mais cheio de aulas",
+    "wrapped_card_streak": "Wrapped (carta extra): maior sequência de dias sem falta",
+    "wrapped_card_timeline": "Wrapped (carta extra): linha do tempo dos semestres",
     "demand_ranking": "Ranking de concorrência e vagas sem preencher em Estatísticas comparadas",
     "semester_quick_actions": "Mural UnB destaca os serviços da época do semestre (calendário acadêmico)",
     "unb_contacts": "Diretório de contatos oficiais por unidade no Mural UnB",
@@ -1230,7 +1234,16 @@ TEXTS: dict[str, tuple[str, str]] = {
 }
 
 
-_DEFAULT_OFF = {"telemetry", "current_plan", "absence_hours"}
+# as cartas extras do Wrapped nascem desligadas: o padrão são só as cartas do projeto original
+_DEFAULT_OFF = {
+    "telemetry",
+    "current_plan",
+    "absence_hours",
+    "wrapped_card_busy_day",
+    "wrapped_card_busy_month",
+    "wrapped_card_streak",
+    "wrapped_card_timeline",
+}
 
 
 async def menu_and_flags(
