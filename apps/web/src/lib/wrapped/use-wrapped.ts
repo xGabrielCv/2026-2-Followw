@@ -4,22 +4,28 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { UserProfile } from '#/queries/me';
 
 import { getCurrentSemester } from '#/calendar';
+import { curriculumProgress } from '#/lib/integralization';
 import { coursePeriod, titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
 import { badgeFor, badgesStore, wrappedBadgeSource } from '#/lib/wrapped/badges';
 import { buildWrapped, type YearClassroom } from '#/lib/wrapped/build';
+import { buildComparisons, type PublicCourseMetrics } from '#/lib/wrapped/compare';
 import { defaultWrappedPeriod, type WrappedPeriod } from '#/lib/wrapped/period';
+import { plannedSlotLessons } from '#/lib/wrapped/planned';
+import { estimateCourseProgress } from '#/lib/wrapped/progress';
+import { useAppConfig } from '#/queries/app-config';
 import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
     classroomMembersQueryOptions,
     type Classroom
 } from '#/queries/classrooms';
+import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 
 import type { PersonaKey, Wrapped, WrappedProgress } from './types';
 
 /** Quantas turmas são lidas ao mesmo tempo: o suficiente para ser rápido sem pesar no SIGAA. */
-export const WRAPPED_CONCURRENCY = 4;
+export const WRAPPED_CONCURRENCY = 6;
 
 // turmas que não chegaram a ser cursadas ficam fora da retrospectiva
 const SKIPPED = new Set(['trancado', 'denied', 'pending_enrollment']);
@@ -79,12 +85,15 @@ function useProgress(key: string): WrappedProgress | null {
 
 async function loadClassroom(
     queryClient: QueryClient,
-    classroom: Classroom
+    classroom: Classroom,
+    withClassmates: boolean
 ): Promise<YearClassroom> {
     // Falha numa turma não derruba a retrospectiva: ela só fica sem aulas ou colegas.
     const [frequency, members] = await Promise.all([
         queryClient.fetchQuery(classroomFrequencyQueryOptions(classroom.id)).catch(() => null),
-        queryClient.fetchQuery(classroomMembersQueryOptions(classroom.id)).catch(() => null)
+        withClassmates
+            ? queryClient.fetchQuery(classroomMembersQueryOptions(classroom.id)).catch(() => null)
+            : null
     ]);
     return {
         id: classroom.id,
@@ -108,11 +117,32 @@ async function loadClassroom(
     };
 }
 
+/** Taxa de aprovação das disciplinas do curso no Anuário (dado público); falha vira "sem dado". */
+async function publicCourseMetrics(
+    queryClient: QueryClient,
+    user: UserProfile
+): Promise<PublicCourseMetrics | null> {
+    if (!user.course) return null;
+    try {
+        const summary = await queryClient.fetchQuery(coursesIndicatorsSummaryQueryOptions);
+        const metrics = summary.courses?.[String(user.course.id)]?.latest_metrics;
+        return metrics
+            ? {
+                  approvalRate: metrics.disciplinas?.taxa_aprovacao ?? null,
+                  year: metrics.ano
+              }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
 export async function loadWrapped(
     queryClient: QueryClient,
     user: UserProfile,
     period: WrappedPeriod,
-    onProgress: (progress: WrappedProgress) => void
+    onProgress: (progress: WrappedProgress) => void,
+    withClassmates = true
 ): Promise<Wrapped> {
     const all = await queryClient.fetchQuery(allClassroomsQueryOptions);
     const own = all.filter(
@@ -121,13 +151,39 @@ export async function loadWrapped(
     let synced = 0;
     onProgress({ synced, total: own.length, grades_synced: true });
     const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
-        const loaded = await loadClassroom(queryClient, classroom);
+        const loaded = await loadClassroom(queryClient, classroom, withClassmates);
         onProgress({ synced: ++synced, total: own.length, grades_synced: true });
         return loaded;
     });
+    const today = nowInBrasilia().date;
+    const courseProgress = estimateCourseProgress({
+        workload: curriculumProgress(user.workload),
+        classrooms: all
+            .filter((classroom) => countsInWrapped(classroom))
+            .map((classroom) => ({
+                semester: classroom.semester,
+                hours: classroom.subject.hours ?? null,
+                grade: classroom.grade ?? null,
+                current: Boolean(classroom.current)
+            })),
+        period
+    });
+    const comparisons = buildComparisons({
+        progress: courseProgress,
+        minSemesters: user.min_semesters,
+        grades: own.map((classroom) => classroom.grade ?? null),
+        period,
+        metrics: await publicCourseMetrics(queryClient, user)
+    });
     const wrapped = buildWrapped({
         period,
-        today: nowInBrasilia().date,
+        today,
+        courseProgress,
+        comparisons,
+        planned: plannedSlotLessons(
+            classrooms.map(({ semester, schedule }) => ({ semester, schedule })),
+            today
+        ),
         registration: user.registration,
         classrooms,
         entrySemester: user.entry_semester ?? null,
@@ -167,6 +223,7 @@ export const wrappedQueryKey = (registration: string, periodKey: string) =>
  */
 export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedState {
     const queryClient = useQueryClient();
+    const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
     const key = `${user.registration}:${chosen.key}`;
     const progress = useProgress(key);
@@ -174,8 +231,12 @@ export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedSt
         queryKey: wrappedQueryKey(user.registration, chosen.key),
         queryFn: async () => {
             try {
-                return await loadWrapped(queryClient, user, chosen, (next) =>
-                    setProgress(key, next)
+                return await loadWrapped(
+                    queryClient,
+                    user,
+                    chosen,
+                    (next) => setProgress(key, next),
+                    wrappedClassmates
                 );
             } finally {
                 setProgress(key, null);

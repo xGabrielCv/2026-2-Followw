@@ -97,10 +97,10 @@ export interface Wrapped {
     } | null;
     integralization: number | null;
     courseProgress: { start: number; end: number; hours: number } | null;
+    // comparativos só com dado público do curso (nunca com outros alunos)
     comparisons?: {
-        integralizationPercentile: number | null;
-        attendanceHoursPercentile: number | null;
-        ssPercentile: number | null;
+        pace: { yours: number; standard: number } | null;
+        approval: { yours: number; course: number; year: number | null } | null;
     } | null;
     persona: { key: PersonaKey } & PersonaText;
     unlockedPersonas: Wrapped['persona'][];

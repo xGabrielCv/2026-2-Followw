@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { Grade } from '#/lib/wrapped/types';
+
 import { buildWrapped, type LessonInput, type YearClassroom } from '#/lib/wrapped/build';
+import { buildComparisons } from '#/lib/wrapped/compare';
 import { availablePeriods, configuredPeriod, periodFromKey } from '#/lib/wrapped/period';
+import { plannedSlotLessons } from '#/lib/wrapped/planned';
+import { estimateCourseProgress } from '#/lib/wrapped/progress';
 
 const period = periodFromKey('2026');
 if (!period) throw new Error('período inválido');
@@ -124,5 +129,118 @@ describe('Período do Wrapped', () => {
             '2026.1',
             '2025.2'
         ]);
+    });
+});
+
+describe('Progresso no curso e comparativos públicos', () => {
+    const periodo = periodFromKey('2026')!;
+    const turmas = (grades: (Grade | null)[], semester = '2026.1') =>
+        grades.map((grade) => ({ semester, hours: 60, grade, current: grade === null }));
+
+    test('estima começo e fim pelas aprovações do período e pela previsão', () => {
+        const progresso = estimateCourseProgress({
+            workload: { total: 3000, completed: 1500 },
+            classrooms: turmas(['SS', 'MM', 'MI', null]),
+            period: periodo
+        });
+        // aprovadas 120h, em curso 60h: começo 1380h (46%), fim 1560h (52%)
+        expect(progresso).toEqual({ start: 46, end: 52, hours: 180 });
+    });
+
+    test('aprovação em semestre posterior desloca o começo, sem inflar o fim', () => {
+        const progresso = estimateCourseProgress({
+            workload: { total: 3000, completed: 1500 },
+            classrooms: [...turmas(['SS']), ...turmas(['SS', 'SS'], '2027.1')],
+            period: periodo
+        });
+        expect(progresso).toEqual({ start: 44, end: 46, hours: 60 });
+    });
+
+    test('sem carga horária ou sem avanço, não há carta', () => {
+        expect(
+            estimateCourseProgress({ workload: null, classrooms: [], period: periodo })
+        ).toBeNull();
+        expect(
+            estimateCourseProgress({
+                workload: { total: 3000, completed: 1500 },
+                classrooms: turmas(['MI']),
+                period: periodo
+            })
+        ).toBeNull();
+    });
+
+    test('ritmo pelo fluxo padrão e taxa de aprovação do curso, só com dado público', () => {
+        const comparativo = buildComparisons({
+            progress: { start: 40, end: 52, hours: 360 },
+            minSemesters: 8,
+            grades: ['SS', 'MM', 'MI', 'SS'],
+            period: periodo,
+            metrics: { approvalRate: 53.68, year: 2025 }
+        });
+        expect(comparativo?.pace).toEqual({ yours: 12, standard: 25 });
+        expect(comparativo?.approval).toEqual({ yours: 75, course: 54, year: 2025 });
+    });
+
+    test('com poucas turmas ou sem dado do curso, omite o comparativo', () => {
+        expect(
+            buildComparisons({
+                progress: null,
+                minSemesters: null,
+                grades: ['SS', 'MM'],
+                period: periodo,
+                metrics: { approvalRate: 60, year: 2025 }
+            })
+        ).toBeNull();
+    });
+
+    test('Foguete da Integralização com 20 pontos ou mais no ano', () => {
+        const wrapped = buildWrapped({
+            period: periodo,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms: [turma({ grade: 'MM' })],
+            entrySemester: '2024.1',
+            integralization: 50,
+            courseProgress: { start: 30, end: 52, hours: 700 },
+            profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+        });
+        expect(wrapped.unlockedPersonas.map((persona) => persona.key)).toContain('foguete');
+    });
+
+    test('aulas cedo e à noite previstas substituem a contagem da chamada', () => {
+        const wrapped = buildWrapped({
+            period: periodo,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms: [turma({ lessons: [aula('2026-03-02', 'presente')] })],
+            entrySemester: '2024.1',
+            integralization: 10,
+            planned: { morning: 31, night: 42 },
+            profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+        });
+        expect(wrapped.attendance?.morning).toBe(31);
+        expect(wrapped.attendance?.night).toBe(42);
+    });
+});
+
+describe('Aulas previstas pelo calendário', () => {
+    test('conta só os dias de aula do semestre, no turno da turma', () => {
+        const cedo = plannedSlotLessons([{ semester: '2026.1', schedule: '2M12' }], '2026-12-01');
+        const noite = plannedSlotLessons([{ semester: '2026.1', schedule: '2N12' }], '2026-12-01');
+        expect(cedo.night).toBe(0);
+        expect(noite.morning).toBe(0);
+        expect(cedo.morning).toBeGreaterThan(8);
+        expect(cedo.morning).toBeLessThan(25);
+        expect(noite.night).toBe(cedo.morning);
+    });
+
+    test('só até hoje e sem turma sem horário', () => {
+        const antes = plannedSlotLessons([{ semester: '2026.1', schedule: '2M12' }], '2026-03-10');
+        const tudo = plannedSlotLessons([{ semester: '2026.1', schedule: '2M12' }], '2026-12-01');
+        expect(antes.morning).toBeLessThan(tudo.morning);
+        expect(plannedSlotLessons([{ semester: '2026.1', schedule: null }], '2026-12-01')).toEqual({
+            morning: 0,
+            night: 0
+        });
     });
 });

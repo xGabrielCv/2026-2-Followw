@@ -176,6 +176,9 @@ export function collectCurrentProfessors(
 }
 
 /** Junta as turmas abertas com as já encerradas do mesmo semestre, sem repetir nem pegar trancadas. */
+/** Tempo de espera, após abrir o app, antes de buscar o histórico completo de turmas. */
+const ALL_CLASSROOMS_DELAY_MS = 4000;
+
 export function mergeSemesterClassrooms(
     open: Classroom[],
     all: Classroom[],
@@ -455,10 +458,17 @@ function AccountSemesterAlert() {
         ...classroomsQueryOptions,
         enabled: Boolean(user)
     });
+    // O histórico inteiro é pesado: espera a abertura do app assentar para não disputar a
+    // vez com a navegação (Início, Turmas, Cardápio) nos primeiros segundos.
+    const [settledAfterOpen, setSettledAfterOpen] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setSettledAfterOpen(true), ALL_CLASSROOMS_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, []);
     const allClassroomsQuery = useQuery({
         ...allClassroomsQueryOptions,
         // a lista básica só traz turmas ainda abertas: as já encerradas ficam em "todas"
-        enabled: Boolean(user)
+        enabled: Boolean(user) && settledAfterOpen
     });
     const reviews = useSyncExternalStore(
         ownReviews.subscribe,

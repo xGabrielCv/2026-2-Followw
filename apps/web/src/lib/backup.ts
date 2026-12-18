@@ -6,6 +6,7 @@ import type { UserSettings } from '#/queries/settings';
 import { setAuthorSecret, validAuthor } from '#/lib/author';
 import { marksStore, validMarks, type LessonMarks } from '#/lib/lesson-marks';
 import { MAX_PLANS, schedulePlans } from '#/lib/planned-schedule';
+import { badgesStore, type ClaimedBadges, validClaimed } from '#/lib/wrapped/badges';
 import { entriesStore, MAX_ENTRIES, validEntry } from '#/queries/events';
 import { ownReviews } from '#/queries/reviews';
 import { settingsStore } from '#/queries/settings';
@@ -23,6 +24,8 @@ export interface Backup {
     marks: LessonMarks;
     plans: SchedulePlans;
     reviews: Record<string, OwnReview>;
+    // emblemas do Wrapped resgatados neste aparelho (opcional: backups antigos não os têm)
+    wrappedBadges?: ClaimedBadges;
     // segredo do aparelho: leva a autoria anônima (apagar o que publicou) para o outro aparelho
     author?: string;
 }
@@ -102,7 +105,8 @@ export function exportBackup(registration: string, now = new Date()): Backup {
                     )
                 }))
         },
-        reviews: {}
+        reviews: {},
+        wrappedBadges: badgesStore(registration).getSnapshot()
     };
 }
 
@@ -217,6 +221,7 @@ export function parseBackup(text: string): Backup | BackupError {
         validMarks(data.marks) &&
         validPlans(data.plans) &&
         validReviews(data.reviews) &&
+        (data.wrappedBadges === undefined || validClaimed(data.wrappedBadges)) &&
         (data.author === undefined || validAuthor(data.author));
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- cada parte foi conferida acima
     return ok ? (data as unknown as Backup) : 'conteudo-invalido';
@@ -230,6 +235,8 @@ export function importBackup(registration: string, backup: Backup) {
     entriesStore(registration).set(backup.events);
     marksStore(registration).set(backup.marks);
     schedulePlans.atAccount(registration).set(backup.plans);
+    // sem o campo (backup antigo), os emblemas que já estão no aparelho ficam como estão
+    if (backup.wrappedBadges) badgesStore(registration).set(backup.wrappedBadges);
     if (backup.version === 1) {
         ownReviews.atAccount(registration).set(backup.reviews);
         if (backup.author) setAuthorSecret(backup.author);
@@ -241,10 +248,12 @@ export function backupSummary(backup: Backup) {
         (total, lessons) => total + Object.keys(lessons).length,
         0
     );
+    const badges = Object.keys(backup.wrappedBadges ?? {}).length;
     return [
         `${backup.events.length} lançamentos no calendário`,
         `${marks} marcações de presença`,
         `${backup.plans.plans.length} grades no simulador`,
-        `${Object.keys(backup.reviews).length} avaliações que você pode editar`
+        `${Object.keys(backup.reviews).length} avaliações que você pode editar`,
+        ...(badges ? [`${badges} ${badges === 1 ? 'emblema' : 'emblemas'} do Wrapped`] : [])
     ];
 }

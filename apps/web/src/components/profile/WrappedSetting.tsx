@@ -19,7 +19,10 @@ import { allClassroomsQueryOptions } from '#/queries/classrooms';
 export function WrappedSetting() {
     const { wrapped, wrappedPeriod } = useAppConfig();
     const [open, setOpen] = useState(false);
-    const { data: classrooms } = useQuery({ ...allClassroomsQueryOptions, enabled: wrapped });
+    const { data: classrooms } = useQuery({
+        ...allClassroomsQueryOptions,
+        enabled: wrapped && open
+    });
     const periods = useMemo(
         () =>
             availablePeriods(

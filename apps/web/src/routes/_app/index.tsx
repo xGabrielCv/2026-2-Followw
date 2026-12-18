@@ -10,7 +10,6 @@ import { DaySummary } from '#/components/home/DaySummary';
 import { HomeInsights } from '#/components/home/HomeInsights';
 import { PublicInfoSection } from '#/components/home/PublicInfoSection';
 import { RemindersSection } from '#/components/home/RemindersSection';
-import { WrappedHomeCard } from '#/components/home/WrappedHomeCard';
 import { usePageState } from '#/components/PageState';
 import { useAgenda } from '#/components/schedule/useAgenda';
 import { academicEventsOn, entriesOn } from '#/lib/agenda';
@@ -23,6 +22,12 @@ import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { campusOf, menuQueryOptions, useMenuPreview } from '#/queries/restaurant';
 
+// o Wrapped é um módulo à parte: a Início não espera por ele para abrir
+const WrappedHomeCard = lazy(() =>
+    import('#/components/home/WrappedHomeCard').then((module) => ({
+        default: module.WrappedHomeCard
+    }))
+);
 const LatestNewsSection = lazy(() =>
     import('#/components/home/LatestNewsSection').then((module) => ({
         default: module.LatestNewsSection
@@ -140,7 +145,11 @@ function HomePage() {
     return (
         <div className="flex flex-col gap-6 desk:grid desk:grid-cols-[minmax(0,1fr)_22rem] desk:items-start desk:gap-8">
             <div className="flex min-w-0 flex-col gap-6">
-                {user && <WrappedHomeCard />}
+                {user && (
+                    <Suspense fallback={null}>
+                        <WrappedHomeCard />
+                    </Suspense>
+                )}
                 {user && (
                     <Suspense fallback={null}>
                         <LatestNewsSection />

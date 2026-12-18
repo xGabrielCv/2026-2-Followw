@@ -4,6 +4,7 @@ import { setAuthorSecret } from '#/lib/author';
 import { backupSummary, exportBackup, importBackup, parseBackup } from '#/lib/backup';
 import { marksStore } from '#/lib/lesson-marks';
 import { schedulePlans } from '#/lib/planned-schedule';
+import { badgeFor, badgesStore } from '#/lib/wrapped/badges';
 import { entriesStore } from '#/queries/events';
 import { ownReviews } from '#/queries/reviews';
 import { settingsStore } from '#/queries/settings';
@@ -14,6 +15,7 @@ afterEach(() => {
     settingsStore(REG).clear();
     entriesStore(REG).clear();
     marksStore(REG).clear();
+    badgesStore(REG).clear();
     schedulePlans.clear();
     ownReviews.clear();
 });
@@ -74,6 +76,28 @@ describe('backup do que fica só no aparelho', () => {
         expect(entriesStore(REG).getSnapshot()[0]?.title).toBe('Prova 2');
         expect(marksStore(REG).getSnapshot()).toEqual({ T1: { aula1: 'falta' } });
         expect(backupSummary(parsed)[0]).toBe('1 lançamentos no calendário');
+    });
+
+    test('emblemas do Wrapped vão e voltam no backup; backup antigo não os apaga', () => {
+        const emblema = { ...badgeFor('foguete'), claimedAt: '2026-12-01T10:00:00.000Z' };
+        badgesStore(REG).set({ 'wrapped-2026': emblema });
+        const backup = exportBackup(REG);
+        expect(backupSummary(backup)).toContain('1 emblema do Wrapped');
+
+        badgesStore(REG).clear();
+        const parsed = parseBackup(JSON.stringify(backup));
+        if (typeof parsed === 'string') throw new Error(parsed);
+        importBackup(REG, parsed);
+        expect(badgesStore(REG).getSnapshot()['wrapped-2026']?.key).toBe('foguete');
+
+        const { wrappedBadges: _removido, ...antigo } = backup;
+        const antigoParsed = parseBackup(JSON.stringify(antigo));
+        if (typeof antigoParsed === 'string') throw new Error(antigoParsed);
+        importBackup(REG, antigoParsed);
+        expect(badgesStore(REG).getSnapshot()['wrapped-2026']?.key).toBe('foguete');
+        expect(parseBackup(JSON.stringify({ ...backup, wrappedBadges: { x: 1 } }))).toBe(
+            'conteudo-invalido'
+        );
     });
 
     test('recusa arquivo que não é do Followw ou foi adulterado, sem gravar nada', () => {

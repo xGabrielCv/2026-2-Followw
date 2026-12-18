@@ -258,10 +258,12 @@ function CourseGraph() {
 
 function Course({
     course,
-    percentile
+    pace,
+    periodWord
 }: {
     course: NonNullable<Wrapped['courseProgress']>;
-    percentile?: number | null;
+    pace?: NonNullable<Wrapped['comparisons']>['pace'];
+    periodWord: string;
 }) {
     const gain = Math.max(0, course.end - course.start);
     return (
@@ -306,11 +308,14 @@ function Course({
                     <span>Agora: {decimal(course.end)}%</span>
                 </Rise>
             </div>
-            {percentile != null && (
+            {pace != null && (
                 <Rise delay={2.9} className="max-w-xs text-lg font-medium">
-                    Você integralizou mais que{' '}
-                    <strong className="font-black text-wrapped-ink">{percentile}%</strong> dos
-                    alunos do seu curso.
+                    O fluxo padrão do curso pede cerca de{' '}
+                    <strong className="font-black text-wrapped-ink">
+                        {decimal(pace.standard)}%
+                    </strong>{' '}
+                    {periodWord}. Você fez{' '}
+                    <strong className="font-black text-wrapped-ink">{decimal(pace.yours)}%</strong>.
                 </Rise>
             )}
             {gain > 0 && <CourseGraph />}
@@ -369,12 +374,10 @@ const BUS_DEPARTURE = 2;
 
 function Attendance({
     attendance,
-    subjectsHours,
-    hoursPercentile
+    subjectsHours
 }: {
     attendance: NonNullable<Wrapped['attendance']>;
     subjectsHours: number;
-    hoursPercentile?: number | null;
 }) {
     const estimatedHours = Math.round((subjectsHours * attendance.percentage) / 100);
     return (
@@ -420,15 +423,6 @@ function Attendance({
                                 </strong>{' '}
                                 em sala.
                             </Rise>
-                            {hoursPercentile != null && (
-                                <Rise delay={2.1} className="text-base font-medium text-white/80">
-                                    Você ficou mais tempo que{' '}
-                                    <strong className="font-black text-white">
-                                        {hoursPercentile}%
-                                    </strong>{' '}
-                                    dos alunos do seu semestre.
-                                </Rise>
-                            )}
                         </div>
                     )}
                 </div>
@@ -1000,14 +994,13 @@ const GRADES_BEST_MAX = 4;
 
 function Grades({
     grades,
-    ssPercentile
+    approval
 }: {
     grades: NonNullable<Wrapped['grades']>;
-    ssPercentile?: number | null;
+    approval?: NonNullable<Wrapped['comparisons']>['approval'];
 }) {
     const max = Math.max(...grades.counts.map((item) => item.count));
     const [top] = grades.counts;
-    const hasSs = grades.counts.some((item) => item.grade === 'SS');
     return (
         <>
             <Page>
@@ -1073,11 +1066,13 @@ function Grades({
                         )}
                     </span>
                 </Rise>
-                {hasSs && ssPercentile != null && (
+                {approval != null && (
                     <Rise delay={2.1} className="max-w-xs text-base font-medium text-white/85">
-                        Mais <strong className="font-black text-white">SS</strong> do que{' '}
-                        <strong className="font-black text-white">{ssPercentile}%</strong> dos
-                        alunos do seu curso.
+                        Você passou em{' '}
+                        <strong className="font-black text-white">{approval.yours}%</strong> das
+                        turmas. No curso, a taxa de aprovação nas disciplinas é de{' '}
+                        <strong className="font-black text-white">{approval.course}%</strong>
+                        {approval.year ? ` (Anuário ${approval.year})` : ''}.
                     </Rise>
                 )}
                 {grades.pending > 0 && (
@@ -1444,7 +1439,8 @@ export function buildStories(
             render: () => (
                 <Course
                     course={wrapped.courseProgress!}
-                    percentile={wrapped.comparisons?.integralizationPercentile}
+                    pace={wrapped.comparisons?.pace}
+                    periodWord={wrapped.periodKey.includes('.') ? 'no semestre' : 'no ano'}
                 />
             )
         },
@@ -1454,13 +1450,7 @@ export function buildStories(
             shareAfter: 3,
             label: 'Presença',
             className: 'bg-wrapped-teal text-white',
-            render: () => (
-                <Attendance
-                    attendance={attendance}
-                    subjectsHours={subjects.hours}
-                    hoursPercentile={wrapped.comparisons?.attendanceHoursPercentile}
-                />
-            )
+            render: () => <Attendance attendance={attendance} subjectsHours={subjects.hours} />
         },
         attendance &&
             Math.max(attendance.morning, attendance.night) >= MIN_CLOCK_LESSONS && {
@@ -1528,7 +1518,7 @@ export function buildStories(
             label: 'Menções',
             className: 'bg-wrapped-ink text-white',
             render: () => (
-                <Grades grades={wrapped.grades!} ssPercentile={wrapped.comparisons?.ssPercentile} />
+                <Grades grades={wrapped.grades!} approval={wrapped.comparisons?.approval} />
             )
         },
         wrapped.classmates && {

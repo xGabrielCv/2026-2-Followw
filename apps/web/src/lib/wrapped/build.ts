@@ -43,6 +43,10 @@ export interface BuildInput {
     classrooms: YearClassroom[];
     entrySemester: string | null;
     integralization: number | null;
+    // aulas previstas pelo calendário; sem elas vale a chamada registrada
+    planned?: { morning: number; night: number };
+    courseProgress?: Wrapped['courseProgress'];
+    comparisons?: Wrapped['comparisons'];
     profile: Pick<Wrapped, 'firstName' | 'photo' | 'course' | 'period'>;
 }
 
@@ -211,6 +215,7 @@ function unlockedPersonas(input: {
     attendance: ReturnType<typeof attendanceOf>;
     grades: Wrapped['grades'];
     integralization: number | null;
+    progress: Wrapped['courseProgress'];
     semesterSubjects: number;
     hasSaturday: boolean;
     classmates: number;
@@ -220,7 +225,11 @@ function unlockedPersonas(input: {
     const ss = input.grades?.counts.find((entry) => entry.grade === 'SS')?.count ?? 0;
     const rules: [PersonaKey, boolean][] = [
         ['majestade_ss', !!input.grades && input.grades.total > 0 && ss / input.grades.total > 0.6],
-        // `foguete` depende do avanço anual de integralização, ainda não calculado no navegador
+        [
+            'foguete',
+            !!input.progress &&
+                Math.round((input.progress.end - input.progress.start) * 10) / 10 >= 20
+        ],
         ['multitarefas', input.semesterSubjects >= MULTITASK_SUBJECTS_MIN],
         ['inabalavel', !!stats && stats.percentage >= 95],
         ['sabado', input.hasSaturday],
@@ -311,6 +320,7 @@ export function buildWrapped(input: BuildInput): Wrapped {
         attendance,
         grades,
         integralization: own.length ? input.integralization : null,
+        progress: input.courseProgress ?? null,
         semesterSubjects: maxSubjectsInSemester(own),
         hasSaturday: own.some((item) =>
             parseSchedule(item.schedule).some((time) => time.weekday === SATURDAY)
@@ -326,15 +336,21 @@ export function buildWrapped(input: BuildInput): Wrapped {
         campusYear: campusYear(period.year, input.entrySemester),
         ...input.profile,
         subjects,
-        attendance: attendance?.summary ?? null,
+        attendance: attendance
+            ? {
+                  ...attendance.summary,
+                  morning: input.planned?.morning ?? attendance.summary.morning,
+                  night: input.planned?.night ?? attendance.summary.night
+              }
+            : null,
         leastLoved,
         mostLoved,
         professors,
         classmates,
         grades,
         integralization: input.integralization,
-        courseProgress: null,
-        comparisons: null,
+        courseProgress: input.courseProgress ?? null,
+        comparisons: input.comparisons ?? null,
         persona: unlocked[0] ?? previewPersona('constante'),
         unlockedPersonas: unlocked,
         badges: [],

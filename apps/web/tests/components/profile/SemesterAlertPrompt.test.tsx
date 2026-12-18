@@ -8,7 +8,7 @@ import type { Classroom } from '#/queries/classrooms';
 import type { OwnReview } from '#/queries/reviews';
 
 import { appConfigQueryOptions } from '#/queries/app-config';
-import { classroomsQueryOptions } from '#/queries/classrooms';
+import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { meQueryOptions, type UserProfile } from '#/queries/me';
 import { ownReviews } from '#/queries/reviews';
 
@@ -408,10 +408,13 @@ describe('SemesterAlertPrompt', () => {
             calendar: {},
             alert: { ...baseAlert, always_on: true }
         });
-        client.setQueryData(classroomsQueryOptions.queryKey, [
+        const turmas = [
             classroom('FGA0030', [{ siape: 101, name: 'MAURICIO SERRANO' }]),
             classroom('FGA0124', [{ siape: 101, name: 'MAURICIO SERRANO' }])
-        ]);
+        ];
+        client.setQueryData(classroomsQueryOptions.queryKey, turmas);
+        // o histórico completo só é buscado depois que o app assenta; aqui já está no cache
+        client.setQueryData(allClassroomsQueryOptions.queryKey, turmas);
 
         const page = dom.testing.render(
             <QueryClientProvider client={client}>
