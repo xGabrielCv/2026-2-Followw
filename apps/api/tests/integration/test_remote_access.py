@@ -188,7 +188,25 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         ).status_code
         == 422
     )
-    for invalido in ("logo", "101%", "2026-02-31", "10 %"):
+    for valido in ("98%@2026.2", "10%@2027.1", "50%@2026.4"):
+        assert (
+            client.put(
+                "/admin/api/app-entry",
+                json=novo | {"wrapped_opens": valido, "wrapped_closes": valido},
+                headers=HEADERS,
+            ).status_code
+            == 200
+        ), valido
+    client.put("/admin/api/app-entry", json=novo, headers=HEADERS)
+    for invalido in (
+        "logo",
+        "101%",
+        "2026-02-31",
+        "10 %",
+        "98%@26.2",
+        "98%@",
+        "@2026.2",
+    ):
         for campo in ("wrapped_opens", "wrapped_closes"):
             assert (
                 client.put(

@@ -148,6 +148,8 @@ export async function loadWrapped(
     const own = all.filter(
         (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
     );
+    // dado público do curso: busca junto com as turmas, em vez de esperar elas terminarem
+    const publicMetrics = publicCourseMetrics(queryClient, user);
     let synced = 0;
     onProgress({ synced, total: own.length, grades_synced: true });
     const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
@@ -173,7 +175,7 @@ export async function loadWrapped(
         minSemesters: user.min_semesters,
         grades: own.map((classroom) => classroom.grade ?? null),
         period,
-        metrics: await publicCourseMetrics(queryClient, user)
+        metrics: await publicMetrics
     });
     const wrapped = buildWrapped({
         period,

@@ -5,7 +5,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { proxiedImage } from '#/lib/image-proxy';
 import { cn } from '#/lib/shadcn';
 
-const integer = (value: number) => Math.round(value).toLocaleString('pt-BR');
+const integerFormatter = new Intl.NumberFormat('pt-BR');
+const integer = (value: number) => integerFormatter.format(Math.round(value));
 const pop = { type: 'spring', bounce: 0.45, visualDuration: 0.5 } as const;
 
 /** Número que conta do zero até `value` depois de `delay` segundos. */
@@ -425,7 +426,8 @@ export function Portrait({
     photo: string | null;
     className?: string;
 }) {
-    const [failed, setFailed] = useState(false);
+    // a foto abre direto do endereço (como no resto do app); se falhar, tenta pela rota /imagem
+    const [attempt, setAttempt] = useState<0 | 1 | 2>(0);
     const initials = name
         .split(' ')
         .filter(Boolean)
@@ -442,12 +444,15 @@ export function Portrait({
             )}
         >
             {initials}
-            {photo && !failed && (
+            {photo && attempt < 2 && (
                 <img
-                    src={proxiedImage(photo)}
+                    key={attempt}
+                    src={attempt === 0 ? photo : proxiedImage(photo)}
                     alt=""
+                    referrerPolicy="no-referrer"
+                    decoding="async"
                     className="absolute inset-0 size-full object-cover"
-                    onError={() => setFailed(true)}
+                    onError={() => setAttempt(attempt === 0 ? 1 : 2)}
                 />
             )}
         </span>

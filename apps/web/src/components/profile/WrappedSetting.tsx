@@ -18,12 +18,12 @@ import { allClassroomsQueryOptions } from '#/queries/classrooms';
 
 /** Item de Conta: abre o Wrapped atual e deixa rever os de períodos anteriores. */
 export function WrappedSetting() {
-    const { wrapped, wrappedPeriod } = useAppConfig();
+    const { wrapped, wrappedAccount, wrappedPeriod } = useAppConfig();
     const inWindow = useWrappedOpen();
     const [open, setOpen] = useState(false);
     const { data: classrooms } = useQuery({
         ...allClassroomsQueryOptions,
-        enabled: wrapped && open
+        enabled: wrapped && wrappedAccount && open
     });
     const periods = useMemo(
         () =>
@@ -34,7 +34,7 @@ export function WrappedSetting() {
             ),
         [classrooms]
     );
-    if (!wrapped) return null;
+    if (!wrapped || !wrappedAccount) return null;
     const current = configuredPeriod(wrappedPeriod);
     return (
         <>

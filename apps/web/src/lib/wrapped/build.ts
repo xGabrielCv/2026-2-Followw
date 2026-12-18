@@ -91,9 +91,17 @@ const absence = (lesson: LessonInput) => (registered(lesson) ? lesson.absences :
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** 1 é segunda e 7 é domingo, pela data `AAAA-MM-DD`, sem fuso. */
+const weekdays = new Map<string, number>();
 function isoWeekday(date: string) {
-    const [year, month, day] = date.split('-').map(Number);
-    return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)).getUTCDay() || 7;
+    // o mesmo dia aparece em várias turmas e em várias contas: calcula uma vez só
+    const known = weekdays.get(date);
+    if (known !== undefined) return known;
+    const year = Number(date.slice(0, 4));
+    const month = Number(date.slice(5, 7));
+    const day = Number(date.slice(8, 10));
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7;
+    weekdays.set(date, weekday);
+    return weekday;
 }
 
 const sum = (values: Iterable<number>) => {
@@ -124,14 +132,17 @@ function attendanceOf(lessons: LessonInput[]) {
     const attended = done.filter((lesson) => presence(lesson) > 0);
     const presences = sum(done.map(presence));
     const absences = sum(done.map(absence));
-    const weekdays = SCHOOL_DAYS.map((weekday) => {
-        const day = done.filter((lesson) => isoWeekday(lesson.occurred_on) === weekday);
-        return {
-            weekday,
-            presences: sum(day.map(presence)),
-            absences: sum(day.map(absence))
-        };
-    });
+    // uma passada só pelas aulas, em vez de uma por dia da semana
+    const perWeekday = new Map(
+        SCHOOL_DAYS.map((weekday) => [weekday, { weekday, presences: 0, absences: 0 }])
+    );
+    for (const lesson of done) {
+        const day = perWeekday.get(isoWeekday(lesson.occurred_on));
+        if (!day) continue;
+        day.presences += presence(lesson);
+        day.absences += absence(lesson);
+    }
+    const weekdays = [...perWeekday.values()];
     const most = Math.max(0, ...weekdays.map((day) => day.absences));
     const toughest = weekdays.filter((day) => most && day.absences === most).map((d) => d.weekday);
     const spent = sum(
@@ -278,17 +289,18 @@ function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
         byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + 1);
         const month = Number(lesson.occurred_on.slice(5, 7));
         byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
+        // falta parcial numa aula "presente" também quebra a sequência
         days.set(
             lesson.occurred_on,
-            (days.get(lesson.occurred_on) ?? false) || lesson.status === 'falta'
+            (days.get(lesson.occurred_on) ?? false) ||
+                lesson.status === 'falta' ||
+                absence(lesson) > 0
         );
     }
     const [weekday, weekdayLessons] = top(byWeekday) ?? [0, 0];
     const [month, monthLessons] = top(byMonth) ?? [0, 0];
-    const presentDays = new Set(
-        done.filter((l) => l.status === 'presente').map((l) => l.occurred_on)
-    );
-    const attendedHours = sum(done.filter((l) => l.status === 'presente').map(length));
+    const presentDays = new Set(done.filter((l) => presence(l) > 0).map((l) => l.occurred_on));
+    const attendedHours = sum(done.map(presence));
     let best: { days: number; from: string; to: string } | null = null;
     let run: string[] = [];
     const close = () => {
@@ -368,11 +380,13 @@ export function buildWrapped(input: BuildInput): Wrapped {
         semesters: [...new Set(own.map((item) => item.semester))].toSorted()
     };
     const people = rank(
-        own.flatMap((item) =>
-            item.students
-                .filter((student) => student.key !== registration)
-                .map((person) => ({ item, person }))
-        ),
+        own.flatMap((item) => {
+            const entries: { item: YearClassroom; person: PersonInput }[] = [];
+            for (const person of item.students) {
+                if (person.key !== registration) entries.push({ item, person });
+            }
+            return entries;
+        }),
         presences
     ).toSorted((a, b) => b.classrooms - a.classrooms || a.name.localeCompare(b.name));
     const classmates = people.length

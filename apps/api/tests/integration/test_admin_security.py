@@ -1072,3 +1072,23 @@ def test_exemplos_das_cartas_extras_so_abrem_logado_e_com_nome_conhecido(owner):
     )
     client.cookies.clear()
     assert client.get("/admin/api/wrapped-preview/hours").status_code in {401, 403}
+
+
+def test_cartao_e_item_de_conta_do_wrapped_ligam_a_parte_e_nascem_ligados(owner):
+    client = owner["client"]
+    inicial = client.get("/public/config").json()["flags"]
+    # só as cartas extras nascem desligadas; cartão e Conta nascem ligados
+    assert inicial["wrapped_home_card"] is True
+    assert inicial["wrapped_account"] is True
+    resposta = client.put(
+        "/admin/api/flags/wrapped_home_card", json={"enabled": False}, headers=HEADERS
+    )
+    assert resposta.status_code == 200
+    depois = client.get("/public/config").json()["flags"]
+    assert depois["wrapped_home_card"] is False
+    # desligar o cartão não mexe no item de Conta nem na chave geral
+    assert depois["wrapped_account"] is True
+    assert depois["wrapped"] is True
+    client.put(
+        "/admin/api/flags/wrapped_home_card", json={"enabled": True}, headers=HEADERS
+    )

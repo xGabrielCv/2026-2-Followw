@@ -306,6 +306,44 @@ describe('Dados das cartas extras', () => {
     });
 });
 
+describe('Cartas extras: falta parcial', () => {
+    const extras = (lessons: LessonInput[]) =>
+        buildWrapped({
+            period,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms: [turma({ lessons })],
+            entrySemester: '2024.1',
+            integralization: 40,
+            profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+        }).extras;
+
+    test('presença com falta parcial quebra a sequência e desconta das horas', () => {
+        const dias = ['09', '10', '11', '12', '13', '16', '17'].map((dia) =>
+            aula(`2026-03-${dia}`, 'presente')
+        );
+        // 2h de aula com 1 falta: foi à aula, mas faltou a uma das horas
+        dias[3] = { ...dias[3], absences: 1 };
+        const resultado = extras([
+            ...dias,
+            ...dias.map((a) => ({ ...a, occurred_on: a.occurred_on.replace('-03-', '-04-') }))
+        ]);
+        // 13, 16 e 17/03 seguem com 09, 10 e 11/04; a falta parcial de 12/04 fecha a sequência
+        expect(resultado.streak).toEqual({ days: 6, from: '2026-03-13', to: '2026-04-11' });
+        // 14 aulas de 2h = 28, menos a hora faltada em cada uma das 2 aulas parciais
+        expect(resultado.hours?.hours).toBe(26);
+        expect(resultado.campusDays?.days).toBe(14);
+    });
+
+    test('o dia da falta total não conta como dia de aula presente', () => {
+        const aulas = [
+            ...['09', '10', '11', '12', '13'].map((dia) => aula(`2026-03-${dia}`, 'presente')),
+            aula('2026-03-16', 'falta')
+        ];
+        expect(extras(aulas).campusDays).toEqual({ days: 5 });
+    });
+});
+
 describe('Interruptores das cartas extras', () => {
     const wrapped = buildWrapped({
         period: periodFromKey('2026')!,

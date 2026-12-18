@@ -62,7 +62,8 @@ const WEEKDAYS = [
     'Sábado'
 ];
 const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const number = (value: number) => value.toLocaleString('pt-BR');
+const numberFormatter = new Intl.NumberFormat('pt-BR');
+const number = (value: number) => numberFormatter.format(value);
 
 function Page({ className, children }: { className?: string; children: React.ReactNode }) {
     return (
@@ -232,8 +233,11 @@ function Graduated({ wrapped }: { wrapped: Wrapped }) {
     );
 }
 
-const decimal = (value: number) =>
-    value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const decimalFormatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+});
+const decimal = (value: number) => decimalFormatter.format(value);
 
 function CourseGraph() {
     const reducedMotion = useReducedMotion();

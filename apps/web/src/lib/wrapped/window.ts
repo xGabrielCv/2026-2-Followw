@@ -14,12 +14,27 @@ export function semesterProgress(semester: SemesterCalendar, today: string) {
 }
 
 const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
-const percent = (value: string) => (value.endsWith('%') ? Number.parseInt(value, 10) / 100 : null);
+/** `98%` (do semestre padrão) ou `98%@2026.2` (de um semestre escolhido): fração e semestre pedido. */
+function parsePercent(value: string): { fraction: number; semester: string | null } | null {
+    const match = /^(\d{1,3})%(?:@(\d{4}\.\d))?$/.exec(value);
+    return match ? { fraction: Number(match[1]) / 100, semester: match[2] ?? null } : null;
+}
+
+/** Primeiro dia (AAAA-MM-DD) em que `semesterProgress` chega a `fraction`. */
+export function dateAtProgress(semester: SemesterCalendar, fraction: number) {
+    const total = Math.max(1, days(semester.classes.start, semester.classes.end) + 1);
+    const offset = Math.max(0, Math.ceil(fraction * total) - 1);
+    return new Date(Date.parse(`${semester.classes.start}T00:00:00Z`) + offset * DAY)
+        .toISOString()
+        .slice(0, 10);
+}
 
 /**
  * O Wrapped do período configurado está aberto agora? O painel define:
- * - abertura: `auto` (sempre), uma data, ou um percentual do último semestre do período;
- * - fechamento: `auto` (nunca), uma data, ou um percentual do semestre seguinte.
+ * - abertura: `auto` (sempre), uma data, ou um percentual (`98%` do último semestre do período,
+ *   ou `98%@2026.2` de um semestre escolhido);
+ * - fechamento: `auto` (nunca), uma data, ou um percentual (`10%` do semestre regular seguinte,
+ *   que ignora o de férias, ou `10%@2027.1` de um escolhido).
  * Sem o calendário do semestre citado, a regra de percentual não impede nada.
  */
 export function wrappedIsOpen({
@@ -44,15 +59,25 @@ export function wrappedIsOpen({
               .toSorted((a, b) => a.classes.start.localeCompare(b.classes.start))[0]
         : undefined;
 
+    const openRule = parsePercent(opens);
+    const closeRule = parsePercent(closes);
+    const openOn = openRule?.semester
+        ? semesters.find((item) => item.semester === openRule.semester)
+        : last;
+    const closeOn = closeRule?.semester
+        ? semesters.find((item) => item.semester === closeRule.semester)
+        : next;
+
     const opened = isDate(opens)
         ? today >= opens
-        : percent(opens) === null || !last
+        : !openRule || !openOn
           ? true
-          : semesterProgress(last, today) >= (percent(opens) ?? 0);
+          : semesterProgress(openOn, today) >= openRule.fraction;
     const closed = isDate(closes)
         ? today > closes
-        : percent(closes) === null || !next
+        : !closeRule || !closeOn
           ? false
-          : semesterProgress(next, today) >= (percent(closes) ?? 1) && today >= next.classes.start;
+          : semesterProgress(closeOn, today) >= closeRule.fraction &&
+            today >= closeOn.classes.start;
     return opened && !closed;
 }

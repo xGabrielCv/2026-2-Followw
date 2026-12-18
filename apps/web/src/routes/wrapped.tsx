@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate, redirect } from '@tanstack/react-router';
-import { startTransition, useCallback, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
@@ -41,9 +41,12 @@ function WrappedPage() {
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const { periodo } = Route.useSearch();
     const inWindow = useWrappedOpen();
+    const { wrapped, wrappedAccount, wrappedPeriod } = useAppConfig();
     if (!user) return null;
-    // fora da janela do painel, só os períodos anteriores (pedidos por Conta) continuam abertos
-    if (!periodo && !inWindow) return <Navigate to="/" replace />;
+    // o atual só abre com cartão ativo e dentro da janela; os anteriores, pelo item de Conta
+    const isCurrent = !periodo || periodo === configuredPeriod(wrappedPeriod).key;
+    const allowed = isCurrent ? inWindow : wrapped && wrappedAccount;
+    if (!allowed) return <Navigate to="/" replace />;
     return <WrappedContent user={user} />;
 }
 
@@ -74,10 +77,23 @@ function WrappedContent({ user }: { user: UserProfile }) {
         (key: PersonaKey) => startTransition(() => setSelected(key)),
         []
     );
+    const wrapped = state.status === 'success' ? state.wrapped : null;
+    // as fotos de professores e colegas baixam enquanto a pessoa passa pelas cartas
+    useEffect(() => {
+        if (!wrapped) return;
+        const photos = [...wrapped.professors, ...(wrapped.classmates?.top ?? [])]
+            .map((person) => person.photo)
+            .filter((photo): photo is string => Boolean(photo));
+        for (const photo of photos) {
+            const image = new Image();
+            image.referrerPolicy = 'no-referrer';
+            image.src = photo;
+        }
+    }, [wrapped]);
     const stories = useMemo(
         () =>
-            state.status === 'success'
-                ? buildStories(state.wrapped, {
+            wrapped
+                ? buildStories(wrapped, {
                       selected,
                       onSelect: selectPersona,
                       yearClassrooms,
@@ -86,7 +102,7 @@ function WrappedContent({ user }: { user: UserProfile }) {
                       extraCards: wrappedExtras
                   })
                 : null,
-        [claimedBadge, selectPersona, selected, state, wrappedExtras, yearClassrooms]
+        [claimedBadge, selectPersona, selected, wrapped, wrappedExtras, yearClassrooms]
     );
 
     if (state.status === 'error') return <WrappedError />;

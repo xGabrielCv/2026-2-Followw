@@ -51,6 +51,9 @@ export function useAppConfig() {
         unbContacts: query.data?.flags?.unb_contacts !== false,
         semesterLock: query.data?.flags?.semester_lock !== false,
         wrapped: query.data?.flags?.wrapped !== false,
+        // o cartão da Início e o item de Conta se ligam à parte: dá para deixar só Conta (períodos anteriores)
+        wrappedCard: query.data?.flags?.wrapped_home_card !== false,
+        wrappedAccount: query.data?.flags?.wrapped_account !== false,
         // cartas extras: nascem desligadas, o admin liga uma a uma
         wrappedExtras: {
             busyDay: query.data?.flags?.wrapped_card_busy_day === true,

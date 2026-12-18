@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as ImagemRouteImport } from './routes/imagem'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as WrappedRouteImport } from './routes/wrapped'
@@ -62,6 +63,11 @@ const SplatRoute = SplatRouteImport.update({
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImagemRoute = ImagemRouteImport.update({
+  id: '/imagem',
+  path: '/imagem',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -283,6 +289,7 @@ const AppCursosIdEstatisticasRoute = AppCursosIdEstatisticasRouteImport.update({
 export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/': typeof AppIndexRoute
+  '/imagem': typeof ImagemRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/wrapped': typeof WrappedRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/$': typeof SplatRoute
+  '/imagem': typeof ImagemRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/wrapped': typeof WrappedRoute
@@ -376,6 +384,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/$': typeof SplatRoute
   '/_app': typeof AppRouteWithChildren
+  '/imagem': typeof ImagemRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/wrapped': typeof WrappedRoute
@@ -425,6 +434,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/$'
     | '/'
+    | '/imagem'
     | '/login'
     | '/privacidade'
     | '/wrapped'
@@ -470,6 +480,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$'
+    | '/imagem'
     | '/login'
     | '/privacidade'
     | '/wrapped'
@@ -517,6 +528,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/$'
     | '/_app'
+    | '/imagem'
     | '/login'
     | '/privacidade'
     | '/wrapped'
@@ -565,6 +577,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   AppRoute: typeof AppRouteWithChildren
+  ImagemRoute: typeof ImagemRoute
   LoginRoute: typeof LoginRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   WrappedRoute: typeof WrappedRoute
@@ -586,6 +599,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/imagem': {
+      id: '/imagem'
+      path: '/imagem'
+      fullPath: '/imagem'
+      preLoaderRoute: typeof ImagemRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -979,6 +999,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   AppRoute: AppRouteWithChildren,
+  ImagemRoute: ImagemRoute,
   LoginRoute: LoginRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   WrappedRoute: WrappedRoute,

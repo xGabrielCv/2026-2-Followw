@@ -31,7 +31,7 @@ PublicPage = Literal[
 ]
 MemberPage = PublicPage | Literal["/turmas", "/perfil"]
 
-_WINDOW = r"^(auto|\d{4}-\d{2}-\d{2}|(100|[1-9]?\d)%)$"
+_WINDOW = r"^(auto|\d{4}-\d{2}-\d{2}|(100|[1-9]?\d)%(@\d{4}\.\d)?)$"
 
 
 class AppEntry(BaseModel):
@@ -48,14 +48,14 @@ class AppEntry(BaseModel):
     wrapped_period: str = Field(default="auto", pattern=r"^(auto|\d{4}(\.[123])?)$")
     # quando o Wrapped abre e fecha: `auto` (sem restrição), uma data (`2026-12-20`) ou um
     # percentual do semestre (`98%`): na abertura, do último semestre do período; no fechamento,
-    # do semestre seguinte
+    # do semestre regular seguinte. `98%@2026.2` escolhe o semestre (inclusive o de férias)
     wrapped_opens: str = Field(default="auto", pattern=_WINDOW)
     wrapped_closes: str = Field(default="auto", pattern=_WINDOW)
 
     @field_validator("wrapped_opens", "wrapped_closes")
     @classmethod
     def _valid_date(cls, value: str) -> str:
-        if value[:1].isdigit() and not value.endswith("%"):
+        if value[:1].isdigit() and "%" not in value:
             date.fromisoformat(value)  # data que não existe vira 422
         return value
 
