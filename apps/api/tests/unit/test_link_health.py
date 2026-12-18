@@ -73,3 +73,29 @@ def test_resumo_lista_so_os_quebrados():
     assert [item["key"] for item in resumo["broken"]] == ["monitor_url"]
     assert resumo["uncertain"] == 1
     assert resumo["total"] == 3
+
+
+@pytest.mark.parametrize(
+    ("endereco", "privado"),
+    [
+        ("127.0.0.1", True),
+        ("10.1.2.3", True),
+        ("169.254.169.254", True),
+        ("::1", True),
+        ("nao-e-ip", True),
+        ("8.8.8.8", False),
+    ],
+)
+def test_resolucao_para_rede_interna_e_recusada(endereco, privado):
+    assert link_health.is_private_address(endereco) is privado
+
+
+async def test_redirecionamento_para_destino_interno_e_barrado():
+    import httpx
+
+    pedido = httpx.Request("GET", "https://127.0.0.1/segredo")
+    with pytest.raises(httpx.UnsupportedProtocol):
+        await link_health.guard_request(pedido)
+    http_puro = httpx.Request("GET", "http://www.unb.br/")
+    with pytest.raises(httpx.UnsupportedProtocol):
+        await link_health.guard_request(http_puro)

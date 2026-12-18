@@ -8,6 +8,7 @@ para uma instabilidade passageira do site de destino não gerar falso alarme.
 import asyncio
 import ipaddress
 import json
+import socket
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -53,6 +54,27 @@ def classify(code: int | None) -> Status:
     if code in {401, 403, 405, 406, 429, 999}:
         return "incerto"
     return "falha"
+
+
+def is_private_address(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return True
+    return not ip.is_global
+
+
+async def guard_request(request: httpx.Request) -> None:
+    """Vale também para cada redirecionamento: nunca segue para rede interna ou fora de https."""
+    url = str(request.url)
+    if not safe_public_url(url):
+        raise httpx.UnsupportedProtocol("destino nao permitido")
+    host = request.url.host
+    infos = await asyncio.get_running_loop().getaddrinfo(
+        host, request.url.port or 443, type=socket.SOCK_STREAM
+    )
+    if not infos or any(is_private_address(str(info[4][0])) for info in infos):
+        raise httpx.UnsupportedProtocol("destino nao permitido")
 
 
 async def check_url(client: httpx.AsyncClient, url: str) -> tuple[Status, int | None]:
@@ -134,6 +156,7 @@ async def run_check(db: Database) -> dict[str, Any]:
         timeout=TIMEOUT,
         headers={"User-Agent": USER_AGENT},
         max_redirects=5,
+        event_hooks={"request": [guard_request]},
     ) as client:
 
         async def one(key: str, url: str) -> None:
@@ -147,7 +170,9 @@ async def run_check(db: Database) -> dict[str, Any]:
         await asyncio.gather(*(one(key, url) for key, url in links.items()))
     data = {"checked_at": now, "items": items}
     RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RESULT_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temporary = RESULT_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(RESULT_FILE)
     broken = sum(1 for v in items.values() if v["status"] == "quebrado")
     event("link_health.checked", total=len(items), broken=broken)
     return data

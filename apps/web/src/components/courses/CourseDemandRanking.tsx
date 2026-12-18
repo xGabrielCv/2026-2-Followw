@@ -70,7 +70,12 @@ export function CourseDemandRanking() {
                 <select
                     aria-label="Critério do ranking de cursos"
                     value={mode}
-                    onChange={(event) => setMode(event.target.value as RankingMode)}
+                    onChange={(event) => {
+                        const next = Object.keys(MODE_LABELS).find(
+                            (id) => id === event.target.value
+                        );
+                        if (next === 'maior' || next === 'menor' || next === 'vagas') setMode(next);
+                    }}
                     className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
                     {Object.entries(MODE_LABELS).map(([id, label]) => (
