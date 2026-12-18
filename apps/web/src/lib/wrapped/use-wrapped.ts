@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
@@ -197,7 +197,51 @@ export async function loadWrapped(
             period: coursePeriod(user.entry_semester ?? null, getCurrentSemester()?.semester)
         }
     });
-    return withBadges(wrapped, user.registration);
+    return { ...withBadges(wrapped, user.registration), signature: classroomsSignature(own) };
+}
+
+/** Turmas e menções que entram no Wrapped: se mudar (nota nova, turma nova), o resultado salvo vale menos. */
+export function classroomsSignature(classrooms: readonly Classroom[]) {
+    return classrooms
+        .map((item) => `${item.id}|${item.grade ?? '-'}|${item.status ?? '-'}`)
+        .toSorted()
+        .join(';');
+}
+
+const CHECK_EVERY_MS = 10 * 60 * 1000;
+const lastCheck = new Map<string, number>();
+
+/**
+ * Verificação leve do resultado salvo: relê só a lista de turmas (uma consulta) e compara com o
+ * resumo guardado. Se algo mudou, como uma menção lançada, o Wrapped é refeito em segundo plano
+ * enquanto o salvo continua na tela. Sem mudança, nada é recalculado.
+ */
+export async function verifyWrapped(
+    queryClient: QueryClient,
+    user: UserProfile,
+    period: WrappedPeriod,
+    withClassmates: boolean,
+    force = false
+) {
+    const key = [...wrappedQueryKey(user.registration, period.key), withClassmates] as const;
+    const cached = queryClient.getQueryData<Wrapped>(key);
+    if (!cached?.signature) return false;
+    const stamp = key.join('/');
+    const now = Date.now();
+    if (!force && now - (lastCheck.get(stamp) ?? 0) < CHECK_EVERY_MS) return false;
+    lastCheck.set(stamp, now);
+    try {
+        const all = await queryClient.fetchQuery({ ...allClassroomsQueryOptions, staleTime: 0 });
+        const own = all.filter(
+            (classroom) =>
+                period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
+        );
+        if (classroomsSignature(own) === cached.signature) return false;
+        await queryClient.refetchQueries({ queryKey: key });
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** Marca o que já foi resgatado e oferece só os emblemas ainda não conquistados. */
@@ -270,6 +314,10 @@ export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedSt
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
     const progress = useProgress(`${user.registration}:${chosen.key}`);
     const query = useQuery(wrappedQueryOptions(queryClient, user, chosen, wrappedClassmates));
+    const hasData = Boolean(query.data);
+    useEffect(() => {
+        if (hasData) void verifyWrapped(queryClient, user, chosen, wrappedClassmates);
+    }, [hasData, queryClient, user, chosen, wrappedClassmates]);
     if (query.data) {
         const fresh = withBadges(query.data, user.registration);
         return { status: 'success', wrapped: fresh };
@@ -283,8 +331,12 @@ export function useWrappedSummary(user: UserProfile | null | undefined, period?:
     const queryClient = useQueryClient();
     const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
-    useQuery({
+    const query = useQuery({
         ...wrappedQueryOptions(queryClient, user as UserProfile, chosen, wrappedClassmates),
         enabled: !!user
     });
+    const hasData = Boolean(query.data);
+    useEffect(() => {
+        if (user && hasData) void verifyWrapped(queryClient, user, chosen, wrappedClassmates);
+    }, [hasData, queryClient, user, chosen, wrappedClassmates]);
 }

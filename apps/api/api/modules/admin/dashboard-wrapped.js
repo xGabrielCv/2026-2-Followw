@@ -24,6 +24,7 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const dayLabel = (iso) => iso.split('-').reverse().join('/');
 const isRegular = (name) => /\.[12]$/.test(name);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 /** "98%@2026.2" ou "2026-12-20" ou "auto" para o estado do editor. */
 function parseRule(value) {
@@ -64,6 +65,16 @@ function resolveWindow(opens, closes, periodText, calendar) {
     return { openDate, closeDate, closeIsDay: close.mode === 'date', openOn, closeOn, open, close, last, next };
 }
 
+/** O período que o painel resolve hoje: "2026" (2026.1 e 2026.2) ou um semestre. */
+function resolvePeriod(periodText, calendar) {
+    const value = (periodText || 'auto').trim();
+    const auto = value === 'auto';
+    const key = auto ? String(calendar?.current_semester || '').slice(0, 4) : value;
+    if (!key) return { auto, key: '', label: '—', semesters: [] };
+    const semesters = /^\d{4}\.\d$/.test(key) ? [key] : [`${key}.1`, `${key}.2`];
+    return { auto, key, label: key, semesters };
+}
+
 function windowSummary(opens, closes, periodText, calendar) {
     const resolved = resolveWindow(opens, closes, periodText, calendar);
     if (!resolved) return 'Sem o calendário acadêmico carregado, não dá para calcular as datas.';
@@ -86,8 +97,8 @@ function windowSummary(opens, closes, periodText, calendar) {
 const semesterLabel = (item) => `${item.semester} · aulas ${dayLabel(item.start).slice(0, 5)} a ${dayLabel(item.end).slice(0, 5)}${isRegular(item.semester) ? '' : ' · férias/verão'}`;
 
 /** Um lado da janela: modo (automático, data ou percentual), valor e semestre de referência. */
-function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, help }) {
-    const set = (patch) => { Object.assign(rule, patch); onChange(true); };
+function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, help, hint, prefillDate = () => '' }) {
+    const set = (patch) => { Object.assign(rule, patch); if (patch.mode === 'date' && !rule.date) rule.date = prefillDate(); onChange(true); };
     const semesters = [...(calendar?.semesters || [])].sort((a, b) => a.start.localeCompare(b.start));
     const mode = el('select', { disabled: !editable, 'aria-label': `${title}: como definir`, onchange: (event) => set({ mode: event.target.value }) },
         ...[['auto', 'Automático (sem limite)'], ['date', 'Data exata'], ['percent', 'Percentual das aulas de um semestre']]
@@ -104,29 +115,47 @@ function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, h
         rule.mode === 'date' ? el('label', { class: 'form-field' }, 'Data', date) : null,
         rule.mode === 'percent' ? el('div', {},
             el('label', { class: 'form-field' }, 'Percentual das aulas (%)', number, range),
-            el('label', { class: 'form-field' }, 'Semestre de referência', semester)) : null);
+            el('label', { class: 'form-field' }, 'Semestre de referência', semester)) : null,
+        hint ? el('p', { class: 'alert-status' }, hint) : null);
 }
 
 /** Período e janela de abertura/fechamento, com presets e a prévia das datas calculadas. */
 function windowPanel(entry, calendar, editable, render) {
     const rules = { opens: parseRule(entry.wrapped_opens), closes: parseRule(entry.wrapped_closes) };
-    const periodInput = el('input', { name: 'wrapped_period', value: entry.wrapped_period || 'auto', disabled: !editable, maxlength: 6, pattern: '(auto|[0-9]{4}([.][123])?)', 'data-help': 'auto, um ano como 2026 ou um semestre como 2026.2.', oninput: () => redraw(false) });
+    const known = [...new Set((calendar?.semesters || []).filter((item) => isRegular(item.semester)).map((item) => item.semester.slice(0, 4)))].sort().reverse();
+    const choices = [...known.map((year) => [year, `Ano ${year} (${year}.1 e ${year}.2)`]), ...(calendar?.semesters || []).filter((item) => isRegular(item.semester)).map((item) => [item.semester, `Só o semestre ${item.semester}`]).reverse()];
+    const current = entry.wrapped_period || 'auto';
+    if (current !== 'auto' && !choices.some(([value]) => value === current)) choices.push([current, current]);
+    const autoPeriod = resolvePeriod('auto', calendar);
+    const periodInput = el('select', { name: 'wrapped_period', disabled: !editable, 'data-help': 'Qual período o Wrapped mostra. Automático acompanha o ano do semestre atual.', onchange: () => redraw(true) },
+        el('option', { value: 'auto', selected: current === 'auto' }, `Automático${autoPeriod.key ? ` (hoje: ${autoPeriod.key})` : ''}`),
+        ...choices.map(([value, label]) => el('option', { value, selected: current === value }, label)));
     const summary = el('p', { class: 'alert-status', role: 'status' });
+    const periodNote = el('p', { class: 'alert-status' });
     const slot = el('div', { class: 'grid g2' });
     const update = () => { summary.textContent = windowSummary(ruleText(rules.opens), ruleText(rules.closes), periodInput.value, calendar); };
     function redraw(rebuild = true) {
+        const resolved = resolveWindow(ruleText(rules.opens), ruleText(rules.closes), periodInput.value, calendar);
+        const hintFor = (rule, date, semesterName, closing) => {
+            if (!resolved) return '';
+            if (rule.mode === 'auto') return closing ? 'Hoje: nunca fecha.' : 'Hoje: sempre aberto.';
+            if (!date) return 'O semestre escolhido não tem calendário; a regra não restringe nada.';
+            return rule.mode === 'percent' ? `${rule.pct}% de ${semesterName} = ${dayLabel(date)}` : `${closing ? 'Fecha depois de' : 'Abre em'} ${dayLabel(date)}`;
+        };
         if (rebuild) {
             slot.replaceChildren(
-                ruleEditor({ title: 'Abre', rule: rules.opens, calendar, editable, defaultLabel: 'Último semestre do período (padrão)', onChange: redraw, help: 'Quando o Wrapped passa a aparecer. Percentual: dia em que o semestre chega a essa parte das aulas.' }),
-                ruleEditor({ title: 'Fecha', rule: rules.closes, calendar, editable, defaultLabel: 'Semestre regular seguinte, sem contar o de férias (padrão)', onChange: redraw, help: 'Quando o Wrapped atual deixa de aparecer. Percentual: dia em que o semestre seguinte chega a essa parte das aulas.' }));
+                ruleEditor({ title: 'Abre', rule: rules.opens, calendar, editable, defaultLabel: 'Último semestre do período (padrão)', onChange: redraw, hint: hintFor(rules.opens, resolved?.openDate, resolved?.openOn?.semester, false), prefillDate: () => resolved?.openDate || today(), help: 'Quando o Wrapped passa a aparecer. Percentual: dia em que o semestre chega a essa parte das aulas.' }),
+                ruleEditor({ title: 'Fecha', rule: rules.closes, calendar, editable, defaultLabel: 'Semestre regular seguinte, sem contar o de férias (padrão)', onChange: redraw, hint: hintFor(rules.closes, resolved?.closeDate, resolved?.closeOn?.semester, true), prefillDate: () => resolved?.closeDate || today(), help: 'Quando o Wrapped atual deixa de aparecer. Percentual: dia em que o semestre seguinte chega a essa parte das aulas.' }));
         }
+        const period = resolvePeriod(periodInput.value, calendar);
+        periodNote.textContent = period.auto ? `Automático: hoje resolve para ${period.label}${period.semesters.length ? ` (${period.semesters.join(' e ')})` : ''}.` : `Fixo em ${period.label}${period.semesters.length ? ` (${period.semesters.join(' e ')})` : ''}.`;
         update();
     }
     const preset = (label, help, apply) => el('button', { type: 'button', disabled: !editable, 'data-help': help, onclick: () => { apply(); redraw(); } }, label);
     redraw();
     return el('form', { class: 'panel', onsubmit: async (event) => {
         event.preventDefault();
-        const period = String(periodInput.value || 'auto').trim().toLowerCase() || 'auto';
+        const period = String(periodInput.value || 'auto');
         if (rules.opens.mode === 'date' && !rules.opens.date) return notice('Escolha a data de abertura.', true);
         if (rules.closes.mode === 'date' && !rules.closes.date) return notice('Escolha a data de fechamento.', true);
         try {
@@ -149,7 +178,8 @@ function windowPanel(entry, calendar, editable, render) {
     } },
     el('h3', {}, 'Período e janela'),
     el('label', { class: 'form-field' }, 'Período do Wrapped', periodInput),
-    el('p', { class: 'muted' }, 'Automático usa o ano do semestre atual. Também aceita um ano (2026) ou um semestre (2026.2). Os períodos passados continuam disponíveis em Conta.'),
+    periodNote,
+    el('p', { class: 'muted' }, 'Os períodos passados continuam disponíveis em Conta.'),
     el('h4', {}, 'Quando abre e quando fecha'),
     el('p', { class: 'muted' }, 'Escolha data exata ou percentual das aulas de um semestre. A regra base abre aos 98% do último semestre do período e fecha aos 10% do semestre seguinte; o semestre de férias é ignorado a menos que você o escolha. Fechado, o cartão da Início some e o período atual sai de Conta; os anteriores continuam lá.'),
     editable ? el('div', { class: 'toolbar' },
@@ -163,6 +193,38 @@ function windowPanel(entry, calendar, editable, render) {
     slot,
     summary,
     editable ? el('div', { class: 'toolbar' }, el('button', { type: 'submit', class: 'primary' }, 'Salvar configuração')) : null);
+}
+
+
+// Como cada carta é calculada: [nome, depende da chamada?, de onde vêm os dados, como é calculado]
+const EXPLAIN = [
+    ['Matérias do período', false, 'A lista de turmas do aluno no SIGAA (semestres do período). Turmas trancadas, negadas ou com matrícula pendente ficam de fora.', 'Quantidade de códigos de disciplina diferentes e soma da carga horária dessas disciplinas.'],
+    ['Progresso no curso', false, 'A integralização do perfil e as turmas cursadas, mais a taxa de aprovação pública do curso (Anuário) e o número mínimo de semestres do curso.', 'É uma estimativa: calcula quanto do curso a pessoa tinha no começo e no fim do período pela carga horária cursada e compara com o ritmo esperado e com a média do curso.'],
+    ['Presença', true, 'A chamada que os professores lançam na folha de frequência do SIGAA. Só entram aulas com presença ou falta registrada, até hoje. Marcações que o próprio aluno faz no Followw não contam.', 'Porcentagem = presenças ÷ (presenças + faltas), em horas-aula. As horas em sala somam o tempo das aulas em que a pessoa esteve presente. As aulas de manhã (antes das 8h30) e à noite (a partir das 18h) vêm do horário das turmas e do calendário acadêmico, sem feriados e recessos.'],
+    ['Dia da semana mais difícil', true, 'A mesma chamada da carta de Presença.', 'O dia (segunda a sábado) com mais faltas registradas. Não aparece sem faltas ou quando mais de dois dias empatam.'],
+    ['Matéria que mais faltou', true, 'A chamada de cada turma.', 'Até 3 matérias com pelo menos 20 aulas registradas e presença abaixo de 90%, da maior taxa de falta para a menor.'],
+    ['Matéria com mais presença', true, 'A chamada de cada turma.', 'A matéria com a menor taxa de falta, desde que a presença seja de 90% ou mais.'],
+    ['Professores', false, 'Os professores de cada turma no SIGAA (nome e foto).', 'Até 3 professores com mais turmas em comum com a pessoa. Empate: quem teve mais horas de presença (aí depende da chamada), depois ordem alfabética.'],
+    ['Menções', false, 'A menção de cada turma, como o SIGAA mostra.', 'Contagem por menção; a melhor menção e as matérias dela. Turmas sem menção lançada contam como pendentes e ficam fora da conta, então um professor que ainda não lançou deixa o resultado incompleto até lançar.'],
+    ['Parceiros de turma', false, 'A lista de alunos de cada turma (SIGAA), com nome e foto. Desligável acima.', 'Para cada pessoa, em quantas turmas ela dividiu o período com você (você não entra). Mostra as 5 primeiras e o total de pessoas diferentes.'],
+    ['Personalidade', true, 'Os números das outras cartas.', 'Vale a mais rara que se encaixar: Majestade SS (mais de 60% das menções SS), Foguete (progresso de 20 pontos ou mais no curso), Multitarefas (7 matérias ou mais num semestre), Inabalável (presença de 95% ou mais), Sábado (teve aula no sábado), Quase lá (integralização de 90% ou mais), Matinal e Noturna (20 aulas ou mais no horário e 60% de presença nele), Estrategista (presença de 80% ou menos), Maratona (600 horas ou mais de carga) e Social (400 colegas diferentes ou mais). Sem nenhuma, é Constante. Inabalável, Matinal, Noturna e Estrategista dependem da chamada.'],
+    ['Emblemas', false, 'As personalidades desbloqueadas.', 'O emblema resgatado fica guardado só no aparelho (e no backup da pessoa). Nada vai para o servidor.'],
+    ['Extra: dia mais cheio', true, 'As aulas registradas na chamada.', 'O dia da semana com mais aulas registradas. Só aparece com pelo menos 10 aulas nesse dia.'],
+    ['Extra: mês mais cheio', true, 'As aulas registradas na chamada.', 'O mês com mais aulas registradas. Só aparece com pelo menos 10 aulas nesse mês.'],
+    ['Extra: sequência sem faltas', true, 'A chamada: um dia só "quebra" a sequência se houver falta (inteira ou parcial) em alguma aula dele.', 'Maior número de dias de aula seguidos sem nenhuma falta. Só aparece com 5 dias ou mais.'],
+    ['Extra: linha do tempo dos semestres', false, 'As turmas de cada semestre do período.', 'Por semestre: matérias diferentes, carga horária somada e quantas menções SS. Só aparece quando o período tem mais de um semestre.'],
+    ['Extra: dias em que foi à aula', true, 'A chamada.', 'Quantos dias diferentes tiveram pelo menos uma hora-aula com presença. Só aparece com 5 dias ou mais.'],
+    ['Extra: horas em sala de aula', true, 'A chamada.', 'Soma das horas-aula presentes (a falta parcial desconta). Só aparece com 10 horas ou mais.'],
+];
+
+function explainPanel() {
+    return el('section', { class: 'panel', 'data-help': 'De onde vem cada número do Wrapped e como é calculado.' },
+        el('h3', {}, 'Como cada carta é calculada'),
+        el('p', { class: 'muted' }, 'Tudo é calculado no aparelho da pessoa, com as turmas dela no SIGAA; o servidor não recebe o resultado. As cartas marcadas com "depende da chamada" usam presenças e faltas lançadas pelos professores. Quando o professor não lança a chamada, ou lança de forma incompleta, essas cartas ficam incompletas ou nem aparecem (aulas sem registro são ignoradas, não viram falta). As demais não dependem disso. Nas cartas extras há uma proteção: só entram turmas em que pelo menos 60% das aulas já ocorridas têm chamada lançada (e ao menos 8 aulas registradas); turma em que o professor quase não lançou fica de fora.'),
+        EXPLAIN.map(([name, attendance, source, how]) => el('details', { class: 'alert-version' },
+            el('summary', {}, name, ' ', el('small', { class: 'muted' }, attendance ? '· depende da chamada' : '· não depende da chamada')),
+            el('p', {}, el('strong', {}, 'De onde vêm os dados: '), source),
+            el('p', {}, el('strong', {}, 'Como é calculado: '), how))));
 }
 
 export async function wrappedView(render) {
@@ -211,5 +273,6 @@ export async function wrappedView(render) {
             editable ? el('div', { class: 'toolbar' },
                 el('button', { type: 'button', 'data-help': 'Liga as seis cartas extras de uma vez.', onclick: () => void setAll(true) }, 'Ligar todas'),
                 el('button', { type: 'button', 'data-help': 'Volta ao padrão: só as cartas originais.', onclick: () => void setAll(false) }, 'Desligar todas')) : null),
+        explainPanel(),
     ];
 }

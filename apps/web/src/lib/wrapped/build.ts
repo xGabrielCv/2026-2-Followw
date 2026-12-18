@@ -273,6 +273,19 @@ function unlockedPersonas(input: {
     return unlocked.length ? unlocked : ['constante'];
 }
 
+// Professor que não lança a chamada deixa a turma cheia de aulas "não registradas": só entram nas
+// cartas extras as turmas em que pelo menos esta parte das aulas já ocorridas tem chamada.
+const COVERAGE_MIN = 0.6;
+const COVERAGE_LESSONS_MIN = 8;
+
+/** A chamada da turma é completa o bastante para virar número de carta? */
+export function hasReliableAttendance(lessons: readonly LessonInput[]) {
+    const registeredCount = lessons.filter(registered).length;
+    const missing = lessons.filter((lesson) => lesson.status === 'nao_registrada').length;
+    const total = registeredCount + missing;
+    return registeredCount >= COVERAGE_LESSONS_MIN && registeredCount / total >= COVERAGE_MIN;
+}
+
 const MIN_EXTRA_LESSONS = 10;
 const MIN_STREAK_DAYS = 5;
 
@@ -441,7 +454,10 @@ export function buildWrapped(input: BuildInput): Wrapped {
         unlockedPersonas: unlocked,
         extras: extrasOf(
             own,
-            own.flatMap((item) => lessons.get(item.id) ?? [])
+            own.flatMap((item) => {
+                const list = lessons.get(item.id) ?? [];
+                return hasReliableAttendance(list) ? list : [];
+            })
         ),
         badges: [],
         badgeClaimed: false

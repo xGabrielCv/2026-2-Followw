@@ -6,6 +6,7 @@ import type { PersonaKey } from '#/lib/wrapped/model';
 import { useCardTransition } from '#/components/wrapped/card-transition';
 import { PERSONA_STYLES, PersonaIcon } from '#/components/wrapped/PersonaArt';
 import { WrappedCoverPattern } from '#/components/wrapped/WrappedCoverPattern';
+import { popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
 import { wrappedYear } from '#/lib/wrapped/model';
 
@@ -24,6 +25,10 @@ export function WrappedCard({
             to={loggedIn ? '/wrapped' : '/login'}
             viewTransition={loggedIn ? transition : undefined}
             aria-label={`${action} ${year}`}
+            onClick={(event) => {
+                // o toque no pop-up de avaliação não pode abrir o cartão que está atrás dele
+                if (popupSlot.recentlyBusy()) event.preventDefault();
+            }}
             className="group focus-visible:focus-ring @container relative isolate block overflow-hidden rounded-3xl wrapped-home-blue text-white shadow-lg"
         >
             <WrappedCoverPattern year={year} />

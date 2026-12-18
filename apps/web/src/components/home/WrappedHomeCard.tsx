@@ -9,14 +9,14 @@ import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 
-/** Espera a Início assentar antes de baixar o código do Wrapped, para não disputar a vez com a navegação. */
+/** Espera a Início assentar antes de baixar o código e preparar o Wrapped, para não disputar a vez com a navegação. */
 const PRELOAD_DELAY_MS = 5000;
 
 /**
- * Cartão da Início: só aparece com o Wrapped ligado no painel e com turma no período. A leitura
- * dos dados começa quando a pessoa chega perto do cartão (nunca sozinha, para não consultar o
- * SIGAA sem ninguém pedir). Já o código da tela baixa sozinho, em tempo ocioso, alguns segundos
- * depois de a Início assentar. Usa só a lista de turmas que a Início já carrega.
+ * Cartão da Início: só aparece com o Wrapped ligado no painel e com turma no período. Alguns
+ * segundos depois de a Início assentar, o código da tela baixa e o Wrapped é preparado em segundo
+ * plano; se a pessoa tocar no cartão antes de terminar, a tela abre mostrando o andamento. O
+ * resultado fica salvo no aparelho: nas próximas vezes só há uma verificação leve das turmas.
  */
 export function WrappedHomeCard() {
     const { wrapped, wrappedPeriod } = useAppConfig();
@@ -31,10 +31,10 @@ export function WrappedHomeCard() {
     const visible = wrapped && inWindow && Boolean(hasClasses);
     useEffect(() => {
         if (!visible) return;
-        const timer = window.setTimeout(
-            () => void router.preloadRoute({ to: '/wrapped' }).catch(() => {}),
-            PRELOAD_DELAY_MS
-        );
+        const timer = window.setTimeout(() => {
+            void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
+            setWarm(true);
+        }, PRELOAD_DELAY_MS);
         return () => window.clearTimeout(timer);
     }, [router, visible]);
     if (!visible) return null;

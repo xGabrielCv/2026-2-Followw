@@ -337,10 +337,51 @@ describe('Cartas extras: falta parcial', () => {
 
     test('o dia da falta total não conta como dia de aula presente', () => {
         const aulas = [
-            ...['09', '10', '11', '12', '13'].map((dia) => aula(`2026-03-${dia}`, 'presente')),
-            aula('2026-03-16', 'falta')
+            ...['09', '10', '11', '12', '13', '16', '17', '18'].map((dia) =>
+                aula(`2026-03-${dia}`, 'presente')
+            ),
+            aula('2026-03-19', 'falta')
         ];
-        expect(extras(aulas).campusDays).toEqual({ days: 5 });
+        expect(extras(aulas).campusDays).toEqual({ days: 8 });
+    });
+});
+
+describe('Cartas extras: chamada incompleta', () => {
+    const dias = (inicio: number, quantas: number, status: LessonInput['status']) =>
+        Array.from({ length: quantas }, (_, i) =>
+            aula(`2026-03-${String(inicio + i).padStart(2, '0')}`, status)
+        );
+    const extras = (classrooms: YearClassroom[]) =>
+        buildWrapped({
+            period,
+            today: '2026-12-01',
+            registration: '1',
+            classrooms,
+            entrySemester: '2024.1',
+            integralization: 40,
+            profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+        }).extras;
+
+    test('turma em que o professor quase não lançou chamada fica fora das cartas extras', () => {
+        const completa = turma({ id: 'a', lessons: dias(2, 12, 'presente') });
+        const vazia = turma({
+            id: 'b',
+            code: 'CIC0002',
+            lessons: [...dias(2, 3, 'presente'), ...dias(5, 10, 'nao_registrada')]
+        });
+        const so = extras([completa]);
+        const com = extras([completa, vazia]);
+        // a turma vazia não soma dias nem horas: o resultado é o da turma completa sozinha
+        expect(com.campusDays).toEqual(so.campusDays);
+        expect(com.hours).toEqual(so.hours);
+        expect(extras([vazia]).campusDays).toBeNull();
+    });
+
+    test('turma com a maior parte da chamada lançada continua valendo', () => {
+        const quase = turma({
+            lessons: [...dias(2, 9, 'presente'), ...dias(12, 3, 'nao_registrada')]
+        });
+        expect(extras([quase]).campusDays).toEqual({ days: 9 });
     });
 });
 

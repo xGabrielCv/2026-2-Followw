@@ -11,8 +11,11 @@ let snapshot = '';
 // janela aberta pela tela ou pela própria pessoa: passa na frente de qualquer aviso automático
 const WINDOW = 'window';
 let windows = 0;
+// quando um pop-up abriu ou fechou por último: um toque ainda a caminho não pode cair no que está atrás
+let lastChange = 0;
 
 const publish = () => {
+    lastChange = Date.now();
     snapshot = `${[...open].toSorted().join(',')}|${[...wanting].toSorted().join(',')}|${order.join(',')}`;
     for (const listener of listeners) listener();
 };
@@ -57,6 +60,11 @@ export const popupSlot = {
         order = merged;
         publish();
     },
+    /**
+     * Há um pop-up na tela, ou algum abriu ou fechou há menos de `ms`. Quem fica atrás dele (como o
+     * cartão do Wrapped) ignora o toque, que é o que sobrou do clique no pop-up.
+     */
+    recentlyBusy: (ms = 600) => open.size > 0 || Date.now() - lastChange < ms,
     getSnapshot: () => snapshot,
     getServerSnapshot: () => '',
     subscribe: (listener: () => void) => {

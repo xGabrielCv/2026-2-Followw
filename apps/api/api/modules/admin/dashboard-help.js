@@ -437,6 +437,7 @@ export const HELP = {
     'Permitir o painel nos outros aparelhos': 'Desligado: o painel do administrador só abre neste computador.',
     'Período e janela': 'Qual período o Wrapped mostra e em que datas ele fica aberto para os alunos.',
     'Quando abre e quando fecha': 'Cada lado aceita sem limite, uma data exata ou um percentual das aulas de um semestre (padrão: abre aos 98% do último semestre do período e fecha aos 10% do seguinte, ignorando o de férias).',
+    'Como cada carta é calculada': 'De onde vem cada número do Wrapped e como é calculado, e quais cartas dependem da chamada lançada pelos professores.',
     'Retrospectiva': 'Chave geral do Wrapped e, separados, o cartão da Início, o item em Conta e as cartas com colegas.',
     'Cartas extras': 'Cartas além das originais do projeto, desligadas por padrão. Cada uma tem um exemplo com dados de mentira.',
     'Wrapped': 'Liga e desliga a retrospectiva do período, escolhe o período e libera as cartas extras em teste.',
