@@ -1,0 +1,90 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { ArrowRight, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { Button } from '#/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle
+} from '#/components/ui/dialog';
+import { availablePeriods, configuredPeriod, countsInWrapped } from '#/lib/wrapped/model';
+import { useAppConfig } from '#/queries/app-config';
+import { allClassroomsQueryOptions } from '#/queries/classrooms';
+
+/** Item de Conta: abre o Wrapped atual e deixa rever os de períodos anteriores. */
+export function WrappedSetting() {
+    const { wrapped, wrappedPeriod } = useAppConfig();
+    const [open, setOpen] = useState(false);
+    const { data: classrooms } = useQuery({ ...allClassroomsQueryOptions, enabled: wrapped });
+    const periods = useMemo(
+        () =>
+            availablePeriods(
+                (classrooms ?? [])
+                    .filter((classroom) => countsInWrapped(classroom))
+                    .map((classroom) => classroom.semester)
+            ),
+        [classrooms]
+    );
+    if (!wrapped) return null;
+    const current = configuredPeriod(wrappedPeriod);
+    return (
+        <>
+            <Button
+                variant="ghost"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                onClick={() => setOpen(true)}
+                className="-mx-3 h-auto min-h-12 w-[calc(100%+1.5rem)] justify-start gap-3 rounded-none px-3 py-2.5"
+            >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Sparkles className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1 text-left">
+                    <span className="block">Wrapped</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                        Seu período {current.label} e os anteriores
+                    </span>
+                </span>
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Seu Wrapped</DialogTitle>
+                        <DialogDescription>
+                            Calculado neste aparelho com as suas turmas. Nada é guardado no
+                            servidor.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+                        {[current, ...periods.filter((period) => period.key !== current.key)].map(
+                            (period) => (
+                                <li key={period.key}>
+                                    <Link
+                                        to="/wrapped"
+                                        search={{ periodo: period.key }}
+                                        onClick={() => setOpen(false)}
+                                        className="focus-visible:focus-ring flex min-h-11 items-center justify-between rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted/60"
+                                    >
+                                        <span>
+                                            Wrapped {period.label}
+                                            {period.key === current.key && (
+                                                <span className="ml-2 text-xs text-muted-foreground">
+                                                    atual
+                                                </span>
+                                            )}
+                                        </span>
+                                        <ArrowRight className="size-4" aria-hidden="true" />
+                                    </Link>
+                                </li>
+                            )
+                        )}
+                    </ul>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}

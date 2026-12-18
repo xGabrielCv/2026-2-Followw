@@ -1557,6 +1557,8 @@ export interface components {
              * @default incluir
              */
             dpo_preliminar_padrao?: "incluir" | "fechados";
+            /** Wrapped Period */
+            wrapped_period?: string;
         };
         /**
          * AppConfig

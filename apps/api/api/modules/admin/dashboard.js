@@ -612,6 +612,8 @@ const FLAG_INFO = {
   free_credit_sim:["Estimador geral de créditos livres, extensão e complementares", "Ligado: libera o estimador geral de módulo livre, extensão e complementares no Planejamento de formatura e no Simulador."],
   pas_simulator:["Simulador local de nota de corte do PAS", "Ligado: exibe o simulador de argumento final (AP1 + 2×AP2 + 3×AP3) e escores do PAS com comparação às notas de corte do Cebraspe."],
   course_compare:["Comparador lado a lado de cursos e turnos", "Ligado: libera a tela de comparação lado a lado de cursos, notas de corte e séries do Anuário DPO."],
+  wrapped:["Wrapped", "Ligado: aparece o cartão do Wrapped na Início e o item Wrapped em Conta. A retrospectiva é calculada no aparelho da pessoa, com os dados que o app já tem; nada é guardado no servidor. Desligado: o cartão, o item e a rota somem."],
+  wrapped_classmates:["Wrapped: cartas de colegas", "Ligado: o Wrapped mostra com quem a pessoa mais dividiu turma. Os nomes só aparecem no aparelho dela, nunca na imagem de compartilhar. Desligado: as cartas de colegas e a personalidade Ímã de Gente somem."],
   demand_ranking:["Ranking de concorrência e vagas sem preencher em Estatísticas comparadas", "Ligado: mostra os cursos com maior e menor concorrência e os que deixaram vagas sem preencher, só com dados públicos do Cebraspe."],
   semester_quick_actions:["Mural UnB destaca os serviços da época do semestre", "Ligado: o Mural sobe para o topo os cartões que importam na fase atual do calendário acadêmico (ex.: matrícula, trancamento). Desligado: mantém a ordem padrão."],
   unb_contacts:["Diretório de contatos oficiais por unidade", "Ligado: mostra no Mural UnB e-mails e canais públicos das secretarias, sem dado pessoal."],

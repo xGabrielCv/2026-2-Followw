@@ -19,6 +19,7 @@
     "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@fontsource-variable/dm-sans": "^5.3.0",
+        "@fontsource/caveat": "^5.3.1",
         "@fontsource/dm-sans": "^5.3.0",
         "@resvg/resvg-js": "^2.6.2",
         "@tanstack/query-async-storage-persister": "5.108.4",
@@ -29,8 +30,10 @@
         "@tanstack/react-start": "1.169.7",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
+        "html-to-image": "^1.11.13",
         "idb-keyval": "^6.3.0",
         "lucide-react": "^1.79.0",
+        "motion": "^15.0.3",
         "nitro": "3.0.261103-rc",
         "nuqs": "^2.10.2",
         "openapi-fetch": "^0.17.0",

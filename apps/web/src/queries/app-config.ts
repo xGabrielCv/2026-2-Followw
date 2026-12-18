@@ -50,6 +50,9 @@ export function useAppConfig() {
         semesterQuickActions: query.data?.flags?.semester_quick_actions !== false,
         unbContacts: query.data?.flags?.unb_contacts !== false,
         semesterLock: query.data?.flags?.semester_lock !== false,
+        wrapped: query.data?.flags?.wrapped !== false,
+        wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
+        wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: query.data?.flags?.material_requests !== false,
         alert: query.data?.alert,

@@ -1,0 +1,345 @@
+/** Regras puras da retrospectiva: turmas, aulas e colegas viram os cartões do Wrapped. */
+
+import { lessonHours } from '#/lib/lesson-marks';
+import { parseSchedule } from '#/lib/schedule';
+
+import type { WrappedPeriod } from './period';
+import type { Grade, PersonaKey, Wrapped, WrappedPerson, WrappedSubject } from './types';
+
+import { PERSONAS, previewPersona } from './personas';
+
+export interface LessonInput {
+    occurred_on: string;
+    start_time: string | null;
+    end_time: string | null;
+    status: 'presente' | 'falta' | 'nao_registrada' | 'cancelada';
+    absences: number;
+    marked: boolean;
+}
+
+export interface PersonInput {
+    key: string;
+    name: string;
+    photo: string | null;
+}
+
+export interface YearClassroom {
+    id: string;
+    semester: string;
+    code: string;
+    name: string;
+    hours: number | null;
+    professors: PersonInput[];
+    grade: Grade | null;
+    schedule: string | null;
+    lessons: LessonInput[];
+    students: PersonInput[];
+}
+
+export interface BuildInput {
+    period: WrappedPeriod;
+    today: string;
+    registration: string;
+    classrooms: YearClassroom[];
+    entrySemester: string | null;
+    integralization: number | null;
+    profile: Pick<Wrapped, 'firstName' | 'photo' | 'course' | 'period'>;
+}
+
+const SCHOOL_DAYS = [1, 2, 3, 4, 5, 6];
+const SATURDAY = 6;
+const MORNING_BEFORE = '08:30';
+const NIGHT_FROM = '18:00';
+const TOUGHEST_WEEKDAYS_MAX = 2;
+const TIME_SLOT_ATTENDANCE_MIN = 60;
+const TIME_SLOT_LESSONS_MIN = 20;
+const LEAST_LOVED_LIMIT = 3;
+const LEAST_LOVED_LESSONS_MIN = 20;
+const LEAST_LOVED_ATTENDANCE_MAX = 0.9;
+const MOST_LOVED_ATTENDANCE_MIN = 0.9;
+const PROFESSORS_LIMIT = 3;
+const CLASSMATES_LIMIT = 5;
+const MULTITASK_SUBJECTS_MIN = 7;
+const MARATHON_HOURS_MIN = 600;
+const QUASE_LA_INTEGRALIZATION_MIN = 90;
+const SOCIAL_CLASSMATES_MIN = 400;
+const GRADE_ORDER: Grade[] = ['SS', 'MS', 'MM', 'MI', 'II', 'SR'];
+
+const registered = (lesson: LessonInput) =>
+    lesson.status === 'presente' || lesson.status === 'falta';
+
+/** Horas-aula da aula, como a tela de frequência conta. */
+const length = (lesson: LessonInput) =>
+    Math.max(lessonHours(lesson.start_time, lesson.end_time), lesson.absences);
+
+const presence = (lesson: LessonInput) =>
+    lesson.status === 'presente' ? length(lesson) - lesson.absences : 0;
+
+const absence = (lesson: LessonInput) => (registered(lesson) ? lesson.absences : 0);
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** 1 é segunda e 7 é domingo, pela data `AAAA-MM-DD`, sem fuso. */
+function isoWeekday(date: string) {
+    const [year, month, day] = date.split('-').map(Number);
+    return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)).getUTCDay() || 7;
+}
+
+const sum = (values: Iterable<number>) => {
+    let total = 0;
+    for (const value of values) total += value;
+    return total;
+};
+
+function subjectAttendance(item: YearClassroom, lessons: LessonInput[]): WrappedSubject {
+    const presences = sum(lessons.map(presence));
+    const absences = sum(lessons.map(absence));
+    const total = presences + absences;
+    return {
+        id: item.id,
+        code: item.code,
+        name: item.name,
+        presences,
+        absences,
+        absenceRate: total ? absences / total : 0
+    };
+}
+
+function attendanceOf(lessons: LessonInput[]) {
+    const done = lessons.filter(registered);
+    if (!done.length) return null;
+    const early = done.filter((lesson) => lesson.start_time && lesson.start_time < MORNING_BEFORE);
+    const late = done.filter((lesson) => lesson.start_time && lesson.start_time >= NIGHT_FROM);
+    const attended = done.filter((lesson) => presence(lesson) > 0);
+    const presences = sum(done.map(presence));
+    const absences = sum(done.map(absence));
+    const weekdays = SCHOOL_DAYS.map((weekday) => {
+        const day = done.filter((lesson) => isoWeekday(lesson.occurred_on) === weekday);
+        return {
+            weekday,
+            presences: sum(day.map(presence)),
+            absences: sum(day.map(absence))
+        };
+    });
+    const most = Math.max(0, ...weekdays.map((day) => day.absences));
+    const toughest = weekdays.filter((day) => most && day.absences === most).map((d) => d.weekday);
+    const spent = sum(
+        attended.map((lesson) =>
+            lesson.start_time && lesson.end_time
+                ? minutes(lesson.end_time) - minutes(lesson.start_time)
+                : 0
+        )
+    );
+    const total = presences + absences;
+    return {
+        summary: {
+            lessons: done.length,
+            presences,
+            absences,
+            hours: Math.round(spent / 60),
+            percentage: total ? Math.round((100 * presences) / total) : 0,
+            morning: early.length,
+            night: late.length,
+            weekdays,
+            toughestWeekdays: toughest.length <= TOUGHEST_WEEKDAYS_MAX ? toughest : []
+        },
+        morningPresent: early.filter((lesson) => presence(lesson) > 0).length,
+        morningLessons: early.length,
+        nightPresent: late.filter((lesson) => presence(lesson) > 0).length,
+        nightLessons: late.length
+    };
+}
+
+const reachesSlot = (present: number, lessons: number) =>
+    lessons >= TIME_SLOT_LESSONS_MIN && present * 100 >= lessons * TIME_SLOT_ATTENDANCE_MIN;
+
+function rank(
+    entries: { item: YearClassroom; person: PersonInput }[],
+    presences: Map<string, number>
+): WrappedPerson[] {
+    const people = new Map<string, WrappedPerson>();
+    for (const { item, person } of entries) {
+        const current = people.get(person.key) ?? {
+            key: person.key,
+            name: person.name,
+            photo: null,
+            classrooms: 0,
+            hours: 0,
+            subjects: []
+        };
+        current.photo = current.photo ?? person.photo;
+        current.classrooms += 1;
+        current.hours += presences.get(item.id) ?? 0;
+        if (!current.subjects.includes(item.name)) current.subjects.push(item.name);
+        people.set(person.key, current);
+    }
+    return [...people.values()];
+}
+
+function gradesOf(classrooms: YearClassroom[]): Wrapped['grades'] {
+    const graded = classrooms.filter((item) => item.grade !== null);
+    if (!graded.length) return null;
+    const counts = GRADE_ORDER.map((grade) => ({
+        grade,
+        count: graded.filter((item) => item.grade === grade).length
+    })).filter((entry) => entry.count > 0);
+    const top = counts[0]?.grade;
+    return {
+        counts,
+        total: graded.length,
+        best: graded.filter((item) => item.grade === top).map((item) => item.name),
+        pending: classrooms.length - graded.length
+    };
+}
+
+function campusYear(year: number, entrySemester: string | null) {
+    if (!entrySemester || !/^\d{4}/.test(entrySemester)) return null;
+    const value = year - Number(entrySemester.slice(0, 4)) + 1;
+    return value >= 1 ? value : null;
+}
+
+function maxSubjectsInSemester(classrooms: YearClassroom[]) {
+    const bySemester = new Map<string, Set<string>>();
+    for (const item of classrooms) {
+        bySemester.set(item.semester, (bySemester.get(item.semester) ?? new Set()).add(item.code));
+    }
+    return Math.max(0, ...[...bySemester.values()].map((codes) => codes.size));
+}
+
+/** As personalidades desbloqueadas, das mais raras para as mais comuns. */
+function unlockedPersonas(input: {
+    attendance: ReturnType<typeof attendanceOf>;
+    grades: Wrapped['grades'];
+    integralization: number | null;
+    semesterSubjects: number;
+    hasSaturday: boolean;
+    classmates: number;
+    hours: number;
+}): PersonaKey[] {
+    const stats = input.attendance?.summary;
+    const ss = input.grades?.counts.find((entry) => entry.grade === 'SS')?.count ?? 0;
+    const rules: [PersonaKey, boolean][] = [
+        ['majestade_ss', !!input.grades && input.grades.total > 0 && ss / input.grades.total > 0.6],
+        // `foguete` depende do avanço anual de integralização, ainda não calculado no navegador
+        ['multitarefas', input.semesterSubjects >= MULTITASK_SUBJECTS_MIN],
+        ['inabalavel', !!stats && stats.percentage >= 95],
+        ['sabado', input.hasSaturday],
+        [
+            'quase_la',
+            input.integralization !== null && input.integralization >= QUASE_LA_INTEGRALIZATION_MIN
+        ],
+        [
+            'matinal',
+            !!input.attendance &&
+                reachesSlot(input.attendance.morningPresent, input.attendance.morningLessons)
+        ],
+        [
+            'noturna',
+            !!input.attendance &&
+                reachesSlot(input.attendance.nightPresent, input.attendance.nightLessons)
+        ],
+        ['estrategista', !!stats && stats.percentage <= 80],
+        ['maratona', input.hours >= MARATHON_HOURS_MIN],
+        ['social', input.classmates >= SOCIAL_CLASSMATES_MIN]
+    ];
+    const unlocked = rules.filter(([, matches]) => matches).map(([key]) => key);
+    return unlocked.length ? unlocked : ['constante'];
+}
+
+export function buildWrapped(input: BuildInput): Wrapped {
+    const { period, today, registration } = input;
+    const own = input.classrooms.filter((item) => period.semesters.includes(item.semester));
+    // só vale a chamada do SIGAA até hoje: as marcações do aluno ficam de fora
+    const lessons = new Map(
+        own.map((item) => [
+            item.id,
+            item.lessons.filter((lesson) => lesson.occurred_on <= today && !lesson.marked)
+        ])
+    );
+    const perSubject = own
+        .filter((item) => item.lessons.length)
+        .map((item) => subjectAttendance(item, lessons.get(item.id) ?? []));
+    const presences = new Map(perSubject.map((entry) => [entry.id, entry.presences]));
+    const registeredCount = new Map(
+        own.map((item) => [item.id, (lessons.get(item.id) ?? []).filter(registered).length])
+    );
+
+    const leastLoved = perSubject
+        .filter(
+            (entry) =>
+                (registeredCount.get(entry.id) ?? 0) >= LEAST_LOVED_LESSONS_MIN &&
+                1 - entry.absenceRate < LEAST_LOVED_ATTENDANCE_MAX
+        )
+        .toSorted((a, b) => b.absenceRate - a.absenceRate || b.absences - a.absences)
+        .slice(0, LEAST_LOVED_LIMIT);
+    const mostLoved =
+        perSubject
+            .filter(
+                (entry) => entry.presences && 1 - entry.absenceRate >= MOST_LOVED_ATTENDANCE_MIN
+            )
+            .toSorted((a, b) => a.absenceRate - b.absenceRate || b.presences - a.presences)[0] ??
+        null;
+
+    const attendance = attendanceOf(own.flatMap((item) => lessons.get(item.id) ?? []));
+    const subjects = {
+        count: new Set(own.map((item) => item.code)).size,
+        hours: sum(own.map((item) => item.hours ?? 0)),
+        semesters: [...new Set(own.map((item) => item.semester))].toSorted()
+    };
+    const people = rank(
+        own.flatMap((item) =>
+            item.students
+                .filter((student) => student.key !== registration)
+                .map((person) => ({ item, person }))
+        ),
+        presences
+    ).toSorted((a, b) => b.classrooms - a.classrooms || a.name.localeCompare(b.name));
+    const classmates = people.length
+        ? { total: people.length, top: people.slice(0, CLASSMATES_LIMIT) }
+        : null;
+    const professors = rank(
+        own.flatMap((item) => item.professors.map((person) => ({ item, person }))),
+        presences
+    )
+        .toSorted(
+            (a, b) =>
+                b.classrooms - a.classrooms || b.hours - a.hours || a.name.localeCompare(b.name)
+        )
+        .slice(0, PROFESSORS_LIMIT);
+    const grades = gradesOf(own);
+    const keys = unlockedPersonas({
+        attendance,
+        grades,
+        integralization: own.length ? input.integralization : null,
+        semesterSubjects: maxSubjectsInSemester(own),
+        hasSaturday: own.some((item) =>
+            parseSchedule(item.schedule).some((time) => time.weekday === SATURDAY)
+        ),
+        classmates: classmates?.total ?? 0,
+        hours: subjects.hours
+    });
+    const unlocked = keys.map(previewPersona);
+    return {
+        year: period.year,
+        periodKey: period.key,
+        periodLabel: period.label,
+        campusYear: campusYear(period.year, input.entrySemester),
+        ...input.profile,
+        subjects,
+        attendance: attendance?.summary ?? null,
+        leastLoved,
+        mostLoved,
+        professors,
+        classmates,
+        grades,
+        integralization: input.integralization,
+        courseProgress: null,
+        comparisons: null,
+        persona: unlocked[0] ?? previewPersona('constante'),
+        unlockedPersonas: unlocked,
+        badges: [],
+        badgeClaimed: false
+    };
+}
+
+export const PERSONA_KEYS = Object.keys(PERSONAS) as PersonaKey[];

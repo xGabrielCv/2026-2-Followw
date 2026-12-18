@@ -23,6 +23,7 @@ import { ScaleSetting } from '#/components/profile/ScaleSetting';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { StatisticsSourceSetting } from '#/components/profile/StatisticsSourceSetting';
 import { WhatsNewLink } from '#/components/profile/WhatsNewLink';
+import { WrappedSetting } from '#/components/profile/WrappedSetting';
 import { ThemeToggle } from '#/components/ThemeToggle';
 import {
     AlertDialog,
@@ -160,6 +161,7 @@ function AccountSection({
                     </div>
                 )}
                 <DocumentDownloads />
+                <WrappedSetting />
                 <DpoPreliminarySetting />
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />

@@ -161,6 +161,7 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_mobile": 85,
         "ui_scale_desktop": 100,
         "dpo_preliminar_padrao": "incluir",
+        "wrapped_period": "auto",
     }
     novo = {
         "anonymous_page": "/ru",
@@ -169,12 +170,20 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_mobile": 80,
         "ui_scale_desktop": 104,
         "dpo_preliminar_padrao": "incluir",
+        "wrapped_period": "2026.2",
     }
     assert (
         client.put("/admin/api/app-entry", json=novo, headers=HEADERS).status_code
         == 200
     )
     assert client.get("/public/config").json()["entry"] == novo
+    periodo_invalido = novo | {"wrapped_period": "ano passado"}
+    assert (
+        client.put(
+            "/admin/api/app-entry", json=periodo_invalido, headers=HEADERS
+        ).status_code
+        == 422
+    )
     errado = novo | {"anonymous_page": "/perfil"}
     assert (
         client.put("/admin/api/app-entry", json=errado, headers=HEADERS).status_code

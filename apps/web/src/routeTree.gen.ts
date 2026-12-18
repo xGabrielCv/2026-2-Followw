@@ -13,6 +13,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAchadosEPerdidosRouteImport } from './routes/_app/achados-e-perdidos'
 import { Route as AppAvaliacoesRouteImport } from './routes/_app/avaliacoes'
@@ -71,6 +72,11 @@ const LoginRoute = LoginRouteImport.update({
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WrappedRoute = WrappedRouteImport.update({
+  id: '/wrapped',
+  path: '/wrapped',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -279,6 +285,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/wrapped': typeof WrappedRoute
   '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
@@ -323,6 +330,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/wrapped': typeof WrappedRoute
   '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
   '/buscar': typeof AppBuscarRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/wrapped': typeof WrappedRoute
   '/_app/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/_app/avaliacoes': typeof AppAvaliacoesRoute
   '/_app/buscar': typeof AppBuscarRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/privacidade'
+    | '/wrapped'
     | '/achados-e-perdidos'
     | '/avaliacoes'
     | '/buscar'
@@ -462,6 +472,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/login'
     | '/privacidade'
+    | '/wrapped'
     | '/achados-e-perdidos'
     | '/avaliacoes'
     | '/buscar'
@@ -508,6 +519,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/privacidade'
+    | '/wrapped'
     | '/_app/achados-e-perdidos'
     | '/_app/avaliacoes'
     | '/_app/buscar'
@@ -555,6 +567,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  WrappedRoute: typeof WrappedRoute
   ShareRuDotpngRoute: typeof ShareRuDotpngRoute
   TurmasIdPlanoDeEnsinoRoute: typeof TurmasIdPlanoDeEnsinoRoute
 }
@@ -587,6 +600,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wrapped': {
+      id: '/wrapped'
+      path: '/wrapped'
+      fullPath: '/wrapped'
+      preLoaderRoute: typeof WrappedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -961,6 +981,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  WrappedRoute: WrappedRoute,
   ShareRuDotpngRoute: ShareRuDotpngRoute,
   TurmasIdPlanoDeEnsinoRoute: TurmasIdPlanoDeEnsinoRoute,
 }

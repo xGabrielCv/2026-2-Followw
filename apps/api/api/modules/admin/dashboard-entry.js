@@ -87,6 +87,7 @@ export async function entryView(render) {
                     ui_scale_mobile: Number(values.get('ui_scale_mobile')),
                     ui_scale_desktop: Number(values.get('ui_scale_desktop')),
                     dpo_preliminar_padrao: values.get('dpo_preliminar_padrao'),
+                    wrapped_period: String(values.get('wrapped_period') || 'auto').trim() || 'auto',
                 }) });
                 notice('Salvo e registrado na auditoria.');
             } catch (error) {
@@ -101,6 +102,7 @@ export async function entryView(render) {
             el('label', { class: 'form-field' }, 'Quem já entrou', select('logged_page', [...PAGES, ...MEMBER], data.logged_page))),
         el('h3', {}, 'Dados preliminares do DPO por padrão'),
         el('p', { class: 'muted' }, 'Define o padrão inicial para quem ainda não personalizou em Perfil › Conta (respeita a bandeira "Exibir edição preliminar do Anuário DPO" em Sistema).'),
+        el('label', { class: 'form-field' }, 'Período do Wrapped (auto, ano como 2026 ou semestre como 2026.2)', el('input', { name: 'wrapped_period', value: data.wrapped_period || 'auto', disabled: !editable, maxlength: 6, pattern: '(auto|[0-9]{4}([.][123])?)', 'data-help': 'Auto segue o calendário acadêmico: usa o ano do semestre em curso. Para fixar, escreva o ano (2026) ou um semestre (2026.2).' })),
         el('label', { class: 'form-field' }, 'Edição preliminar no destaque do DPO', select('dpo_preliminar_padrao', DPO_MODES, data.dpo_preliminar_padrao || 'incluir')),
         el('h3', {}, 'Tamanho padrão por visualização'),
         el('p', { class: 'muted' }, 'Proporção inicial do app em cada modo (75% a 120%). Cada pessoa pode ajustar a sua no aparelho.'),

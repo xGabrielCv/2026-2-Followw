@@ -1,4 +1,12 @@
 /** O PNG do canvas; falha com `message` quando o navegador não gera o arquivo. */
+/** Corta o texto com reticências até caber, segundo `fits`. */
+export function ellipsize(text: string, fits: (text: string) => boolean) {
+    if (fits(text)) return text;
+    let cut = text;
+    while (cut && !fits(`${cut}…`)) cut = cut.slice(0, -1);
+    return `${cut.trimEnd()}…`;
+}
+
 export function canvasToPng(canvas: HTMLCanvasElement, message: string): Promise<Blob> {
     return new Promise((resolve, reject) =>
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(message))), 'image/png')
