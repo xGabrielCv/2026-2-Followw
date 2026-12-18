@@ -49,8 +49,8 @@ class AppEntry(BaseModel):
     # quando o Wrapped abre e fecha: `auto` (sem restrição), uma data (`2026-12-20`) ou um
     # percentual do semestre (`98%`): na abertura, do último semestre do período; no fechamento,
     # do semestre regular seguinte. `98%@2026.2` escolhe o semestre (inclusive o de férias)
-    wrapped_opens: str = Field(default="auto", pattern=_WINDOW)
-    wrapped_closes: str = Field(default="auto", pattern=_WINDOW)
+    wrapped_opens: str = Field(default="98%", pattern=_WINDOW)
+    wrapped_closes: str = Field(default="10%", pattern=_WINDOW)
 
     @field_validator("wrapped_opens", "wrapped_closes")
     @classmethod

@@ -65,8 +65,8 @@ export function useAppConfig() {
         },
         wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
-        wrappedOpens: query.data?.entry?.wrapped_opens ?? 'auto',
-        wrappedCloses: query.data?.entry?.wrapped_closes ?? 'auto',
+        wrappedOpens: query.data?.entry?.wrapped_opens ?? '98%',
+        wrappedCloses: query.data?.entry?.wrapped_closes ?? '10%',
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: query.data?.flags?.material_requests !== false,
         alert: query.data?.alert,

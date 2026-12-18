@@ -162,8 +162,8 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_desktop": 100,
         "dpo_preliminar_padrao": "incluir",
         "wrapped_period": "auto",
-        "wrapped_opens": "auto",
-        "wrapped_closes": "auto",
+        "wrapped_opens": "98%",
+        "wrapped_closes": "10%",
     }
     novo = {
         "anonymous_page": "/ru",
