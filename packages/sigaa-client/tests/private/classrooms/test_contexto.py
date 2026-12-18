@@ -59,3 +59,22 @@ def test_contexto_confere_codigo_numero_e_semestre():
 
     with pytest.raises(SigaaParseError):
         _assert_context(CONTEXT.replace("T01", "T02"), turma)
+
+
+@pytest.mark.parametrize("semestre_historico", ["2020", "2020.0"])
+async def test_turma_anual_sem_periodo_no_cabecalho_valida_contexto(semestre_historico):
+    historico = (
+        HISTORY_FORM.replace("2026.2", semestre_historico)
+        .replace("FGA0146", "FCE0206")
+        .replace(">01<", ">A<")
+    )
+    contexto = (
+        "<script>var nomeTurma = \"<div style='padding:10px'>"
+        'Turma: FCE0206 - EPIDEMIOLOGIA ANAL&#205;TICA (2020 - TA)</div>";</script>'
+    )
+    session = SharedSession(PARTICIPANTS + contexto, history=historico)
+
+    membros = await Classrooms(session).list_classroom_members("AAA")  # type: ignore[arg-type]
+
+    assert {m.name for m in membros} == {"NOME DOCENTE", "NOME DISCENTE"}
+    assert session.entries == 1
