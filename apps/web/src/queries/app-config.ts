@@ -46,6 +46,10 @@ export function useAppConfig() {
         pasSimulator: query.data?.flags?.pas_simulator !== false,
         courseCompare: query.data?.flags?.course_compare !== false,
         muralFavorites: query.data?.flags?.mural_favorites !== false,
+        demandRanking: query.data?.flags?.demand_ranking !== false,
+        semesterQuickActions: query.data?.flags?.semester_quick_actions !== false,
+        unbContacts: query.data?.flags?.unb_contacts !== false,
+        semesterLock: query.data?.flags?.semester_lock !== false,
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: query.data?.flags?.material_requests !== false,
         alert: query.data?.alert,

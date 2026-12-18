@@ -175,6 +175,25 @@ export function collectCurrentProfessors(
     return [...bySiape.values()];
 }
 
+/** Junta as turmas abertas com as já encerradas do mesmo semestre, sem repetir nem pegar trancadas. */
+export function mergeSemesterClassrooms(
+    open: Classroom[],
+    all: Classroom[],
+    semester: string
+): Classroom[] {
+    if (!semester) return open;
+    const seen = new Set(open.map((item) => item.id));
+    const finished = all.filter(
+        (item) =>
+            item.semester === semester &&
+            !seen.has(item.id) &&
+            item.status !== 'trancado' &&
+            item.status !== 'denied' &&
+            item.status !== 'pending_enrollment'
+    );
+    return [...open, ...finished];
+}
+
 function summarize(professors: AlertProfessorItem[]) {
     const totalSubjects = professors.reduce((sum, item) => sum + item.subjects.length, 0);
     const evaluatedSubjects = professors.reduce((sum, item) => sum + item.evaluatedCount, 0);
@@ -438,7 +457,8 @@ function AccountSemesterAlert() {
     });
     const allClassroomsQuery = useQuery({
         ...allClassroomsQueryOptions,
-        enabled: Boolean(user) && isFirstDay
+        // a lista básica só traz turmas ainda abertas: as já encerradas ficam em "todas"
+        enabled: Boolean(user)
     });
     const reviews = useSyncExternalStore(
         ownReviews.subscribe,
@@ -464,12 +484,17 @@ function AccountSemesterAlert() {
         Boolean(user) &&
         Boolean(alert) &&
         !classroomsQuery.isPending &&
-        (!isFirstDay || !allClassroomsQuery.isPending);
+        !allClassroomsQuery.isPending;
     const progress = ready ? semesterProgress(today, calendar) : undefined;
     const currentSemesterName = currentCalendar?.semester ?? progress?.semester ?? '';
     const previousSemesterName = currentSemesterName
         ? previousRegularSemester(currentSemesterName)
         : '';
+    const currentClassrooms = mergeSemesterClassrooms(
+        classroomsQuery.data ?? [],
+        allClassroomsQuery.data ?? [],
+        currentSemesterName
+    );
     const previousClassrooms =
         isFirstDay && previousSemesterName
             ? (allClassroomsQuery.data ?? []).filter((c) => c.semester === previousSemesterName)
@@ -522,7 +547,7 @@ function AccountSemesterAlert() {
                   progress,
                   currentCalendar,
                   today,
-                  classrooms: classroomsQuery.data ?? [],
+                  classrooms: currentClassrooms,
                   previousClassrooms,
                   reviews,
                   dismissed,
@@ -532,8 +557,7 @@ function AccountSemesterAlert() {
             : null;
 
     // Aguarda a primeira atualização do cache antes de escolher entre os dois diálogos.
-    const settling =
-        refreshing || classroomsQuery.isFetching || (isFirstDay && allClassroomsQuery.isFetching);
+    const settling = refreshing || classroomsQuery.isFetching || allClassroomsQuery.isFetching;
     const [stable, setStable] = useState(false);
     useEffect(() => {
         if (stable || !ready || !cadenceReady || settling) return undefined;

@@ -1,0 +1,75 @@
+"""Verificação de links: só endereços públicos e falhas confirmadas viram "quebrado"."""
+
+import pytest
+
+from api import link_health
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://www.unb.br",
+        "https://localhost/x",
+        "https://127.0.0.1/x",
+        "https://10.0.0.5/x",
+        "https://servidor.local/x",
+        "https://usuario:senha@www.unb.br/x",
+        "https://semponto/x",
+    ],
+)
+def test_endereco_interno_ou_inseguro_nunca_e_consultado(url):
+    assert link_health.safe_public_url(url) is False
+
+
+def test_endereco_publico_https_e_aceito():
+    assert link_health.safe_public_url("https://www.unb.br/calendario") is True
+
+
+@pytest.mark.parametrize(
+    ("code", "esperado"),
+    [
+        (200, "ok"),
+        (301, "ok"),
+        (403, "incerto"),
+        (429, "incerto"),
+        (404, "falha"),
+        (410, "falha"),
+        (503, "falha"),
+        (None, "falha"),
+    ],
+)
+def test_classificacao_por_codigo(code, esperado):
+    assert link_health.classify(code) == esperado
+
+
+def test_so_duas_falhas_seguidas_marcam_quebrado():
+    primeira = link_health.merge_result(None, "falha", 404, "t1")
+    assert primeira["status"] == "falha"
+    segunda = link_health.merge_result(primeira, "falha", 404, "t2")
+    assert segunda["status"] == "quebrado"
+    assert segunda["failures"] == 2
+
+
+def test_resposta_boa_zera_a_contagem_e_o_aviso():
+    quebrado = link_health.merge_result(
+        link_health.merge_result(None, "falha", 404, "t1"), "falha", 404, "t2"
+    )
+    recuperado = link_health.merge_result(quebrado, "ok", 200, "t3")
+    assert recuperado["status"] == "ok"
+    assert recuperado["failures"] == 0
+    assert recuperado["since"] == "t3"
+
+
+def test_resumo_lista_so_os_quebrados():
+    dados = {
+        "checked_at": "t",
+        "items": {
+            "monitor_url": {"status": "quebrado", "url": "https://x.br", "code": 404},
+            "automatricula_url": {"status": "ok", "url": "https://y.br", "code": 200},
+            "unb_sigaa": {"status": "incerto", "url": "https://z.br", "code": 403},
+        },
+    }
+    resumo = link_health.summarize(dados)
+    assert [item["key"] for item in resumo["broken"]] == ["monitor_url"]
+    assert resumo["uncertain"] == 1
+    assert resumo["total"] == 3

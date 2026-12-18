@@ -248,6 +248,9 @@ class CourseIndicatorSummary(BaseModel):
     vestibular_editions_count: int = 0
     demanda_pas: float | None = None
     vagas_pas: int | None = None
+    # corte mínimo do ciclo mais recente por cota (id da cota -> nota); só valores numéricos
+    pas_cotas_latest: dict[str, float] = {}
+    vagas_nao_preenchidas_pas: int | None = None
     latest_metrics: CourseYearMetrics | None = None
 
 
@@ -538,6 +541,20 @@ def _compute_pas_stats(
         round(sum(numeric_scores) / len(numeric_scores), 3) if numeric_scores else None
     )
     return latest_score, average, latest_cycle
+
+
+def _latest_quota_cutoffs(history: list[PasCycleEntry]) -> dict[str, float]:
+    """Para cada cota, o corte mínimo do ciclo mais recente em que ela tem valor numérico."""
+    out: dict[str, float] = {}
+    for entry in history:  # já ordenado do ciclo mais novo para o mais antigo
+        universal = _parse_float(entry.minimo)
+        if universal is not None:
+            out.setdefault("universal", round(universal, 3))
+        for quota_id, score in entry.cotas.items():
+            value = _parse_float(score.minimo)
+            if value is not None:
+                out.setdefault(quota_id, round(value, 3))
+    return out
 
 
 _BRIDGE_CACHE: tuple[str, dict[str, str]] | None = None
@@ -921,6 +938,15 @@ def course_indicator_summary(
                 e.vagas_ofertadas
                 for e in detail.pas_history
                 if e.vagas_ofertadas is not None
+            ),
+            None,
+        ),
+        pas_cotas_latest=_latest_quota_cutoffs(detail.pas_history),
+        vagas_nao_preenchidas_pas=next(
+            (
+                e.vagas_nao_preenchidas
+                for e in detail.pas_history
+                if e.vagas_nao_preenchidas is not None
             ),
             None,
         ),

@@ -5,6 +5,7 @@ import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
 import { useGraduationData } from '#/components/graduation/useGraduationData';
+import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { simulationClassrooms, simulationKey } from '#/lib/academic-simulation';
 import { groupBySemester } from '#/lib/classroom-details';
@@ -14,6 +15,7 @@ import { titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { lockImpact, scenarios, type Range } from '#/lib/trancamento';
+import { useAppConfig } from '#/queries/app-config';
 
 const number = (value: number | null) =>
     value === null
@@ -165,8 +167,18 @@ export function TrancamentoSection({
             ),
         [groups, current]
     );
+    const { semesterLock } = useAppConfig();
+    const [scope, setScope] = useState<'materias' | 'semestre'>('materias');
     const [chosen, setChosen] = useState<string[]>([]);
-    const lockedKeys = useMemo(() => new Set(chosen), [chosen]);
+    const wholeSemester = semesterLock && scope === 'semestre';
+    const lockedKeys = useMemo(
+        () => new Set(wholeSemester ? options.map((item) => simulationKey(item)) : chosen),
+        [wholeSemester, options, chosen]
+    );
+    // regra do trancamento geral: precisa de ao menos uma disciplina já aprovada no curso
+    const hasApproval = classrooms.some(
+        (item) => item.status === 'concluido' && item.grade != null && PASSING.has(item.grade)
+    );
     const selected = options.filter((item) => lockedKeys.has(simulationKey(item)));
     const impact = useMemo(
         () => lockImpact(groups, entry, current, curriculum, lockedKeys),
@@ -201,11 +213,52 @@ export function TrancamentoSection({
                 conta do IRA, enquanto continuar e reprovar derruba a média. É só uma simulação,
                 calculada no seu aparelho.
             </p>
+            {semesterLock && options.length > 0 && (
+                <div
+                    role="group"
+                    aria-label="O que trancar"
+                    className="grid grid-cols-2 gap-2 sm:max-w-md"
+                >
+                    <Button
+                        type="button"
+                        variant={scope === 'materias' ? 'default' : 'outline'}
+                        aria-pressed={scope === 'materias'}
+                        onClick={() => setScope('materias')}
+                    >
+                        Matérias
+                    </Button>
+                    <Button
+                        type="button"
+                        variant={scope === 'semestre' ? 'default' : 'outline'}
+                        aria-pressed={scope === 'semestre'}
+                        onClick={() => setScope('semestre')}
+                    >
+                        Semestre inteiro
+                    </Button>
+                </div>
+            )}
+            {wholeSemester && (
+                <Card size="sm" className="gap-1 px-4">
+                    <h2 className="text-sm font-semibold">Trancamento geral do semestre</h2>
+                    <p className="text-sm text-muted-foreground">
+                        Todas as matérias do semestre atual ({options.length}) entram na simulação.
+                        Pela regra da UnB, o pedido vale antes de passar de 75% do semestre, vale
+                        por até dois semestres, seguidos ou não, e não tem impacto no IRA.
+                    </p>
+                    {!hasApproval && (
+                        <p className="text-sm text-warning">
+                            Pela regra, o trancamento geral exige ao menos uma disciplina já
+                            aprovada no curso. Não encontramos aprovação no seu histórico carregado;
+                            confirme no SIGAA.
+                        </p>
+                    )}
+                </Card>
+            )}
             {options.length === 0 ? (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                     Você não tem matérias no semestre atual para simular.
                 </p>
-            ) : (
+            ) : wholeSemester ? null : (
                 <Card size="sm" className="gap-1">
                     <h2 className="px-3 pt-1 text-sm font-semibold">Matérias para trancar</h2>
                     <ul className="divide-y divide-border px-3">

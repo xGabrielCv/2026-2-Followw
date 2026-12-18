@@ -17,6 +17,7 @@ from api.cache import NoStore
 from api.core.config import settings
 from api.db.main import SessionmakerDep, engine, maintenance_engine
 from api.errors import EXCEPTION_HANDLERS
+from api.link_health import link_check_loop
 from api.logger import RequestLoggingMiddleware
 from api.maintenance import MaintenanceMiddleware
 from api.modules.admin.router import router as admin_router
@@ -181,9 +182,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if settings.environment != "testing"
         else None
     )
+    links = (
+        asyncio.create_task(link_check_loop())
+        if (
+            settings.link_check_enabled
+            if settings.link_check_enabled is not None
+            else settings.environment != "testing"
+        )
+        else None
+    )
     try:
         yield
     finally:
+        if links:
+            links.cancel()
+            await asyncio.gather(links, return_exceptions=True)
         if remote is not None:
             remote.cancel()
         if seats:

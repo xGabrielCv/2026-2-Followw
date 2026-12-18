@@ -45,6 +45,11 @@ FLAGS: dict[str, str] = {
     "pas_simulator": "Simulador local de nota de corte do PAS",
     "course_compare": "Comparador lado a lado de cursos e turnos",
     "mural_favorites": "Favoritos locais no Mural UnB (fixar até 4 cartões)",
+    "demand_ranking": "Ranking de concorrência e vagas sem preencher em Estatísticas comparadas",
+    "semester_quick_actions": "Mural UnB destaca os serviços da época do semestre (calendário acadêmico)",
+    "unb_contacts": "Diretório de contatos oficiais por unidade no Mural UnB",
+    "link_check": "Verificação automática diária dos links do Mural UnB e das ferramentas",
+    "semester_lock": "Opção de trancamento geral do semestre no simulador de trancamento",
 }
 
 UNB_LINKS = {

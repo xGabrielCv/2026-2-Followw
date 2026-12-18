@@ -1995,6 +1995,14 @@ export interface components {
             vestibular_editions_count?: number;
             demanda_pas?: number | null;
             vagas_pas?: number | null;
+            /**
+             * Pas Cotas Latest
+             * @default {}
+             */
+            pas_cotas_latest?: {
+                [key: string]: number;
+            };
+            vagas_nao_preenchidas_pas?: number | null;
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
         };
         /** CourseIndicatorsCatalog */

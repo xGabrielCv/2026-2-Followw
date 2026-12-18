@@ -22,6 +22,7 @@ import { curriculaView } from './dashboard-curricula.js';
 import { logsView } from './dashboard-logs.js';
 import { searchView } from './dashboard-search.js';
 import { demoView } from './dashboard-demo.js';
+import { linksView, updateLinkBadge } from './dashboard-links.js';
 
 const LABELS = { notice:"Achados e perdidos", review:"Avaliações", group:"Grupos", material:"Materiais", post:"Publicações", reply:"Respostas", tutorial:"Guias", report:"Denúncias" };
 const REASONS = { ofensivo:"Ofensivo", dados_pessoais:"Expõe alguém", spam:"Spam", falso:"Falso", direitos_autorais:"Direitos autorais", outro:"Outro", pedido_indevido:"Pedido indevido" };
@@ -75,7 +76,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -87,6 +88,7 @@ async function render() {
     main.replaceChildren(el('section', { class: 'panel error' }, el('h2', {}, 'Não foi possível carregar'), el('p', {}, error.message), el('button', { onclick: render }, 'Tentar novamente')));
   }
   void updatePending();
+  if (hasPermission('operations')) void updateLinkBadge();
 }
 
 async function updatePending() {
@@ -610,6 +612,11 @@ const FLAG_INFO = {
   free_credit_sim:["Estimador geral de créditos livres, extensão e complementares", "Ligado: libera o estimador geral de módulo livre, extensão e complementares no Planejamento de formatura e no Simulador."],
   pas_simulator:["Simulador local de nota de corte do PAS", "Ligado: exibe o simulador de argumento final (AP1 + 2×AP2 + 3×AP3) e escores do PAS com comparação às notas de corte do Cebraspe."],
   course_compare:["Comparador lado a lado de cursos e turnos", "Ligado: libera a tela de comparação lado a lado de cursos, notas de corte e séries do Anuário DPO."],
+  demand_ranking:["Ranking de concorrência e vagas sem preencher em Estatísticas comparadas", "Ligado: mostra os cursos com maior e menor concorrência e os que deixaram vagas sem preencher, só com dados públicos do Cebraspe."],
+  semester_quick_actions:["Mural UnB destaca os serviços da época do semestre", "Ligado: o Mural sobe para o topo os cartões que importam na fase atual do calendário acadêmico (ex.: matrícula, trancamento). Desligado: mantém a ordem padrão."],
+  unb_contacts:["Diretório de contatos oficiais por unidade", "Ligado: mostra no Mural UnB e-mails e canais públicos das secretarias, sem dado pessoal."],
+  link_check:["Verificação automática de links", "Ligado: uma vez por dia o servidor confere se os links do Mural UnB e das ferramentas ainda respondem e avisa no painel (menu Links do app) quando algum quebra."],
+  semester_lock:["Trancamento geral do semestre", "Ligado: o simulador de trancamento oferece também a simulação de trancar o semestre inteiro."],
   mural_favorites:["Favoritos locais no Mural UnB (fixar até 4 cartões)", "Ligado: deixa cada pessoa fixar até 4 links oficiais favoritos no topo do Mural UnB, salvos só no navegador."],
 };
 const UPLOAD_FLAGS = ["materials", "material_requests", "forum", "reviews", "groups", "tutorials", "lost_items"];
@@ -742,7 +749,7 @@ async function system() {
 
 initializeAuth(() => {
     const requested = location.hash.slice(1);
-    const permissions = { database:'owner', devices:'owner', entry:'operations', overview: 'operations', usage: 'operations', moderation: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', seatmonitor: 'operations', demo: 'owner' };
+    const permissions = { database:'owner', devices:'owner', entry:'operations', overview: 'operations', usage: 'operations', moderation: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', seatmonitor: 'operations', demo: 'owner' };
     state.view = requested === 'security' || (requested in permissions && hasPermission(permissions[requested])) ? requested : hasPermission('operations') ? 'overview' : 'moderation';
     void render();
 });

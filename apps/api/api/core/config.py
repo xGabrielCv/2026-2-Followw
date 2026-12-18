@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     seat_courier_url: str = "http://127.0.0.1:8010"
     seat_courier_token: str = Field(default="", repr=False)
     sync_tick_seconds: float = Field(default=30, ge=1, le=300)
+    # Verificação dos links do app (Mural UnB e ferramentas); `None` liga fora dos testes.
+    link_check_enabled: bool | None = None
+    link_check_interval_hours: float = Field(default=24, ge=1, le=168)
     # Eventos técnicos (avisos, erros, sincronização) guardados para o painel; `None` liga fora dos testes.
     log_events_enabled: bool | None = None
     log_retention_days: int = Field(default=14, ge=1, le=90)

@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { CheckCircle2, ExternalLink, Pin, PinOff, Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { listSemesters } from '#/calendar';
 import { BackHeader } from '#/components/HeaderBar';
 import { CARD_CLASS, CardBody, useCardGrid } from '#/components/MenuCard';
 import { Button, buttonVariants } from '#/components/ui/button';
@@ -15,8 +16,10 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
+import { UnbContactsDirectory } from '#/components/UnbContactsDirectory';
 import { STORAGE_KEYS, localStorageRepository } from '#/lib/local-storage';
 import { MURAL_CARDS } from '#/lib/mural-unb';
+import { currentSemesterPhase, prioritizeByPhase } from '#/lib/semester-phase';
 import { cn } from '#/lib/shadcn';
 import {
     type AppConfig,
@@ -171,7 +174,7 @@ export function resolveDestinations(
 function MuralPage() {
     const grid = useCardGrid();
     const { data: config, isPending, isLoadingError } = useQuery(appConfigQueryOptions);
-    const { muralFavorites } = useAppConfig();
+    const { muralFavorites, semesterQuickActions, unbContacts } = useAppConfig();
     const [selected, setSelected] = useState<CardKey>();
     const [selectedDestinationUrl, setSelectedDestinationUrl] = useState<string | null>(null);
     const [search, setSearch] = useState('');
@@ -191,7 +194,15 @@ function MuralPage() {
     });
     const pinnedSet = new Set(muralFavorites ? favorites.filter((key) => keys.includes(key)) : []);
     const pinnedKeys = [...pinnedSet].filter((key) => results.includes(key));
-    const unpinnedKeys = results.filter((key) => !pinnedSet.has(key));
+    const phase =
+        semesterQuickActions && sectionFilter === 'todos' && terms.length === 0
+            ? currentSemesterPhase(
+                  new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
+                  listSemesters(config?.calendar)
+              )
+            : undefined;
+    const unpinned = results.filter((key) => !pinnedSet.has(key));
+    const unpinnedKeys = phase ? prioritizeByPhase(unpinned, phase) : unpinned;
 
     function toggleFavorite(key: CardKey) {
         if (!muralFavorites) return;
@@ -337,6 +348,12 @@ function MuralPage() {
                             </div>
                         </section>
                     )}
+                    {phase && (
+                        <p className="px-1 text-xs text-muted-foreground">
+                            Agora: <strong className="text-foreground">{phase.label}</strong>. Os
+                            primeiros cartões são os que mais ajudam nesta fase do calendário.
+                        </p>
+                    )}
                     <div {...grid}>
                         {unpinnedKeys.map((key) => {
                             const { title, description, icon: CardIcon, tone } = MURAL_CARDS[key];
@@ -375,6 +392,9 @@ function MuralPage() {
                             );
                         })}
                     </div>
+                    {unbContacts && sectionFilter === 'todos' && terms.length === 0 && (
+                        <UnbContactsDirectory />
+                    )}
                 </>
             )}
             <Dialog

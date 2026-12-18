@@ -376,6 +376,10 @@ function PasSimulatorContent() {
     const [draft, setDraft] = useState<PasSimulatorDraft>(() => readDraft());
     const [showParamsRef, setShowParamsRef] = useState(false);
     const [reachableCampus, setReachableCampus] = useState('todos');
+    const [reachableQuota, setReachableQuota] = useState<string | null>(null);
+    const [reachableShift, setReachableShift] = useState('todos');
+    const [reachableDegree, setReachableDegree] = useState('todos');
+    const [reachableOnlyVacancies, setReachableOnlyVacancies] = useState(false);
     const [showAllReachable, setShowAllReachable] = useState(false);
 
     const coursesQuery = useQuery(allCoursesCatalogQueryOptions);
@@ -510,27 +514,57 @@ function PasSimulatorContent() {
         draft.defaultLanguage
     ]);
 
+    const activeReachableQuota = reachableQuota ?? draft.targetQuotaId;
     const reachableCourses = useMemo(() => {
         if (total.af === null || total.eliminated) return [];
         const list = courses
             .map((course) => {
                 const summary = indicatorsMap[String(course.id)];
-                if (summary?.pas_latest == null) return null;
-                const margin = roundHalfUp(total.af! - summary.pas_latest, 3);
+                const cutoff =
+                    activeReachableQuota === 'universal'
+                        ? (summary?.pas_cotas_latest?.universal ?? summary?.pas_latest)
+                        : summary?.pas_cotas_latest?.[activeReachableQuota];
+                if (cutoff == null) return null;
+                const margin = roundHalfUp(total.af! - cutoff, 3);
                 if (margin < 0) return null;
                 return {
                     course,
-                    cutoff: summary.pas_latest,
-                    cycle: summary.pas_cycle ?? 'Último ciclo',
+                    cutoff,
+                    cycle: summary?.pas_cycle ?? 'Último ciclo',
                     margin,
-                    campus: courseCampusLabel(course)
+                    campus: courseCampusLabel(course),
+                    vacancies: summary?.vagas_nao_preenchidas_pas ?? 0
                 };
             })
             .filter((x): x is NonNullable<typeof x> => x !== null)
             .filter((x) => reachableCampus === 'todos' || x.campus === reachableCampus)
+            .filter((x) => reachableShift === 'todos' || x.course.shift === reachableShift)
+            .filter((x) => reachableDegree === 'todos' || x.course.degree === reachableDegree)
+            .filter((x) => !reachableOnlyVacancies || x.vacancies > 0)
             .toSorted((a, b) => a.margin - b.margin);
         return list;
-    }, [total.af, total.eliminated, courses, indicatorsMap, reachableCampus]);
+    }, [
+        total.af,
+        total.eliminated,
+        courses,
+        indicatorsMap,
+        reachableCampus,
+        activeReachableQuota,
+        reachableShift,
+        reachableDegree,
+        reachableOnlyVacancies
+    ]);
+    const reachableShifts = useMemo(
+        () =>
+            [
+                ...new Set(courses.map((c) => c.shift).filter((v): v is string => Boolean(v)))
+            ].toSorted(),
+        [courses]
+    );
+    const reachableDegrees = useMemo(
+        () => [...new Set(courses.map((c) => c.degree).filter(Boolean))].toSorted(),
+        [courses]
+    );
 
     if (!pasSimulator) {
         return (
@@ -2023,21 +2057,34 @@ function PasSimulatorContent() {
                             <div className="flex items-center gap-1.5">
                                 <BookOpenCheck className="size-4 text-success" aria-hidden="true" />
                                 <h2 className="text-sm font-semibold text-foreground">
-                                    Cursos com corte igual ou abaixo do seu AF (
-                                    {reachableCourses.length})
+                                    Cursos que você alcançaria ({reachableCourses.length})
                                 </h2>
                             </div>
                             <p className="text-[11px] text-muted-foreground">
-                                Referência pública do Sistema Universal no último ciclo disponível
-                                por curso. Não substitui a apuração oficial de chamadas.
+                                Cursos cujo corte mínimo, na modalidade escolhida, fica igual ou
+                                abaixo do seu AF. Usa o último ciclo com dado de cada curso e não
+                                substitui a apuração oficial de chamadas.
                             </p>
                         </div>
-
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 desk:grid-cols-5">
+                        <select
+                            aria-label="Modalidade de ingresso dos cursos alcançáveis"
+                            value={activeReachableQuota}
+                            onChange={(e) => setReachableQuota(e.target.value)}
+                            className="col-span-2 h-9 rounded-lg border border-border bg-background px-2 text-xs sm:col-span-3 desk:col-span-2"
+                        >
+                            {QUOTA_CHOICES.map(([id, label]) => (
+                                <option key={id} value={id}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
                         <select
                             aria-label="Filtrar campus nos cursos alcançáveis"
                             value={reachableCampus}
                             onChange={(e) => setReachableCampus(e.target.value)}
-                            className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                         >
                             <option value="todos">Todos os campi</option>
                             <option value="Darcy Ribeiro">Darcy Ribeiro</option>
@@ -2045,7 +2092,42 @@ function PasSimulatorContent() {
                             <option value="Ceilândia (FCE)">Ceilândia (FCE)</option>
                             <option value="Planaltina (FUP)">Planaltina (FUP)</option>
                         </select>
+                        <select
+                            aria-label="Filtrar turno nos cursos alcançáveis"
+                            value={reachableShift}
+                            onChange={(e) => setReachableShift(e.target.value)}
+                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
+                        >
+                            <option value="todos">Todos os turnos</option>
+                            {reachableShifts.map((shift) => (
+                                <option key={shift} value={shift}>
+                                    {shift}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Filtrar grau nos cursos alcançáveis"
+                            value={reachableDegree}
+                            onChange={(e) => setReachableDegree(e.target.value)}
+                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
+                        >
+                            <option value="todos">Todos os graus</option>
+                            {reachableDegrees.map((degree) => (
+                                <option key={degree} value={degree}>
+                                    {degree}
+                                </option>
+                            ))}
+                        </select>
                     </div>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <input
+                            type="checkbox"
+                            checked={reachableOnlyVacancies}
+                            onChange={(e) => setReachableOnlyVacancies(e.target.checked)}
+                            className="size-4 accent-primary"
+                        />
+                        Só cursos que deixaram vagas sem preencher no último ciclo
+                    </label>
 
                     {reachableCourses.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
@@ -2058,7 +2140,7 @@ function PasSimulatorContent() {
                                 {(showAllReachable
                                     ? reachableCourses
                                     : reachableCourses.slice(0, 9)
-                                ).map(({ course, cutoff, cycle, margin, campus }) => (
+                                ).map(({ course, cutoff, cycle, margin, campus, vacancies }) => (
                                     <button
                                         key={course.id}
                                         type="button"
@@ -2080,6 +2162,14 @@ function PasSimulatorContent() {
                                                 {course.shift ? ` · ${course.shift}` : ''} ·{' '}
                                                 {campus}
                                             </p>
+                                            {vacancies > 0 && (
+                                                <p className="mt-0.5 text-[11px] font-medium text-info">
+                                                    {vacancies}{' '}
+                                                    {vacancies === 1
+                                                        ? 'vaga ficou sem preencher'
+                                                        : 'vagas ficaram sem preencher'}
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
                                             <span className="text-muted-foreground">

@@ -19,6 +19,7 @@ const dom = useDom();
 let SemesterAlertPrompt: typeof import('#/components/profile/SemesterAlertPrompt').SemesterAlertPrompt;
 let collectCurrentProfessors: typeof import('#/components/profile/SemesterAlertPrompt').collectCurrentProfessors;
 let evaluateSemesterAlert: typeof import('#/components/profile/SemesterAlertPrompt').evaluateSemesterAlert;
+let mergeSemesterClassrooms: typeof import('#/components/profile/SemesterAlertPrompt').mergeSemesterClassrooms;
 let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
@@ -29,8 +30,12 @@ beforeAll(async () => {
     restoreLayoutEffect = async () => {
         await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
     };
-    ({ SemesterAlertPrompt, collectCurrentProfessors, evaluateSemesterAlert } =
-        await import('#/components/profile/SemesterAlertPrompt'));
+    ({
+        SemesterAlertPrompt,
+        collectCurrentProfessors,
+        evaluateSemesterAlert,
+        mergeSemesterClassrooms
+    } = await import('#/components/profile/SemesterAlertPrompt'));
 });
 
 afterAll(() => restoreLayoutEffect?.());
@@ -440,4 +445,28 @@ test('duas abas não disputam a cadência do lembrete nem mudam a vez uma da out
     expect(visitCount(second, '2031.1', 'aba1')).toBe(1);
     expect(visitCount(second, '2031.1', 'aba2')).toBe(2);
     expect(registerVisit(second, '2031.2', 'aba1').midOpenCount).toBe(1);
+});
+
+describe('turmas do semestre para avaliar professores', () => {
+    const turma = (id: string, semester: string, status: string) =>
+        ({ id, semester, status }) as unknown as Classroom;
+
+    test('inclui turmas já encerradas do semestre, sem repetir as abertas nem pegar trancadas', () => {
+        const abertas = [turma('a', '2026.2', 'cursando')];
+        const todas = [
+            turma('a', '2026.2', 'cursando'),
+            turma('b', '2026.2', 'concluido'),
+            turma('c', '2026.2', 'trancado'),
+            turma('d', '2026.1', 'concluido')
+        ];
+        const ids = mergeSemesterClassrooms(abertas, todas, '2026.2').map((item) => item.id);
+        expect(ids).toEqual(['a', 'b']);
+    });
+
+    test('sem semestre definido mantém só as turmas abertas', () => {
+        const abertas = [turma('a', '2026.2', 'cursando')];
+        expect(mergeSemesterClassrooms(abertas, [turma('b', '2026.2', 'concluido')], '')).toEqual(
+            abertas
+        );
+    });
 });

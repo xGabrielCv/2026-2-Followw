@@ -1,0 +1,167 @@
+"""Verificação automática dos links do app: só endereços públicos configurados pelo painel.
+
+Não envia nenhum dado de usuário: é uma requisição HEAD/GET anônima a cada link, uma vez por dia.
+O resultado fica num arquivo local; um link só conta como quebrado depois de duas falhas seguidas,
+para uma instabilidade passageira do site de destino não gerar falso alarme.
+"""
+
+import asyncio
+import ipaddress
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+import httpx
+
+from api.core.config import settings
+from api.db.main import Database, async_session
+from api.flags import TEXTS, flags, texts
+from api.logger import event
+
+RESULT_FILE = Path(__file__).resolve().parents[3] / ".local/data/link_health.json"
+CONCURRENCY = 4
+TIMEOUT = 12.0
+FAILURES_TO_BREAK = 2
+USER_AGENT = "FollowwLinkCheck/1.0 (+verificacao automatica de links publicos)"
+
+Status = Literal["ok", "incerto", "falha", "quebrado"]
+
+
+def safe_public_url(url: str) -> bool:
+    """Só https para nome de domínio público: nunca IP, localhost ou rede interna."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host or parts.username or parts.password:
+        return False
+    if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        return False
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host
+    return False
+
+
+def classify(code: int | None) -> Status:
+    """2xx/3xx ok; 401/403/429 costumam ser bloqueio a robôs (incerto); 404/410 e 5xx são falha."""
+    if code is None:
+        return "falha"
+    if code < 400:
+        return "ok"
+    if code in {401, 403, 405, 406, 429, 999}:
+        return "incerto"
+    return "falha"
+
+
+async def check_url(client: httpx.AsyncClient, url: str) -> tuple[Status, int | None]:
+    code: int | None = None
+    try:
+        response = await client.head(url)
+        code = response.status_code
+        if code >= 400:  # alguns servidores recusam HEAD
+            response = await client.get(url)
+            code = response.status_code
+    except httpx.HTTPError, OSError:
+        return "falha", None
+    return classify(code), code
+
+
+def read_results() -> dict[str, Any]:
+    try:
+        data = json.loads(RESULT_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except OSError, ValueError:
+        return {}
+
+
+def merge_result(
+    previous: dict[str, Any] | None, status: Status, code: int | None, now: str
+) -> dict[str, Any]:
+    """Falhas consecutivas viram "quebrado"; qualquer resposta boa ou incerta zera a contagem."""
+    failures = (previous or {}).get("failures", 0) + 1 if status == "falha" else 0
+    final: Status = "quebrado" if failures >= FAILURES_TO_BREAK else status
+    return {
+        "status": final,
+        "code": code,
+        "failures": failures,
+        "checked_at": now,
+        "since": (previous or {}).get("since", now)
+        if (previous or {}).get("status") == final
+        else now,
+    }
+
+
+def summarize(data: dict[str, Any]) -> dict[str, Any]:
+    items = data.get("items") or {}
+    broken = [
+        {
+            "key": key,
+            "label": TEXTS[key][0] if key in TEXTS else key,
+            "url": value.get("url"),
+            **{k: value.get(k) for k in ("status", "code", "since", "checked_at")},
+        }
+        for key, value in items.items()
+        if value.get("status") == "quebrado"
+    ]
+    return {
+        "checked_at": data.get("checked_at"),
+        "total": len(items),
+        "broken": broken,
+        "uncertain": sum(1 for v in items.values() if v.get("status") == "incerto"),
+        "enabled": data.get("enabled", True),
+    }
+
+
+async def effective_links(db: Database) -> dict[str, str]:
+    values = await db.read(texts)
+    return {
+        key: value
+        for key, value in values.items()
+        if key in TEXTS and value and safe_public_url(value)
+    }
+
+
+async def run_check(db: Database) -> dict[str, Any]:
+    links = await effective_links(db)
+    previous = read_results().get("items") or {}
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    gate = asyncio.Semaphore(CONCURRENCY)
+    items: dict[str, Any] = {}
+    async with httpx.AsyncClient(
+        follow_redirects=True,
+        timeout=TIMEOUT,
+        headers={"User-Agent": USER_AGENT},
+        max_redirects=5,
+    ) as client:
+
+        async def one(key: str, url: str) -> None:
+            async with gate:
+                status, code = await check_url(client, url)
+            old = previous.get(key)
+            if old and old.get("url") != url:
+                old = None  # o link mudou: recomeça a contagem
+            items[key] = {**merge_result(old, status, code, now), "url": url}
+
+        await asyncio.gather(*(one(key, url) for key, url in links.items()))
+    data = {"checked_at": now, "items": items}
+    RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    RESULT_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    broken = sum(1 for v in items.values() if v["status"] == "quebrado")
+    event("link_health.checked", total=len(items), broken=broken)
+    return data
+
+
+async def link_check_loop() -> None:
+    db = Database(async_session)
+    await asyncio.sleep(120)  # deixa o servidor subir antes da primeira rodada
+    while True:
+        try:
+            if (await db.read(flags)).get("link_check", True):
+                await run_check(db)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # noqa: BLE001
+            event("link_health.failed", error_type=type(error).__name__)
+        await asyncio.sleep(settings.link_check_interval_hours * 3600)

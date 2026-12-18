@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 
 import type { SubjectRate } from '#/queries/comparison';
 
+import { CourseDemandRanking } from '#/components/courses/CourseDemandRanking';
 import {
     ErrorCard,
     ErrorState,
@@ -85,8 +86,14 @@ function Compare({ courseId }: { courseId?: number }) {
     const [{ escopo }, setSearch] = useQueryStates(parsers, { history: 'replace', scroll: false });
     const view = courseId ? escopo : 'unb';
     const scope = view === 'unb' ? 'unb' : 'course';
-    const { config, dpoPreliminaryEnabled, campusRadar, retentionRanking, courseCompare } =
-        useAppConfig();
+    const {
+        config,
+        dpoPreliminaryEnabled,
+        campusRadar,
+        retentionRanking,
+        courseCompare,
+        demandRanking
+    } = useAppConfig();
     const dpoMode = useDpoPreliminaryMode();
     const preliminary = resolveEffectiveDpoPreliminary(dpoMode, config);
     const prelimParam = preliminaryQueryParam(dpoMode);
@@ -198,6 +205,7 @@ function Compare({ courseId }: { courseId?: number }) {
                         data.data.dashboard.resumo_campi.length > 0 && (
                             <CampusRadarSection dashboard={data.data.dashboard} />
                         )}
+                    {demandRanking && <CourseDemandRanking />}
                     {retentionRanking && effective.subjects.length > 0 && (
                         <RetentionRankingCard
                             subjects={effective.subjects}

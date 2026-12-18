@@ -9,9 +9,10 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
-from api import metrics
+from api import link_health, metrics
 from api.cache import NoStore
 from api.db.context import set_context
+from api.db.main import DatabaseDep
 from api.flags import MENU_GROUPS
 from api.modules.admin import auth
 from api.modules.admin.accounts import AdminAccountsDep
@@ -124,6 +125,7 @@ async def dashboard_asset(
         "dashboard-whats-new.js",
         "dashboard-update-popups.js",
         "dashboard-search.js",
+        "dashboard-links.js",
     ],
 ) -> Response:
     return Response(
@@ -451,6 +453,16 @@ async def set_text(
     body: TextInput,
 ) -> dict[str, str]:
     return await service.set_text(key, body.value)
+
+
+@api.get("/link-health", dependencies=[auth.require_permission("operations")])
+async def link_health_summary() -> dict[str, Any]:
+    return link_health.summarize(link_health.read_results())
+
+
+@api.post("/link-health/run", dependencies=[auth.require_permission("operations")])
+async def link_health_run(db: DatabaseDep) -> dict[str, Any]:
+    return link_health.summarize(await link_health.run_check(db))
 
 
 @api.get(
