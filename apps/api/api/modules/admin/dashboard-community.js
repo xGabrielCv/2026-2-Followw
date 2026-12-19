@@ -1,9 +1,11 @@
 // Central da comunidade: tudo o que os alunos enviam, com cartões, conferência, edição e filtros.
-import { call, confirmation, closeDrawer, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { $, call, confirmation, closeDrawer, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { chart, fmt, pageHeader, tile } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { approvalsView } from './dashboard-approvals.js';
+import { rulesPanel } from './dashboard-community-rules.js';
+import { limitsView } from './dashboard-limits.js';
 
 const TABS = [
     ['novo', 'Novos'], ['pendente', 'Aguardando aprovação'], ['prioridade', 'Prioridade'], ['reportado', 'Denunciados'],
@@ -11,7 +13,7 @@ const TABS = [
 ];
 const STATE = { novo: ['Novo', 'warn'], pendente: ['Aguardando aprovação', 'warn'], aprovado: ['Aprovado', 'ok'], editado: ['Aprovado e editado', 'ok'], alterado: ['Mudou depois de aprovado', 'warn'] };
 const REASONS = { spam: 'Spam', abuse: 'Ofensivo', personal_data: 'Dado pessoal', wrong: 'Informação errada', other: 'Outro' };
-const state = { kind: 'review', tab: 'novo', q: '', page: 1, section: 'items' };
+const state = { kind: 'review', tab: 'novo', q: '', scope: 'kind', order: 'newest', page: 1, section: 'items' };
 
 const spamBadge = (spam) => spam.score >= 40
     ? el('span', { class: `badge ${spam.level === 'alto' ? 'warn' : ''}`, title: spam.reasons.join('\n') }, `Spam ${spam.level} (${spam.score})`) : null;
@@ -121,34 +123,60 @@ async function remove(item, refresh) {
     } catch (error) { notice(error.message, true); }
 }
 
-function row(item, refresh, selected) {
+async function removeMany(items, refresh) {
+    const reason = await confirmation(`Excluir ${items.length} item(ns)?`, 'Eles saem do aplicativo para todos e não dá para desfazer. Informe o motivo.', { reason: true, label: 'Sim, excluir' });
+    if (!reason) return;
+    const byKind = new Map();
+    for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) || []), item.id]);
+    try {
+        for (const [kind, ids] of byKind) await call(`/content/${kind}/batch-delete`, { method: 'POST', body: JSON.stringify({ ids, reason }) });
+        notice(`${items.length} item(ns) excluído(s).`); await refresh();
+    } catch (error) { notice(error.message, true); }
+}
+
+const mark = (text, q) => {
+    if (!q || !text) return text;
+    const at = text.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());
+    return at < 0 ? text : [text.slice(0, at), el('mark', {}, text.slice(at, at + q.length)), text.slice(at + q.length)];
+};
+
+function row(item, refresh, selected, labels = {}) {
     const [label, tone] = STATE[item.state] || [item.state, ''];
-    const check = el('input', { type: 'checkbox', 'aria-label': 'Selecionar', onchange: (e) => (e.target.checked ? selected.add(item) : selected.delete(item)) });
+    const check = el('input', { type: 'checkbox', class: 'row-check', 'aria-label': 'Selecionar', onchange: (e) => { if (e.target.checked) selected.add(item); else selected.delete(item); selected.notify?.(); } });
     const actions = item.pending ? [
-        hasPermission('moderate') ? el('button', { class: 'primary', type: 'button', onclick: () => decidePending([item], 'approve', refresh) }, 'Aprovar e publicar') : null,
+        el('button', { class: 'primary', type: 'button', onclick: () => decidePending([item], 'approve', refresh) }, 'Aprovar e publicar'),
         el('button', { type: 'button', onclick: () => decidePending([item], 'reject', refresh) }, 'Recusar'),
     ] : [
         item.reports.open ? el('button', { type: 'button', onclick: () => dismissReports([item], refresh) }, 'Dispensar denúncias') : null,
         item.state === 'aprovado' || item.state === 'editado' ? null : el('button', { class: 'primary', type: 'button', onclick: () => approve([item], refresh) }, 'Aprovar'),
-        el('button', { type: 'button', onclick: () => remove(item, refresh) }, 'Excluir'),
+        el('button', { type: 'button', class: 'danger', onclick: () => remove(item, refresh) }, 'Excluir'),
     ];
-    return el('article', { class: `panel community-item${item.priority ? ' priority' : ''}` },
-        item.pending ? null : check,
+    return el('article', { class: `panel community-item${item.priority ? ' priority' : ''}`, 'data-state': item.state },
+        check,
         el('div', { class: 'grow' },
-            el('div', {}, el('strong', {}, item.title || '(sem título)'), ' ',
+            el('div', {}, labels.kind ? el('span', { class: 'badge' }, labels.kind) : null, el('strong', {}, mark(item.title || '(sem título)', labels.q)), ' ',
                 el('span', { class: `badge ${tone}` }, label), spamBadge(item.spam),
                 item.priority ? el('span', { class: 'badge warn' }, 'Prioridade: muito denunciado') : item.reports.open ? el('span', { class: 'badge' }, `${item.reports.open} denúncia(s)`) : null,
                 item.photos ? el('span', { class: 'badge' }, `${item.photos} foto(s)`) : null, item.filename ? el('span', { class: 'badge' }, item.filename) : null),
-            el('p', { class: 'muted community-text' }, (item.detail || '').slice(0, 280)),
+            el('p', { class: 'muted community-text' }, mark((item.detail || '').slice(0, 280), labels.q)),
             el('p', { class: 'muted' }, when(item.created_at), item.reviewed_at ? ` · conferido em ${when(item.reviewed_at)}` : '')),
         el('div', { class: 'toolbar' }, el('button', { type: 'button', onclick: () => openItem(item, refresh) }, item.kind === 'material' || item.photos ? 'Ver e editar' : 'Ler e editar'), ...actions));
+}
+
+/** Cartões de escolha: o selecionado fica marcado, com número e destaque quando há algo a fazer. */
+function choices(options, current, pick, className = '') {
+    return el('div', { class: `choice-row ${className}`, role: 'group' }, options.map(({ key, title, hint, count, hot }) => el('button', {
+        type: 'button', class: `choice${hot ? ' hot' : ''}`, 'aria-pressed': String(current === key), onclick: () => pick(key),
+    }, el('span', { class: 'choice-title' }, title, current === key ? el('span', { class: 'choice-mark' }, 'selecionado') : null),
+    count === undefined ? null : el('span', { class: 'n' }, count),
+    hint ? el('span', { class: 'muted' }, hint) : null)));
 }
 
 function cards(data, render) {
     return el('div', { class: 'community-cards' }, data.cards.map((card) => {
         const open = state.kind === card.kind;
-        return el('button', { type: 'button', class: `panel community-card${open ? ' open' : ''}`, 'aria-pressed': open, onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; if (card.pendentes && !card.novos) state.tab = 'pendente'; render(); } },
-            el('strong', {}, card.label),
+        return el('button', { type: 'button', class: `panel community-card${open ? ' open' : ''}${card.pendentes || card.prioridade ? ' hot' : ''}`, 'aria-pressed': String(open), onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; state.scope = 'kind'; if (card.pendentes && !card.novos) state.tab = 'pendente'; render(); } },
+            el('strong', {}, card.label, open ? el('span', { class: 'choice-mark' }, 'aberto') : null),
             el('span', { class: 'value' }, fmt(card.novos), el('small', {}, ' novos')),
             el('span', { class: 'muted' }, `${fmt(card.total)} no ar · ${fmt(card.novos_hoje)} hoje`),
             el('span', {}, card.pendentes ? el('span', { class: 'badge warn' }, `${card.pendentes} aguardando`) : null, card.prioridade ? el('span', { class: 'badge warn' }, `${card.prioridade} prioridade`) : card.reportados ? el('span', { class: 'badge' }, `${card.reportados} denunciado(s)`) : null),
@@ -156,116 +184,132 @@ function cards(data, render) {
     }));
 }
 
+async function globalSearch(data, q, order) {
+    const parts = await Promise.all(data.cards.map((c) => call(`/community/items?kind=${c.kind}&state=todos&page_size=10&order=${order}&q=${encodeURIComponent(q)}`).then((r) => ({ card: c, ...r })).catch(() => ({ card: c, items: [], total: 0 }))));
+    return parts.filter((p) => p.items.length);
+}
+
 async function itemsSection(data, render) {
     const card = data.cards.find((c) => c.kind === state.kind);
     const refresh = () => render();
-    const list = await call(`/community/items?kind=${state.kind}&state=${state.tab}&page=${state.page}&page_size=20${state.q ? `&q=${encodeURIComponent(state.q)}` : ''}`);
+    const everywhere = state.scope === 'all' && state.q;
     const selected = new Set();
-    const tabs = el('div', { class: 'tabs', role: 'group', 'aria-label': 'Estado' }, TABS.map(([key, label]) => {
-        const counts = { novo: card.novos, pendente: card.pendentes, prioridade: card.prioridade, reportado: card.reportados, aprovado: card.aprovados, todos: card.total };
-        return el('button', { type: 'button', 'aria-pressed': state.tab === key, onclick: () => { state.tab = key; state.page = 1; render(); } }, label, counts[key] ? ` (${counts[key]})` : '');
-    }));
-    const search = el('input', { type: 'search', placeholder: 'Buscar no texto', value: state.q, 'aria-label': 'Buscar' });
-    search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.q = search.value.trim(); state.page = 1; render(); } });
-    const bulk = !['pendente', 'aprovado'].includes(state.tab) ? el('button', { type: 'button', class: 'primary', onclick: () => (selected.size ? approve([...selected], refresh) : notice('Marque os itens que quer aprovar.', true)) }, 'Aprovar marcados') : null;
-    const dismiss = ['reportado', 'prioridade'].includes(state.tab) ? el('button', { type: 'button', onclick: () => (selected.size ? dismissReports([...selected], refresh) : notice('Marque os itens cujas denúncias não têm fundamento.', true)) }, 'Dispensar denúncias dos marcados') : null;
-    const exporter = el('button', { type: 'button', 'data-help': 'Baixa esta lista em planilha (CSV), com título, texto, estado, denúncias e nota de spam. Não há autoria: ela não existe no sistema.', onclick: () => exportList(card, state.tab, state.q).catch((error) => notice(error.message, true)) }, 'Exportar lista');
-    const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return d.toISOString().slice(0, 10); });
-    const pages = Math.max(1, Math.ceil(list.total / list.page_size));
+    const bar = el('div', { class: 'bulk-bar', hidden: true });
+    const updateBar = () => {
+        const items = [...selected];
+        bar.hidden = !items.length;
+        const pending = items.length && items.every((i) => i.pending);
+        const hasReports = items.some((i) => i.reports.open);
+        bar.replaceChildren(el('strong', {}, `${items.length} marcado(s)`),
+            pending ? el('button', { type: 'button', class: 'primary', onclick: () => decidePending(items, 'approve', refresh) }, 'Aprovar e publicar marcados') : el('button', { type: 'button', class: 'primary', disabled: items.some((i) => i.pending), onclick: () => approve(items, refresh) }, 'Aprovar marcados'),
+            pending ? el('button', { type: 'button', class: 'danger', onclick: () => decidePending(items, 'reject', refresh) }, 'Recusar marcados') : el('button', { type: 'button', class: 'danger', disabled: items.some((i) => i.pending), onclick: () => removeMany(items, refresh) }, 'Excluir marcados'),
+            hasReports && !pending ? el('button', { type: 'button', onclick: () => dismissReports(items.filter((i) => i.reports.open), refresh) }, 'Dispensar denúncias dos marcados') : null,
+            el('button', { type: 'button', onclick: () => { selected.clear(); document.querySelectorAll('.row-check').forEach((c) => { c.checked = false; }); updateBar(); } }, 'Limpar seleção'));
+    };
+    selected.notify = updateBar;
+    const searchBox = el('input', { type: 'search', placeholder: 'Buscar por palavra no título ou no texto…', value: state.q, 'aria-label': 'Buscar', autocomplete: 'off' });
+    let timer = null;
+    const go = () => { state.q = searchBox.value.trim(); state.page = 1; render(); };
+    searchBox.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 450); });
+    searchBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(timer); go(); } });
+    const scope = el('select', { 'aria-label': 'Onde buscar', onchange: (e) => { state.scope = e.target.value; if (state.q) render(); } },
+        el('option', { value: 'kind', selected: state.scope === 'kind' }, `Só em ${card.label}`), el('option', { value: 'all', selected: state.scope === 'all' }, 'Em todos os tipos'));
+    const order = el('select', { 'aria-label': 'Ordem', onchange: (e) => { state.order = e.target.value; state.page = 1; render(); } },
+        el('option', { value: 'newest', selected: state.order === 'newest' }, 'Mais recentes primeiro'), el('option', { value: 'oldest', selected: state.order === 'oldest' }, 'Mais antigos primeiro'));
+    const finder = el('div', { class: 'panel finder' }, el('div', { class: 'toolbar' }, searchBox, scope, order,
+        state.q ? el('button', { type: 'button', onclick: () => { state.q = ''; state.page = 1; render(); } }, 'Limpar busca') : null),
+    state.q ? el('p', { class: 'muted' }, `Buscando por “${state.q}” ${everywhere ? 'em todos os tipos' : `em ${card.label}`}. Procura no título, no texto e nos detalhes.`) : null);
+    const states = [
+        { key: 'novo', title: 'Novos', hint: 'ainda não conferidos', count: fmt(card.novos), hot: card.novos > 0 },
+        { key: 'pendente', title: 'Aguardando aprovação', hint: 'não estão no ar', count: fmt(card.pendentes), hot: card.pendentes > 0 },
+        { key: 'prioridade', title: 'Prioridade', hint: `${data.strong_reports}+ denúncias`, count: fmt(card.prioridade), hot: card.prioridade > 0 },
+        { key: 'reportado', title: 'Denunciados', hint: 'com denúncia aberta', count: fmt(card.reportados), hot: card.reportados > 0 },
+        { key: 'suspeito', title: 'Suspeitos de spam', hint: 'pela nota do filtro', count: '·' },
+        { key: 'aprovado', title: 'Aprovados', hint: 'já conferidos', count: fmt(card.aprovados) },
+        { key: 'alterado', title: 'Alterados depois', hint: 'mudaram após aprovar', count: '·' },
+        { key: 'todos', title: 'Todos', hint: 'tudo que está no ar', count: fmt(card.total) },
+    ];
+    const tabs = choices(states, state.tab, (key) => { state.tab = key; state.page = 1; state.q = ''; render(); }, 'state-row');
     const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
         el('span', {}, `Exigir aprovação antes de publicar (${card.label})`),
         el('input', { type: 'checkbox', role: 'switch', checked: card.approval, disabled: !hasPermission('configure'), onchange: async (event) => {
             try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
         } }));
-    return el('section', { class: 'grid' },
+    const exporter = el('button', { type: 'button', 'data-help': 'Baixa esta lista em planilha (CSV), com título, texto, estado, denúncias e nota de spam. Não há autoria: ela não existe no sistema.', onclick: () => exportList(card, state.tab, state.q).catch((error) => notice(error.message, true)) }, 'Exportar lista');
+    const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return d.toISOString().slice(0, 10); });
+    const header = [
         approvalSwitch ? el('div', { class: 'panel' }, approvalSwitch) : null,
         el('div', { class: 'panel' }, el('h3', {}, `Envios por dia: ${card.label}`), chart(days, card.serie, { unit: 'envios em 14 dias', height: 160, name: `Envios por dia de ${card.label}`, types: false })),
-        el('div', { class: 'toolbar' }, tabs, el('span', { class: 'grow' }), search, bulk, dismiss, exporter),
-        card.approval === false || card.approval === null ? el('p', { class: 'muted' }, 'Este tipo é publicado na hora. Aqui você confere depois: aprovar só tira o item da lista de novos, ele continua no aplicativo.') : el('p', { class: 'muted' }, 'A aprovação prévia está ligada: o envio só aparece no aplicativo depois de aprovado em “Aguardando aprovação”.'),
-        ...(list.items.length ? list.items.map((item) => row(item, refresh, selected)) : [el('p', { class: 'panel muted' }, 'Nada nesta lista.')]),
+    ];
+    if (everywhere) {
+        const parts = await globalSearch(data, state.q, state.order);
+        return el('section', { class: 'grid' }, finder, bar,
+            ...(parts.length ? parts.flatMap((p) => [el('h3', { class: 'result-head' }, `${p.card.label} · ${p.total} resultado(s)`), ...p.items.map((item) => row(item, refresh, selected, { kind: p.card.label, q: state.q }))]) : [el('p', { class: 'panel muted' }, 'Nada encontrado em nenhum tipo de conteúdo.')]));
+    }
+    const list = await call(`/community/items?kind=${state.kind}&state=${state.tab}&page=${state.page}&page_size=20&order=${state.order}${state.q ? `&q=${encodeURIComponent(state.q)}` : ''}`);
+    const pages = Math.max(1, Math.ceil(list.total / list.page_size));
+    const all = el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', 'aria-label': 'Marcar todos desta página', onchange: (e) => { document.querySelectorAll('.row-check').forEach((c, i) => { c.checked = e.target.checked; if (e.target.checked) selected.add(list.items[i]); else selected.delete(list.items[i]); }); updateBar(); } }), ' Marcar todos desta página');
+    return el('section', { class: 'grid' }, ...header, tabs,
+        card.approval ? el('p', { class: 'muted' }, 'A aprovação prévia está ligada: o envio só aparece no aplicativo depois de aprovado em “Aguardando aprovação”.') : el('p', { class: 'muted' }, 'Este tipo é publicado na hora. Aqui você confere depois: aprovar só tira o item da lista de novos, ele continua no aplicativo.'),
+        finder,
+        el('div', { class: 'toolbar' }, all, el('span', { class: 'grow' }), exporter),
+        bar,
+        ...(list.items.length ? list.items.map((item) => row(item, refresh, selected, { q: state.q })) : [el('p', { class: 'panel muted' }, state.q ? 'Nenhum item com essa busca nesta lista.' : 'Nada nesta lista.')]),
         el('div', { class: 'toolbar' }, el('button', { type: 'button', disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'), el('span', { class: 'muted' }, `Página ${state.page} de ${pages} · ${fmt(list.total)} item(ns)`), el('button', { type: 'button', disabled: state.page >= pages, onclick: () => { state.page += 1; render(); } }, 'Próxima')));
 }
 
-async function rulesSection(render) {
-    const [{ hub, spam }, { quotas }] = await Promise.all([call('/community/settings'), call('/community/quotas')]);
-    const canEdit = hasPermission('configure');
-    const num = (value, min, max, name) => el('input', { type: 'number', name, min, max, value, disabled: !canEdit, required: true });
-    const check = (name, value, label) => el('label', { class: 'switch' }, el('span', {}, label), el('input', { type: 'checkbox', role: 'switch', name, checked: value, disabled: !canEdit }));
-    const form = el('form', { class: 'panel field-stack' },
-        el('h3', {}, 'Filtro de spam'),
-        el('p', { class: 'muted' }, 'Todo envio passa por ele. “Só sinalizar” mantém tudo como era: o item entra, mas aparece em “Suspeitos de spam”.'),
-        el('label', {}, 'O que fazer com spam', el('select', { name: 'mode', disabled: !canEdit },
-            [['off', 'Desligado'], ['mark', 'Só sinalizar (padrão)'], ['hold', 'Segurar para aprovação'], ['block', 'Recusar o muito suspeito e segurar o suspeito']].map(([v, l]) => el('option', { value: v, selected: spam.mode === v }, l)))),
-        el('div', { class: 'grid cols-3' }, el('label', {}, 'Segurar a partir da nota', num(spam.hold_score, 10, 100, 'hold_score')), el('label', {}, 'Recusar a partir da nota', num(spam.block_score, 20, 100, 'block_score')), el('label', {}, 'Máximo de links por texto', num(spam.max_links, 0, 20, 'max_links'))),
-        el('div', { class: 'grid cols-3' }, el('label', {}, 'Textos idênticos em 10 min (0 = desliga)', num(spam.duplicate_limit, 0, 50, 'duplicate_limit')), el('label', {}, 'Modo enxurrada: novos do mesmo tipo em 10 min (0 = desliga)', num(spam.flood_threshold, 0, 500, 'flood_threshold')), el('label', {}, 'Denúncias para subir na prioridade', num(hub.strong_reports, 1, 20, 'strong_reports'))),
-        check('flag_shorteners', spam.flag_shorteners, 'Desconfiar de link encurtado'), check('flag_commercial', spam.flag_commercial, 'Desconfiar de propaganda, golpe e apostas'),
-        check('flag_repetition', spam.flag_repetition, 'Desconfiar de repetição e texto sem sentido'), check('flag_caps', spam.flag_caps, 'Desconfiar de texto gritado'),
-        el('label', {}, 'Endereços sempre bloqueados (um por linha)', el('textarea', { name: 'domains', rows: 4, disabled: !canEdit, placeholder: 'exemplo.com' }, spam.blocked_domains.join('\n'))),
-        canEdit ? el('button', { class: 'primary', type: 'submit' }, 'Salvar regras') : null);
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const f = form.elements;
-        const body = { hub: { strong_reports: Number(f.strong_reports.value) }, spam: { mode: f.mode.value, hold_score: Number(f.hold_score.value), block_score: Number(f.block_score.value), max_links: Number(f.max_links.value), duplicate_limit: Number(f.duplicate_limit.value), flood_threshold: Number(f.flood_threshold.value), flag_shorteners: f.flag_shorteners.checked, flag_commercial: f.flag_commercial.checked, flag_repetition: f.flag_repetition.checked, flag_caps: f.flag_caps.checked, blocked_domains: f.domains.value.split('\n').map((s) => s.trim()).filter(Boolean) } };
-        try { await call('/community/settings', { method: 'PUT', body: JSON.stringify(body) }); notice('Regras salvas.'); render(); } catch (error) { notice(error.message, true); }
+function askCode(title, description) {
+    return new Promise((resolve) => {
+        const dialog = $('#confirmation');
+        let answer = null;
+        const input = el('input', { 'aria-label': 'Código do autenticador', placeholder: 'Código de 6 dígitos', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 8 });
+        dialog.replaceChildren(el('h2', {}, title), el('p', { class: 'muted' }, description), input,
+            el('div', { class: 'toolbar end' }, el('button', { onclick: () => dialog.close() }, 'Cancelar'),
+                el('button', { class: 'primary', onclick: () => { if (input.value.trim().length < 6) { notice('Digite o código de 6 dígitos.', true); return; } answer = input.value.trim(); dialog.close(); } }, 'Zerar agora')));
+        dialog.addEventListener('close', () => { dialog.replaceChildren(); resolve(answer); }, { once: true });
+        dialog.showModal();
+        input.focus();
     });
-    const sample = el('textarea', { rows: 3, placeholder: 'Cole aqui um texto para ver a nota do filtro (nada é salvo)' });
-    const result = el('p', { class: 'muted', role: 'status' });
-    const tryIt = el('button', { type: 'button', onclick: async () => {
-        try {
-            const r = await call('/community/spam/test', { method: 'POST', body: JSON.stringify({ text: sample.value }) });
-            result.replaceChildren(el('strong', {}, `Nota ${r.score}/100 (${r.level}) — ${r.action}.`), el('ul', {}, r.reasons.map((x) => el('li', {}, x))));
-        } catch (error) { notice(error.message, true); }
-    } }, 'Testar texto');
-    const edits = {};
-    const quotaRows = quotas.map((q) => {
-        const hour = el('input', { type: 'number', min: 1, max: 2000, value: q.hour, disabled: !canEdit });
-        const dayInput = el('input', { type: 'number', min: 0, max: 20000, value: q.day, disabled: !canEdit });
-        edits[q.key] = { q, hour, dayInput };
-        return el('tr', {}, el('td', {}, q.label, q.custom ? el('span', { class: 'badge warn' }, 'personalizado') : null), el('td', {}, hour), el('td', {}, dayInput), el('td', { class: 'muted' }, `padrão ${q.default_hour}/h · ${q.default_day}/dia`));
-    });
-    const saveQuotas = el('button', { class: 'primary', type: 'button', hidden: !canEdit, onclick: async () => {
-        const overrides = {};
-        for (const [key, { q, hour, dayInput }] of Object.entries(edits)) {
-            if (Number(hour.value) !== q.default_hour || Number(dayInput.value) !== q.default_day) overrides[key] = { hour: Number(hour.value), day: Number(dayInput.value) };
-        }
-        try { await call('/community/quotas', { method: 'PUT', body: JSON.stringify({ overrides }) }); notice('Limites salvos.'); render(); } catch (error) { notice(error.message, true); }
-    } }, 'Salvar limites');
-    return el('section', { class: 'grid' }, form,
-        el('div', { class: 'panel field-stack' }, el('h3', {}, 'Testar o filtro'), sample, el('div', { class: 'toolbar' }, tryIt), result),
-        el('div', { class: 'panel field-stack' }, el('h3', {}, 'Limites de criação por rede'),
-            el('p', { class: 'muted' }, 'Quantos envios cada rede pode fazer por hora e por dia (0 em “dia” tira o teto diário). Vale em até 30 segundos.'),
-            el('table', {}, el('thead', {}, el('tr', {}, ['Tipo', 'Por hora', 'Por dia', ''].map((h) => el('th', {}, h)))), el('tbody', {}, quotaRows)), saveQuotas));
 }
 
 async function resetSection(render) {
     const info = await call('/community/reset');
-    return el('section', { class: 'panel field-stack' },
+    const total = info.tables.reduce((sum, t) => sum + t.count, 0);
+    return el('section', { class: 'panel field-stack reset-panel' },
         el('h3', {}, 'Zerar a comunidade (só no seu computador)'),
-        el('p', { class: 'muted' }, 'Apaga todo o conteúdo que os alunos enviam, os arquivos guardados, as denúncias e os dados de demonstração. Não mexe em turmas, matérias, docentes nem contas.'),
-        el('table', {}, el('tbody', {}, info.tables.map((t) => el('tr', {}, el('td', {}, t.label), el('td', {}, fmt(t.count)))))),
-        info.available ? el('button', { class: 'danger', type: 'button', onclick: async () => {
-            const ok = await confirmation('Zerar toda a comunidade?', 'Isso apaga tudo da lista acima e não dá para desfazer.', { text: info.phrase, label: 'Zerar tudo' });
+        el('p', { class: 'muted' }, 'Apaga todo o conteúdo que os alunos enviam, os arquivos guardados, as denúncias e os dados de demonstração. Não mexe em turmas, matérias, docentes nem contas. Só o Owner, só em desenvolvimento local, e sempre pede o código do autenticador.'),
+        el('div', { class: 'choice-row' }, info.tables.map((t) => el('div', { class: `choice static${t.count ? ' hot' : ''}` }, el('span', { class: 'choice-title' }, t.label), el('span', { class: 'n' }, fmt(t.count))))),
+        info.available ? el('button', { class: 'danger', type: 'button', disabled: !total, onclick: async () => {
+            const ok = await confirmation('Zerar toda a comunidade?', `Isso apaga ${fmt(total)} registro(s) e os arquivos guardados, e não dá para desfazer.`, { text: info.phrase, label: 'Continuar' });
             if (!ok) return;
-            try { await call('/community/reset', { method: 'POST', body: JSON.stringify({ confirm: info.phrase }) }); notice('Comunidade zerada.'); render(); } catch (error) { notice(error.message, true); }
-        } }, 'Zerar tudo') : el('p', { class: 'notice' }, `Indisponível: este recurso só liga em desenvolvimento local (ambiente atual: ${info.environment}).`));
+            const code = await askCode('Confirme com o autenticador', 'Digite o código atual do seu aplicativo autenticador. Cada código vale uma vez.');
+            if (!code) return;
+            try { await call('/community/reset', { method: 'POST', body: JSON.stringify({ confirm: info.phrase, code }) }); notice('Comunidade zerada.'); render(); } catch (error) { notice(error.message, true); }
+        } }, total ? 'Zerar tudo' : 'Nada para zerar') : el('p', { class: 'notice' }, `Indisponível: este recurso só liga em desenvolvimento local (ambiente atual: ${info.environment}).`));
 }
 
 export async function communityView(render, editTutorial) {
-    const data = await call('/community/overview');
+    const [data, summary] = await Promise.all([call('/community/overview'), call('/moderation/summary').catch(() => ({}))]);
     const t = data.totals;
-    const summary = await call('/moderation/summary').catch(() => ({}));
-    const count = (n) => (n ? ` (${n})` : '');
-    const sections = [['items', 'Conteúdo'], ['moderation', `Denúncias e guias${count((summary.reports || 0) + (summary.tutorials || 0))}`], ['approvals', `Aprovação de envios${count(summary.submissions)}`], ['rules', 'Spam e limites'], ...(hasPermission('owner') ? [['reset', 'Zerar dados de teste']] : [])];
+    const reports = (summary.reports || 0) + (summary.tutorials || 0);
+    const modeText = { off: 'Desligado', mark: 'Só sinaliza', hold: 'Segura', block: 'Recusa' }[data.spam_mode];
+    const sections = [
+        { key: 'items', title: 'Conteúdo', hint: 'cartões, listas e conferência', count: fmt(t.novos), hot: t.novos > 0 },
+        { key: 'moderation', title: 'Denúncias e guias', hint: 'decidir o que fica', count: fmt(reports), hot: reports > 0 },
+        { key: 'approvals', title: 'Aprovação de envios', hint: 'fila e regras de aprovação', count: fmt(summary.submissions || 0), hot: (summary.submissions || 0) > 0 },
+        { key: 'rules', title: 'Spam e limites', hint: `filtro: ${modeText}`, count: fmt(t.prioridade), hot: t.prioridade > 0 },
+        ...(hasPermission('owner') ? [{ key: 'reset', title: 'Zerar dados de teste', hint: 'só local, com 2FA' }] : []),
+    ];
     const embedded = async (view) => el('div', { class: 'grid' }, ...(await view()).slice(1));
-    const body = state.section === 'rules' ? await rulesSection(render)
+    const body = state.section === 'rules' ? el('div', { class: 'grid' }, await rulesPanel(render), el('h2', {}, 'Limites de tamanho e quantidade'), ...(await limitsView(render)).slice(1))
         : state.section === 'reset' ? await resetSection(render)
-            : state.section === 'moderation' ? await embedded(() => moderationView(render, editTutorial))
-                : state.section === 'approvals' ? await embedded(() => approvalsView(render))
+            : state.section === 'moderation' ? await embedded(() => moderationView(render, editTutorial, { rules: false }))
+                : state.section === 'approvals' ? await embedded(() => approvalsView(render, { rules: false }))
                     : await itemsSection(data, render);
     return el('div', { class: 'grid' },
         pageHeader('Central da comunidade', 'Tudo o que os alunos enviam: confira, aprove, edite ou exclua. O que tem muitas denúncias sobe sozinho.'),
-        el('div', { class: 'grid g4' }, tile('Novos para conferir', fmt(t.novos)), tile('Aguardando aprovação', fmt(t.pendentes), { warn: t.pendentes > 0 }), tile('Prioridade (denúncias)', fmt(t.prioridade), { warn: t.prioridade > 0, hint: `${data.strong_reports}+ denúncias abertas` }), tile('Chegaram hoje', fmt(t.novos_hoje), { hint: `Filtro de spam: ${{ off: 'desligado', mark: 'só sinaliza', hold: 'segura', block: 'recusa' }[data.spam_mode]}` })),
+        el('div', { class: 'grid g4' }, tile('Novos para conferir', fmt(t.novos)), tile('Aguardando aprovação', fmt(t.pendentes), { warn: t.pendentes > 0 }), tile('Prioridade (denúncias)', fmt(t.prioridade), { warn: t.prioridade > 0, hint: `${data.strong_reports}+ denúncias abertas` }), tile('Chegaram hoje', fmt(t.novos_hoje), { hint: `Filtro de spam: ${modeText.toLowerCase()}` })),
         cards(data, render),
-        el('div', { class: 'tabs' }, sections.map(([key, label]) => el('button', { type: 'button', 'aria-pressed': state.section === key, onclick: () => { state.section = key; render(); } }, label))),
+        choices(sections, state.section, (key) => { state.section = key; render(); }, 'section-row'),
         body);
 }

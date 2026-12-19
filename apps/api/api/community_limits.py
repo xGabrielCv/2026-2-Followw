@@ -86,6 +86,8 @@ class QuotaOverride(BaseModel):
 class PublishQuotas(BaseModel):
     model_config = ConfigDict(extra="forbid")
     overrides: dict[str, QuotaOverride] = Field(default_factory=dict)
+    # Rajada: envios por minuto de uma mesma rede em qualquer tipo de criação (0 desliga).
+    burst_per_minute: int = Field(default=20, ge=0, le=500)
 
 
 async def read_quotas(session: AsyncSession) -> PublishQuotas:
@@ -105,8 +107,8 @@ def forget_cached_quotas() -> None:
     forget_cached_limits()
 
 
-async def effective_quota(db, group: str, limit: int) -> tuple[int, int]:
-    """(por hora, por dia) desta rota: o que a administração definiu ou o padrão."""
+async def effective_quota(db, group: str, limit: int) -> tuple[int, int, int]:
+    """(por hora, por dia, por minuto) desta rota: o que a administração definiu ou o padrão."""
     global _quotas
     expires, value = _quotas
     if time.monotonic() >= expires:
@@ -114,8 +116,8 @@ async def effective_quota(db, group: str, limit: int) -> tuple[int, int]:
         _quotas = (time.monotonic() + _MULTIPLIER_SECONDS, value)
     override = value.overrides.get(quota_key(group, limit))
     if override is None:
-        return limit, default_day(limit)
-    return override.hour, override.day
+        return limit, default_day(limit), value.burst_per_minute
+    return override.hour, override.day, value.burst_per_minute
 
 
 _MULTIPLIER_SECONDS = 30

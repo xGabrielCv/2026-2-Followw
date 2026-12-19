@@ -1,5 +1,8 @@
 """Central da comunidade: conferir, aprovar, editar e excluir o que os alunos enviam."""
 
+import time
+
+import pyotp
 import pytest
 from sigaa_client import Credentials
 from sqlalchemy import func, select
@@ -310,7 +313,9 @@ def test_so_quem_configura_muda_as_regras_e_moderador_so_confere(roles, database
     assert client.get(f"{HUB}/reset", headers=H).status_code == 403
     assert (
         client.post(
-            f"{HUB}/reset", json={"confirm": "ZERAR COMUNIDADE"}, headers=H
+            f"{HUB}/reset",
+            json={"confirm": "ZERAR COMUNIDADE", "code": "123456"},
+            headers=H,
         ).status_code
         == 403
     )
@@ -439,11 +444,30 @@ def test_zerar_apaga_so_o_conteudo_da_comunidade_e_exige_a_frase(
     assert previa["available"] and previa["phrase"] == "ZERAR COMUNIDADE"
     assert {t["label"]: t["count"] for t in previa["tables"]}["Dúvidas e posts"] == 2
     assert (
-        client.post(f"{HUB}/reset", json={"confirm": "zerar"}, headers=H).status_code
+        client.post(
+            f"{HUB}/reset", json={"confirm": "zerar", "code": "123456"}, headers=H
+        ).status_code
         == 422
     )
+    # o código da janela atual já foi usado no cadastro do MFA; vale o da próxima
+    codigo = pyotp.TOTP(owner["secret"]).at(time.time() + 30)
+    errado = client.post(
+        f"{HUB}/reset",
+        json={"confirm": "ZERAR COMUNIDADE", "code": "000000"},
+        headers=H,
+    )
+    assert errado.status_code == 401
     resposta = client.post(
-        f"{HUB}/reset", json={"confirm": "ZERAR COMUNIDADE"}, headers=H
+        f"{HUB}/reset", json={"confirm": "ZERAR COMUNIDADE", "code": codigo}, headers=H
+    )
+    # o mesmo código não vale duas vezes
+    assert (
+        client.post(
+            f"{HUB}/reset",
+            json={"confirm": "ZERAR COMUNIDADE", "code": codigo},
+            headers=H,
+        ).status_code
+        == 401
     )
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["removed"]["Dúvidas e posts"] == 2
@@ -468,7 +492,9 @@ def test_zerar_recusa_fora_do_ambiente_local(owner, client, monkeypatch):
     assert client.get(f"{HUB}/reset", headers=H).json()["available"] is False
     assert (
         client.post(
-            f"{HUB}/reset", json={"confirm": "ZERAR COMUNIDADE"}, headers=H
+            f"{HUB}/reset",
+            json={"confirm": "ZERAR COMUNIDADE", "code": "123456"},
+            headers=H,
         ).status_code
         == 404
     )
@@ -511,7 +537,7 @@ def test_serie_diaria_e_dispensar_denuncias(owner, client, database):
         for _ in range(2):
             session.add(Report(target_type="post", target_id=forte, reason="spam"))
     serie = cartao(client)["serie"]
-    assert len(serie) == 14 and serie[-1] == 2 and sum(serie) == 2
+    assert (len(serie), serie) == (14, [0] * 13 + [2])
     resposta = client.post(
         f"{HUB}/post/dismiss-reports",
         json={"ids": [str(forte)], "reason": "Sem fundamento"},
@@ -525,3 +551,53 @@ def test_serie_diaria_e_dispensar_denuncias(owner, client, database):
         client.post(f"{HUB}/post/dismiss-reports", json=ruim, headers=H).status_code
         == 422
     )
+
+
+def test_rajada_por_minuto_freia_antes_do_limite_da_hora(owner, client, aluno):
+    dados = client.get(f"{HUB}/quotas", headers=H).json()
+    assert dados["burst_per_minute"] == 20
+    client.put(
+        f"{HUB}/quotas", json={"overrides": {}, "burst_per_minute": 2}, headers=H
+    )
+    try:
+        codigos = [
+            client.post(
+                "/forum",
+                json={
+                    "kind": "duvida",
+                    "title": f"Rajada número {n}",
+                    "body": f"texto da rajada {n}",
+                },
+            ).status_code
+            for n in range(3)
+        ]
+        assert codigos == [201, 201, 429]
+    finally:
+        client.put(f"{HUB}/quotas", json={"overrides": {}}, headers=H)
+        community_limits.forget_cached_quotas()
+    assert (
+        client.put(
+            f"{HUB}/quotas", json={"overrides": {}, "burst_per_minute": -1}, headers=H
+        ).status_code
+        == 422
+    )
+
+
+def test_extensao_perigosa_no_nome_e_sinalizada_e_configuravel(owner, client, aluno):
+    client.post(
+        "/forum",
+        json={
+            "kind": "duvida",
+            "title": "Veja o boleto",
+            "body": "baixe boleto.pdf.exe agora",
+        },
+    )
+    achado = lista(client, "suspeito")
+    assert titulos(achado) == ["Veja o boleto"]
+    assert any("perigoso" in r for r in achado["items"][0]["spam"]["reasons"])
+    config = client.get(f"{HUB}/settings", headers=H).json()
+    config["spam"]["blocked_extensions"] = [".exe", "BAT"]
+    salvo = client.put(f"{HUB}/settings", json=config, headers=H).json()
+    assert salvo["spam"]["blocked_extensions"] == ["bat", "exe"]
+    config["spam"]["blocked_extensions"] = ["não válido"]
+    assert client.put(f"{HUB}/settings", json=config, headers=H).status_code == 422

@@ -134,6 +134,7 @@ async def dashboard_asset(
         "dashboard-deploy.js",
         "dashboard-notify.js",
         "dashboard-community.js",
+        "dashboard-community-rules.js",
     ],
 ) -> Response:
     return Response(

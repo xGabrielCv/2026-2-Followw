@@ -1,11 +1,12 @@
 import { call, confirmation, el, notice, when } from './dashboard-core.js';
-import { actionName, pageHeader, sectionNav } from './dashboard-ui.js';
+import { actionName, fmt, pageHeader, sectionNav, tile } from './dashboard-ui.js';
+import { rulesPanel } from './dashboard-community-rules.js';
 
 const filters = { reports: 'pending', tutorials: 'pending', reportPage: 1, tutorialPage: 1, rejectionPage: 1, reason: '', target: '', reportSearch: '', tutorialSearch: '', reportOrder: 'newest', tutorialOrder: 'newest' };
 const reasons = { ofensivo: 'Ofensivo', dados_pessoais: 'Expõe alguém', spam: 'Spam', falso: 'Falso', direitos_autorais: 'Direitos autorais', outro: 'Outro', pedido_indevido: 'Pedido indevido' };
 const types = { notice: 'Achados e perdidos', review: 'Avaliação', group: 'Grupo', material: 'Material', material_request: 'Pedido de material', post: 'Publicação', reply: 'Resposta', tutorial: 'Guia' };
 
-export async function moderationView(render, editTutorial) {
+export async function moderationView(render, editTutorial, { rules = true } = {}) {
     const params = new URLSearchParams({ status: filters.reports, page: filters.reportPage });
     if (filters.reason) params.set('reason', filters.reason);
     if (filters.target) params.set('target', filters.target);
@@ -69,7 +70,14 @@ export async function moderationView(render, editTutorial) {
                 el('p', { class: 'pre' }, item.reason_detail),
                 el('p', { class: 'muted' }, `${when(item.created_at)} · MIME: ${item.detected_mime} · ${item.size_bytes} B · SHA256: ${item.sha256_prefix}…`)))) : el('p', { role: 'status', class: 'muted' }, 'Nenhum envio recusado registrado.'),
             pager(rejections, 'rejectionPage'))];
+    const spamRules = rules ? el('div', { class: 'grid' }, el('h2', {}, 'Spam e limites da comunidade'), await rulesPanel(render)) : null;
+    const tiles = el('div', { class: 'grid g4' },
+        tile('Denúncias neste filtro', fmt(reports.total), { warn: filters.reports === 'pending' && reports.total > 0 }),
+        tile('Guias neste filtro', fmt(tutorials.total), { warn: filters.tutorials === 'pending' && tutorials.total > 0 }),
+        tile('Envios barrados pela segurança', fmt(rejections.total), { hint: 'registro anônimo' }),
+        tile('Como decidir', 'Motivo', { hint: 'toda decisão fica na auditoria' }));
     return [pageHeader('Moderação', 'Decida o que fica e o que sai. Toda decisão pede um motivo e fica registrada.', el('button', { onclick: () => void render() }, 'Atualizar')),
-        sectionNav([['Denúncias', sections[0]], ['Guias', sections[1]], ['Envios barrados', sections[2]]]),
-        ...sections];
+        tiles,
+        sectionNav([['Denúncias', sections[0]], ['Guias', sections[1]], ['Envios barrados', sections[2]], ...(spamRules ? [['Spam e limites', spamRules]] : [])]),
+        ...sections, spamRules].filter(Boolean);
 }

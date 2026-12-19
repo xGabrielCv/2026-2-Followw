@@ -2,6 +2,7 @@
 import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
 import { bytes, pageHeader, sectionNav } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
+import { rulesPanel } from './dashboard-community-rules.js';
 
 const filters = { kind: '', q: '', order: 'oldest', page: 1 };
 
@@ -114,7 +115,7 @@ function settingsPanel(settings, render) {
             : el('p', { class: 'muted' }, 'Só quem tem permissão de configuração muda estas regras.'));
 }
 
-export async function approvalsView(render) {
+export async function approvalsView(render, { rules: spamRules = true } = {}) {
     const params = new URLSearchParams({ q: filters.q, order: filters.order, page: filters.page, page_size: 20 });
     if (filters.kind) params.set('kind', filters.kind);
     const [settings, queue] = await Promise.all([call('/approvals/settings'), call('/approvals?' + params)]);
@@ -174,10 +175,12 @@ export async function approvalsView(render) {
             el('span', { class: 'muted' }, `Página ${filters.page} de ${pages}`),
             el('button', { disabled: filters.page >= pages, onclick: () => { filters.page++; void render(); } }, 'Próxima')));
     const rules = settingsPanel(settings, render);
+    const spamBlock = spamRules ? el('div', { class: 'grid' }, el('h2', {}, 'Spam e limites da comunidade'), await rulesPanel(render)) : null;
     return [
         pageHeader('Aprovação de envios', 'Confira o que os alunos enviaram antes de aparecer no aplicativo.', el('button', { onclick: () => void render() }, 'Atualizar')),
-        sectionNav([['Fila', list], ['Regras', rules]]),
+        sectionNav([['Fila', list], ['Regras', rules], ...(spamBlock ? [['Spam e limites', spamBlock]] : [])]),
         list,
         rules,
-    ];
+        spamBlock,
+    ].filter(Boolean);
 }

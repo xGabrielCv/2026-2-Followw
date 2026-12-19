@@ -397,3 +397,52 @@ form h4 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transfo
 .community-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .grid.cols-4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+/* ---- Central da comunidade: cartões de escolha, busca, seleção em massa ---- */
+.choice-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.choice-row.section-row { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel, var(--side)); cursor: pointer; min-width: 0; }
+.choice.static { cursor: default; }
+.choice:hover:not(.static) { border-color: var(--primary); }
+.choice .n { font-size: 26px; font-weight: 720; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.choice.hot .n { color: var(--warn); }
+.choice-title { font-weight: 650; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.choice[aria-pressed="true"], .community-card[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px var(--primary); }
+.choice-mark { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; background: var(--primary); color: var(--primary-ink); border-radius: 999px; padding: 1px 8px; font-weight: 700; }
+.community-card.hot:not([aria-pressed="true"]) { border-color: var(--warn); }
+.finder .toolbar input[type=search] { flex: 1; min-width: 220px; }
+.finder mark, .community-item mark { background: var(--warn-soft); color: inherit; border-radius: 3px; padding: 0 2px; }
+.row-check { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.bulk-bar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--primary-soft); border: 1px solid var(--primary); }
+.bulk-bar[hidden] { display: none; }
+.result-head { margin: 8px 0 0; }
+.inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.community-item { transition: border-color .15s; }
+.community-item[data-state="novo"] { border-left: 4px solid var(--warn); }
+.community-item[data-state="aprovado"], .community-item[data-state="editado"] { border-left: 4px solid var(--primary); }
+
+/* Regras (spam e limites) */
+.rule-block h3 { margin: 0; }
+.rule-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; min-width: 0; }
+.rule-switch { padding: 6px 0; }
+.preset-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.preset { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 12px; }
+.quota-table { width: 100%; border-collapse: collapse; }
+.quota-table th, .quota-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.quota-table input { width: 100px; }
+
+/* Moderação: listas mais limpas */
+.list { display: grid; gap: 10px; }
+.list > div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--side); display: grid; gap: 8px; }
+.list .item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.list .item .pre, .list .item p { flex-basis: 100%; margin: 0; }
+.list .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+
+/* Arquivos e fotos */
+.attachment { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--side); }
+.attachment iframe.pdf { width: 100%; height: 540px; border: 0; border-radius: 8px; background: #fff; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.thumb { width: auto; height: auto; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); cursor: zoom-in; }
+.thumb.large { grid-column: 1 / -1; aspect-ratio: auto; cursor: zoom-out; }
+.thumb.large img { max-height: 70vh; }

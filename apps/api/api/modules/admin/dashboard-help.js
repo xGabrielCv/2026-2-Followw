@@ -14,7 +14,7 @@ export const HELP = {
     'Matrizes curriculares': 'Todas as matrizes dos cursos: quais estão ativas, quais o app exibe e quais têm dado faltando.',
     'Outros aparelhos': 'Abrir este Followw local no celular, tablet ou outro computador.',
     'Monitor de vagas': 'Avisos de vaga na matrícula extraordinária: período, cadastros, leitura e teste.',
-    'Central da comunidade': 'Tudo o que os alunos enviam num lugar só, em cartões por tipo. Novos entram na lista “Novos”; você aprova, edita ou exclui. O que tem 2 ou mais denúncias sobe na prioridade. Também reúne o filtro de spam, os limites de criação e, só no seu computador, o botão de zerar dados de teste.',
+    'Central da comunidade': 'Tudo o que os alunos enviam num lugar só: cartões por tipo, listas por estado (novos, aguardando aprovação, prioridade, denunciados, suspeitos, aprovados), busca em um ou em todos os tipos, aprovar, editar e excluir em lote. Reúne também Denúncias e guias, Aprovação de envios, o filtro de spam, os limites de criação por rede e, só no seu computador e com código do autenticador, o botão de zerar dados de teste.',
     'Moderação': 'Denúncias e guias que precisam de uma decisão sua.',
     'Conteúdo compartilhado': 'Tudo que os alunos publicaram, para consultar ou apagar.',
     'Aprovação de envios': 'Fila do que os alunos enviaram e só aparece no aplicativo depois que você aprovar.',

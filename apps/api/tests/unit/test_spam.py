@@ -34,3 +34,10 @@ def test_repeticao_de_texto_identico_conta_so_em_memoria():
     assert contagens == [1, 2, 3, 4]
     assert repeated("oi") == 1
     reset_memory()
+
+
+def test_arquivo_perigoso_e_disfarcado_pontua_e_a_lista_e_configuravel():
+    assert analyze(SpamRules(), "boleto.pdf.exe").score >= 60
+    assert analyze(SpamRules(), "resumo.pdf").score == 0
+    assert analyze(SpamRules(blocked_extensions=[".PDF"]), "resumo.pdf").score >= 60
+    assert analyze(SpamRules(flag_file_names=False), "boleto.exe").score == 0

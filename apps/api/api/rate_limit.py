@@ -268,9 +268,11 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
     async def check(request: Request, db: DatabaseDep) -> None:
         if request.method == "OPTIONS":
             return
-        hour, day = await effective_quota(db, group, limit)
+        hour, day, burst = await effective_quota(db, group, limit)
         scale = settings.publish_quota_multiplier * await network_quota_multiplier(db)
         bucket = _bucket(_client_host(request))
+        if burst:
+            await limit_by(f"publish-min:{group}", bucket, burst * scale, 60)
         await limit_by(f"publish:{group}", bucket, hour * scale, window_seconds)
         if day:
             await limit_by(f"publish-day:{group}", bucket, day * scale, 86400)

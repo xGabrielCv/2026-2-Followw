@@ -38,6 +38,8 @@ def servidor(monkeypatch, tmp_path):
 
     monkeypatch.setattr(Notifier, "config", ligado)
     monkeypatch.setattr(settings, "ntfy_url", "http://ntfy.test")
+    # nunca ler o resultado real da checagem de links deste computador
+    monkeypatch.setattr("api.link_health.read_results", dict)
     monkeypatch.setattr(settings, "ntfy_password", "segredo")
     monkeypatch.setattr(settings, "deploy_status_dir", str(tmp_path / "status"))
     yield

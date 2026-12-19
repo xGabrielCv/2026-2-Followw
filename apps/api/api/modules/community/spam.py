@@ -130,10 +130,42 @@ class SpamRules(BaseModel):
     flag_caps: bool = True
     # links de qualquer endereço desta lista são recusados sempre (modo diferente de "desligado")
     blocked_domains: list[str] = Field(default_factory=list, max_length=300)
+    # arquivos com estes finais (inclusive disfarçados, como "boleto.pdf.exe") são suspeitos
+    blocked_extensions: list[str] = Field(
+        default_factory=lambda: [
+            "exe",
+            "bat",
+            "cmd",
+            "com",
+            "scr",
+            "msi",
+            "js",
+            "vbs",
+            "jar",
+            "ps1",
+            "lnk",
+            "apk",
+            "dll",
+            "hta",
+            "reg",
+        ],
+        max_length=60,
+    )
+    flag_file_names: bool = True
     # envios idênticos acima disso, em 10 minutos, de qualquer lugar, viram spam em massa (0 desliga)
     duplicate_limit: int = Field(default=3, ge=0, le=50)
     # novos envios do mesmo tipo acima disso em 10 minutos entram na fila ("modo enxurrada"; 0 desliga)
     flood_threshold: int = Field(default=0, ge=0, le=500)
+
+    @field_validator("blocked_extensions")
+    @classmethod
+    def clean_extensions(cls, value: list[str]) -> list[str]:
+        found = sorted(
+            {item.strip().lower().lstrip(".") for item in value if item.strip()}
+        )
+        if any(not re.fullmatch(r"[a-z0-9]{1,8}", ext) for ext in found):
+            raise ValueError("Informe só o final do arquivo, como exe ou bat.")
+        return found
 
     @field_validator("blocked_domains")
     @classmethod
@@ -222,6 +254,14 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
             score += 15
             reasons.append(f"Endereço de final suspeito: {domain}")
             break
+    if rules.flag_file_names and rules.blocked_extensions:
+        names = re.findall(
+            r"[^\s/\\]+\.([a-z0-9]{1,8})(?=$|\s|[.,;:!?)])", text.lower()
+        )
+        bad = sorted({ext for ext in names if ext in rules.blocked_extensions})
+        if bad:
+            score += 60
+            reasons.append("Arquivo com final perigoso: ." + ", .".join(bad))
     folded = _fold(text)
     if rules.flag_commercial:
         hits = [

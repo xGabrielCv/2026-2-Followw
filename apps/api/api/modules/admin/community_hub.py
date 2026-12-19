@@ -13,10 +13,11 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import and_, case, delete, func, select
+from sqlalchemy import Date, and_, case, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import community_limits
@@ -43,6 +44,8 @@ from api.db.models import (
 from api.modules.admin import auth
 from api.modules.admin.approvals import _tutorial_view, _view
 from api.modules.admin.demo import _unavailable
+from api.modules.admin.mfa import totp_counter
+from api.modules.admin.models import AdminAccount
 from api.modules.admin.service import _MODELS, _row, _with_photos, log
 from api.modules.community.review_queue import (
     KINDS as APPROVAL_KINDS,
@@ -155,8 +158,8 @@ SERIES_DAYS = 14
 
 async def _series(session: AsyncSession, model: Any, where: list) -> list[int]:
     """Envios por dia nos últimos 14 dias (dia de Brasília), do mais antigo ao de hoje."""
-    local = func.date(func.timezone("America/Sao_Paulo", model.created_at))
-    today = brasilia_now().date()
+    local = cast(func.timezone("America/Sao_Paulo", model.created_at), Date)
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     first = today - timedelta(days=SERIES_DAYS - 1)
     found = dict(
         (
@@ -972,12 +975,17 @@ async def get_quotas(db: DatabaseDep) -> dict[str, Any]:
                 "custom": override is not None,
             }
         )
-    return {"quotas": rows, "multiplier": limits.network_quota_multiplier}
+    return {
+        "quotas": rows,
+        "multiplier": limits.network_quota_multiplier,
+        "burst_per_minute": quotas.burst_per_minute,
+    }
 
 
 class QuotasBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     overrides: dict[str, community_limits.QuotaOverride]
+    burst_per_minute: int = Field(default=20, ge=0, le=500)
 
 
 @router.put("/quotas", dependencies=[auth.require_permission("configure")])
@@ -989,7 +997,9 @@ async def put_quotas(
         raise HTTPException(422, "Limite desconhecido.")
 
     async def write(session: AsyncSession) -> None:
-        value = community_limits.PublishQuotas(overrides=body.overrides)
+        value = community_limits.PublishQuotas(
+            overrides=body.overrides, burst_per_minute=body.burst_per_minute
+        )
         row = await session.get(SystemText, community_limits.QUOTAS_KEY)
         if row is None:
             session.add(
@@ -1066,6 +1076,10 @@ async def reset_preview(db: DatabaseDep) -> dict[str, Any]:
 class ResetBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: str
+    # Código atual do autenticador: pedido a cada vez, mesmo com o MFA recente.
+    code: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=6, max_length=8)
+    ]
 
 
 @router.post("/reset", dependencies=[auth.require_permission("owner")])
@@ -1076,6 +1090,17 @@ async def reset(body: ResetBody, request: Request, db: DatabaseDep) -> dict[str,
         raise HTTPException(422, f"Digite {RESET_PHRASE} para confirmar.")
 
     async def write(session: AsyncSession) -> dict[str, int]:
+        account = await session.get(
+            AdminAccount, request.state.admin.id, with_for_update=True
+        )
+        counter = (
+            totp_counter(account.totp_secret, body.code, account.last_totp_counter)
+            if account and account.totp_secret
+            else None
+        )
+        if counter is None:
+            raise HTTPException(401, "Código do autenticador incorreto ou já usado.")
+        account.last_totp_counter = counter
         removed: dict[str, int] = {}
         demo_classrooms = [
             record_id
