@@ -521,3 +521,66 @@ async def test_painel_conta_o_que_foi_contido_hoje():
         )
     dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
     assert dia["sent"] == 1 and dia["blocked"] == {"repetida": 1}
+
+
+async def test_teste_manual_nao_consome_teto_diario():
+    enviados = []
+    cfg = NotifyConfig(enabled=True, quiet_enabled=False, daily_cap=1)
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        assert (
+            await n.publish(
+                "deploy_ok", {"subject": "t"}, client=cliente, config=cfg, manual=True
+            )
+            == "enviada"
+        )
+        assert (
+            await n.publish(
+                "deploy_ok", {"subject": "real"}, client=cliente, config=cfg
+            )
+            == "enviada"
+        )
+    dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
+    assert dia["sent"] == 1
+
+
+async def test_falha_de_envio_devolve_cota_e_rajada():
+    enviados = []
+    cfg = NotifyConfig(enabled=True, quiet_enabled=False, hourly_cap=1, burst_limit=3)
+    async with _cliente(enviados, status=500) as ruim:
+        assert (
+            await Notifier().publish(
+                "deploy_ok", {"subject": "a"}, client=ruim, config=cfg
+            )
+            == "falhou"
+        )
+    async with _cliente(enviados) as bom:
+        assert (
+            await Notifier().publish(
+                "deploy_ok", {"subject": "a"}, client=bom, config=cfg
+            )
+            == "enviada"
+        )
+    assert notify._MEMORY_STATE["state"]["hour"]["count"] == 1
+    assert len(notify._MEMORY_STATE["state"]["extra"]["burst"]) == 1
+
+
+async def test_aviso_urgente_nao_consome_rajada_de_comuns():
+    enviados = []
+    cfg = NotifyConfig(
+        enabled=True, quiet_enabled=False, burst_limit=3, urgent_hourly_cap=10
+    )
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        for i in range(4):
+            assert (
+                await n.publish(
+                    "disco_cheio",
+                    {"percent": 91 + i},
+                    client=cliente,
+                    config=cfg,
+                    dedupe=str(i),
+                )
+                == "enviada"
+            )
+    assert notify._MEMORY_STATE["state"]["extra"].get("burst", []) == []

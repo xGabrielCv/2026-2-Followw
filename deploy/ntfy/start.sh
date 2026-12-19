@@ -5,6 +5,9 @@
 set -eu
 : "${NTFY_PUBLISHER_PASSWORD:?defina NTFY_PUBLISHER_PASSWORD}" "${NTFY_READER_PASSWORD:?defina NTFY_READER_PASSWORD}"
 prefix="${NTFY_TOPIC_PREFIX:-followw}"
+case "$prefix" in
+  ''|*[!a-z0-9-]*) echo "NTFY_TOPIC_PREFIX inválido: use letras minúsculas, números e hífen." >&2; exit 2 ;;
+esac
 add() {
   if NTFY_PASSWORD="$2" ntfy user add --role=user "$1" >/dev/null 2>&1; then :; else NTFY_PASSWORD="$2" ntfy user change-pass "$1" >/dev/null; fi
 }

@@ -8,6 +8,14 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **No GitHub:** na página de [versões (releases)](https://github.com/xGabrielCv/2026-2-Followw/releases).
 - **Nesta documentação:** as mudanças que afetam o uso dos recursos.
 
+## Principais novidades recentes
+
+- **Wrapped (retrospectiva do período):** resumo visual calculado inteiramente no seu aparelho, com opção de conferência dos números lidos e comparação opcional com as mesmas turmas ou com o Anuário DPO.
+- **Simulador de notas do PAS e Comparador de cursos e turnos:** modos por argumentos padronizados, boletim, questões e meta ("quanto preciso tirar?"), além de comparação lado a lado com dados públicos do Cebraspe e do Anuário DPO.
+- **Mural UnB, ranking de concorrência e PDF da grade:** favoritos locais no Mural, ranking público de procura por curso/campus e exportação da grade montada em PDF.
+- **Simulador de faltas e trancamento:** cenários de trancamento de disciplina e trancamento geral com regras da Resolução CEPE 93/2018.
+- **Central da comunidade e operação:** conferência organizada de envios, edição pela moderação, verificação diária de links públicos, acompanhamento de publicação e alertas operacionais via `ntfy` sem dados pessoais.
+
 ## Avisos de atualização e lembretes
 
 Além do aviso de versão, o app pode mostrar um **pop-up quando sai algo novo** que interessa a você:

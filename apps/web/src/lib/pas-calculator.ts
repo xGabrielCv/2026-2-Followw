@@ -179,7 +179,9 @@ export function fieldIssue(
         if (!/^\d+$/.test(text))
             return `Use só números inteiros, sem vírgula ou sinal (ex.: ${example}).`;
     } else if (!(signed ? /^[+-]?\d+([.,]\d+)?$/ : /^\d+([.,]\d+)?$/).test(text)) {
-        return `Formato inválido. Use números com vírgula ou ponto, sem letras ou sinal (ex.: ${example}).`;
+        return signed
+            ? `Formato inválido. Use números com vírgula ou ponto e sinal opcional (ex.: ${example}).`
+            : `Formato inválido. Use números com vírgula ou ponto, sem letras ou sinal (ex.: ${example}).`;
     }
     if (max !== undefined && Number(text.replace(',', '.')) > max) {
         return `O valor máximo deste campo é ${String(max).replace('.', ',')}.`;

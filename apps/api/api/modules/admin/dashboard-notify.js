@@ -92,7 +92,7 @@ function topicCards(data, editable) {
     const prefix = data.subscribe.prefix;
     return el('div', { class: 'grid g3' }, Object.entries(data.topics).map(([topic, info]) => {
         const count = data.catalog.filter((item) => data.config.events[item.key].topic === topic && data.config.events[item.key].enabled).length;
-        const input = el('input', { name: `topic-${topic}`, value: data.config.topics[topic], maxlength: 77, pattern: '[a-z0-9]+(-[a-z0-9]+){0,2}', disabled: !editable, required: true, 'aria-label': `Nome do tópico ${info.label}` });
+        const input = el('input', { name: `topic-${topic}`, value: data.config.topics[topic], maxlength: 74, pattern: '[a-z0-9]+(-[a-z0-9]+){0,2}', disabled: !editable, required: true, 'aria-label': `Nome do tópico ${info.label}` });
         const full = el('code', {}, `${prefix}-${data.config.topics[topic]}`);
         input.addEventListener('input', () => { full.textContent = `${prefix}-${input.value.trim().toLowerCase() || '…'}`; });
         return el('div', { class: 'topic-card', 'data-help': info.help },
@@ -133,13 +133,13 @@ function settingsForm(data, render) {
         el('h3', {}, 'Horários'),
         el('div', { class: 'grid g3' },
             setting('Horário de silêncio', 'Nesse período só os avisos urgentes tocam. O resto fica guardado e entra no resumo do dia.',
-                el('label', { class: 'switch-row' }, el('input', { type: 'checkbox', role: 'switch', name: 'quiet_enabled', checked: config.quiet_enabled, disabled: !editable }), ' Ligado')),
+                el('label', { class: 'switch' }, el('input', { type: 'checkbox', role: 'switch', name: 'quiet_enabled', checked: config.quiet_enabled, disabled: !editable }), ' Ligado')),
             setting('Silêncio começa às', 'Hora (de Brasília) em que o silêncio começa.', el('input', { type: 'time', name: 'quiet_start', value: config.quiet_start, disabled: !editable, required: true })),
             setting('Silêncio termina às', 'Hora (de Brasília) em que o silêncio acaba.', el('input', { type: 'time', name: 'quiet_end', value: config.quiet_end, disabled: !editable, required: true })),
             setting('Hora do resumo', 'Todo dia, nesta hora, chega o resumo de ontem. Às segundas chega também o da semana. Se o servidor estava desligado, o resumo sai assim que ele voltar.', el('input', { type: 'time', name: 'report_time', value: config.report_time, disabled: !editable, required: true })))),
     el('section', { class: 'panel' },
         el('h3', {}, 'Proteções contra repetição e excesso'),
-        el('p', { class: 'muted' }, 'Camadas que se somam para o celular nunca virar uma enxurrada. Os avisos urgentes, e o “voltou” de um urgente, passam pelas camadas de silêncio e limite por hora, mas nunca pela de repetição.'),
+        el('p', { class: 'muted' }, 'Camadas que se somam para o celular nunca virar uma enxurrada. Os avisos urgentes, e o “voltou” de um urgente, pulam o horário de silêncio e os limites comuns, mas ainda respeitam a espera contra repetição e o teto próprio de urgentes por hora.'),
         el('h4', {}, 'Antes de virar aviso'),
         el('div', { class: 'grid g3' },
             setting('Confirmar o problema por', 'O problema precisa durar este tanto, sem parar, para virar aviso. Um soluço de poucos segundos não incomoda ninguém.', number('confirm_minutes', 1, 30, config.confirm_minutes), 'minutos'),
@@ -157,7 +157,7 @@ function settingsForm(data, render) {
         el('h4', {}, 'Durante uma pausa'),
         el('div', { class: 'grid g3' },
             setting('Urgentes passam na pausa', 'Ligado: ao pausar (ex.: numa manutenção), só o que é urgente continua chegando. Desligado: a pausa segura tudo.',
-                el('label', { class: 'switch-row' }, el('input', { type: 'checkbox', role: 'switch', name: 'pause_keeps_urgent', checked: config.pause_keeps_urgent, disabled: !editable }), ' Ligado')))),
+                el('label', { class: 'switch' }, el('input', { type: 'checkbox', role: 'switch', name: 'pause_keeps_urgent', checked: config.pause_keeps_urgent, disabled: !editable }), ' Ligado')))),
     el('div', { class: 'savebar' }, dirty, editable ? save : null));
     form.addEventListener('input', () => { dirty.textContent = 'Há alterações não salvas.'; save.disabled = false; });
     form.addEventListener('change', () => { dirty.textContent = 'Há alterações não salvas.'; save.disabled = false; });

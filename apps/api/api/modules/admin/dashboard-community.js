@@ -12,7 +12,7 @@ const TABS = [
     ['suspeito', 'Suspeitos de spam'], ['aprovado', 'Aprovados'], ['alterado', 'Alterados depois'], ['todos', 'Todos'],
 ];
 const STATE = { novo: ['Novo', 'warn'], pendente: ['Aguardando aprovação', 'warn'], aprovado: ['Aprovado', 'ok'], editado: ['Aprovado e editado', 'ok'], alterado: ['Mudou depois de aprovado', 'warn'] };
-const REASONS = { spam: 'Spam', abuse: 'Ofensivo', personal_data: 'Dado pessoal', wrong: 'Informação errada', other: 'Outro' };
+const REASONS = { ofensivo: 'Ofensivo', dados_pessoais: 'Expõe alguém', spam: 'Spam', falso: 'Falso', direitos_autorais: 'Direitos autorais', outro: 'Outro', pedido_indevido: 'Pedido indevido' };
 const state = { kind: 'review', tab: 'novo', q: '', scope: 'kind', order: 'newest', page: 1, section: 'items' };
 
 const spamBadge = (spam) => spam.score >= 40
@@ -191,7 +191,7 @@ function cards(data, render) {
     return el('div', { class: 'community-cards' }, data.cards.map((card) => {
         const open = state.kind === card.kind;
         const how = card.approval === null ? 'publica direto' : card.approval ? 'exige aprovação' : 'envio automático';
-        return el('button', { type: 'button', class: `community-card compact${open ? ' open' : ''}${card.pendentes || card.prioridade ? ' hot' : ''}`, 'aria-pressed': String(open), title: `${card.label}: ${fmt(card.total)} no ar, ${fmt(card.novos_hoje)} hoje, ${how}`, onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; state.scope = 'kind'; if (card.pendentes && !card.novos) state.tab = 'pendente'; render(); } },
+        return el('button', { type: 'button', class: `community-card compact${open ? ' open' : ''}${card.pendentes || card.prioridade ? ' hot' : ''}`, 'aria-pressed': String(open), title: `${card.label}: ${fmt(card.total)} no ar, ${fmt(card.novos_hoje)} hoje, ${how}`, onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; state.scope = 'kind'; if (card.pendentes && !card.novos) state.tab = 'pendente'; else if (state.tab === 'pendente' && !card.pendentes) state.tab = 'novo'; render(); } },
             el('span', { class: 'cc-name' }, card.label),
             el('span', { class: 'cc-line' }, el('strong', {}, fmt(card.novos)), el('small', {}, ' novos'),
                 card.pendentes ? el('span', { class: 'pill hot' }, `${card.pendentes} aguard.`) : null,
@@ -259,7 +259,8 @@ async function itemsSection(data, render) {
     ];
     const tabs = tabbar(states, state.tab, (key) => { state.tab = key; state.page = 1; state.q = ''; render(); }, 'Estado dos itens');
     const exporter = el('button', { type: 'button', 'data-help': 'Baixa esta lista em planilha (CSV), com título, texto, estado, denúncias e nota de spam. Não há autoria: ela não existe no sistema.', onclick: () => exportList(card, state.tab, state.q).catch((error) => notice(error.message, true)) }, 'Exportar lista');
-    const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return d.toISOString().slice(0, 10); });
+    const brtDay = (date) => date.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return brtDay(d); });
     const trend = el('details', { class: 'panel trend' }, el('summary', {}, `Envios por dia nos últimos 14 dias: ${card.label} (${fmt(card.serie.reduce((a, b) => a + b, 0))})`),
         chart(days, card.serie, { unit: 'envios em 14 dias', height: 150, name: `Envios por dia de ${card.label}`, types: false }));
     if (everywhere) {
@@ -285,9 +286,26 @@ function askCode(title, description) {
         const dialog = $('#confirmation');
         let answer = null;
         const input = el('input', { 'aria-label': 'Código do autenticador', placeholder: 'Código de 6 dígitos', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 8 });
-        dialog.replaceChildren(el('h2', {}, title), el('p', { class: 'muted' }, description), input,
-            el('div', { class: 'toolbar end' }, el('button', { onclick: () => dialog.close() }, 'Cancelar'),
-                el('button', { class: 'primary', onclick: () => { if (input.value.trim().length < 6) { notice('Digite o código de 6 dígitos.', true); return; } answer = input.value.trim(); dialog.close(); } }, 'Zerar agora')));
+        const errorText = el('p', { class: 'muted', role: 'alert', hidden: true });
+        const form = el('form', { class: 'field-stack', onsubmit: (event) => {
+            event.preventDefault();
+            if (input.value.trim().length < 6) {
+                errorText.hidden = false;
+                errorText.textContent = 'Digite o código de 6 dígitos.';
+                input.focus();
+                return;
+            }
+            answer = input.value.trim();
+            dialog.close();
+        } },
+            el('h2', {}, title),
+            el('p', { class: 'muted' }, description),
+            input,
+            errorText,
+            el('div', { class: 'toolbar end' },
+                el('button', { type: 'button', onclick: () => dialog.close() }, 'Cancelar'),
+                el('button', { type: 'submit', class: 'primary' }, 'Zerar agora')));
+        dialog.replaceChildren(form);
         dialog.addEventListener('close', () => { dialog.replaceChildren(); resolve(answer); }, { once: true });
         dialog.showModal();
         input.focus();
@@ -315,6 +333,7 @@ export async function communityView(render, editTutorial) {
     const t = data.totals;
     const reports = (summary.reports || 0) + (summary.tutorials || 0);
     const modeText = { off: 'Desligado', mark: 'Só sinaliza', hold: 'Segura', block: 'Recusa' }[data.spam_mode];
+    const canConfigure = hasPermission('configure');
     const sections = [
         { key: 'items', title: 'Conteúdo', hint: 'cartões, listas e conferência', count: fmt(t.novos), hot: t.novos > 0 },
         { key: 'moderation', title: 'Denúncias e guias', hint: 'decidir o que fica', count: fmt(reports), hot: reports > 0 },
@@ -323,7 +342,7 @@ export async function communityView(render, editTutorial) {
         ...(hasPermission('owner') ? [{ key: 'reset', title: 'Zerar dados de teste', hint: 'só local, com 2FA' }] : []),
     ];
     const embedded = async (view) => el('div', { class: 'grid' }, ...(await view()).slice(1));
-    const body = state.section === 'rules' ? el('div', { class: 'grid' }, await rulesPanel(render), el('h2', {}, 'Limites de tamanho e quantidade'), ...(await limitsView(render)).slice(1))
+    const body = state.section === 'rules' ? el('div', { class: 'grid' }, await rulesPanel(render), ...(canConfigure ? [el('h2', {}, 'Limites de tamanho e quantidade'), ...(await limitsView(render)).slice(1)] : []))
         : state.section === 'reset' ? await resetSection(render)
             : state.section === 'moderation' ? await embedded(() => moderationView(render, editTutorial, { rules: false }))
                 : state.section === 'approvals' ? await embedded(() => approvalsView(render, { rules: false }))

@@ -77,12 +77,12 @@ revert() {
   echo "!! $reason. Voltando para ${PREVIOUS:0:8}." >&2
   echo "$TARGET" > "$STATUS_DIR/failed-commit"
   git reset --hard "$PREVIOUS" >/dev/null
-  if build_and_up && wait_healthy 60; then
-    write_status voltou "$reason; voltou ao commit anterior" "${PREVIOUS:0:8}" "${TARGET:0:8}"
+  if build_and_up --no-pull && wait_healthy 60; then
+    write_status voltou "$reason; voltou ao commit anterior" "${TARGET:0:8}" "${PREVIOUS:0:8}"
     echo "Voltou ao commit anterior e a API está saudável. Migrações de banco não são desfeitas:" >&2
     echo "se esta atualização trouxe uma, avalie restaurar o backup (deploy/restore.sh)." >&2
   else
-    write_status falhou "$reason; a volta também falhou, intervenção manual" "${PREVIOUS:0:8}" "${TARGET:0:8}"
+    write_status falhou "$reason; a volta também falhou, intervenção manual" "${TARGET:0:8}" "${PREVIOUS:0:8}"
     echo "A volta também falhou. Veja: ${COMPOSE[*]} logs --tail=100 api" >&2
   fi
   exit 1
@@ -97,8 +97,10 @@ if [[ -n "${BACKUP_PASSPHRASE_FILE:-}" ]]; then
     echo "O backup falhou; não vou atualizar sem ele." >&2
     exit 1
   }
+  keep_days="${KEEP_BACKUP_DAYS:-30}"
+  [[ "$keep_days" =~ ^[0-9]+$ ]] || { echo "KEEP_BACKUP_DAYS inválido: $keep_days" >&2; exit 2; }
   find "$APP_ROOT/deploy/backups" -maxdepth 1 -type f \( -name 'followw-*' -o -name 'materials-*' -o -name 'SHA256SUMS-*' \) \
-    -mtime "+${KEEP_BACKUP_DAYS:-30}" -delete
+    -mtime "+$keep_days" -delete
   now_utc > "$STATUS_DIR/last-backup" && chmod a+r "$STATUS_DIR/last-backup" 2>/dev/null || true
 else
   echo "Aviso: BACKUP_PASSPHRASE_FILE não definida; atualizando sem backup antes."

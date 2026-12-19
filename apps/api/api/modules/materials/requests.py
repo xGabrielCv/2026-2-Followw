@@ -27,7 +27,12 @@ from api.db.models import (
     Subject,
 )
 from api.db.search import contains_term
-from api.modules.community.review_queue import reject_personal_data
+from api.modules.community.review_queue import (
+    _fold,
+    read_settings,
+    reject_personal_data,
+)
+from api.modules.community.spam import SpamRejected, analyze, repeated
 from api.schemas import SubjectReference
 
 RequestKind = Literal[
@@ -228,9 +233,35 @@ class RequestService:
                 raise HTTPException(
                     422, "Não inclua links, contatos ou redes sociais no pedido."
                 )
-            await self._db.read(
-                lambda session: reject_personal_data(session, body.detail)
-            )
+
+            async def check_detail(session: AsyncSession) -> None:
+                await reject_personal_data(session, body.detail)
+                configured = await read_settings(session)
+                folded = _fold(body.detail or "")
+                if any(
+                    re.search(rf"(?<!\w){re.escape(_fold(term))}(?!\w)", folded)
+                    for term in configured.blocked_terms
+                ):
+                    raise HTTPException(
+                        422, "O pedido contém termos não permitidos no momento."
+                    )
+                if configured.spam.mode != "off":
+                    verdict = analyze(configured.spam, body.detail)
+                    if verdict.blocked or (
+                        configured.spam.mode == "block"
+                        and verdict.score >= configured.spam.block_score
+                    ):
+                        raise SpamRejected(
+                            "O pedido parece divulgação ou spam e não pôde ser publicado."
+                        )
+                    if configured.spam.mode == "block" and repeated(
+                        "material_request", body.detail or "", configured.spam
+                    ):
+                        raise SpamRejected(
+                            "O mesmo pedido já foi enviado há pouco tempo."
+                        )
+
+            await self._db.read(check_detail)
 
         async def write(session: AsyncSession) -> RequestItem:
             subject = await session.get(Subject, code)

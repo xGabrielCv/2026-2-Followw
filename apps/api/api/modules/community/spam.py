@@ -8,17 +8,17 @@ o texto na hora. A única memória é um contador curto, em RAM, de textos idên
 import re
 import time
 import unicodedata
-from collections import deque
+from collections import Counter, OrderedDict, deque
 from hashlib import sha256
 from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _URL = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
 _BARE_DOMAIN = re.compile(
-    r"\b[a-z0-9][a-z0-9-]{1,40}\.(?:com|net|org|xyz|top|click|link|ru|info|site|online|shop|work|loan|live|app|me|ly|gl|cc|tk|ml|ga|cf|gq)(?:/[^\s]*)?\b",
+    r"\b[a-z0-9][a-z0-9-]{1,40}\.(?:com\.br|org\.br|edu\.br|gov\.br|br|com|net|org|xyz|top|click|link|ru|info|site|online|shop|work|loan|live|app|me|ly|gl|cc|tk|ml|ga|cf|gq|zip|mov|io|dev|bet|vip|gg|ai|tv)(?:/[^\s<>\"']*)?\b",
     re.IGNORECASE,
 )
 SHORTENERS = frozenset(
@@ -136,7 +136,6 @@ class SpamRules(BaseModel):
             "exe",
             "bat",
             "cmd",
-            "com",
             "scr",
             "msi",
             "js",
@@ -175,6 +174,14 @@ class SpamRules(BaseModel):
             raise ValueError("Informe endereços como exemplo.com, sem o resto do link.")
         return domains
 
+    @model_validator(mode="after")
+    def validate_scores(self) -> SpamRules:
+        if self.hold_score > self.block_score:
+            raise ValueError(
+                "A pontuação para segurar não pode ser maior que a pontuação para recusar."
+            )
+        return self
+
 
 class Verdict(BaseModel):
     score: int
@@ -188,7 +195,8 @@ class Verdict(BaseModel):
 
 
 def _fold(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    cleaned = _ZERO_WIDTH.sub("", value)
+    decomposed = unicodedata.normalize("NFKD", cleaned.casefold())
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
@@ -201,12 +209,45 @@ def _domain_of(value: str) -> str:
 
 
 def _links(text: str) -> list[str]:
-    found = [m.group(0).rstrip(".,;:!?)\"'") for m in _URL.finditer(text)]
-    covered = " ".join(found)
-    found += [
-        m.group(0) for m in _BARE_DOMAIN.finditer(text) if m.group(0) not in covered
-    ]
+    found: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for m in _URL.finditer(text):
+        found.append(m.group(0).rstrip(".,;:!?)\"'"))
+        spans.append(m.span())
+    for m in _BARE_DOMAIN.finditer(text):
+        s, e = m.span()
+        if any(s < pe and e > ps for ps, pe in spans):
+            continue
+        found.append(m.group(0).rstrip(".,;:!?)\"'"))
     return found
+
+
+def _dangerous_extensions(text: str, blocked_exts: list[str]) -> list[str]:
+    """Procura extensões perigosas em nomes de arquivo e caminhos de URL (ignora TLDs de domínios)."""
+    if not blocked_exts:
+        return []
+    blocked_set = set(blocked_exts)
+
+    # Remove hostnames de URLs, preservando o caminho (ex.: /boleto.exe ou /f.exe.pdf).
+    def strip_host(match: re.Match[str]) -> str:
+        raw = match.group(0)
+        if "//" not in raw:
+            raw = "http://" + raw
+        parts = urlsplit(raw)
+        return " " + (parts.path or "") + " "
+
+    cleaned = _URL.sub(strip_host, text)
+    cleaned = _BARE_DOMAIN.sub(strip_host, cleaned)
+    found: set[str] = set()
+    for token in re.findall(r"[^\s/\\?#\"'<>]+", cleaned.lower()):
+        token = token.rstrip(".,;:!?)")
+        if "." not in token:
+            continue
+        segments = token.split(".")[1:]
+        for seg in segments:
+            if seg in blocked_set:
+                found.add(seg)
+    return sorted(found)
 
 
 def _trusted(domain: str) -> bool:
@@ -220,8 +261,9 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
     score = 0
     reasons: list[str] = []
     blocked = False
+    links = _links(text)
     domains: list[str] = []
-    for link in _links(text):
+    for link in links:
         domain = _domain_of(link)
         if domain and domain not in domains:
             domains.append(domain)
@@ -231,11 +273,13 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
             blocked = True
             reasons.append(f"Link de endereço bloqueado por você: {domain}")
     outside = [d for d in domains if not _trusted(d)]
-    if len(domains) > rules.max_links:
-        score += min(40, 15 * (len(domains) - rules.max_links))
-        reasons.append(f"Tem {len(domains)} links (o limite é {rules.max_links})")
+    if len(links) > rules.max_links:
+        score += min(40, 15 * (len(links) - rules.max_links))
+        reasons.append(f"Tem {len(links)} links (o limite é {rules.max_links})")
     if rules.flag_shorteners:
-        short = [d for d in domains if d in SHORTENERS]
+        short = [
+            d for d in domains if any(d == s or d.endswith("." + s) for s in SHORTENERS)
+        ]
         if short:
             score += 30
             reasons.append(f"Link encurtado, que esconde o destino: {short[0]}")
@@ -255,10 +299,7 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
             reasons.append(f"Endereço de final suspeito: {domain}")
             break
     if rules.flag_file_names and rules.blocked_extensions:
-        names = re.findall(
-            r"[^\s/\\]+\.([a-z0-9]{1,8})(?=$|\s|[.,;:!?)])", text.lower()
-        )
-        bad = sorted({ext for ext in names if ext in rules.blocked_extensions})
+        bad = _dangerous_extensions(text, rules.blocked_extensions)
         if bad:
             score += 60
             reasons.append("Arquivo com final perigoso: ." + ", .".join(bad))
@@ -279,8 +320,8 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
     if rules.flag_repetition:
         words = re.findall(r"\w{3,}", folded)
         if words:
-            top = max(set(words), key=words.count)
-            if words.count(top) >= 6 and words.count(top) / len(words) > 0.3:
+            top, count = Counter(words).most_common(1)[0]
+            if count >= 6 and count / len(words) > 0.3:
                 score += 20
                 reasons.append(f"A mesma palavra se repete muito: “{top}”")
         if re.search(r"(.)\1{7,}", text):
@@ -308,8 +349,9 @@ def analyze(rules: SpamRules, *texts: str | None) -> Verdict:
     )
 
 
-_RECENT: dict[str, deque[float]] = {}
+_RECENT: OrderedDict[str, deque[float]] = OrderedDict()
 _WINDOW = 600.0
+_MAX_RECENT = 4000
 
 
 def repeated(text: str) -> int:
@@ -319,13 +361,20 @@ def repeated(text: str) -> int:
         return 1
     key = sha256(cleaned.encode()).hexdigest()
     now = time.monotonic()
-    queue = _RECENT.setdefault(key, deque())
+    queue = _RECENT.get(key)
+    if queue is None:
+        queue = deque()
+        _RECENT[key] = queue
+    else:
+        _RECENT.move_to_end(key)
     while queue and now - queue[0] > _WINDOW:
         queue.popleft()
     queue.append(now)
-    if len(_RECENT) > 2000:
+    if len(_RECENT) > _MAX_RECENT:
         for stale in [k for k, q in _RECENT.items() if not q or now - q[-1] > _WINDOW]:
             _RECENT.pop(stale, None)
+        while len(_RECENT) > _MAX_RECENT:
+            _RECENT.popitem(last=False)
     return len(queue)
 
 

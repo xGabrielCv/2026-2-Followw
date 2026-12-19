@@ -45,7 +45,8 @@ Agenda do dia • Turmas e frequência • Cardápio e carteirinha do RU • Flu
 
 * 🍽️ **Cardápio do RU** por campus e refeição, com opções vegetarianas;
 * 🔎 **Busca pública** de matérias, cursos e docentes (semestre atual e oferta futura), com horários, vagas e requisitos;
-* 🧭 **Fluxo acadêmico** por semestre, com pré/correquisitos e **notas de corte do PAS** (6 ciclos Cebraspe, Sistema Universal e cotas);
+* 🧭 **Fluxo acadêmico** por semestre, com pré/correquisitos, alertas de validade de equivalência e **notas de corte** (PAS/Vestibular/Acesso Enem UnB — Cebraspe direto e cache Tamburetei);
+* 📊 **Comparador de cursos e turnos**, **Simulador de notas do PAS** (AP, boletim, questões e meta), **ranking de concorrência** e **Mural UnB** com favoritos locais;
 * 🤝 **Comunidade pública**: grupos, avaliações, materiais, dúvidas/posts e guias aprovados;
 * 🛟 **Suporte anônimo**: abra e acompanhe chamados sem login (chave guardada só no navegador, com código de recuperação opcional).
 
@@ -55,8 +56,9 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 
 * 📅 **Agenda do dia**, com aula atual, próxima aula e tempo restante;
 * 🏫 **Minhas turmas**: notas, postagens, downloads de anexos, **plano de ensino** e **frequência** com calendário e alerta de 25%;
-* 🧪 **Simulador de grades** (otimizador em Web Worker), **simulador de IRA e MP** e **projeção de formatura / integralização**;
-* 🧠 **Recomendações** de matérias pelo fluxo e **estatísticas comparadas** (calculadas no aparelho, com exportação em Dados Abertos CSV/JSON);
+* 🧪 **Simulador de grades** (otimizador em Web Worker e exportação em **PDF da grade**), **simulador de IRA e MP**, **faltas e trancamento** e **projeção de formatura / integralização**;
+* 🎉 **Wrapped**: retrospectiva do período calculada 100% no seu aparelho (com tela de conferência opcional);
+* 🧠 **Recomendações** de matérias pelo fluxo e **estatísticas comparadas** (calculadas no aparelho, com exportação em Dados Abertos CSV/JSON e opção de prévia preliminar do Anuário DPO);
 * 💼 **Estágios** do mural do SIGAA com filtros por curso e bolsa;
 * 💳 **RU completo**: saldo, extrato, histórico/carteirinha em PDF e **carteirinha preservada offline** no cofre cifrado;
 * 📴 **PWA offline**: abre instantaneamente e sincroniza em segundo plano.
@@ -64,7 +66,7 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 ### 🤝 Comunidade anônima & 🛠️ Administração
 
 * ⭐ Avaliações de professores, 💬 grupos das turmas, 📁 materiais (varredura `YARA-X`, inspetor PDF/OLE2, ClamAV opcional e reconstrução), ❓ fórum e 📘 guias;
-* 🖥️ Painel em `/api/admin` com RBAC (`moderator`, `administrator`, `owner`), MFA TOTP com step-up de 15 min, operação de pools/circuitos, sincronização agendada, moderação, suporte, aviso operacional público, auditoria imutável e gateway isolado do CloudBeaver Community para o Owner.
+* 🖥️ Painel em `/api/admin` com RBAC (`moderator`, `administrator`, `owner`), MFA TOTP com step-up de 15 min, **Central da comunidade** (conferência, edição, fila de aprovação, filtro de spam e cotas), **verificador diário de links**, **acompanhamento de deploy**, **notificações `ntfy` sem dados pessoais**, operação de pools/circuitos, sincronização agendada, suporte, aviso operacional público, auditoria imutável e gateway isolado do CloudBeaver Community para o Owner.
 
 ---
 
@@ -76,7 +78,7 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 | Perfil, IRA, turmas, notas, frequência, plano de ensino, carteirinha | 📱 **só no seu aparelho** (cofre Web Crypto AES-256-GCM / IndexedDB); o servidor busca no SIGAA e esquece |
 | Configurações, calendário, presenças, grades e simulações | 📱 só no seu aparelho (retenção configurável: 7, 30, 90 ou 400 dias) |
 | Avaliações, grupos, materiais, posts, guias e chamados | ☁️ PostgreSQL + arquivos cifrados na aplicação (AES-256-GCM), **sem nome nem matrícula** |
-| Índices de aprovação das turmas | ☁️ só se você liberar, e apenas percentuais agregados da turma |
+| Índices de aprovação das turmas | ☁️ percentuais agregados da turma encerrada (sem nome, matrícula nem vínculo individual) podem ser guardados ao consultar turmas fechadas no SIGAA; o compartilhamento adicional em lote segue sua preferência no app |
 
 Cada publicação ou chamado nasce com uma **credencial aleatória de 256 bits** gerada no navegador; o servidor guarda apenas um verificador HMAC e recusa cookies acadêmicos em escritas comunitárias. A cifra local protege cópias em disco/armazenamento, mas não substitui bloqueio do aparelho nem proteção contra código malicioso na própria página. O backup manual exportado é JSON aberto sem senha, foto, bio nem chaves de autoria.
 

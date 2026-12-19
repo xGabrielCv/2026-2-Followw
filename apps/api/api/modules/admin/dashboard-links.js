@@ -4,11 +4,11 @@ import { pageHeader, tile } from './dashboard-ui.js';
 const STATUS_LABEL = { quebrado: 'Fora do ar', incerto: 'Não deu para confirmar', falha: 'Falhou uma vez', ok: 'Funcionando' };
 
 /** Atualiza a bolinha de pendências do menu com o número de links fora do ar. */
-export async function updateLinkBadge() {
+export async function updateLinkBadge(prefetched = null) {
     const badge = document.querySelector('#links-count');
     if (!badge) return;
     try {
-        const summary = await call('/link-health');
+        const summary = prefetched || await call('/link-health');
         badge.hidden = !summary.broken.length;
         badge.textContent = summary.broken.length;
     } catch {}
@@ -40,7 +40,7 @@ export async function linksView(render) {
         try { await call('/link-health/run', { method: 'POST' }); await render(); }
         catch (error) { notice(error.message, true); event.target.disabled = false; event.target.textContent = 'Verificar agora'; }
     } }, 'Verificar agora');
-    await updateLinkBadge();
+    await updateLinkBadge(summary);
     return el('div', {},
         pageHeader('Links do app', 'O servidor confere uma vez por dia se os links do Mural UnB e das ferramentas ainda respondem. Um link só aparece como fora do ar depois de duas falhas seguidas.', run),
         el("div", { class: "grid g4" },

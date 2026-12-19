@@ -180,7 +180,7 @@ async def tick(
     """Um minuto de vigia. Devolve (aviso, resultado) de tudo que tentou mandar."""
     cfg = await notifier.config()
     done: list[tuple[str, str]] = []
-    pending: list[tuple[str, dict[str, Any], str, str]] = []
+    pending: list[tuple[str, dict[str, Any], str, str, dict[str, Any] | None]] = []
 
     def update(state: dict[str, Any]) -> bool:
         last_tick = _as_datetime(state["extra"].get("tick"))
@@ -214,6 +214,7 @@ async def tick(
             ),
         ]
         for name, kind, bad in rules:
+            prev = dict(state["checks"][name]) if name in state["checks"] else None
             action = step(state, name, bad, now, cfg)
             if action is None:
                 continue
@@ -232,7 +233,7 @@ async def tick(
                     )
                 item["since"] = None
             pending.append(
-                (kind, ctx, "recovered" if action == "voltou" else "alert", name)
+                (kind, ctx, "recovered" if action == "voltou" else "alert", name, prev)
             )
         bans = probes.bans
         if bans is not None:
@@ -246,13 +247,19 @@ async def tick(
             low = min(h[1] for h in history)
             if bans - low >= BANS_SPIKE:
                 pending.append(
-                    ("muitos_acessos", {"bans": bans, "before": low}, "alert", "bans")
+                    (
+                        "muitos_acessos",
+                        {"bans": bans, "before": low},
+                        "alert",
+                        "bans",
+                        None,
+                    )
                 )
         return True
 
     if not await with_state(notifier.db, update):
         return done
-    for kind, ctx, mode, name in pending:
+    for kind, ctx, mode, name, prev in pending:
         outcome = await notifier.publish(
             kind,
             ctx,
@@ -261,6 +268,20 @@ async def tick(
             client=client,
             config=cfg,
         )
+        if outcome == "falhou" and prev is not None:
+            # só marca alertado/voltou/lembrete depois de entregar ao ntfy
+            def rollback_check(
+                state: dict[str, Any], name: str = name, prev: dict[str, Any] = prev
+            ) -> None:
+                current_item = state["checks"].get(name)
+                if current_item is None:
+                    return
+                current_item["alerted"] = prev.get("alerted", False)
+                current_item["last"] = prev.get("last")
+                if prev.get("since") and not current_item.get("since"):
+                    current_item["since"] = prev["since"]
+
+            await with_state(notifier.db, rollback_check)
         done.append((kind, outcome))
     done += await watch_files(notifier, now, cfg, client)
     done += await report_if_due(notifier, now, cfg, client)
@@ -283,15 +304,16 @@ async def watch_files(
     last = status.get("last") or {}
     seen_id = f"{last.get('finished_at')}|{last.get('state')}|{last.get('commit')}"
     backup_at = read_backup_time()
-    checks: list[tuple[str, dict[str, Any], str]] = []
+    checks: list[tuple[str, dict[str, Any], str, str | None, str | None]] = []
 
-    def update(state: dict[str, Any]) -> None:
+    def inspect(state: dict[str, Any]) -> None:
         checks.clear()
         extra = state["extra"]
         first = "deploy_seen" not in extra
         if last.get("finished_at") and extra.get("deploy_seen") != seen_id:
-            extra["deploy_seen"] = seen_id
-            if not first:
+            if first:
+                extra["deploy_seen"] = seen_id
+            else:
                 started = _as_datetime(last.get("started_at"))
                 finished = _as_datetime(last.get("finished_at"))
                 ctx = {
@@ -302,29 +324,34 @@ async def watch_files(
                     else 0,
                 }
                 if last["state"] == "sucesso":
-                    checks.append(("deploy_ok", ctx, seen_id))
+                    checks.append(("deploy_ok", ctx, seen_id, "deploy_seen", seen_id))
                 elif last["state"] == "falhou":
                     kind = (
                         "backup_falhou"
                         if str(last.get("message", "")).startswith("Backup")
                         else "deploy_falhou"
                     )
-                    checks.append((kind, ctx, seen_id))
+                    checks.append((kind, ctx, seen_id, "deploy_seen", seen_id))
                 elif last["state"] == "voltou":
-                    checks.append(("deploy_voltou", ctx, seen_id))
+                    checks.append(
+                        ("deploy_voltou", ctx, seen_id, "deploy_seen", seen_id)
+                    )
+                else:
+                    extra["deploy_seen"] = seen_id
         elif "deploy_seen" not in extra:
             extra["deploy_seen"] = ""
         if backup_at:
             stamp = backup_at.isoformat()
-            if extra.get("backup_seen") not in (None, stamp):
-                checks.append(("backup_ok", {}, stamp))
-            extra["backup_seen"] = stamp
+            if extra.get("backup_seen") is None:
+                extra["backup_seen"] = stamp
+            elif extra.get("backup_seen") != stamp:
+                checks.append(("backup_ok", {}, stamp, "backup_seen", stamp))
 
-    await with_state(notifier.db, update)
+    await with_state(notifier.db, inspect)
     if status.get("available"):
         old = backup_at is None or now - backup_at > timedelta(days=BACKUP_MAX_DAYS)
         if old:
-            checks.append(("backup_atrasado", {"last": backup_at}, ""))
+            checks.append(("backup_atrasado", {"last": backup_at}, "", None, None))
         result = deploy_watch.read_result().get("github") or {}
         compare = result.get("compare") or {}
         ahead = int(compare.get("ahead_by") or 0)
@@ -338,6 +365,8 @@ async def watch_files(
                         "migration": bool(compare.get("migrations")),
                     },
                     "",
+                    None,
+                    None,
                 )
             )
     broken = [
@@ -348,12 +377,26 @@ async def watch_files(
     if broken:
         names = [TEXTS[k][0] if k in TEXTS else k for k in sorted(broken)]
         checks.append(
-            ("link_quebrado", {"names": names[:5], "extra": max(0, len(names) - 5)}, "")
+            (
+                "link_quebrado",
+                {"names": names[:5], "extra": max(0, len(names) - 5)},
+                "",
+                None,
+                None,
+            )
         )
-    for kind, ctx, dedupe in checks:
+    for kind, ctx, dedupe, mark_key, mark_val in checks:
         outcome = await notifier.publish(
             kind, ctx, dedupe=dedupe, client=client, config=cfg
         )
+        if mark_key and mark_val and outcome != "falhou":
+
+            def mark_seen(
+                state: dict[str, Any], k: str = mark_key, v: str = mark_val
+            ) -> None:
+                state["extra"][k] = v
+
+            await with_state(notifier.db, mark_seen)
         done.append((kind, outcome))
     return done
 

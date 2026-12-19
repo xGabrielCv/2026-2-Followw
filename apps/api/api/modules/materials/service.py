@@ -429,7 +429,9 @@ class MaterialService:
                 )
                 if classroom is not None:
                     professors = [professor.name for professor in classroom.professors]
-            hours = await hold_hours(session, "material", meta.title, filename)
+            hours = await hold_hours(
+                session, "material", meta.title, filename, content_text[:4000]
+            )
             if hours:
                 return await hold(
                     session,

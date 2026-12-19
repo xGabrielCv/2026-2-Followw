@@ -30,6 +30,10 @@ _SYNC = "current_setting('app.scope', true) IN ('admin', 'sync')"
 _NETWORK = "current_setting('app.scope', true) IN ('admin', 'network_guard')"
 _LOGS = "current_setting('app.scope', true) IN ('admin', 'logs')"
 _SEAT = "current_setting('app.scope', true) IN ('admin', 'seat_monitor')"
+_NOTIFY_TEXTS = (
+    "current_setting('app.scope', true) = 'notify'"
+    " AND key IN ('notify_config', 'notify_state')"
+)
 _TICKET_PROOF = (
     "secret_hash = current_setting('app.ticket_hash', true)"
     " OR recovery_hash = current_setting('app.recovery_hash', true)"
@@ -85,6 +89,7 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
     ],
     ("admin_accounts", "ALL", _ADMIN, _ADMIN),
     ("admin_sessions", "ALL", _ADMIN, _ADMIN),
+    ("moderation_reviews", "ALL", _ADMIN, _ADMIN),
     ("admin_log", "SELECT", _ADMIN, None),
     ("admin_log", "INSERT", None, _ADMIN),
     ("material_rejections", "SELECT", _ADMIN, None),
@@ -95,8 +100,13 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
     ("system_flags", "UPDATE", _ADMIN, _ADMIN),
     ("system_flags", "DELETE", _ADMIN, None),
     ("system_texts", "SELECT", "true", None),
-    ("system_texts", "INSERT", None, _ADMIN),
-    ("system_texts", "UPDATE", _ADMIN, _ADMIN),
+    ("system_texts", "INSERT", None, f"{_ADMIN} OR ({_NOTIFY_TEXTS})"),
+    (
+        "system_texts",
+        "UPDATE",
+        f"{_ADMIN} OR ({_NOTIFY_TEXTS})",
+        f"{_ADMIN} OR ({_NOTIFY_TEXTS})",
+    ),
     ("system_texts", "DELETE", _ADMIN, None),
     (
         "tickets",

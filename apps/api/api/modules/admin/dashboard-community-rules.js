@@ -2,7 +2,7 @@
 import { call, el, hasPermission, notice } from './dashboard-core.js';
 import { fmt } from './dashboard-ui.js';
 
-const EXTENSIONS = ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'js', 'vbs', 'jar', 'ps1', 'lnk', 'apk', 'dll', 'hta', 'reg'];
+const EXTENSIONS = ['exe', 'bat', 'cmd', 'scr', 'msi', 'js', 'vbs', 'jar', 'ps1', 'lnk', 'apk', 'dll', 'hta', 'reg'];
 const BASE = { mode: 'mark', hold_score: 60, block_score: 90, max_links: 2, duplicate_limit: 3, flood_threshold: 0, flag_shorteners: true, flag_commercial: true, flag_repetition: true, flag_caps: true, flag_file_names: true, blocked_extensions: EXTENSIONS };
 const PRESETS = [
     ['Como era (só sinalizar)', 'Nada é segurado nem recusado; o filtro só marca o que parece spam para você ver.', { ...BASE }, { strong: 2, burst: 20 }],

@@ -175,13 +175,11 @@ async def _spam_decision(
     if rules.duplicate_limit and repeated(joined) > rules.duplicate_limit:
         verdict.score = min(100, verdict.score + 50)
         verdict.reasons.append("O mesmo texto chegou várias vezes em poucos minutos")
-    if rules.mode == "block" and (
-        verdict.blocked or verdict.score >= rules.block_score
+    if verdict.blocked or (
+        rules.mode == "block" and verdict.score >= rules.block_score
     ):
         raise SpamRejected(verdict.reasons)
-    if rules.mode in {"hold", "block"} and (
-        verdict.blocked or verdict.score >= rules.hold_score
-    ):
+    if rules.mode in {"hold", "block"} and verdict.score >= rules.hold_score:
         return True
     if rules.mode in {"hold", "block"} and rules.flood_threshold:
         since = datetime.now(UTC) - timedelta(minutes=10)

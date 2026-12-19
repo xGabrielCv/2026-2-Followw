@@ -23,10 +23,11 @@ Todo o crédito pelas bases vai às equipes originais.
 | **Avaliações de professores** | Mais critérios, escolhas fechadas e resumos por critério, sempre sem identificar o autor |
 | **Materiais das matérias** | Verificação e reconstrução dos arquivos, remoção de metadados e leitura do texto interno para barrar dados pessoais |
 | **Suporte** | Chamados sem login, ligados ao aparelho, com código de recuperação |
-| **Simuladores** | Simulador de grades com otimizador, de IRA e MP e de integralização |
-| **Mural UnB** | Atalhos organizados para os serviços oficiais da Universidade |
+| **Simuladores** | Simulador de grades com otimizador e PDF, de IRA e MP, de faltas/trancamento, de integralização, de notas do PAS e comparador de cursos e turnos |
+| **Wrapped** | Retrospectiva do período calculada no aparelho, com janela configurável e cartas extras opcionais |
+| **Mural UnB** | Atalhos organizados para os serviços oficiais da Universidade, com favoritos locais e verificação diária de links |
 | **Interface** | Visual próprio, pensado primeiro para o celular, com tema claro e escuro e acessibilidade por teclado e leitor de tela |
-| **Operação** | Painel de moderação e de configuração do app, com avisos públicos de manutenção |
+| **Operação** | Central da comunidade, painel de moderação e de configuração do app, acompanhamento de deploy, avisos públicos de manutenção e notificações operacionais via `ntfy` |
 | **Aviso de novidades** | Pop-up "O que há de novo" com o texto da última versão publicada |
 
 ## Acompanhando o original

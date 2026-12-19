@@ -25,10 +25,11 @@ analisar. Veja [Suporte](suporte.md).
 
 ## Revisão antes de publicar
 
-Alguns envios podem passar por uma **aprovação rápida** da moderação antes de aparecer (por exemplo, guias). O app
+Alguns envios podem passar por uma **aprovação rápida** da moderação antes de aparecer (por exemplo, guias ou envios sinalizados pelo filtro automático). O app
 mostra quanto tempo deve levar e o conteúdo fica disponível assim que for aprovado.
 
 ## Denúncias e moderação
 
-Qualquer pessoa, mesmo sem conta, pode **denunciar** um conteúdo. A moderação analisa e remove o que não respeita as
-regras da comunidade: respeito, nada de dados pessoais, nada de conteúdo ofensivo ou que viole direitos autorais.
+Qualquer pessoa, mesmo sem conta, pode **denunciar** um conteúdo. A moderação acompanha os envios pela Central da
+comunidade e pode conferir, editar (por exemplo, para remover um dado pessoal) ou remover o que não respeita as regras:
+respeito, nada de dados pessoais, nada de spam e nada de conteúdo ofensivo ou que viole direitos autorais.

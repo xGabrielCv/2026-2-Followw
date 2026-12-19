@@ -183,9 +183,10 @@ async def _postgres_limit(
             ),
             {"b": f"{prefix}{identifier}", "w": start},
         )
-        # Só limpa o mesmo grupo e duração no máximo uma vez por janela.
-        if now % 50 == 0 and _LAST_PG_PRUNE.get(prefix) != start:
-            _LAST_PG_PRUNE[prefix] = start
+        # Limpa no máximo uma vez por janela por grupo, mesmo em rotas de baixo movimento.
+        last_pruned = _LAST_PG_PRUNE.get(prefix)
+        if last_pruned is None or now - last_pruned >= max(60, window):
+            _LAST_PG_PRUNE[prefix] = now
             await session.execute(
                 text(
                     "DELETE FROM rate_windows "
@@ -256,6 +257,9 @@ def reset_memory() -> None:
     _LAST_PG_PRUNE.clear()
 
 
+_NON_BURST_GROUPS = frozenset({"community_permits", "client_metrics", "migrate"})
+
+
 def publish_quota(group: str, limit: int, window_seconds: int = 3600):
     """Cota de publicação por origem de rede, temporária e sem relação com conta ou aparelho.
 
@@ -271,8 +275,8 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
         hour, day, burst = await effective_quota(db, group, limit)
         scale = settings.publish_quota_multiplier * await network_quota_multiplier(db)
         bucket = _bucket(_client_host(request))
-        if burst:
-            await limit_by(f"publish-min:{group}", bucket, burst * scale, 60)
+        if burst and group not in _NON_BURST_GROUPS:
+            await limit_by("publish-min:all", bucket, burst * scale, 60)
         await limit_by(f"publish:{group}", bucket, hour * scale, window_seconds)
         if day:
             await limit_by(f"publish-day:{group}", bucket, day * scale, 86400)

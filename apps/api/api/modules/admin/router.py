@@ -485,13 +485,26 @@ async def set_text(
 
 
 @api.get("/link-health", dependencies=[auth.require_permission("operations")])
-async def link_health_summary() -> dict[str, Any]:
-    return link_health.summarize(link_health.read_results())
+async def link_health_summary(db: DatabaseDep) -> dict[str, Any]:
+    enabled = (await db.read(read_all_flags)).get("link_check", True)
+    return link_health.summarize(link_health.read_results(), enabled=enabled)
 
 
 @api.post("/link-health/run", dependencies=[auth.require_permission("operations")])
-async def link_health_run(db: DatabaseDep) -> dict[str, Any]:
-    return link_health.summarize(await link_health.run_check(db))
+async def link_health_run(request: Request, db: DatabaseDep) -> dict[str, Any]:
+    data = await link_health.run_check(db)
+    enabled = (await db.read(read_all_flags)).get("link_check", True)
+
+    async def write(session):
+        await log(
+            session,
+            "link_health.run",
+            detail=f"total={len(data.get('items') or {})}",
+            actor=request.state.admin,
+        )
+
+    await db.write(write)
+    return link_health.summarize(data, enabled=enabled)
 
 
 @api.get("/deploy", dependencies=[auth.require_permission("operations")])

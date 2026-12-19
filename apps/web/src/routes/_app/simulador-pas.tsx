@@ -215,9 +215,9 @@ function LabeledNumberInput({
                 )}
             />
             {issue && (
-                <output id={`${id}-issue`} className="text-[11px] leading-snug text-warning">
+                <p id={`${id}-issue`} className="text-[11px] leading-snug text-warning">
                     {issue}
-                </output>
+                </p>
             )}
         </div>
     );

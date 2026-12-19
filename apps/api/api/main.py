@@ -307,6 +307,12 @@ def custom_openapi() -> dict[str, Any]:
 app.openapi = custom_openapi
 
 
+@app.get("/live", include_in_schema=False, dependencies=[NoStore])
+async def live() -> dict[str, str]:
+    """Liveness sem banco: o vigia reserva distingue processo caído de banco parado."""
+    return {"status": "ok"}
+
+
 @app.get("/health", include_in_schema=False, dependencies=[NoStore])
 async def health(sessionmaker: SessionmakerDep) -> dict[str, str]:
     try:

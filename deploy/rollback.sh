@@ -32,7 +32,7 @@ exec > >(tee -a "$LOG") 2>&1
 STARTED_AT="$(now_utc)"
 write_status em_andamento "Voltando" "${CURRENT:0:8}" "${TARGET:0:8}"
 git reset --hard "$TARGET" >/dev/null
-if build_and_up && wait_healthy 60; then
+if build_and_up --no-pull && wait_healthy 60; then
   echo "$CURRENT" > "$STATUS_DIR/previous-commit"
   write_status voltou "Voltou manualmente" "${CURRENT:0:8}" "${TARGET:0:8}"
   "${COMPOSE[@]}" ps

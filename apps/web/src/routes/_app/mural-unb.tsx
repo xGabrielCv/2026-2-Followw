@@ -194,12 +194,12 @@ function MuralPage() {
     });
     const pinnedSet = new Set(muralFavorites ? favorites.filter((key) => keys.includes(key)) : []);
     const pinnedKeys = [...pinnedSet].filter((key) => results.includes(key));
+    const [todayIso] = useState(() =>
+        new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    );
     const phase =
         semesterQuickActions && sectionFilter === 'todos' && terms.length === 0
-            ? currentSemesterPhase(
-                  new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }),
-                  listSemesters(config?.calendar)
-              )
+            ? currentSemesterPhase(todayIso, listSemesters(config?.calendar))
             : undefined;
     const unpinned = results.filter((key) => !pinnedSet.has(key));
     const unpinnedKeys = phase ? prioritizeByPhase(unpinned, phase) : unpinned;
@@ -266,11 +266,8 @@ function MuralPage() {
                             onChange={(event) => setSearch(event.target.value)}
                         />
                     </div>
-                    <div
-                        role="tablist"
-                        aria-label="Seções do Mural UnB"
-                        className="flex flex-wrap gap-1.5"
-                    >
+                    <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0">
+                        <legend className="sr-only">Seções do Mural UnB</legend>
                         {(
                             [
                                 ['todos', 'Todos os serviços'],
@@ -285,13 +282,14 @@ function MuralPage() {
                                 key={id}
                                 type="button"
                                 size="sm"
+                                aria-pressed={sectionFilter === id}
                                 variant={sectionFilter === id ? 'default' : 'outline'}
                                 onClick={() => setSectionFilter(id)}
                             >
                                 {label}
                             </Button>
                         ))}
-                    </div>
+                    </fieldset>
                     {results.length === 0 && (
                         <output className="text-sm text-muted-foreground">
                             Nenhum cartão corresponde à busca.

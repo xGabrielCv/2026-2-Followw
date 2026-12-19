@@ -10,12 +10,14 @@ api.github.com sobre um repositório público.
 import asyncio
 import json
 import re
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.config import settings
@@ -25,7 +27,7 @@ from api.logger import event
 
 KEY = "deploy_watch"
 GITHUB_API = "https://api.github.com"
-USER_AGENT = "FollwwDeployWatch/1.0 (+acompanhamento da publicacao; somente leitura)"
+USER_AGENT = "FollowwDeployWatch/1.0 (+acompanhamento da publicacao; somente leitura)"
 TIMEOUT = 15.0
 MAX_COMMITS = 30
 HISTORY_LIMIT = 30
@@ -56,6 +58,26 @@ class DeployWatchConfig(BaseModel):
     warn_after_days: int = Field(default=0, ge=0, le=365)
     commits_shown: int = Field(default=30, ge=5, le=30)
     show_files: bool = True
+
+    @field_validator("repo")
+    @classmethod
+    def _validate_repo(cls, value: str) -> str:
+        owner, name = value.split("/", 1)
+        if owner in {".", ".."} or name in {".", ".."} or ".." in value:
+            raise ValueError("Repositório inválido.")
+        return value
+
+    @field_validator("branch")
+    @classmethod
+    def _validate_branch(cls, value: str) -> str:
+        if (
+            value.startswith("/")
+            or value.endswith(("/", ".lock"))
+            or "//" in value
+            or ".." in value
+        ):
+            raise ValueError("Nome de ramo inválido.")
+        return value
 
 
 async def read_config(session: AsyncSession) -> DeployWatchConfig:
@@ -171,7 +193,7 @@ def read_result() -> dict[str, Any]:
 def _write_result(data: dict[str, Any]) -> None:
     try:
         RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        temporary = RESULT_FILE.with_suffix(".tmp")
+        temporary = RESULT_FILE.with_name(f".{RESULT_FILE.name}.{uuid.uuid4().hex}.tmp")
         temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         temporary.replace(RESULT_FILE)
     except OSError:
@@ -217,7 +239,7 @@ async def fetch_github(
     client = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False)
     try:
         head_response = await _get(
-            client, f"/repos/{config.repo}/commits/{config.branch}"
+            client, f"/repos/{config.repo}/commits/{quote(config.branch, safe='')}"
         )
         if message := _rate_limit_message(head_response):
             return {"error": message}

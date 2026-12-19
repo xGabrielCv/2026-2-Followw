@@ -17,8 +17,8 @@ compose_files() {
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# Limpa o texto para caber num JSON simples (sem aspas, barras nem quebras de linha).
-json_text() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | cut -c1-300; }
+# Limpa o texto para caber num JSON simples (sem aspas, barras nem caracteres de controle).
+json_text() { printf '%s' "$1" | tr '\n\r\t' '   ' | tr -d '"\\[:cntrl:]' | cut -c1-300; }
 
 # write_status <estado> <mensagem> [de] [para]
 # Estados: em_andamento, sucesso, falhou, voltou (revertido ao commit anterior).
@@ -65,7 +65,7 @@ take_lock() {
 wait_healthy() {
   local tries="${1:-60}"
   for _ in $(seq 1 "$tries"); do
-    if [[ "$("${COMPOSE[@]}" ps --format '{{.Service}} {{.Health}}' api)" == *healthy* ]]; then
+    if "${COMPOSE[@]}" ps --format '{{.Service}} {{.Health}}' api | grep -qx 'api healthy'; then
       return 0
     fi
     sleep 5
@@ -76,13 +76,20 @@ wait_healthy() {
 # Reconstrói e sobe o que está no disco agora.
 # Encadeado com && de propósito: chamada dentro de `if`, o `set -e` não vale e uma etapa quebrada passaria.
 build_and_up() {
+  local pull_arg=(--pull)
+  [[ "${1:-}" == "--no-pull" ]] && pull_arg=()
   "${COMPOSE[@]}" config --quiet &&
-    "${COMPOSE[@]}" build --pull &&
+    "${COMPOSE[@]}" build "${pull_arg[@]}" &&
     "${COMPOSE[@]}" up -d --remove-orphans
 }
 
 preflight() {
   cd "$APP_ROOT"
+  [[ "$MODE" == "tunnel" || "$MODE" == "direct" ]] || { echo "MODE inválido: use tunnel ou direct." >&2; exit 2; }
+  [[ "$REMOTE" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "REMOTE inválido: $REMOTE" >&2; exit 2; }
+  [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ && "$BRANCH" != *".."* && "$BRANCH" != /* && "$BRANCH" != */ ]] || {
+    echo "BRANCH inválido: $BRANCH" >&2; exit 2;
+  }
   [[ -f deploy/production.env ]] || { echo "Falta deploy/production.env (rode deploy/gen-secrets.sh)." >&2; exit 1; }
   command -v docker >/dev/null || { echo "Docker não encontrado (rode deploy/bootstrap-vps.sh)." >&2; exit 1; }
   command -v flock >/dev/null || { echo "flock não encontrado (pacote util-linux)." >&2; exit 1; }

@@ -26,6 +26,7 @@ def test_endereco_interno_ou_inseguro_nunca_e_consultado(url):
 
 def test_endereco_publico_https_e_aceito():
     assert link_health.safe_public_url("https://www.unb.br/calendario") is True
+    assert link_health.safe_public_url("https://localhost./x") is False
 
 
 @pytest.mark.parametrize(

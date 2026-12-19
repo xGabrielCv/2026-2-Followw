@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 
 import psutil
 from fastapi import Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,7 @@ from api.db.models import (
     LostPhoto,
     Material,
     MaterialRejection,
+    ModerationReview,
     PendingSubmission,
     Professor,
     ProfessorReview,
@@ -154,6 +155,8 @@ class Row(BaseModel):
     photos: int = 0
     mime: str | None = None
     filename: str | None = None
+    # Campos extras usados na conferência, busca e filtro de spam (ex.: dicas da avaliação, texto do guia).
+    extra_texts: list[str] = Field(default_factory=list)
 
 
 class Page(BaseModel):
@@ -211,6 +214,7 @@ def _row(kind: str, item: Any) -> Row:
                 detail=item.comment,
                 tags=[t for t in (item.attendance,) if t],
                 created_at=item.created_at,
+                extra_texts=[t for t in (item.tips, item.assessment_notes) if t],
             )
         case "group":
             return Row(
@@ -285,6 +289,7 @@ def _row(kind: str, item: Any) -> Row:
                 detail=item.summary,
                 tags=[item.category, item.status],
                 created_at=item.created_at,
+                extra_texts=[item.body] if item.body else [],
             )
         case "report":
             return Row(
@@ -299,7 +304,7 @@ def _row(kind: str, item: Any) -> Row:
 
 
 def _text(row: Row) -> list[str | None]:
-    return [row.title, row.detail, *row.tags]
+    return [row.title, row.detail, *row.tags, *row.extra_texts]
 
 
 async def _with_photos(session: AsyncSession, kind: str, rows: list[Row]) -> list[Row]:
@@ -748,6 +753,12 @@ class AdminService:
         else:
             found = await delete_target(session, kind, content_id)
         if found:
+            await session.execute(
+                delete(ModerationReview).where(
+                    ModerationReview.kind == kind,
+                    ModerationReview.target_id == content_id,
+                )
+            )
             await self._log(
                 session, "delete", kind, content_id, reason, content_proof=proof
             )

@@ -69,6 +69,7 @@ async def get_ticket(
     response_model=TicketView,
     summary="Responder ao atendimento",
     responses={**_NOT_FOUND, 409: {"description": "Chamado encerrado ou cheio."}},
+    dependencies=[publish_quota("support", 30)],
 )
 async def reply_ticket(
     ticket_id: uuid.UUID, body: MessageInput, key: TicketKey, service: SupportServiceDep

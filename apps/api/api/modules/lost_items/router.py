@@ -349,8 +349,8 @@ async def save(
         configured = await read_limits(session)
         if len(photos) > configured.lost_photos:
             raise HTTPException(422, "Quantidade de fotos acima do limite.")
-        hours = await hold_hours(session, "lost_item", *custom_texts(notice))
         reject_private(custom_texts(notice))
+        hours = await hold_hours(session, "lost_item", *custom_texts(notice))
         if hours:
             return await hold(
                 session,

@@ -747,7 +747,7 @@ function CompareCoursesContent() {
                                 onToggle={toggleSection}
                             >
                                 <CompareRow
-                                    label={`Nota de corte PAS (${quotaId === 'universal' ? 'Universal' : quotaId})`}
+                                    label={`Nota de corte PAS (${QUOTA_CHOICES.find(([id]) => id === quotaId)?.[1] ?? quotaId})`}
                                     hint={
                                         commonPas.cycle
                                             ? `Subprograma comparado: ${commonPas.cycle}`
@@ -832,7 +832,7 @@ function CompareCoursesContent() {
                                     )}
                                 />
                                 <CompareRow
-                                    label={`Corte Vestibular Tradicional (${quotaId === 'universal' ? 'Universal' : quotaId})`}
+                                    label={`Corte Vestibular Tradicional (${QUOTA_CHOICES.find(([id]) => id === quotaId)?.[1] ?? quotaId})`}
                                     helpTopic={COMPARATOR_HELP_TOPICS.corte_vestibular}
                                     hint={
                                         commonVest.edition
@@ -968,7 +968,7 @@ function CompareCoursesContent() {
                                 title="4. Desempenho acadêmico em disciplinas (DPO)"
                                 subtitle={
                                     dpoComparison.year
-                                        ? `Ano-base em comum: ${dpoComparison.year}${metA?.preliminar ? ' (prévia)' : ''}`
+                                        ? `Ano-base em comum: ${dpoComparison.year}${metA?.preliminar || metB?.preliminar ? ' (prévia)' : ''}`
                                         : 'Comparação condicionada aos anos disponíveis no Anuário'
                                 }
                                 openSections={openSections}

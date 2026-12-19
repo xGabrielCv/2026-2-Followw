@@ -3,7 +3,8 @@
 # Só olha a API; o resto (banco, disco, relatório...) é a API quem avisa. Segue o que está ligado no
 # painel: a API grava em /state/vigia.json se o aviso "O site saiu do ar" está ligado e em qual tópico.
 set -u
-URL="${VIGIA_API_URL:-http://api:8000/health}"
+export TZ="${TZ:-America/Sao_Paulo}"
+URL="${VIGIA_API_URL:-http://api:8000/live}"
 NTFY="${VIGIA_NTFY_URL:-http://ntfy:8081}"
 AUTH="$(printf '%s:%s' "${NTFY_USER:-followw-publisher}" "${NTFY_PASSWORD:?defina NTFY_PASSWORD}" | base64 | tr -d '\n')"
 STATE=/state/vigia.json
@@ -30,9 +31,13 @@ while true; do
     [ "$fails" = 1 ] && down_since="$(now)"
     if [ "$fails" -ge 3 ]; then
       n="$(now)"
-      if [ "$alerted" = 0 ] || [ $(( n - last )) -ge 10800 ]; then
-        alerted=1; last="$n"
-        enabled && send "🔴 O Followw saiu do ar" "O site parou de responder às $(clock "$down_since").\\n\\n❗ Quer dizer: ninguém consegue entrar no app agora.\\n\\n👉 O que fazer: veja no site da hospedagem (a VPS) se o servidor está ligado e reinicie o Followw." 5
+      if enabled; then
+        if [ "$alerted" = 0 ] || [ $(( n - last )) -ge 10800 ]; then
+          alerted=1; last="$n"
+          send "🔴 O Followw saiu do ar" "O site parou de responder às $(clock "$down_since").\\n\\n❗ Quer dizer: ninguém consegue entrar no app agora.\\n\\n👉 O que fazer: veja no site da hospedagem (a VPS) se o servidor está ligado e reinicie o Followw." 5
+        fi
+      else
+        alerted=0
       fi
     fi
   fi

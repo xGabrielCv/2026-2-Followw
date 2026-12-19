@@ -14,7 +14,11 @@ const MODE_LABELS: Record<RankingMode, string> = {
     vagas: 'Vagas sem preencher'
 };
 
-const CAMPI = ['Darcy Ribeiro', 'Gama (FCTE)', 'Ceilândia (FCE)', 'Planaltina (FUP)'];
+const DEFAULT_CAMPI = ['Darcy Ribeiro', 'Gama (FCTE)', 'Ceilândia (FCE)', 'Planaltina (FUP)'];
+
+function isRankingMode(value: string): value is RankingMode {
+    return value === 'maior' || value === 'menor' || value === 'vagas';
+}
 
 /** Ranking de cursos só com dados públicos do Cebraspe (nada pessoal, ninguém identificado). */
 export function CourseDemandRanking() {
@@ -22,6 +26,15 @@ export function CourseDemandRanking() {
     const [campus, setCampus] = useState('todos');
     const courses = useQuery(allCoursesCatalogQueryOptions);
     const indicators = useQuery(coursesIndicatorsSummaryQueryOptions);
+
+    const campi = useMemo(() => {
+        const extra = new Set<string>();
+        for (const course of courses.data ?? []) {
+            const label = courseCampusLabel(course);
+            if (!DEFAULT_CAMPI.includes(label)) extra.add(label);
+        }
+        return [...DEFAULT_CAMPI, ...[...extra].toSorted((a, b) => a.localeCompare(b, 'pt-BR'))];
+    }, [courses.data]);
 
     const rows = useMemo(() => {
         const summaries = indicators.data?.courses ?? {};
@@ -54,6 +67,19 @@ export function CourseDemandRanking() {
     }, [courses.data, indicators.data, mode, campus]);
 
     if (courses.isPending || indicators.isPending) return null;
+    if (courses.isError || indicators.isError) {
+        return (
+            <Card className="flex flex-col gap-2 p-4 text-xs">
+                <h2 className="text-sm font-semibold text-foreground">
+                    Concorrência e vagas dos cursos
+                </h2>
+                <p className="text-muted-foreground">
+                    Não foi possível carregar os dados públicos do Cebraspe agora. Tente novamente
+                    em instantes.
+                </p>
+            </Card>
+        );
+    }
 
     return (
         <Card className="flex flex-col gap-3 p-4 text-xs">
@@ -71,10 +97,8 @@ export function CourseDemandRanking() {
                     aria-label="Critério do ranking de cursos"
                     value={mode}
                     onChange={(event) => {
-                        const next = Object.keys(MODE_LABELS).find(
-                            (id) => id === event.target.value
-                        );
-                        if (next === 'maior' || next === 'menor' || next === 'vagas') setMode(next);
+                        const value = event.target.value;
+                        if (isRankingMode(value)) setMode(value);
                     }}
                     className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
@@ -91,7 +115,7 @@ export function CourseDemandRanking() {
                     className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
                     <option value="todos">Todos os campi</option>
-                    {CAMPI.map((name) => (
+                    {campi.map((name) => (
                         <option key={name} value={name}>
                             {name}
                         </option>

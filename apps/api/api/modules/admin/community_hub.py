@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
-from sqlalchemy import Date, and_, case, cast, delete, func, select
+from sqlalchemy import Date, and_, case, cast, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import community_limits
@@ -124,7 +124,7 @@ def _published(kind: str):
 
 
 def _content_hash(row: Any) -> str:
-    raw = "|".join([row.title or "", row.detail or "", *row.tags])
+    raw = "|".join([row.title or "", row.detail or "", *row.tags, *row.extra_texts])
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -282,7 +282,7 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
 
 
 def _spam_of(rules: SpamRules, row: Any) -> dict[str, Any]:
-    verdict = analyze(rules, row.title, row.detail, *row.tags)
+    verdict = analyze(rules, row.title, row.detail, *row.tags, *row.extra_texts)
     return {
         "score": verdict.score,
         "level": verdict.level,
@@ -316,6 +316,7 @@ async def _enrich(
                 "title": row.title,
                 "detail": row.detail,
                 "tags": row.tags,
+                "extra_texts": row.extra_texts,
                 "created_at": row.created_at,
                 "photos": row.photos,
                 "mime": row.mime,
@@ -345,45 +346,69 @@ async def _enrich(
 
 
 async def _pending_items(
-    session: AsyncSession, kind: str, page: int, page_size: int, q: str | None
+    session: AsyncSession,
+    kind: str,
+    page: int,
+    page_size: int,
+    q: str | None,
+    order: Literal["newest", "oldest"],
+    rules: SpamRules,
 ) -> tuple[list[dict[str, Any]], int]:
     approval_kind = HUB_KINDS[kind][1]
     submissions = []
     if kind == "tutorial":
         query = select(Tutorial).where(Tutorial.status == "pending")
-        total = int(
-            await session.scalar(select(func.count()).select_from(query.subquery()))
-            or 0
+        ordering = (
+            Tutorial.created_at.desc()
+            if order == "newest"
+            else Tutorial.created_at.asc()
         )
-        rows = await session.scalars(
-            query.order_by(Tutorial.created_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-        submissions = [_tutorial_view(row) for row in rows]
+        if q:
+            rows = await session.scalars(query.order_by(ordering).limit(500))
+            submissions = [_tutorial_view(row) for row in rows]
+        else:
+            total = int(
+                await session.scalar(select(func.count()).select_from(query.subquery()))
+                or 0
+            )
+            rows = await session.scalars(
+                query.order_by(ordering).offset((page - 1) * page_size).limit(page_size)
+            )
+            submissions = [_tutorial_view(row) for row in rows]
     elif approval_kind:
         query = select(PendingSubmission).where(PendingSubmission.kind == approval_kind)
-        total = int(
-            await session.scalar(select(func.count()).select_from(query.subquery()))
-            or 0
+        ordering = (
+            PendingSubmission.created_at.desc()
+            if order == "newest"
+            else PendingSubmission.created_at.asc()
         )
-        rows = await session.scalars(
-            query.order_by(PendingSubmission.created_at.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-        submissions = [await _view(session, row) for row in rows]
+        if q:
+            rows = await session.scalars(query.order_by(ordering).limit(500))
+            submissions = [await _view(session, row) for row in rows]
+        else:
+            total = int(
+                await session.scalar(select(func.count()).select_from(query.subquery()))
+                or 0
+            )
+            rows = await session.scalars(
+                query.order_by(ordering).offset((page - 1) * page_size).limit(page_size)
+            )
+            submissions = [await _view(session, row) for row in rows]
     else:
         return [], 0
     items = []
     for sub in submissions:
+        tags = [f"{k}: {v}" for k, v in sub.fields.items()]
+        verdict = analyze(
+            rules, sub.title, sub.detail, *(str(v) for v in sub.fields.values() if v)
+        )
         items.append(
             {
                 "id": str(sub.id),
                 "kind": kind,
                 "title": sub.title,
                 "detail": sub.detail,
-                "tags": [f"{k}: {v}" for k, v in sub.fields.items()],
+                "tags": tags,
                 "created_at": sub.created_at,
                 "photos": sub.photos,
                 "mime": sub.file.mime if sub.file else None,
@@ -396,9 +421,25 @@ async def _pending_items(
                 "action": sub.action,
                 "reports": {"open": 0, "reasons": {}, "messages": []},
                 "priority": False,
-                "spam": {"score": 0, "level": "baixo", "reasons": [], "domains": []},
+                "spam": {
+                    "score": verdict.score,
+                    "level": verdict.level,
+                    "reasons": verdict.reasons,
+                    "domains": verdict.domains,
+                },
             }
         )
+    if q:
+        needle = q.casefold()
+        items = [
+            i
+            for i in items
+            if needle
+            in " ".join([i["title"] or "", i["detail"] or "", *i["tags"]]).casefold()
+        ]
+        total = len(items)
+        start = (page - 1) * page_size
+        items = items[start : start + page_size]
     return items, total
 
 
@@ -416,7 +457,9 @@ async def items(
         hub = await read_hub(session)
         rules = (await read_settings(session)).spam
         if state == "pendente":
-            pending, total = await _pending_items(session, kind, page, page_size, q)
+            pending, total = await _pending_items(
+                session, kind, page, page_size, q, order, rules
+            )
             return {
                 "items": pending,
                 "total": total,
@@ -479,7 +522,12 @@ async def items(
                     for i in enriched
                     if needle
                     in " ".join(
-                        [i["title"] or "", i["detail"] or "", *i["tags"]]
+                        [
+                            i["title"] or "",
+                            i["detail"] or "",
+                            *i["tags"],
+                            *i.get("extra_texts", []),
+                        ]
                     ).casefold()
                 ]
             if state == "suspeito":
@@ -555,7 +603,17 @@ async def detail(kind: HubKind, item_id: uuid.UUID, db: DatabaseDep) -> dict[str
                 "message": r.message,
                 "created_at": r.created_at,
             }
-            for r in (await _open_reports(session, kind, [item_id])).get(item_id, [])
+            for r in (
+                await session.scalars(
+                    select(Report)
+                    .where(
+                        Report.target_type == kind,
+                        Report.target_id == item_id,
+                        Report.status == "pending",
+                    )
+                    .order_by(Report.created_at.desc())
+                )
+            )
         ]
         current = _current(kind, item)
         return {
@@ -595,7 +653,7 @@ def _apply(kind: str, item: Any, fields: dict[str, str]) -> list[str]:
             item.details = json.dumps(data, ensure_ascii=False)
         return changed
     for name, value in fields.items():
-        if name == "url" and not value.lower().startswith(("https://", "http://")):
+        if name == "url" and not value.lower().startswith("https://"):
             raise HTTPException(422, "O link precisa começar com https://.")
         if name in {"title", "body", "summary"} and not value:
             raise HTTPException(422, "Este campo não pode ficar vazio.")
@@ -708,6 +766,8 @@ async def dismiss_reports(
     from api.modules.reports.service import resolve
 
     async def write(session: AsyncSession) -> int:
+        # mesma trava das denúncias, para não cruzar com uma resolução simultânea
+        await session.execute(text("SELECT pg_advisory_xact_lock(865942119)"))
         found = list(
             await session.scalars(
                 select(Report).where(
@@ -1111,11 +1171,14 @@ async def reset(body: ResetBody, request: Request, db: DatabaseDep) -> dict[str,
         ]
         for row in (await session.scalars(select(PendingSubmission))).all():
             await discard(session, row)
-        for material_id in (await session.scalars(select(Material.id))).all():
+        material_ids = list((await session.scalars(select(Material.id))).all())
+        for material_id in material_ids:
             await delete_material(session, material_id)
         for label, model in _RESET_MODELS:
             result = await session.execute(delete(model))
-            removed[label] = int(result.rowcount or 0)
+            removed[label] = (
+                len(material_ids) if model is Material else int(result.rowcount or 0)
+            )
         await session.execute(
             delete(SharedStatistics).where(SharedStatistics.sharer_key == "demo")
         )

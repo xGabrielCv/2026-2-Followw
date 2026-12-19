@@ -9,6 +9,7 @@ import asyncio
 import ipaddress
 import json
 import socket
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -46,7 +47,7 @@ def safe_public_url(url: str) -> bool:
     """Só https para nome de domínio público: nunca IP, localhost ou rede interna."""
     try:
         parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
+        host = (parts.hostname or "").rstrip(".").lower()
         port = parts.port
     except ValueError:
         return False
@@ -137,7 +138,7 @@ def merge_result(
     }
 
 
-def summarize(data: dict[str, Any]) -> dict[str, Any]:
+def summarize(data: dict[str, Any], *, enabled: bool | None = None) -> dict[str, Any]:
     items = data.get("items") or {}
     broken = [
         {
@@ -176,7 +177,7 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         "uncertain": len(uncertain_items),
         "uncertain_items": uncertain_items,
         "ok_items": listed("ok"),
-        "enabled": data.get("enabled", True),
+        "enabled": data.get("enabled", True) if enabled is None else enabled,
     }
 
 
@@ -214,7 +215,7 @@ async def run_check(db: Database) -> dict[str, Any]:
         await asyncio.gather(*(one(key, url) for key, url in links.items()))
     data = {"checked_at": now, "items": items}
     RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temporary = RESULT_FILE.with_suffix(".tmp")
+    temporary = RESULT_FILE.with_name(f".{RESULT_FILE.name}.{uuid.uuid4().hex}.tmp")
     temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     temporary.replace(RESULT_FILE)
     broken = sum(1 for v in items.values() if v["status"] == "quebrado")
@@ -222,12 +223,25 @@ async def run_check(db: Database) -> dict[str, Any]:
     return data
 
 
+def is_due(now: datetime | None = None) -> bool:
+    """Evita que múltiplos workers refaçam a rodada diária logo após outro concluir."""
+    raw = read_results().get("checked_at")
+    if not raw:
+        return True
+    try:
+        last = datetime.fromisoformat(str(raw))
+    except ValueError, TypeError:
+        return True
+    elapsed = ((now or datetime.now(UTC)) - last).total_seconds()
+    return elapsed >= settings.link_check_interval_hours * 3600 * 0.8
+
+
 async def link_check_loop() -> None:
     db = Database(async_session)
     await asyncio.sleep(120)  # deixa o servidor subir antes da primeira rodada
     while True:
         try:
-            if (await db.read(flags)).get("link_check", True):
+            if (await db.read(flags)).get("link_check", True) and is_due():
                 await run_check(db)
         except asyncio.CancelledError:
             raise

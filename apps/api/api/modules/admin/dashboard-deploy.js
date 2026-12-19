@@ -154,7 +154,7 @@ function configPanel(data, render) {
     } },
     el('h3', {}, 'Como acompanhar'),
     el('p', { class: 'muted' }, 'O servidor pergunta ao GitHub, de forma pública e anônima, qual é o commit mais novo do ramo. Nada de usuário sai nessa consulta, e o painel nunca publica nada.'),
-    el('label', { class: 'switch-row', 'data-help': 'Ligado: o servidor confere o GitHub no intervalo escolhido. Desligado: o painel só mostra o registro da VPS.' },
+    el('label', { class: 'switch', 'data-help': 'Ligado: o servidor confere o GitHub no intervalo escolhido. Desligado: o painel só mostra o registro da VPS.' },
         el('input', { type: 'checkbox', role: 'switch', name: 'enabled', checked: config.enabled, disabled: !editable }), ' Verificar o GitHub automaticamente'),
     el('div', { class: 'grid g3' },
         el('label', { 'data-help': 'Dono/nome do repositório público de onde vem o código publicado.' }, 'Repositório', el('input', { name: 'repo', value: config.repo, maxlength: 201, disabled: !editable, required: true })),
@@ -165,7 +165,7 @@ function configPanel(data, render) {
     el('div', { class: 'grid g3' },
         el('label', { 'data-help': 'Se há versão nova esperando há mais de tantos dias, a situação fica em destaque. 0 desliga o destaque.' }, 'Destacar atraso depois de (dias)', el('input', { type: 'number', name: 'warn_after_days', min: 0, max: 365, value: config.warn_after_days, disabled: !editable, required: true })),
         el('label', { 'data-help': 'Quantos commits novos listar na tabela (os mais recentes).' }, 'Commits na lista', el('input', { type: 'number', name: 'commits_shown', min: 5, max: 30, value: config.commits_shown, disabled: !editable, required: true })),
-        el('label', { class: 'switch-row', 'data-help': 'Mostra a lista dos arquivos que mudaram na versão nova.' }, el('input', { type: 'checkbox', role: 'switch', name: 'show_files', checked: config.show_files, disabled: !editable }), ' Listar os arquivos que mudaram')),
+        el('label', { class: 'switch', 'data-help': 'Mostra a lista dos arquivos que mudaram na versão nova.' }, el('input', { type: 'checkbox', role: 'switch', name: 'show_files', checked: config.show_files, disabled: !editable }), ' Listar os arquivos que mudaram')),
     editable ? el('div', { class: 'toolbar' }, el('button', { type: 'submit', class: 'primary' }, 'Salvar')) : null);
     return form;
 }

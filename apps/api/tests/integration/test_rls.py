@@ -434,3 +434,41 @@ def test_cotas_compartilhadas_sao_so_da_api_sem_dado_pessoal(postgres, database)
             )
         )
         assert scalar(connection, "SELECT count FROM rate_windows") == 1
+
+
+def test_conferencias_da_moderacao_e_estado_de_notificacoes_respeitam_rls(
+    postgres, database
+):
+    with pytest.raises(DBAPIError), postgres.begin() as connection:
+        as_app(connection)
+        connection.execute(
+            text(
+                "INSERT INTO moderation_reviews (kind, target_id, state, content_hash) "
+                "VALUES ('review', gen_random_uuid(), 'approved', 'abc')"
+            )
+        )
+    with postgres.begin() as connection:
+        as_app(connection, scope="admin")
+        connection.execute(
+            text(
+                "INSERT INTO moderation_reviews (kind, target_id, state, content_hash) "
+                "VALUES ('review', gen_random_uuid(), 'approved', 'abc')"
+            )
+        )
+        assert scalar(connection, "SELECT count(*) FROM moderation_reviews") == 1
+    with postgres.begin() as connection:
+        as_app(connection)
+        assert scalar(connection, "SELECT count(*) FROM moderation_reviews") == 0
+    with postgres.begin() as connection:
+        as_app(connection, scope="notify")
+        connection.execute(
+            text(
+                "INSERT INTO system_texts (key, value) VALUES ('notify_state', '{}') "
+                "ON CONFLICT (key) DO UPDATE SET value = '{}'"
+            )
+        )
+    with pytest.raises(DBAPIError), postgres.begin() as connection:
+        as_app(connection, scope="notify")
+        connection.execute(
+            text("INSERT INTO system_texts (key, value) VALUES ('outra_chave', 'x')")
+        )

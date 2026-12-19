@@ -38,6 +38,27 @@ def test_repeticao_de_texto_identico_conta_so_em_memoria():
 
 def test_arquivo_perigoso_e_disfarcado_pontua_e_a_lista_e_configuravel():
     assert analyze(SpamRules(), "boleto.pdf.exe").score >= 60
+    assert analyze(SpamRules(), "boleto.exe.pdf").score >= 60
+    assert analyze(SpamRules(), "https://site.org/baixe/a.exe").score >= 60
     assert analyze(SpamRules(), "resumo.pdf").score == 0
     assert analyze(SpamRules(blocked_extensions=[".PDF"]), "resumo.pdf").score >= 60
     assert analyze(SpamRules(flag_file_names=False), "boleto.exe").score == 0
+
+
+def test_hold_score_maior_que_block_score_e_recusado():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        SpamRules(hold_score=95, block_score=80)
+
+
+def test_total_de_links_e_subdominio_de_encurtador_sao_contados():
+    rules = SpamRules(max_links=2)
+    verdict = analyze(
+        rules,
+        "Veja https://exemplo.org/a https://exemplo.org/b https://exemplo.org/c",
+    )
+    assert any("links" in r for r in verdict.reasons)
+    short = analyze(rules, "Acesse https://go.bit.ly/teste")
+    assert any("encurtado" in r for r in short.reasons)

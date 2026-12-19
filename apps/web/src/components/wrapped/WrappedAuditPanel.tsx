@@ -38,6 +38,11 @@ const SOURCES: { card: string; source: string; detail: string }[] = [
         detail: 'relatório de notas (menção lançada pelo professor)'
     },
     {
+        card: 'Comparação com as mesmas turmas',
+        source: 'Cache coletivo / SIGAA',
+        detail: 'percentual agregado de aprovação das turmas encerradas (sem identificar alunos)'
+    },
+    {
         card: 'Comparação de aprovação',
         source: 'DPO (Anuário)',
         detail: 'único cartão com dado do DPO: taxa de aprovação das disciplinas do curso, do último ano publicado'
@@ -83,6 +88,7 @@ export function WrappedAuditPanel({ wrapped, back }: { wrapped: Wrapped; back: s
                                         'Menção usada',
                                         'Menção da lista',
                                         'Menção do relatório',
+                                        'Aprovação da turma',
                                         'Aulas',
                                         'Com chamada',
                                         'Sem chamada',
@@ -99,7 +105,9 @@ export function WrappedAuditPanel({ wrapped, back }: { wrapped: Wrapped; back: s
                             </thead>
                             <tbody>
                                 {audit.classrooms.map((item) => (
-                                    <tr key={`${item.semester}-${item.code}`}>
+                                    <tr
+                                        key={`${item.semester}-${item.code}-${item.name}-${item.status ?? 'atual'}-${item.lessons}`}
+                                    >
                                         <td className={cell}>
                                             {item.code} · {item.name}
                                         </td>
@@ -110,6 +118,11 @@ export function WrappedAuditPanel({ wrapped, back }: { wrapped: Wrapped; back: s
                                         <td className={cell}>{item.grade ?? 'sem menção'}</td>
                                         <td className={cell}>{item.listedGrade ?? '-'}</td>
                                         <td className={cell}>{item.reportedGrade ?? '-'}</td>
+                                        <td className={cell}>
+                                            {item.cohortApproval != null
+                                                ? `${item.cohortApproval}%`
+                                                : '-'}
+                                        </td>
                                         <td className={cell}>{item.lessons}</td>
                                         <td className={cell}>{item.registered}</td>
                                         <td className={cell}>{item.notRegistered}</td>

@@ -11,6 +11,7 @@ usuário entra numa mensagem: só estado do servidor e contagens.
 import hashlib
 import json
 import re
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.config import settings
+from api.db.context import current, use_context
 from api.db.main import Database
 from api.db.models import SystemText
 from api.logger import event as log_event
@@ -83,7 +85,7 @@ CATALOG: dict[str, EventDef] = {
             "urgente",
             5,
             30,
-            "O banco, onde ficam as contas e os dados do app, não responde. Sem ele o app não funciona direito.",
+            "O banco, onde ficam o catálogo e os dados da comunidade, não responde. Sem ele o app não funciona direito.",
             has_recovery=True,
         ),
         EventDef(
@@ -304,7 +306,7 @@ def write_vigia_hint(config: NotifyConfig) -> None:
     on = config.enabled and config.events["site_fora"].enabled
     topic = topic_name(config, config.events["site_fora"].topic)
     try:
-        temporary = directory / ".vigia.tmp"
+        temporary = directory / f".vigia.{uuid.uuid4().hex}.tmp"
         temporary.write_text(
             json.dumps({"on": on, "topic": topic}, separators=(",", ":")),
             encoding="utf-8",
@@ -438,7 +440,7 @@ def _banco_fora(ctx: dict[str, Any], kind: str) -> tuple[str, str]:
         )
     return (
         "🔴 O banco de dados parou",
-        f"O banco, onde ficam as contas e os dados do app, não responde desde as {clock(since)}.\n\n"
+        f"O banco, onde ficam o catálogo e os dados da comunidade, não responde desde as {clock(since)}.\n\n"
         "❗ Quer dizer: o app não consegue ler nem salvar nada. Os dados continuam guardados.\n\n"
         "👉 O que fazer: veja se a VPS está sem espaço ou sem memória. "
         "Depois reinicie o banco pela hospedagem.",
@@ -859,7 +861,10 @@ async def with_state[T](
             return result
 
         try:
-            return await db.write(run)
+            if current().get("scope") == "admin":
+                return await db.write(run)
+            with use_context(scope="notify"):
+                return await db.write(run)
         except Exception:
             if strict:
                 raise
@@ -1008,6 +1013,8 @@ class Notifier:
         key = f"{event}:{kind}:{dedupe}"
         minutes = setting.cooldown_minutes
 
+        reserved_bucket: dict[str, str] = {}
+
         def decide(state: dict[str, Any]) -> str:
             day = _today(state, moment)
 
@@ -1048,6 +1055,8 @@ class Notifier:
                 if hour["count"] >= cfg.urgent_hourly_cap:
                     return blocked("limite", record=True)
                 hour["count"] += 1
+                reserved_bucket["kind"] = "urgent"
+                reserved_bucket["start"] = hour["start"]
             elif not definition.report:
                 if in_quiet_hours(cfg, moment):
                     return blocked("guardada", record=True)
@@ -1069,7 +1078,11 @@ class Notifier:
                 if day.get("sent", 0) >= cfg.daily_cap:
                     return blocked("limite", record=True)
                 hour["count"] += 1
-            state["extra"].setdefault("burst", []).append(moment.isoformat())
+                stamp = moment.isoformat()
+                state["extra"].setdefault("burst", []).append(stamp)
+                reserved_bucket["kind"] = "normal"
+                reserved_bucket["start"] = hour["start"]
+                reserved_bucket["burst"] = stamp
             return allow()
 
         verdict = await with_state(self.db, decide)
@@ -1091,10 +1104,32 @@ class Notifier:
                 # deixa tentar de novo na próxima
                 state["sent"].pop(key, None)
                 state["extra"].get("hashes", {}).pop(_digest(message), None)
+                bucket_kind = reserved_bucket.get("kind")
+                bucket_start = reserved_bucket.get("start")
+                if bucket_kind == "urgent":
+                    uh = state["extra"].get("urgent_hour")
+                    if (
+                        uh
+                        and uh.get("start") == bucket_start
+                        and uh.get("count", 0) > 0
+                    ):
+                        uh["count"] -= 1
+                elif bucket_kind == "normal":
+                    nh = state.get("hour")
+                    if (
+                        nh
+                        and nh.get("start") == bucket_start
+                        and nh.get("count", 0) > 0
+                    ):
+                        nh["count"] -= 1
+                    burst_stamp = reserved_bucket.get("burst")
+                    burst = state["extra"].get("burst")
+                    if burst_stamp and isinstance(burst, list) and burst_stamp in burst:
+                        burst.remove(burst_stamp)
             day = state["days"].setdefault(
                 moment.astimezone(BRASILIA).date().isoformat(), {}
             )
-            if sent_id:
+            if sent_id and not manual:
                 day["sent"] = day.get("sent", 0) + 1
 
         await with_state(self.db, finish)

@@ -22,7 +22,7 @@ materiais e dúvidas.
 
 - :material-apps: **[Recursos](recursos/inicio.md)**
 
-    Agenda, turmas, busca, calendário, RU, fluxo, simuladores e estágios.
+    Agenda, turmas, busca, calendário, RU, fluxo, simuladores (incluindo PAS e comparador), Wrapped e estágios.
 
 - :material-account-group: **[Comunidade](comunidade/visao-geral.md)**
 

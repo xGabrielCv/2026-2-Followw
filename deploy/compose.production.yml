@@ -151,7 +151,7 @@ services:
     tmpfs: ["/tmp"]
     networks: [internal]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/v1/health | grep -q '\"healthy\":true'"]
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/v1/health | grep -Eq '\"healthy\"[[:space:]]*:[[:space:]]*true'"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -164,6 +164,7 @@ services:
     image: binwiederhier/ntfy:v2.11.0
     entrypoint: ["/bin/sh", "/vigia.sh"]
     environment:
+      TZ: America/Sao_Paulo
       NTFY_USER: followw-publisher
       NTFY_PASSWORD: ${NTFY_PUBLISHER_PASSWORD:?defina NTFY_PUBLISHER_PASSWORD}
       NTFY_TOPIC_PREFIX: ${NTFY_TOPIC_PREFIX:-followw}

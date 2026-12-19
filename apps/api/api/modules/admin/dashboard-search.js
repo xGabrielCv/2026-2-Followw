@@ -13,12 +13,14 @@ const GROUPS = [
     ['Buscar no painel', 'search'], ['Ativar lembretes', 'system'],
     ['Pedidos agora (em andamento)', 'operations'], ['Fonte', 'sync'], ['Denúncias e pedidos de exclusão', 'moderation'],
     ['Pseudônimo', 'accounts'], ['Conta administrativa', 'audit'], ['Fotos de achados e perdidos', 'limits'],
+    ['Central da comunidade', 'community'], ['Links do app', 'links'], ['Deploy', 'deploy'], ['Notificações', 'notify'], ['Wrapped', 'wrapped'], ['Matrizes', 'curricula'],
 ];
 const SECTIONS = {
     overview: 'Acompanhamento', usage: 'Acompanhamento', operations: 'Acompanhamento', breakdown: 'Acompanhamento', sync: 'Acompanhamento', seatmonitor: 'Matrícula extraordinária',
-    moderation: 'Comunidade', approvals: 'Comunidade', data: 'Comunidade', whatsnew: 'Comunidade', updatepopups: 'Comunidade', support: 'Comunidade',
+    community: 'Comunidade', moderation: 'Comunidade', approvals: 'Comunidade', data: 'Comunidade', whatsnew: 'Comunidade', updatepopups: 'Comunidade', support: 'Comunidade', wrapped: 'Comunidade',
     accounts: 'Instalação', system: 'Instalação', network: 'Instalação', audit: 'Instalação', logs: 'Instalação', limits: 'Instalação',
     devices: 'Instalação', entry: 'Instalação', demo: 'Instalação', database: 'Instalação', security: 'Instalação', search: 'Instalação',
+    links: 'Instalação', deploy: 'Instalação', notify: 'Instalação', curricula: 'Instalação',
 };
 
 const norm = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

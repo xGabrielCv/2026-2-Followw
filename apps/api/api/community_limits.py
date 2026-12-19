@@ -3,6 +3,7 @@
 A exceção é a folga por rede, que aumenta as cotas quando muitos alunos dividem um IP.
 """
 
+import asyncio
 import time
 
 from fastapi import HTTPException
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.logger import event
 
 KEY = "community_limits"
 
@@ -58,6 +60,7 @@ QUOTA_LABELS = {
     "material_requests": "Pedidos de material",
     "reviews": "Avaliações de docentes",
     "reports": "Denúncias",
+    "support": "Chamados de suporte",
     "tutorials": "Guias",
 }
 QUOTA_REGISTRY: dict[str, tuple[str, int]] = {}
@@ -95,10 +98,12 @@ async def read_quotas(session: AsyncSession) -> PublishQuotas:
     try:
         return PublishQuotas.model_validate_json(row.value) if row else PublishQuotas()
     except ValidationError:
+        event("community_limits.invalid_quotas", level=30)
         return PublishQuotas()
 
 
 _quotas: tuple[float, PublishQuotas] = (0.0, PublishQuotas())
+_quotas_lock = asyncio.Lock()
 
 
 def forget_cached_quotas() -> None:
@@ -112,8 +117,11 @@ async def effective_quota(db, group: str, limit: int) -> tuple[int, int, int]:
     global _quotas
     expires, value = _quotas
     if time.monotonic() >= expires:
-        value = await db.read(read_quotas)
-        _quotas = (time.monotonic() + _MULTIPLIER_SECONDS, value)
+        async with _quotas_lock:
+            expires, value = _quotas
+            if time.monotonic() >= expires:
+                value = await db.read(read_quotas)
+                _quotas = (time.monotonic() + _MULTIPLIER_SECONDS, value)
     override = value.overrides.get(quota_key(group, limit))
     if override is None:
         return limit, default_day(limit), value.burst_per_minute
@@ -122,6 +130,7 @@ async def effective_quota(db, group: str, limit: int) -> tuple[int, int, int]:
 
 _MULTIPLIER_SECONDS = 30
 _multiplier: tuple[float, int] = (0.0, 1)
+_multiplier_lock = asyncio.Lock()
 
 
 def forget_cached_limits() -> None:
@@ -134,6 +143,9 @@ async def network_quota_multiplier(db) -> int:
     global _multiplier
     expires, value = _multiplier
     if time.monotonic() >= expires:
-        value = (await db.read(read_limits)).network_quota_multiplier
-        _multiplier = (time.monotonic() + _MULTIPLIER_SECONDS, value)
+        async with _multiplier_lock:
+            expires, value = _multiplier
+            if time.monotonic() >= expires:
+                value = (await db.read(read_limits)).network_quota_multiplier
+                _multiplier = (time.monotonic() + _MULTIPLIER_SECONDS, value)
     return value

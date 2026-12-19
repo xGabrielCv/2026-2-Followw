@@ -648,7 +648,7 @@ function AccountSemesterAlert() {
             {/* Só um diálogo modal por vez: com a avaliação aberta por cima, os de baixo se escondem
                 (o estado fica guardado) e voltam quando ela fecha. Empilhar os três travava a tela. */}
             <Dialog
-                open={!reviewTarget}
+                open={!reviewTarget && !activePickerProf}
                 onOpenChange={(open) => {
                     if (!open && !reviewTarget && !activePickerProf) closeSession();
                 }}

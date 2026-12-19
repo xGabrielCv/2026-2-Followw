@@ -73,3 +73,16 @@ Um quadro resume as regras da Resolução CEPE 93/2018: o trancamento de discipl
 semestre e não vale para todas as matérias ao mesmo tempo; o trancamento geral do semestre, antes de 75%, sem impacto
 no IRA, por até dois semestres; e o trancamento justificado exige comprovação. É uma estimativa: prazos exatos
 estão no calendário acadêmico, que você encontra no Mural UnB.
+
+## Simulador de notas do PAS e comparador de cursos
+
+O **Simulador de notas do PAS** funciona localmente no seu aparelho em quatro modos: argumentos padronizados
+(`AF = AP1 + 2×AP2 + 3×AP3`), dados do boletim de desempenho, estimativa por questões e **Quanto preciso tirar?**
+contra cortes históricos oficiais do Cebraspe. No **Comparador de cursos e turnos**, você compara notas de corte e
+séries do Anuário DPO lado a lado (com selo de prévia quando houver edição preliminar habilitada).
+
+## Wrapped (retrospectiva)
+
+Quando a janela do período está aberta, o **Wrapped** monta sua retrospectiva diretamente no navegador — matérias,
+horas, presença, menções e personalidade acadêmica — sem enviar o resultado ao servidor. Em configurações de
+conferência, é possível ver de onde saiu cada número.

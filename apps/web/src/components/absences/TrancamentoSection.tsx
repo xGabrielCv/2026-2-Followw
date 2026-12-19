@@ -176,9 +176,10 @@ export function TrancamentoSection({
         [wholeSemester, options, chosen]
     );
     // regra do trancamento geral: precisa de ao menos uma disciplina já aprovada no curso
-    const hasApproval = classrooms.some(
-        (item) => item.status === 'concluido' && item.grade != null && PASSING.has(item.grade)
-    );
+    const hasApproval = classrooms.some((item) => {
+        const finalGrade = item.status === 'concluido' ? item.grade : item.reported_grade;
+        return finalGrade != null && PASSING.has(finalGrade);
+    });
     const selected = options.filter((item) => lockedKeys.has(simulationKey(item)));
     const impact = useMemo(
         () => lockImpact(groups, entry, current, curriculum, lockedKeys),
@@ -214,11 +215,8 @@ export function TrancamentoSection({
                 calculada no seu aparelho.
             </p>
             {semesterLock && options.length > 0 && (
-                <div
-                    role="group"
-                    aria-label="O que trancar"
-                    className="grid grid-cols-2 gap-2 sm:max-w-md"
-                >
+                <fieldset className="m-0 grid grid-cols-2 gap-2 border-0 p-0 sm:max-w-md">
+                    <legend className="sr-only">O que trancar</legend>
                     <Button
                         type="button"
                         variant={scope === 'materias' ? 'default' : 'outline'}
@@ -235,7 +233,7 @@ export function TrancamentoSection({
                     >
                         Semestre inteiro
                     </Button>
-                </div>
+                </fieldset>
             )}
             {wholeSemester && (
                 <Card size="sm" className="gap-1 px-4">

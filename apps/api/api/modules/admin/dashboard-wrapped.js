@@ -114,6 +114,7 @@ function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, h
     const semester = el('select', { disabled: !editable, 'aria-label': `${title}: semestre de referência`, onchange: (event) => set({ sem: event.target.value }) },
         el('option', { value: '', selected: !rule.sem }, defaultLabel),
         ...semesters.map((item) => el('option', { value: item.semester, selected: rule.sem === item.semester }, semesterLabel(item))));
+    const hintEl = hint ? el('p', { class: 'alert-status' }, hint) : el('p', { class: 'alert-status', hidden: true });
     return el('div', { class: 'panel wrapped-rule', 'data-help': help },
         el('h4', {}, title),
         el('label', { class: 'form-field' }, 'Como definir', mode),
@@ -121,7 +122,7 @@ function ruleEditor({ title, rule, calendar, editable, defaultLabel, onChange, h
         rule.mode === 'percent' ? el('div', {},
             el('label', { class: 'form-field' }, 'Percentual das aulas (%)', number, range),
             el('label', { class: 'form-field' }, 'Semestre de referência', semester)) : null,
-        hint ? el('p', { class: 'alert-status' }, hint) : null);
+        hintEl);
 }
 
 /** Período e janela de abertura/fechamento, com presets e a prévia das datas calculadas. */
@@ -155,6 +156,10 @@ function windowPanel(entry, calendar, editable, render) {
             slot.replaceChildren(
                 ruleEditor({ title: 'Abre', rule: rules.opens, calendar, editable, defaultLabel: 'Último semestre do período (padrão)', onChange: redraw, hint: hintFor(rules.opens, resolved?.openDate, resolved?.openOn?.semester, false), prefillDate: () => resolved?.openDate || today(), help: 'Quando o Wrapped passa a aparecer. Percentual: dia em que o semestre chega a essa parte das aulas.' }),
                 ruleEditor({ title: 'Fecha', rule: rules.closes, calendar, editable, defaultLabel: 'Semestre regular seguinte, sem contar o de férias (padrão)', onChange: redraw, hint: hintFor(rules.closes, resolved?.closeDate, resolved?.closeOn?.semester, true), prefillDate: () => resolved?.closeDate || today(), help: 'Quando o Wrapped atual deixa de aparecer. Percentual: dia em que o semestre seguinte chega a essa parte das aulas.' }));
+        } else {
+            const hints = slot.querySelectorAll('.wrapped-rule .alert-status');
+            if (hints[0]) { hints[0].textContent = hintFor(rules.opens, resolved?.openDate, resolved?.openOn?.semester, false); hints[0].hidden = !hints[0].textContent; }
+            if (hints[1]) { hints[1].textContent = hintFor(rules.closes, resolved?.closeDate, resolved?.closeOn?.semester, true); hints[1].hidden = !hints[1].textContent; }
         }
         const period = resolvePeriod(periodInput.value, calendar);
         periodNote.textContent = period.auto ? `Automático: hoje resolve para ${period.label}${period.semesters.length ? ` (${period.semesters.join(' e ')})` : ''}.` : `Fixo em ${period.label}${period.semesters.length ? ` (${period.semesters.join(' e ')})` : ''}.`;
@@ -212,9 +217,9 @@ const EXPLAIN = [
     ['Matéria que mais faltou', true, 'A chamada de cada turma.', 'Até 3 matérias com pelo menos 20 aulas registradas e presença abaixo de 90%, da maior taxa de falta para a menor.'],
     ['Matéria com mais presença', true, 'A chamada de cada turma.', 'A matéria com a menor taxa de falta, desde que a presença seja de 90% ou mais.'],
     ['Professores', false, 'Os professores de cada turma no SIGAA (nome e foto).', 'Até 3 professores com mais turmas em comum com a pessoa. Empate: quem teve mais horas de presença (aí depende da chamada), depois ordem alfabética.'],
-    ['Menções', false, 'A menção de cada turma, como o SIGAA mostra.', 'Contagem por menção; a melhor menção e as matérias dela. Turmas sem menção lançada contam como pendentes e ficam fora da conta, então um professor que ainda não lançou deixa o resultado incompleto até lançar.'],
+    ['Menções', false, 'A menção final (ou a menção reportada pelo aluno quando ainda não fechada) de cada turma, mais o gráfico público de aprovação da turma e a taxa do Anuário DPO quando ligados.', 'Contagem por menção; a melhor menção e as matérias dela. Turmas sem menção lançada contam como pendentes e ficam fora da conta. Quando ligado, compara sua aprovação com a das mesmas turmas e com a taxa do curso no Anuário.'],
     ['Parceiros de turma', false, 'A lista de alunos de cada turma (SIGAA), com nome e foto. Desligável acima.', 'Para cada pessoa, em quantas turmas ela dividiu o período com você (você não entra). Mostra as 5 primeiras e o total de pessoas diferentes.'],
-    ['Personalidade', true, 'Os números das outras cartas.', 'Vale a mais rara que se encaixar: Majestade SS (mais de 60% das menções SS), Foguete (progresso de 20 pontos ou mais no curso), Multitarefas (7 matérias ou mais num semestre), Inabalável (presença de 95% ou mais), Sábado (teve aula no sábado), Quase lá (integralização de 90% ou mais), Matinal e Noturna (20 aulas ou mais no horário e 60% de presença nele), Estrategista (presença de 80% ou menos), Maratona (600 horas ou mais de carga) e Social (400 colegas diferentes ou mais). Sem nenhuma, é Constante. Inabalável, Matinal, Noturna e Estrategista dependem da chamada.'],
+    ['Personalidade', true, 'Os números das outras cartas.', 'Vale a mais rara que se encaixar: Majestade SS (mais de 60% das menções SS), Foguete (progresso de 20 pontos ou mais no curso), Multitarefas (7 matérias ou mais num semestre), Inabalável (presença de 95% ou mais), Sábado (teve aula no sábado), Quase lá (integralização de 90% ou mais), Madrugador e Coruja (20 aulas ou mais no horário e 60% de presença nele), Estrategista (presença de 80% ou menos), Maratona (600 horas ou mais de carga) e Social (400 colegas diferentes ou mais). Sem nenhuma, é Constante. Inabalável, Madrugador, Coruja e Estrategista dependem da chamada.'],
     ['Emblemas', false, 'As personalidades desbloqueadas.', 'O emblema resgatado fica guardado só no aparelho (e no backup da pessoa). Nada vai para o servidor.'],
     ['Extra: dia mais cheio', true, 'As aulas registradas na chamada.', 'O dia da semana com mais aulas registradas. Só aparece com pelo menos 10 aulas nesse dia.'],
     ['Extra: mês mais cheio', true, 'As aulas registradas na chamada.', 'O mês com mais aulas registradas. Só aparece com pelo menos 10 aulas nesse mês.'],
