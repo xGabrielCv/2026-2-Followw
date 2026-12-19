@@ -1,6 +1,6 @@
 // Central da comunidade: tudo o que os alunos enviam, com cartões, conferência, edição e filtros.
-import { call, confirmation, closeDrawer, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
-import { fmt, pageHeader, tile } from './dashboard-ui.js';
+import { call, confirmation, closeDrawer, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { chart, fmt, pageHeader, tile } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { approvalsView } from './dashboard-approvals.js';
@@ -91,6 +91,27 @@ async function decidePending(items, action, refresh) {
     } catch (error) { notice(error.message, true); }
 }
 
+async function dismissReports(items, refresh) {
+    const reason = await confirmation('Dispensar as denúncias?', 'As denúncias abertas são encerradas como sem fundamento. O conteúdo continua no aplicativo.', { reason: true, label: 'Dispensar denúncias' });
+    if (!reason) return;
+    const byKind = new Map();
+    for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) || []), item.id]);
+    try {
+        for (const [kind, ids] of byKind) await call(`/community/${kind}/dismiss-reports`, { method: 'POST', body: JSON.stringify({ ids, reason }) });
+        notice('Denúncias dispensadas.'); await refresh();
+    } catch (error) { notice(error.message, true); }
+}
+
+async function exportList(card, tab, q) {
+    const rows = [];
+    for (let page = 1; page <= 20; page += 1) {
+        const part = await call(`/community/items?kind=${card.kind}&state=${tab}&page=${page}&page_size=50${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+        rows.push(...part.items.map((i) => ({ tipo: card.label, titulo: i.title, texto: i.detail || '', estado: i.state, criado_em: i.created_at, denuncias_abertas: i.reports.open, nota_spam: i.spam.score, motivos_spam: i.spam.reasons.join(' | ') })));
+        if (rows.length >= part.total) break;
+    }
+    downloadData(`comunidade-${card.kind}-${tab}`, rows, 'csv');
+}
+
 async function remove(item, refresh) {
     const reason = await confirmation('Excluir este conteúdo?', 'Ele sai do aplicativo para todos e não dá para desfazer.', { reason: true, label: 'Sim, excluir' });
     if (!reason) return;
@@ -107,6 +128,7 @@ function row(item, refresh, selected) {
         hasPermission('moderate') ? el('button', { class: 'primary', type: 'button', onclick: () => decidePending([item], 'approve', refresh) }, 'Aprovar e publicar') : null,
         el('button', { type: 'button', onclick: () => decidePending([item], 'reject', refresh) }, 'Recusar'),
     ] : [
+        item.reports.open ? el('button', { type: 'button', onclick: () => dismissReports([item], refresh) }, 'Dispensar denúncias') : null,
         item.state === 'aprovado' || item.state === 'editado' ? null : el('button', { class: 'primary', type: 'button', onclick: () => approve([item], refresh) }, 'Aprovar'),
         el('button', { type: 'button', onclick: () => remove(item, refresh) }, 'Excluir'),
     ];
@@ -146,6 +168,9 @@ async function itemsSection(data, render) {
     const search = el('input', { type: 'search', placeholder: 'Buscar no texto', value: state.q, 'aria-label': 'Buscar' });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.q = search.value.trim(); state.page = 1; render(); } });
     const bulk = !['pendente', 'aprovado'].includes(state.tab) ? el('button', { type: 'button', class: 'primary', onclick: () => (selected.size ? approve([...selected], refresh) : notice('Marque os itens que quer aprovar.', true)) }, 'Aprovar marcados') : null;
+    const dismiss = ['reportado', 'prioridade'].includes(state.tab) ? el('button', { type: 'button', onclick: () => (selected.size ? dismissReports([...selected], refresh) : notice('Marque os itens cujas denúncias não têm fundamento.', true)) }, 'Dispensar denúncias dos marcados') : null;
+    const exporter = el('button', { type: 'button', 'data-help': 'Baixa esta lista em planilha (CSV), com título, texto, estado, denúncias e nota de spam. Não há autoria: ela não existe no sistema.', onclick: () => exportList(card, state.tab, state.q).catch((error) => notice(error.message, true)) }, 'Exportar lista');
+    const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return d.toISOString().slice(0, 10); });
     const pages = Math.max(1, Math.ceil(list.total / list.page_size));
     const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
         el('span', {}, `Exigir aprovação antes de publicar (${card.label})`),
@@ -154,7 +179,8 @@ async function itemsSection(data, render) {
         } }));
     return el('section', { class: 'grid' },
         approvalSwitch ? el('div', { class: 'panel' }, approvalSwitch) : null,
-        el('div', { class: 'toolbar' }, tabs, el('span', { class: 'grow' }), search, bulk),
+        el('div', { class: 'panel' }, el('h3', {}, `Envios por dia: ${card.label}`), chart(days, card.serie, { unit: 'envios em 14 dias', height: 160, name: `Envios por dia de ${card.label}`, types: false })),
+        el('div', { class: 'toolbar' }, tabs, el('span', { class: 'grow' }), search, bulk, dismiss, exporter),
         card.approval === false || card.approval === null ? el('p', { class: 'muted' }, 'Este tipo é publicado na hora. Aqui você confere depois: aprovar só tira o item da lista de novos, ele continua no aplicativo.') : el('p', { class: 'muted' }, 'A aprovação prévia está ligada: o envio só aparece no aplicativo depois de aprovado em “Aguardando aprovação”.'),
         ...(list.items.length ? list.items.map((item) => row(item, refresh, selected)) : [el('p', { class: 'panel muted' }, 'Nada nesta lista.')]),
         el('div', { class: 'toolbar' }, el('button', { type: 'button', disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'), el('span', { class: 'muted' }, `Página ${state.page} de ${pages} · ${fmt(list.total)} item(ns)`), el('button', { type: 'button', disabled: state.page >= pages, onclick: () => { state.page += 1; render(); } }, 'Próxima')));

@@ -502,3 +502,26 @@ def test_cada_tipo_tem_cartao_e_lista(owner, client):
                 card["kind"],
                 estado,
             )
+
+
+def test_serie_diaria_e_dispensar_denuncias(owner, client, database):
+    forte = novo_post(database, "Denunciado sem motivo")
+    novo_post(database, "Outro")
+    with database.begin() as session:
+        for _ in range(2):
+            session.add(Report(target_type="post", target_id=forte, reason="spam"))
+    serie = cartao(client)["serie"]
+    assert len(serie) == 14 and serie[-1] == 2 and sum(serie) == 2
+    resposta = client.post(
+        f"{HUB}/post/dismiss-reports",
+        json={"ids": [str(forte)], "reason": "Sem fundamento"},
+        headers=H,
+    )
+    assert resposta.json() == {"dismissed": 2}
+    assert lista(client, "reportado")["total"] == 0
+    assert client.get(f"{HUB}/item/post/{forte}", headers=H).status_code == 200
+    ruim = {"ids": [str(forte)], "reason": "x"}
+    assert (
+        client.post(f"{HUB}/post/dismiss-reports", json=ruim, headers=H).status_code
+        == 422
+    )

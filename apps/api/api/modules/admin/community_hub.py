@@ -11,7 +11,7 @@ Nada aqui guarda autoria: a conferência só anota tipo, id e um resumo (hash) d
 import hashlib
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -150,6 +150,26 @@ async def _open_reports(
     return found
 
 
+SERIES_DAYS = 14
+
+
+async def _series(session: AsyncSession, model: Any, where: list) -> list[int]:
+    """Envios por dia nos últimos 14 dias (dia de Brasília), do mais antigo ao de hoje."""
+    local = func.date(func.timezone("America/Sao_Paulo", model.created_at))
+    today = brasilia_now().date()
+    first = today - timedelta(days=SERIES_DAYS - 1)
+    found = dict(
+        (
+            await session.execute(
+                select(local, func.count())
+                .where(*where, local >= first)
+                .group_by(local)
+            )
+        ).all()
+    )
+    return [int(found.get(first + timedelta(days=n), 0)) for n in range(SERIES_DAYS)]
+
+
 @router.get("/overview")
 async def overview(db: DatabaseDep) -> dict[str, Any]:
     async def read(session: AsyncSession) -> dict[str, Any]:
@@ -209,6 +229,7 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
                     )
                     or 0
                 )
+            series = await _series(session, model, where)
             counts: dict[uuid.UUID, int] = {}
             for target, number in (
                 await session.execute(
@@ -227,6 +248,7 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
                     "aprovados": reviewed,
                     "pendentes": pending,
                     "novos_hoje": new_today,
+                    "serie": series,
                     "reportados": len(counts),
                     "prioridade": sum(
                         1 for n in counts.values() if n >= hub.strong_reports
@@ -667,6 +689,45 @@ async def approve(
         return done
 
     return {"approved": await db.write(write)}
+
+
+class Dismiss(Ids):
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)
+    ]
+
+
+@router.post("/{kind}/dismiss-reports")
+async def dismiss_reports(
+    kind: HubKind, body: Dismiss, request: Request, db: DatabaseDep
+) -> dict[str, int]:
+    """Denúncia sem fundamento: encerra as abertas dos itens escolhidos, sem apagar o conteúdo."""
+    from api.modules.reports.service import resolve
+
+    async def write(session: AsyncSession) -> int:
+        found = list(
+            await session.scalars(
+                select(Report).where(
+                    Report.target_type == kind,
+                    Report.target_id.in_(body.ids),
+                    Report.status == "pending",
+                )
+            )
+        )
+        for report in found:
+            await resolve(session, report.id, False)
+        if found:
+            await log(
+                session,
+                "report.reject",
+                kind,
+                None,
+                f"{len(found)} denúncia(s) dispensada(s): {body.reason}",
+                actor=request.state.admin,
+            )
+        return len(found)
+
+    return {"dismissed": await db.write(write)}
 
 
 @router.post("/{kind}/unapprove")
