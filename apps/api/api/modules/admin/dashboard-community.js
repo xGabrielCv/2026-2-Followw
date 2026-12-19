@@ -2,6 +2,8 @@
 import { call, confirmation, closeDrawer, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { fmt, pageHeader, tile } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
+import { moderationView } from './dashboard-moderation.js';
+import { approvalsView } from './dashboard-approvals.js';
 
 const TABS = [
     ['novo', 'Novos'], ['pendente', 'Aguardando aprovação'], ['prioridade', 'Prioridade'], ['reportado', 'Denunciados'],
@@ -145,7 +147,13 @@ async function itemsSection(data, render) {
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.q = search.value.trim(); state.page = 1; render(); } });
     const bulk = !['pendente', 'aprovado'].includes(state.tab) ? el('button', { type: 'button', class: 'primary', onclick: () => (selected.size ? approve([...selected], refresh) : notice('Marque os itens que quer aprovar.', true)) }, 'Aprovar marcados') : null;
     const pages = Math.max(1, Math.ceil(list.total / list.page_size));
+    const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
+        el('span', {}, `Exigir aprovação antes de publicar (${card.label})`),
+        el('input', { type: 'checkbox', role: 'switch', checked: card.approval, disabled: !hasPermission('configure'), onchange: async (event) => {
+            try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
+        } }));
     return el('section', { class: 'grid' },
+        approvalSwitch ? el('div', { class: 'panel' }, approvalSwitch) : null,
         el('div', { class: 'toolbar' }, tabs, el('span', { class: 'grow' }), search, bulk),
         card.approval === false || card.approval === null ? el('p', { class: 'muted' }, 'Este tipo é publicado na hora. Aqui você confere depois: aprovar só tira o item da lista de novos, ele continua no aplicativo.') : el('p', { class: 'muted' }, 'A aprovação prévia está ligada: o envio só aparece no aplicativo depois de aprovado em “Aguardando aprovação”.'),
         ...(list.items.length ? list.items.map((item) => row(item, refresh, selected)) : [el('p', { class: 'panel muted' }, 'Nada nesta lista.')]),
@@ -216,11 +224,18 @@ async function resetSection(render) {
         } }, 'Zerar tudo') : el('p', { class: 'notice' }, `Indisponível: este recurso só liga em desenvolvimento local (ambiente atual: ${info.environment}).`));
 }
 
-export async function communityView(render) {
+export async function communityView(render, editTutorial) {
     const data = await call('/community/overview');
     const t = data.totals;
-    const sections = [['items', 'Conteúdo'], ['rules', 'Spam e limites'], ...(hasPermission('owner') ? [['reset', 'Zerar dados de teste']] : [])];
-    const body = state.section === 'rules' ? await rulesSection(render) : state.section === 'reset' ? await resetSection(render) : await itemsSection(data, render);
+    const summary = await call('/moderation/summary').catch(() => ({}));
+    const count = (n) => (n ? ` (${n})` : '');
+    const sections = [['items', 'Conteúdo'], ['moderation', `Denúncias e guias${count((summary.reports || 0) + (summary.tutorials || 0))}`], ['approvals', `Aprovação de envios${count(summary.submissions)}`], ['rules', 'Spam e limites'], ...(hasPermission('owner') ? [['reset', 'Zerar dados de teste']] : [])];
+    const embedded = async (view) => el('div', { class: 'grid' }, ...(await view()).slice(1));
+    const body = state.section === 'rules' ? await rulesSection(render)
+        : state.section === 'reset' ? await resetSection(render)
+            : state.section === 'moderation' ? await embedded(() => moderationView(render, editTutorial))
+                : state.section === 'approvals' ? await embedded(() => approvalsView(render))
+                    : await itemsSection(data, render);
     return el('div', { class: 'grid' },
         pageHeader('Central da comunidade', 'Tudo o que os alunos enviam: confira, aprove, edite ou exclua. O que tem muitas denúncias sobe sozinho.'),
         el('div', { class: 'grid g4' }, tile('Novos para conferir', fmt(t.novos)), tile('Aguardando aprovação', fmt(t.pendentes), { warn: t.pendentes > 0 }), tile('Prioridade (denúncias)', fmt(t.prioridade), { warn: t.prioridade > 0, hint: `${data.strong_reports}+ denúncias abertas` }), tile('Chegaram hoje', fmt(t.novos_hoje), { hint: `Filtro de spam: ${{ off: 'desligado', mark: 'só sinaliza', hold: 'segura', block: 'recusa' }[data.spam_mode]}` })),
