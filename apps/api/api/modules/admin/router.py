@@ -19,6 +19,7 @@ from api.modules.admin import auth
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
 from api.modules.admin.auth import AdminDep
+from api.modules.admin.community_hub import router as community_hub_router
 from api.modules.admin.entry import router as entry_router
 from api.modules.admin.health import pool_status, resilience_status
 from api.modules.admin.notifications import router as notifications_router
@@ -132,6 +133,7 @@ async def dashboard_asset(
         "dashboard-links.js",
         "dashboard-deploy.js",
         "dashboard-notify.js",
+        "dashboard-community.js",
     ],
 ) -> Response:
     return Response(
@@ -759,6 +761,7 @@ api.include_router(demo_router, prefix="/demo")
 api.include_router(remote_router, prefix="/remote-access")
 api.include_router(entry_router, prefix="/app-entry")
 api.include_router(notifications_router, prefix="/notifications")
+api.include_router(community_hub_router, prefix="/community")
 router.include_router(public, prefix="/api")
 router.include_router(api, prefix="/api")
 router.include_router(database_router, prefix="/database")

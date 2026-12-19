@@ -19,12 +19,23 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import after_commit
-from api.db.models import PendingSubmission, SystemText
+from api.db.models import (
+    ClassroomGroup,
+    ForumPost,
+    ForumReply,
+    LostItem,
+    Material,
+    PendingSubmission,
+    ProfessorReview,
+    SystemText,
+    Tutorial,
+)
 from api.modules.community.personal_data import (
     PersonalDataRules,
     reject_identifiable,
     reject_identifiable_file,
 )
+from api.modules.community.spam import SpamRejected, SpamRules, analyze, repeated
 from api.storage import material_storage
 
 Kind = Literal[
@@ -63,6 +74,7 @@ class ModerationSettings(BaseModel):
     hold_links: bool = False
     expire_days: int = Field(default=0, ge=0, le=90)
     personal_data: PersonalDataRules = Field(default_factory=PersonalDataRules)
+    spam: SpamRules = Field(default_factory=SpamRules)
 
     @field_validator("blocked_terms")
     @classmethod
@@ -122,9 +134,11 @@ async def hold_hours(
     """
     settings = await read_settings(session)
     reject_identifiable(settings.personal_data, *texts)
+    spam_held = await _spam_decision(session, settings, kind, texts)
     content = _fold(" ".join(value for value in texts if value))
     if (
-        settings.requires_approval(kind)
+        spam_held
+        or settings.requires_approval(kind)
         or (settings.hold_links and _LINK.search(content))
         or any(
             re.search(rf"(?<!\w){re.escape(_fold(term))}(?!\w)", content)
@@ -133,6 +147,69 @@ async def hold_hours(
     ):
         return settings.review_hours
     return None
+
+
+_FLOOD_MODELS: dict[str, type] = {
+    "forum_post": ForumPost,
+    "forum_reply": ForumReply,
+    "review": ProfessorReview,
+    "material": Material,
+    "lost_item": LostItem,
+    "class_group": ClassroomGroup,
+    "tutorial": Tutorial,
+}
+
+
+async def _spam_decision(
+    session: AsyncSession,
+    settings: ModerationSettings,
+    kind: Kind,
+    texts: tuple[str | None, ...],
+) -> bool:
+    """Aplica o filtro de spam: recusa, segura para aprovação ou só deixa passar (o painel sinaliza)."""
+    rules = settings.spam
+    if rules.mode == "off":
+        return False
+    verdict = analyze(rules, *texts)
+    joined = " ".join(value for value in texts if value)
+    if rules.duplicate_limit and repeated(joined) > rules.duplicate_limit:
+        verdict.score = min(100, verdict.score + 50)
+        verdict.reasons.append("O mesmo texto chegou várias vezes em poucos minutos")
+    if rules.mode == "block" and (
+        verdict.blocked or verdict.score >= rules.block_score
+    ):
+        raise SpamRejected(verdict.reasons)
+    if rules.mode in {"hold", "block"} and (
+        verdict.blocked or verdict.score >= rules.hold_score
+    ):
+        return True
+    if rules.mode in {"hold", "block"} and rules.flood_threshold:
+        since = datetime.now(UTC) - timedelta(minutes=10)
+        model = _FLOOD_MODELS.get(kind)
+        recent = 0
+        if model is not None:
+            recent += int(
+                await session.scalar(
+                    select(func.count())
+                    .select_from(model)
+                    .where(model.created_at >= since)
+                )
+                or 0
+            )
+        recent += int(
+            await session.scalar(
+                select(func.count())
+                .select_from(PendingSubmission)
+                .where(
+                    PendingSubmission.kind == kind,
+                    PendingSubmission.created_at >= since,
+                )
+            )
+            or 0
+        )
+        if recent >= rules.flood_threshold:
+            return True
+    return False
 
 
 async def pending(

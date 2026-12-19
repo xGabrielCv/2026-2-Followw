@@ -618,6 +618,25 @@ class NetworkBan(Base):
     expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class ModerationReview(Base):
+    """Conferência do administrador: o conteúdo foi visto e aprovado (ou editado por ele).
+
+    Não guarda texto nem autoria: só o tipo, o id e um resumo (hash) do conteúdo no momento da
+    conferência, para o painel avisar se ele mudou depois. Sem linha = conteúdo novo, ainda não visto.
+    """
+
+    __tablename__ = "moderation_reviews"
+
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    target_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    # approved ou edited (o administrador corrigiu o texto e aprovou)
+    state: Mapped[str] = mapped_column(default="approved")
+    content_hash: Mapped[str] = mapped_column(default="")
+    reviewed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
 class SystemFlag(Base, TimestampMixin):
     """Liga e desliga partes do sistema pelo painel do administrador."""
 

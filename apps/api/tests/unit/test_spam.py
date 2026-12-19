@@ -1,0 +1,36 @@
+from api.modules.community.spam import SpamRules, analyze, repeated, reset_memory
+
+
+def test_texto_normal_e_link_de_grupo_conhecido_nao_pontuam():
+    rules = SpamRules()
+    assert analyze(rules, "Alguém sabe o prazo da matrícula?").score == 0
+    assert analyze(rules, "Grupo da turma https://chat.whatsapp.com/abc123").score == 0
+
+
+def test_golpe_com_encurtador_e_propaganda_pontua_alto_e_explica():
+    verdict = analyze(
+        SpamRules(),
+        "GANHE DINHEIRO agora, clique aqui http://bit.ly/x e http://a.xyz/b e http://c.top/d",
+    )
+    assert verdict.level == "alto" and len(verdict.reasons) >= 3
+
+
+def test_dominio_bloqueado_vale_100_mesmo_em_subdominio():
+    rules = SpamRules(blocked_domains=["golpe.com"])
+    verdict = analyze(rules, "veja https://loja.golpe.com/oferta")
+    assert verdict.blocked and verdict.score == 100
+
+
+def test_acentos_e_caracteres_invisiveis_nao_enganam():
+    assert analyze(SpamRules(), "Renda extra garantida").score >= 20
+    assert any(
+        "invisíveis" in r for r in analyze(SpamRules(), "oi\u200bpessoal").reasons
+    )
+
+
+def test_repeticao_de_texto_identico_conta_so_em_memoria():
+    reset_memory()
+    contagens = [repeated("Compre agora a melhor oferta do mês") for _ in range(4)]
+    assert contagens == [1, 2, 3, 4]
+    assert repeated("oi") == 1
+    reset_memory()

@@ -46,6 +46,78 @@ async def read_limits(session: AsyncSession) -> CommunityLimits:
         ) from None
 
 
+QUOTAS_KEY = "publish_quotas"
+# Cotas de criação por rede que a administração pode ajustar: grupo -> rótulo. Quem registra o valor
+# padrão é o próprio `publish_quota` de cada rota; o painel lista o que estiver registrado.
+QUOTA_LABELS = {
+    "groups": "Grupos das turmas",
+    "forum": "Dúvidas, posts e respostas",
+    "lost-items": "Achados e perdidos (criar)",
+    "lost-updates": "Achados e perdidos (atualizar)",
+    "materials": "Materiais das matérias",
+    "material_requests": "Pedidos de material",
+    "reviews": "Avaliações de docentes",
+    "reports": "Denúncias",
+    "tutorials": "Guias",
+}
+QUOTA_REGISTRY: dict[str, tuple[str, int]] = {}
+
+
+def quota_key(group: str, limit: int) -> str:
+    return f"{group}:{limit}"
+
+
+def register_quota(group: str, limit: int) -> None:
+    QUOTA_REGISTRY[quota_key(group, limit)] = (group, limit)
+
+
+def default_day(limit: int) -> int:
+    """Teto por dia, de partida: o dobro da cota da hora (quem usa de verdade nunca chega perto)."""
+    return limit * 2
+
+
+class QuotaOverride(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    hour: int = Field(ge=1, le=2000)
+    # 0 desliga o teto diário
+    day: int = Field(ge=0, le=20000)
+
+
+class PublishQuotas(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    overrides: dict[str, QuotaOverride] = Field(default_factory=dict)
+
+
+async def read_quotas(session: AsyncSession) -> PublishQuotas:
+    row = await session.get(SystemText, QUOTAS_KEY)
+    try:
+        return PublishQuotas.model_validate_json(row.value) if row else PublishQuotas()
+    except ValidationError:
+        return PublishQuotas()
+
+
+_quotas: tuple[float, PublishQuotas] = (0.0, PublishQuotas())
+
+
+def forget_cached_quotas() -> None:
+    global _quotas
+    _quotas = (0.0, PublishQuotas())
+    forget_cached_limits()
+
+
+async def effective_quota(db, group: str, limit: int) -> tuple[int, int]:
+    """(por hora, por dia) desta rota: o que a administração definiu ou o padrão."""
+    global _quotas
+    expires, value = _quotas
+    if time.monotonic() >= expires:
+        value = await db.read(read_quotas)
+        _quotas = (time.monotonic() + _MULTIPLIER_SECONDS, value)
+    override = value.overrides.get(quota_key(group, limit))
+    if override is None:
+        return limit, default_day(limit)
+    return override.hour, override.day
+
+
 _MULTIPLIER_SECONDS = 30
 _multiplier: tuple[float, int] = (0.0, 1)
 
