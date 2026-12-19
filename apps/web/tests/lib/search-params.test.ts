@@ -23,6 +23,7 @@ describe('parâmetros da busca', () => {
         const search = { q: 'FGA0302', semester: '2027.1' };
         expect(stringifyRouterSearch(search)).toBe('?q=FGA0302&semester=2027.1');
         expect(parseRouterSearch('?semester=2027.1')).toEqual({ semester: '2027.1' });
+        expect(parseRouterSearch('?periodo=2026')).toEqual({ periodo: '2026' });
     });
 
     test('restaura a query e os filtros tipados da URL', () => {

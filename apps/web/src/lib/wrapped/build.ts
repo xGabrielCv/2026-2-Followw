@@ -13,7 +13,7 @@ import type {
     WrappedSubject
 } from './types';
 
-import { PERSONAS, previewPersona } from './personas';
+import { previewPersona } from './personas';
 
 export interface LessonInput {
     occurred_on: string;
@@ -91,16 +91,16 @@ const absence = (lesson: LessonInput) => (registered(lesson) ? lesson.absences :
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** 1 é segunda e 7 é domingo, pela data `AAAA-MM-DD`, sem fuso. */
-const weekdays = new Map<string, number>();
+const weekdayCache = new Map<string, number>();
 function isoWeekday(date: string) {
     // o mesmo dia aparece em várias turmas e em várias contas: calcula uma vez só
-    const known = weekdays.get(date);
+    const known = weekdayCache.get(date);
     if (known !== undefined) return known;
     const year = Number(date.slice(0, 4));
     const month = Number(date.slice(5, 7));
     const day = Number(date.slice(8, 10));
     const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7;
-    weekdays.set(date, weekday);
+    weekdayCache.set(date, weekday);
     return weekday;
 }
 
@@ -125,50 +125,60 @@ function subjectAttendance(item: YearClassroom, lessons: LessonInput[]): Wrapped
 }
 
 function attendanceOf(lessons: LessonInput[]) {
-    const done = lessons.filter(registered);
-    if (!done.length) return null;
-    const early = done.filter((lesson) => lesson.start_time && lesson.start_time < MORNING_BEFORE);
-    const late = done.filter((lesson) => lesson.start_time && lesson.start_time >= NIGHT_FROM);
-    const attended = done.filter((lesson) => presence(lesson) > 0);
-    const presences = sum(done.map(presence));
-    const absences = sum(done.map(absence));
-    // uma passada só pelas aulas, em vez de uma por dia da semana
     const perWeekday = new Map(
         SCHOOL_DAYS.map((weekday) => [weekday, { weekday, presences: 0, absences: 0 }])
     );
-    for (const lesson of done) {
+    let count = 0;
+    let morningLessons = 0;
+    let nightLessons = 0;
+    let morningPresent = 0;
+    let nightPresent = 0;
+    let presences = 0;
+    let absences = 0;
+    let spent = 0;
+    for (const lesson of lessons) {
+        if (!registered(lesson)) continue;
+        count += 1;
+        const present = presence(lesson);
+        presences += present;
+        absences += lesson.absences;
         const day = perWeekday.get(isoWeekday(lesson.occurred_on));
-        if (!day) continue;
-        day.presences += presence(lesson);
-        day.absences += absence(lesson);
+        if (day) {
+            day.presences += present;
+            day.absences += lesson.absences;
+        }
+        const start = lesson.start_time;
+        if (!start) continue;
+        if (start < MORNING_BEFORE) {
+            morningLessons += 1;
+            if (present > 0) morningPresent += 1;
+        } else if (start >= NIGHT_FROM) {
+            nightLessons += 1;
+            if (present > 0) nightPresent += 1;
+        }
+        if (present > 0 && lesson.end_time) spent += minutes(lesson.end_time) - minutes(start);
     }
+    if (!count) return null;
     const weekdays = [...perWeekday.values()];
     const most = Math.max(0, ...weekdays.map((day) => day.absences));
     const toughest = weekdays.filter((day) => most && day.absences === most).map((d) => d.weekday);
-    const spent = sum(
-        attended.map((lesson) =>
-            lesson.start_time && lesson.end_time
-                ? minutes(lesson.end_time) - minutes(lesson.start_time)
-                : 0
-        )
-    );
     const total = presences + absences;
     return {
         summary: {
-            lessons: done.length,
+            lessons: count,
             presences,
             absences,
             hours: Math.round(spent / 60),
             percentage: total ? Math.round((100 * presences) / total) : 0,
-            morning: early.length,
-            night: late.length,
+            morning: morningLessons,
+            night: nightLessons,
             weekdays,
             toughestWeekdays: toughest.length <= TOUGHEST_WEEKDAYS_MAX ? toughest : []
         },
-        morningPresent: early.filter((lesson) => presence(lesson) > 0).length,
-        morningLessons: early.length,
-        nightPresent: late.filter((lesson) => presence(lesson) > 0).length,
-        nightLessons: late.length
+        morningPresent,
+        morningLessons,
+        nightPresent,
+        nightLessons
     };
 }
 
@@ -289,11 +299,19 @@ export function hasReliableAttendance(lessons: readonly LessonInput[]) {
 const MIN_EXTRA_LESSONS = 10;
 const MIN_STREAK_DAYS = 5;
 
+function mostFrequent(counts: Map<number, number>) {
+    let best: [number, number] | undefined;
+    for (const entry of counts) {
+        if (!best || entry[1] > best[1] || (entry[1] === best[1] && entry[0] < best[0])) {
+            best = entry;
+        }
+    }
+    return best;
+}
+
 /** Dados das cartas extras: dia e mês mais cheios, maior sequência sem faltas e semestre a semestre. */
 function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
     const done = counted.filter(registered);
-    const top = (counts: Map<number, number>) =>
-        [...counts].toSorted((a, b) => b[1] - a[1] || a[0] - b[0])[0];
     const byWeekday = new Map<number, number>();
     const byMonth = new Map<number, number>();
     const days = new Map<string, boolean>();
@@ -310,8 +328,8 @@ function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
                 absence(lesson) > 0
         );
     }
-    const [weekday, weekdayLessons] = top(byWeekday) ?? [0, 0];
-    const [month, monthLessons] = top(byMonth) ?? [0, 0];
+    const [weekday, weekdayLessons] = mostFrequent(byWeekday) ?? [0, 0];
+    const [month, monthLessons] = mostFrequent(byMonth) ?? [0, 0];
     const presentDays = new Set(done.filter((l) => presence(l) > 0).map((l) => l.occurred_on));
     const attendedHours = sum(done.map(presence));
     let best: { days: number; from: string; to: string } | null = null;
@@ -463,5 +481,3 @@ export function buildWrapped(input: BuildInput): Wrapped {
         badgeClaimed: false
     };
 }
-
-export const PERSONA_KEYS = Object.keys(PERSONAS) as PersonaKey[];

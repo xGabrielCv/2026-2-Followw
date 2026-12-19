@@ -1,6 +1,6 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Navigate, redirect } from '@tanstack/react-router';
-import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { startTransition, useCallback, useMemo, useState } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
@@ -10,6 +10,7 @@ import { WrappedExperience } from '#/components/wrapped/WrappedExperience';
 import { WrappedError } from '#/components/wrapped/WrappedLoading';
 import {
     configuredPeriod,
+    defaultWrappedPeriod,
     countsInWrapped,
     type OwnedBadge,
     periodFromKey,
@@ -20,32 +21,36 @@ import {
 import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
-import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/wrapped')({
+    ssr: false,
     validateSearch: (search: Record<string, unknown>): { periodo?: string } =>
         typeof search.periodo === 'string' && periodFromKey(search.periodo)
             ? { periodo: search.periodo }
             : {},
-    loader: async ({ context: { queryClient } }) => {
-        const user = await loadQuery(queryClient, meQueryOptions);
-        if (!user) throw redirect({ to: '/login' });
-    },
     head: () => ({ meta: [{ title: 'Seu período na UnB | Followw' }] }),
     errorComponent: ErrorState,
     component: WrappedPage
 });
 
 function WrappedPage() {
-    const { data: user } = useSuspenseQuery(meQueryOptions);
+    const profile = useQuery(meQueryOptions);
+    const user = profile.data;
     const { periodo } = Route.useSearch();
     const inWindow = useWrappedOpen();
-    const { wrapped, wrappedAccount, wrappedPeriod } = useAppConfig();
-    if (!user) return null;
+    const { config, wrapped, wrappedAccount, wrappedPeriod } = useAppConfig();
+    if (profile.isPending) return null;
+    if (profile.isError && !user) return <WrappedError />;
+    if (!user) return <Navigate to="/login" replace />;
+    if (!config) return null;
     // o atual só abre com cartão ativo e dentro da janela; os anteriores, pelo item de Conta
     const isCurrent = !periodo || periodo === configuredPeriod(wrappedPeriod).key;
-    const allowed = isCurrent ? inWindow : wrapped && wrappedAccount;
+    const requested = periodFromKey(periodo);
+    const calendarYear = defaultWrappedPeriod().year;
+    const allowed = isCurrent
+        ? inWindow
+        : wrapped && wrappedAccount && requested !== null && requested.year < calendarYear;
     if (!allowed) return <Navigate to="/" replace />;
     return <WrappedContent user={user} />;
 }
@@ -78,18 +83,6 @@ function WrappedContent({ user }: { user: UserProfile }) {
         []
     );
     const wrapped = state.status === 'success' ? state.wrapped : null;
-    // as fotos de professores e colegas baixam enquanto a pessoa passa pelas cartas
-    useEffect(() => {
-        if (!wrapped) return;
-        const photos = [...wrapped.professors, ...(wrapped.classmates?.top ?? [])]
-            .map((person) => person.photo)
-            .filter((photo): photo is string => Boolean(photo));
-        for (const photo of photos) {
-            const image = new Image();
-            image.referrerPolicy = 'no-referrer';
-            image.src = photo;
-        }
-    }, [wrapped]);
     const stories = useMemo(
         () =>
             wrapped

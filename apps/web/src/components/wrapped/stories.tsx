@@ -1559,7 +1559,7 @@ export function buildStories(
         wrapped.classmates && {
             id: 'classmates',
             file: file('colegas'),
-            shareAfter: 2,
+            shareDisabled: true,
             label: 'Parceiros de turma',
             className: 'bg-wrapped-black text-white',
             render: () => <Classmates classmates={wrapped.classmates!} />
@@ -1602,6 +1602,7 @@ export function buildStories(
         {
             id: 'summary',
             file: file('resumo'),
+            shareDisabled: true,
             label: 'Resumo',
             className: 'bg-wrapped-black text-white',
             render: ({ restart }) => (

@@ -230,3 +230,30 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         == 200
     )
     assert client.get("/public/config").json()["flags"]["graduation_notice"] is False
+
+
+def test_admin_salva_so_a_janela_anual_do_wrapped(roles):
+    client, cookies, _ = roles
+    path = "/admin/api/app-entry/wrapped"
+    config = {"wrapped_period": "2026", "wrapped_opens": "98%", "wrapped_closes": "10%"}
+    client.cookies.update(cookies["moderator"])
+    assert client.put(path, json=config, headers=HEADERS).status_code == 403
+    client.cookies.clear()
+    client.cookies.update(cookies["administrator"])
+
+    custom = client.get("/public/config").json()["entry"] | {"ui_scale_auto": 95}
+    assert (
+        client.put("/admin/api/app-entry", json=custom, headers=HEADERS).status_code
+        == 200
+    )
+    for invalid in (
+        config | {"wrapped_period": "2026.2"},
+        config | {"wrapped_opens": "2026-12-31", "wrapped_closes": "2026-12-01"},
+        config | {"wrapped_opens": "2026-02-30"},
+        config | {"ui_scale_auto": 75},
+    ):
+        assert client.put(path, json=invalid, headers=HEADERS).status_code == 422
+    assert client.put(path, json=config, headers=HEADERS).status_code == 200
+    public = client.get("/public/config").json()
+    assert public["entry"] == custom | config
+    assert public["flags"]["wrapped_preload"] is False

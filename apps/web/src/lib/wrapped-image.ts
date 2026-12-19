@@ -3,7 +3,6 @@ import type { Wrapped } from '#/lib/wrapped/model';
 import { personaSvg } from '#/components/wrapped/PersonaArt';
 import { canvasToPng, ellipsize, resolvedThemeColors } from '#/lib/canvas';
 import { saveFile } from '#/lib/download';
-import { proxiedImage } from '#/lib/image-proxy';
 import { wrappedCourseLabel } from '#/lib/wrapped/model';
 
 // Formato de story (9:16), o mesmo das redes sociais.
@@ -56,16 +55,19 @@ export function classmateName(name: string) {
     return words.length > 1 ? `${words[0]} ${words.at(-1)}` : words[0];
 }
 
-export function wrappedColumns(wrapped: Wrapped) {
+export function wrappedColumns(wrapped: Wrapped, includeClassmates = true) {
     return [
-        {
-            title: 'Parceiros de turma',
-            items:
-                wrapped.classmates?.top.slice(0, 3).map((person) => ({
-                    key: person.key,
-                    label: classmateName(person.name)
-                })) ?? []
-        },
+        ...(includeClassmates && wrapped.classmates?.top.length
+            ? [
+                  {
+                      title: 'Parceiros de turma',
+                      items: wrapped.classmates.top.slice(0, 3).map((person) => ({
+                          key: person.key,
+                          label: classmateName(person.name)
+                      }))
+                  }
+              ]
+            : []),
         {
             title: 'Professores favoritos',
             items: wrapped.professors.map((person) => ({
@@ -87,7 +89,7 @@ export async function createWrappedPng(
     await document.fonts.ready;
     const color = resolvedThemeColors();
     const [photo, art] = await Promise.all([
-        wrapped.photo ? loadImage(proxiedImage(wrapped.photo)) : null,
+        wrapped.photo?.startsWith('data:image/') ? loadImage(wrapped.photo) : null,
         persona
             ? loadImage(
                   `data:image/svg+xml,${encodeURIComponent(personaSvg(persona.key, 'white'))}`
@@ -173,7 +175,7 @@ export async function createWrappedPng(
     }
 
     let y = CARD.y + 324;
-    const columns = wrappedColumns(wrapped);
+    const columns = wrappedColumns(wrapped, false);
     if (columns.length) {
         columns.forEach((column, index) => {
             const x = INNER + index * (COLUMN_WIDTH + COLUMN_GAP);
@@ -407,7 +409,7 @@ export async function createStoryPng(node: HTMLElement, light: boolean): Promise
         canvas = await toCanvas(node, {
             pixelRatio: WIDTH / node.offsetWidth,
             filter: (element) => !element.hasAttribute?.('data-wrapped-control'),
-            // as fotos só diferem na query do proxy: sem ela no cache, todas viram a primeira
+            // As fotos institucionais podem compartilhar o caminho e diferir na query.
             includeQueryParams: true
         });
     } finally {

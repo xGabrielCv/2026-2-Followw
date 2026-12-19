@@ -24,7 +24,7 @@ export const validateSearch = createStandardSchemaV1(searchParsers, { partialOut
 export const loadSearchParams = createLoader(searchParsers);
 
 // A consulta e o semestre (`2027.1`) são texto mesmo quando parecem número ou JSON.
-const TEXT_PARAMS = ['q', 'semester', 'subject'];
+const TEXT_PARAMS = ['q', 'semester', 'subject', 'periodo'];
 
 export function parseRouterSearch(searchStr: string) {
     const search: Record<string, unknown> = { ...defaultParseSearch(searchStr) };

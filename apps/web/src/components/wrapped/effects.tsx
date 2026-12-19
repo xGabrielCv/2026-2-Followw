@@ -2,7 +2,6 @@ import { Heart, MapPin } from 'lucide-react';
 import { animate, m, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { proxiedImage } from '#/lib/image-proxy';
 import { cn } from '#/lib/shadcn';
 
 const integerFormatter = new Intl.NumberFormat('pt-BR');
@@ -195,7 +194,7 @@ export function Scribble({
     const reduced = useReducedMotion();
     const [drawn, setDrawn] = useState(false);
     const { viewBox, d } = SCRIBBLES[shape];
-    const length = useScreenLength(delay, !!reduced);
+    const { ref: pathRef, value: pathLength } = useScreenLength(delay, !!reduced);
     const stroke = {
         d,
         fill: 'none',
@@ -215,13 +214,13 @@ export function Scribble({
             >
                 {reduced || drawn ? (
                     <path {...stroke} />
-                ) : length.value == null ? (
-                    <path ref={length.ref} {...stroke} opacity={0} />
+                ) : pathLength == null ? (
+                    <path ref={pathRef} {...stroke} opacity={0} />
                 ) : (
                     <m.path
                         {...stroke}
-                        strokeDasharray={`${length.value} ${length.value}`}
-                        initial={{ strokeDashoffset: length.value }}
+                        strokeDasharray={`${pathLength} ${pathLength}`}
+                        initial={{ strokeDashoffset: pathLength }}
                         animate={{ strokeDashoffset: 0 }}
                         transition={{ duration: 0.7, ease: 'easeInOut' }}
                         onAnimationComplete={() => setDrawn(true)}
@@ -426,8 +425,14 @@ export function Portrait({
     photo: string | null;
     className?: string;
 }) {
-    // a foto abre direto do endereço (como no resto do app); se falhar, tenta pela rota /imagem
-    const [attempt, setAttempt] = useState<0 | 1 | 2>(0);
+    const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+    const source =
+        photo &&
+        /^(https:\/\/(?:sigaa|arquivos)\.unb\.br\/|data:image\/(?:png|jpeg|webp);base64,)/i.test(
+            photo
+        )
+            ? photo
+            : null;
     const initials = name
         .split(' ')
         .filter(Boolean)
@@ -444,15 +449,15 @@ export function Portrait({
             )}
         >
             {initials}
-            {photo && attempt < 2 && (
+            {source && failedPhoto !== source && (
                 <img
-                    key={attempt}
-                    src={attempt === 0 ? photo : proxiedImage(photo)}
+                    src={source}
+                    loading="lazy"
                     alt=""
                     referrerPolicy="no-referrer"
                     decoding="async"
                     className="absolute inset-0 size-full object-cover"
-                    onError={() => setAttempt(attempt === 0 ? 1 : 2)}
+                    onError={() => setFailedPhoto(source)}
                 />
             )}
         </span>

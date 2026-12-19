@@ -8,7 +8,13 @@ import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
 import { periodFromKey } from '#/lib/wrapped/period';
-import { classroomsSignature, verifyWrapped, wrappedQueryKey } from '#/lib/wrapped/use-wrapped';
+import {
+    classroomsSignature,
+    mapWithLimit,
+    verifyWrapped,
+    wrappedQueryKey
+} from '#/lib/wrapped/use-wrapped';
+import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { apiClient } from '#/queries/client';
 
 const period = periodFromKey('2026');
@@ -45,6 +51,19 @@ const salvo = () =>
     client.setQueryData(key, { signature: classroomsSignature(lista), year: 2026 } as Wrapped);
 
 describe('verificação leve do Wrapped salvo', () => {
+    test('limita preparações simultâneas e mantém a ordem de entrada', async () => {
+        let active = 0;
+        let peak = 0;
+        const result = await mapWithLimit([3, 2, 1, 0], 2, async (value) => {
+            peak = Math.max(peak, ++active);
+            await Promise.resolve();
+            active -= 1;
+            return value * 10;
+        });
+        expect(peak).toBe(2);
+        expect(result).toEqual([30, 20, 10, 0]);
+    });
+
     test('a assinatura muda quando um professor lança a menção', () => {
         const antes = classroomsSignature([turma('a', 'SS'), turma('b', null)]);
         const depois = classroomsSignature([turma('a', 'SS'), turma('b', 'MS')]);
@@ -78,5 +97,33 @@ describe('verificação leve do Wrapped salvo', () => {
         expect(await verifyWrapped(client, user, period, true, true)).toBe(true);
         expect(refeito).toBe(1);
         expect(client.getQueryData<Wrapped>(key)?.signature).toContain('b|MS');
+    });
+    test('refaz cache incompleto mesmo com as mesmas turmas e menções', async () => {
+        const provisional = {
+            signature: classroomsSignature(lista),
+            year: 2026,
+            incomplete: true
+        } as Wrapped;
+        client.setQueryDefaults(key, { queryFn: () => ({ ...provisional, incomplete: false }) });
+        client.setQueryData(key, provisional);
+        expect(await verifyWrapped(client, user, period, true, true)).toBe(true);
+        expect(pedidos).toHaveLength(1);
+        expect(client.getQueryData<Wrapped>(key)?.incomplete).toBe(false);
+    });
+
+    test('reaproveita a lista recém-carregada ao abrir a retrospectiva', async () => {
+        salvo();
+        client.setQueryData(allClassroomsQueryOptions.queryKey, lista);
+        expect(await verifyWrapped(client, user, period, true)).toBe(false);
+        expect(pedidos).toEqual([]);
+    });
+
+    test('duas verificações do mesmo resultado compartilham o intervalo de espera', async () => {
+        salvo();
+        await Promise.all([
+            verifyWrapped(client, user, period, true),
+            verifyWrapped(client, user, period, true)
+        ]);
+        expect(pedidos).toHaveLength(1);
     });
 });

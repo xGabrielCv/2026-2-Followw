@@ -22,7 +22,7 @@ import {
 } from '#/queries/classrooms';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 
-import type { PersonaKey, Wrapped, WrappedProgress } from './types';
+import type { Wrapped, WrappedProgress } from './types';
 
 /** Quantas turmas são lidas ao mesmo tempo: o suficiente para ser rápido sem pesar no SIGAA. */
 export const WRAPPED_CONCURRENCY = 6;
@@ -49,8 +49,8 @@ export async function mapWithLimit<T, R>(
     const worker = async () => {
         while (next < items.length) {
             const index = next++;
-            // oxlint-disable-next-line typescript/no-non-null-assertion -- índice dentro do tamanho
-            results[index] = await task(items[index]!, index);
+            // oxlint-disable-next-line eslint/no-await-in-loop -- este laço limita a concorrência
+            results[index] = await task(items[index], index);
         }
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -72,7 +72,10 @@ function useProgress(key: string): WrappedProgress | null {
             const set = listeners.get(key) ?? new Set();
             set.add(listener);
             listeners.set(key, set);
-            return () => set.delete(listener);
+            return () => {
+                set.delete(listener);
+                if (!set.size) listeners.delete(key);
+            };
         },
         [key]
     );
@@ -86,16 +89,18 @@ function useProgress(key: string): WrappedProgress | null {
 async function loadClassroom(
     queryClient: QueryClient,
     classroom: Classroom,
-    withClassmates: boolean
-): Promise<YearClassroom> {
-    // Falha numa turma não derruba a retrospectiva: ela só fica sem aulas ou colegas.
-    const [frequency, members] = await Promise.all([
-        queryClient.fetchQuery(classroomFrequencyQueryOptions(classroom.id)).catch(() => null),
-        withClassmates
-            ? queryClient.fetchQuery(classroomMembersQueryOptions(classroom.id)).catch(() => null)
-            : null
-    ]);
+    withClassmates: boolean,
+    signal?: AbortSignal
+): Promise<YearClassroom & { incomplete: boolean }> {
+    const frequency = await queryClient
+        .query(classroomFrequencyQueryOptions(classroom.id))
+        .catch(() => null);
+    signal?.throwIfAborted();
+    const members = withClassmates
+        ? await queryClient.query(classroomMembersQueryOptions(classroom.id)).catch(() => null)
+        : null;
     return {
+        incomplete: frequency === null || (withClassmates && members === null),
         id: classroom.id,
         semester: classroom.semester,
         code: classroom.subject.code,
@@ -124,7 +129,7 @@ async function publicCourseMetrics(
 ): Promise<PublicCourseMetrics | null> {
     if (!user.course) return null;
     try {
-        const summary = await queryClient.fetchQuery(coursesIndicatorsSummaryQueryOptions);
+        const summary = await queryClient.query(coursesIndicatorsSummaryQueryOptions);
         const metrics = summary.courses?.[String(user.course.id)]?.latest_metrics;
         return metrics
             ? {
@@ -142,18 +147,22 @@ export async function loadWrapped(
     user: UserProfile,
     period: WrappedPeriod,
     onProgress: (progress: WrappedProgress) => void,
-    withClassmates = true
+    withClassmates = true,
+    signal?: AbortSignal
 ): Promise<Wrapped> {
-    const all = await queryClient.fetchQuery(allClassroomsQueryOptions);
+    const all = await queryClient.query(allClassroomsQueryOptions);
+    signal?.throwIfAborted();
     const own = all.filter(
         (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
     );
     // dado público do curso: busca junto com as turmas, em vez de esperar elas terminarem
-    const publicMetrics = publicCourseMetrics(queryClient, user);
+    const publicMetrics = own.length ? publicCourseMetrics(queryClient, user) : null;
     let synced = 0;
     onProgress({ synced, total: own.length, grades_synced: true });
     const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
-        const loaded = await loadClassroom(queryClient, classroom, withClassmates);
+        signal?.throwIfAborted();
+        const loaded = await loadClassroom(queryClient, classroom, withClassmates, signal);
+        signal?.throwIfAborted();
         onProgress({ synced: ++synced, total: own.length, grades_synced: true });
         return loaded;
     });
@@ -166,7 +175,7 @@ export async function loadWrapped(
                 semester: classroom.semester,
                 hours: classroom.subject.hours ?? null,
                 grade: classroom.grade ?? null,
-                current: Boolean(classroom.current)
+                current: classroom.current
             })),
         period
     });
@@ -197,7 +206,12 @@ export async function loadWrapped(
             period: coursePeriod(user.entry_semester ?? null, getCurrentSemester()?.semester)
         }
     });
-    return { ...withBadges(wrapped, user.registration), signature: classroomsSignature(own) };
+    signal?.throwIfAborted();
+    return {
+        ...wrapped,
+        incomplete: classrooms.some((item) => item.incomplete),
+        signature: classroomsSignature(own)
+    };
 }
 
 /** Turmas e menções que entram no Wrapped: se mudar (nota nova, turma nova), o resultado salvo vale menos. */
@@ -209,7 +223,7 @@ export function classroomsSignature(classrooms: readonly Classroom[]) {
 }
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
-const lastCheck = new Map<string, number>();
+const lastCheck = new WeakMap<Wrapped, number>();
 
 /**
  * Verificação leve do resultado salvo: relê só a lista de turmas (uma consulta) e compara com o
@@ -225,19 +239,21 @@ export async function verifyWrapped(
 ) {
     const key = [...wrappedQueryKey(user.registration, period.key), withClassmates] as const;
     const cached = queryClient.getQueryData<Wrapped>(key);
-    if (!cached?.signature) return false;
-    const stamp = key.join('/');
+    if (cached?.signature === undefined) return false;
     const now = Date.now();
-    if (!force && now - (lastCheck.get(stamp) ?? 0) < CHECK_EVERY_MS) return false;
-    lastCheck.set(stamp, now);
+    if (!force && now - (lastCheck.get(cached) ?? 0) < CHECK_EVERY_MS) return false;
+    lastCheck.set(cached, now);
     try {
-        const all = await queryClient.fetchQuery({ ...allClassroomsQueryOptions, staleTime: 0 });
+        const all = await queryClient.query({
+            ...allClassroomsQueryOptions,
+            staleTime: force ? 0 : CHECK_EVERY_MS
+        });
         const own = all.filter(
             (classroom) =>
                 period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
         );
-        if (classroomsSignature(own) === cached.signature) return false;
-        await queryClient.refetchQueries({ queryKey: key });
+        if (!cached.incomplete && classroomsSignature(own) === cached.signature) return false;
+        await queryClient.refetchQueries({ queryKey: key, exact: true });
         return true;
     } catch {
         return false;
@@ -252,7 +268,7 @@ export function withBadges(wrapped: Wrapped, registration: string): Wrapped {
     return {
         ...wrapped,
         badges: wrapped.unlockedPersonas
-            .map((persona) => persona.key as PersonaKey)
+            .map((persona) => persona.key)
             .filter((key) => !owned.has(key))
             .map(badgeFor),
         badgeClaimed: current !== undefined,
@@ -279,27 +295,32 @@ function isClosedPeriod(period: WrappedPeriod, today = nowInBrasilia().date) {
  */
 export function wrappedQueryOptions(
     queryClient: QueryClient,
-    user: UserProfile,
+    user: UserProfile | null | undefined,
     period: WrappedPeriod,
     withClassmates: boolean
 ) {
-    const key = `${user.registration}:${period.key}`;
+    const registration = user?.registration ?? '';
+    const key = progressKey(registration, period.key, withClassmates);
     return {
-        queryKey: [...wrappedQueryKey(user.registration, period.key), withClassmates] as const,
-        queryFn: async () => {
+        queryKey: [...wrappedQueryKey(registration, period.key), withClassmates] as const,
+        enabled: Boolean(user),
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+            if (!user) throw new Error('Sessão indisponível.');
             try {
                 return await loadWrapped(
                     queryClient,
                     user,
                     period,
                     (next) => setProgress(key, next),
-                    withClassmates
+                    withClassmates,
+                    signal
                 );
             } finally {
                 setProgress(key, null);
             }
         },
         staleTime: isClosedPeriod(period) ? Infinity : CURRENT_PERIOD_FRESH_MS,
+        refetchOnWindowFocus: false,
         retry: false
     };
 }
@@ -308,22 +329,28 @@ export function wrappedQueryOptions(
  * A retrospectiva do período, calculada aqui no navegador. Reaproveita o cache das telas de
  * frequência e de colegas, por isso a segunda abertura é imediata. Nada sai do aparelho.
  */
+const progressKey = (registration: string, period: string, withClassmates: boolean) =>
+    JSON.stringify([registration, period, withClassmates]);
+
 export function useWrapped(user: UserProfile, period?: WrappedPeriod): WrappedState {
     const queryClient = useQueryClient();
     const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
-    const progress = useProgress(`${user.registration}:${chosen.key}`);
+    const progress = useProgress(progressKey(user.registration, chosen.key, wrappedClassmates));
     const query = useQuery(wrappedQueryOptions(queryClient, user, chosen, wrappedClassmates));
     const hasData = Boolean(query.data);
     useEffect(() => {
         if (hasData) void verifyWrapped(queryClient, user, chosen, wrappedClassmates);
     }, [hasData, queryClient, user, chosen, wrappedClassmates]);
-    if (query.data) {
-        const fresh = withBadges(query.data, user.registration);
-        return { status: 'success', wrapped: fresh };
-    }
-    if (query.isError) return { status: 'error' };
-    return { status: 'loading', progress };
+    const wrapped = useMemo(
+        () => query.data && withBadges(query.data, user.registration),
+        [query.data, user.registration]
+    );
+    return useMemo(() => {
+        if (wrapped) return { status: 'success', wrapped };
+        if (query.isError) return { status: 'error' };
+        return { status: 'loading', progress };
+    }, [wrapped, query.isError, progress]);
 }
 
 /** Prepara a retrospectiva em segundo plano, para o cartão abrir sem espera. */
@@ -331,12 +358,5 @@ export function useWrappedSummary(user: UserProfile | null | undefined, period?:
     const queryClient = useQueryClient();
     const { wrappedClassmates } = useAppConfig();
     const chosen = useMemo(() => period ?? defaultWrappedPeriod(), [period]);
-    const query = useQuery({
-        ...wrappedQueryOptions(queryClient, user as UserProfile, chosen, wrappedClassmates),
-        enabled: !!user
-    });
-    const hasData = Boolean(query.data);
-    useEffect(() => {
-        if (user && hasData) void verifyWrapped(queryClient, user, chosen, wrappedClassmates);
-    }, [hasData, queryClient, user, chosen, wrappedClassmates]);
+    useQuery(wrappedQueryOptions(queryClient, user, chosen, wrappedClassmates));
 }

@@ -11,7 +11,12 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
-import { availablePeriods, configuredPeriod, countsInWrapped } from '#/lib/wrapped/model';
+import {
+    availablePeriods,
+    configuredPeriod,
+    countsInWrapped,
+    defaultWrappedPeriod
+} from '#/lib/wrapped/model';
 import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
@@ -69,7 +74,11 @@ export function WrappedSetting() {
                     <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
                         {[
                             ...(inWindow ? [current] : []),
-                            ...periods.filter((period) => period.key !== current.key)
+                            ...periods.filter(
+                                (period) =>
+                                    period.key !== current.key &&
+                                    period.year < defaultWrappedPeriod().year
+                            )
                         ].map((period) => (
                             <li key={period.key}>
                                 <Link

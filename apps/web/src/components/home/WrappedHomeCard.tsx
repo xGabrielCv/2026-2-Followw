@@ -19,26 +19,28 @@ const PRELOAD_DELAY_MS = 5000;
  * resultado fica salvo no aparelho: nas próximas vezes só há uma verificação leve das turmas.
  */
 export function WrappedHomeCard() {
-    const { wrapped, wrappedPeriod } = useAppConfig();
+    const { wrappedPreload, wrappedPeriod } = useAppConfig();
     const inWindow = useWrappedOpen();
     const period = configuredPeriod(wrappedPeriod);
-    const { data: classrooms } = useQuery({ ...classroomsQueryOptions, enabled: wrapped });
+    const { data: classrooms } = useQuery({ ...classroomsQueryOptions, enabled: inWindow });
     const [warm, setWarm] = useState(false);
     const hasClasses = classrooms?.some(
         (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
     );
     const router = useRouter();
-    const visible = wrapped && inWindow && Boolean(hasClasses);
+    const visible = inWindow && Boolean(hasClasses);
     useEffect(() => {
-        if (!visible) return;
+        if (!visible) return undefined;
         const timer = window.setTimeout(() => {
             void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
-            setWarm(true);
+            if (wrappedPreload) setWarm(true);
         }, PRELOAD_DELAY_MS);
         return () => window.clearTimeout(timer);
-    }, [router, visible]);
+    }, [router, visible, wrappedPreload]);
     if (!visible) return null;
-    const heat = () => setWarm(true);
+    const heat = () => {
+        if (wrappedPreload) setWarm(true);
+    };
     return (
         <div onPointerEnter={heat} onFocusCapture={heat} onTouchStart={heat}>
             <WrappedCard year={period.year} />

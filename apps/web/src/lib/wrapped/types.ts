@@ -66,6 +66,7 @@ export interface PersonaText {
 export interface Wrapped {
     // resumo das turmas e menções usadas; muda quando um professor lança nota nova
     signature?: string;
+    incomplete?: boolean;
     year: number;
     // identifica o período (ano inteiro ou um semestre) da retrospectiva
     periodKey: string;

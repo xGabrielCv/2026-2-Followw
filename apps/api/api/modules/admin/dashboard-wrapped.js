@@ -3,9 +3,10 @@ import { base, call, el, hasPermission, notice } from './dashboard-core.js';
 import { pageHeader } from './dashboard-ui.js';
 
 const MAIN = [
-    ['wrapped', 'Wrapped ligado (chave geral)', 'Desligado: some tudo (cartão da Início, item em Conta e o próprio endereço do Wrapped). Ligado: valem as duas opções abaixo.'],
+    ['wrapped', 'Wrapped ligado (chave geral)', 'Desligado: some tudo (cartão da Início, item em Conta e o próprio endereço do Wrapped). Ligado: valem as opções abaixo.'],
     ['wrapped_home_card', 'Cartão na Início', 'Ligado: o cartão aparece na Início dentro da janela de datas. Desligado: o Wrapped atual deixa de ser oferecido; dá para manter só o item em Conta.'],
     ['wrapped_account', 'Item "Wrapped" em Conta', 'Ligado: Conta lista os Wrappeds dos períodos anteriores (e o atual quando o cartão está ligado e na janela). Desligado: o item some de Conta.'],
+    ['wrapped_preload', 'Preparar os dados na Início', 'Opcional. Depois de alguns segundos, prepara no navegador os dados do Wrapped visível. Desligado, as consultas ao SIGAA começam quando o aluno abre a retrospectiva.'],
     ['wrapped_classmates', 'Cartas com colegas de turma', 'Ligado: o Wrapped mostra com quem a pessoa mais dividiu turmas, com as fotos. Desligado: essas cartas somem e a lista de colegas nem é buscada.'],
 ];
 // o terceiro item de cada carta é o nome da imagem de exemplo (dados de mentira)
@@ -126,11 +127,14 @@ function windowPanel(entry, calendar, editable, render) {
     // por enquanto só o Wrapped anual (os dois semestres do ano); o semestral ainda será desenhado
     const choices = known.map((year) => [year, `Ano ${year} (${year}.1 e ${year}.2)`]);
     const current = entry.wrapped_period || 'auto';
-    if (current !== 'auto' && !choices.some(([value]) => value === current)) choices.push([current, `${current} (semestral, em desenvolvimento)`]);
+    const selectedYear = current === 'auto' ? current : current.slice(0, 4);
+    if (selectedYear !== 'auto' && !choices.some(([value]) => value === selectedYear)) {
+        choices.unshift([selectedYear, `Ano ${selectedYear} (fora do calendário carregado)`]);
+    }
     const autoPeriod = resolvePeriod('auto', calendar);
     const periodInput = el('select', { name: 'wrapped_period', disabled: !editable, 'data-help': 'Qual período o Wrapped mostra. Automático acompanha o ano do semestre atual.', onchange: () => redraw(true) },
         el('option', { value: 'auto', selected: current === 'auto' }, `Automático${autoPeriod.key ? ` (hoje: ${autoPeriod.key})` : ''}`),
-        ...choices.map(([value, label]) => el('option', { value, selected: current === value }, label)));
+        ...choices.map(([value, label]) => el('option', { value, selected: selectedYear === value }, label)));
     const summary = el('p', { class: 'alert-status', role: 'status' });
     const periodNote = el('p', { class: 'alert-status' });
     const slot = el('div', { class: 'grid g2' });
@@ -159,23 +163,21 @@ function windowPanel(entry, calendar, editable, render) {
         const period = String(periodInput.value || 'auto');
         if (rules.opens.mode === 'date' && !rules.opens.date) return notice('Escolha a data de abertura.', true);
         if (rules.closes.mode === 'date' && !rules.closes.date) return notice('Escolha a data de fechamento.', true);
+        const submit = event.submitter;
+        if (submit) submit.disabled = true;
         try {
-            await call('/app-entry', { method: 'PUT', body: JSON.stringify({
-                anonymous_page: entry.anonymous_page,
-                logged_page: entry.logged_page,
-                ui_scale_auto: entry.ui_scale_auto,
-                ui_scale_mobile: entry.ui_scale_mobile,
-                ui_scale_desktop: entry.ui_scale_desktop,
-                dpo_preliminar_padrao: entry.dpo_preliminar_padrao,
+            await call('/app-entry/wrapped', { method: 'PUT', body: JSON.stringify({
                 wrapped_period: period,
                 wrapped_opens: ruleText(rules.opens),
                 wrapped_closes: ruleText(rules.closes),
             }) });
             notice('Período e janela salvos e registrados na auditoria.');
+            render();
         } catch (error) {
             notice(error.message, true);
+        } finally {
+            if (submit) submit.disabled = false;
         }
-        render();
     } },
     el('h3', {}, 'Período e janela'),
     el('label', { class: 'form-field' }, 'Período do Wrapped', periodInput),
@@ -236,12 +238,17 @@ export async function wrappedView(render) {
         el('input', {
             type: 'checkbox', role: 'switch', checked: Boolean(flags[key]), disabled: !editable, 'aria-label': label,
             onchange: async (event) => {
+                const input = event.currentTarget;
+                const enabled = input.checked;
+                input.disabled = true;
                 try {
-                    await call(`/flags/${key}`, { method: 'PUT', body: JSON.stringify({ enabled: event.target.checked }) });
-                    notice(`${label}: ${event.target.checked ? 'ligado' : 'desligado'}.`);
+                    await call(`/flags/${key}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+                    notice(`${label}: ${enabled ? 'ligado' : 'desligado'}.`);
                 } catch (error) {
-                    event.target.checked = !event.target.checked;
+                    input.checked = !enabled;
                     notice(error.message, true);
+                } finally {
+                    input.disabled = false;
                 }
             },
         }));
