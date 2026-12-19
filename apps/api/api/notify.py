@@ -8,6 +8,7 @@ de silêncio e um limite por hora, e o que ficou de fora entra no relatório do 
 usuário entra numa mensagem: só estado do servidor e contagens.
 """
 
+import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -237,7 +238,8 @@ def _default_settings() -> dict[str, EventSetting]:
 class NotifyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = True
+    # Vem desligado: quem liga é você, no painel, depois de instalar o servidor de avisos.
+    enabled: bool = False
     # só o final do nome: o início (ex.: `followw-`) é fixo e é o que o servidor autoriza
     topics: dict[TopicKey, str] = Field(
         default_factory=lambda: {key: key for key in TOPIC_KEYS}
@@ -250,6 +252,12 @@ class NotifyConfig(BaseModel):
     report_time: str = Field(default="08:00", pattern=_HHMM)
     confirm_minutes: int = Field(default=2, ge=1, le=30)
     reminder_hours: int = Field(default=3, ge=1, le=48)
+    # Proteções contra repetição e excesso
+    identical_hours: int = Field(default=6, ge=1, le=72)
+    daily_cap: int = Field(default=40, ge=1, le=500)
+    urgent_hourly_cap: int = Field(default=10, ge=1, le=60)
+    burst_limit: int = Field(default=8, ge=3, le=60)
+    pause_keeps_urgent: bool = True
 
     @field_validator("topics")
     @classmethod
@@ -867,8 +875,67 @@ async def with_state[T](
     return result
 
 
+def _today(state: dict[str, Any], moment: datetime) -> dict[str, Any]:
+    return state["days"].setdefault(moment.astimezone(BRASILIA).date().isoformat(), {})
+
+
+def _digest(message: Message) -> str:
+    raw = f"{message.topic}|{message.title}|{message.body}".encode()
+    return hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:16]
+
+
+async def set_pause(db: Database, minutes: int) -> str | None:
+    """Pausa os avisos por um tempo (manutenção). 0 retoma. Devolve até quando."""
+    until = (
+        (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+        if minutes
+        else None
+    )
+
+    def change(state: dict[str, Any]) -> None:
+        state["pause"] = {"until": until} if until else {}
+
+    await with_state(db, change, strict=True)
+    return until
+
+
+async def read_status(db: Database) -> dict[str, Any]:
+    """Números de hoje para o painel: enviados, contidos por proteção e a pausa."""
+
+    async def read(session: AsyncSession) -> dict[str, Any]:
+        row = await session.get(SystemText, KEY_STATE)
+        try:
+            return json.loads(row.value) if row else {}
+        except ValueError:
+            return {}
+
+    try:
+        state = await db.read(read)
+    except Exception:  # noqa: BLE001
+        state = {}
+    today = (state.get("days") or {}).get(now_brt().date().isoformat(), {})
+    until = _as_datetime((state.get("pause") or {}).get("until"))
+    sent = [
+        i
+        for i in state.get("ledger", [])
+        if i.get("state") == "enviada" and not i.get("test")
+    ]
+    return {
+        "sent_today": today.get("sent", 0),
+        "blocked_today": today.get("blocked", {}),
+        "paused_until": until.isoformat()
+        if until and until > datetime.now(UTC)
+        else None,
+        "last_sent_at": sent[-1]["at"] if sent else None,
+    }
+
+
 def _trim(state: dict[str, Any]) -> None:
     cutoff = (datetime.now(UTC) - timedelta(days=KEEP_DAYS)).isoformat()
+    hashes = state["extra"].get("hashes")
+    if hashes:
+        recent = (datetime.now(UTC) - timedelta(days=3)).isoformat()
+        state["extra"]["hashes"] = {k: v for k, v in hashes.items() if v >= recent}
     state["sent"] = {k: v for k, v in state["sent"].items() if v >= cutoff}
     keep = sorted(state["days"])[-KEEP_DAYS:]
     state["days"] = {k: state["days"][k] for k in keep}
@@ -891,6 +958,8 @@ Outcome = Literal[
     "desligada",
     "guardada",
     "agrupada",
+    "pausada",
+    "limite",
     "sem_servidor",
 ]
 
@@ -940,29 +1009,68 @@ class Notifier:
         minutes = setting.cooldown_minutes
 
         def decide(state: dict[str, Any]) -> str:
+            day = _today(state, moment)
+
+            def blocked(reason: str, *, record: bool = False) -> str:
+                counts = day.setdefault("blocked", {})
+                counts[reason] = counts.get(reason, 0) + 1
+                if record:
+                    _record(state, moment, event, message, reason)
+                return reason
+
+            def allow() -> str:
+                state["sent"][key] = moment.isoformat()
+                state["extra"].setdefault("hashes", {})[_digest(message)] = (
+                    moment.isoformat()
+                )
+                return "enviar"
+
+            if manual:
+                return "enviar"  # teste feito por você: não conta em nenhum limite
+            # "vip": o que precisa chegar mesmo com o resto contido (urgente, ou a volta de um urgente)
+            vip = message.topic == "urgente" or kind == "recovered"
+            until = _as_datetime((state.get("pause") or {}).get("until"))
+            if until and until > moment and not (vip and cfg.pause_keeps_urgent):
+                return blocked("pausada")
             last = _as_datetime(state["sent"].get(key))
-            if not manual and last and moment - last < timedelta(minutes=minutes):
-                return "repetida"
-            if (
-                not manual
-                and kind != "recovered"
-                and message.topic != "urgente"
-                and not definition.report
-            ):
+            if last and moment - last < timedelta(minutes=minutes):
+                return blocked("repetida")
+            same = _as_datetime(state["extra"].get("hashes", {}).get(_digest(message)))
+            if same and moment - same < timedelta(hours=cfg.identical_hours):
+                return blocked("repetida")
+            if vip:
+                hour = state["extra"].setdefault(
+                    "urgent_hour", {"start": "", "count": 0}
+                )
+                start = _as_datetime(hour["start"])
+                if not start or moment - start >= timedelta(hours=1):
+                    hour.update(start=moment.isoformat(), count=0)
+                if hour["count"] >= cfg.urgent_hourly_cap:
+                    return blocked("limite", record=True)
+                hour["count"] += 1
+            elif not definition.report:
                 if in_quiet_hours(cfg, moment):
-                    _record(state, moment, event, message, "guardada")
-                    return "guardada"
+                    return blocked("guardada", record=True)
+                recent = [
+                    t
+                    for t in state["extra"].get("burst", [])
+                    if (_as_datetime(t) or moment) > moment - timedelta(minutes=10)
+                ]
+                state["extra"]["burst"] = recent
+                if len(recent) >= cfg.burst_limit:
+                    return blocked("agrupada", record=True)
                 hour = state["hour"]
                 start = _as_datetime(hour["start"])
                 if not start or moment - start >= timedelta(hours=1):
                     hour.update(start=moment.isoformat(), count=0, overflow=0)
                 if hour["count"] >= cfg.hourly_cap:
                     hour["overflow"] += 1
-                    _record(state, moment, event, message, "agrupada")
-                    return "agrupada"
+                    return blocked("agrupada", record=True)
+                if day.get("sent", 0) >= cfg.daily_cap:
+                    return blocked("limite", record=True)
                 hour["count"] += 1
-            state["sent"][key] = moment.isoformat()
-            return "enviar"
+            state["extra"].setdefault("burst", []).append(moment.isoformat())
+            return allow()
 
         verdict = await with_state(self.db, decide)
         if verdict != "enviar":
@@ -980,7 +1088,9 @@ class Notifier:
                 manual=manual,
             )
             if not sent_id:
-                state["sent"].pop(key, None)  # deixa tentar de novo na próxima
+                # deixa tentar de novo na próxima
+                state["sent"].pop(key, None)
+                state["extra"].get("hashes", {}).pop(_digest(message), None)
             day = state["days"].setdefault(
                 moment.astimezone(BRASILIA).date().isoformat(), {}
             )

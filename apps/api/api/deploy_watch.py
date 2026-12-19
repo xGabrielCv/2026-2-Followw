@@ -52,6 +52,10 @@ class DeployWatchConfig(BaseModel):
     repo: str = Field(default="xGabrielCv/2026-2-Followw", pattern=_REPO)
     branch: str = Field(default="main", pattern=_BRANCH)
     interval_minutes: int = Field(default=30, ge=5, le=1440)
+    # Só mudam o que o painel destaca (nada é publicado): 0 desliga o destaque por atraso.
+    warn_after_days: int = Field(default=0, ge=0, le=365)
+    commits_shown: int = Field(default=30, ge=5, le=30)
+    show_files: bool = True
 
 
 async def read_config(session: AsyncSession) -> DeployWatchConfig:
@@ -105,6 +109,14 @@ def _clean(entry: object) -> dict[str, Any] | None:
     }
 
 
+def _stamp(path: Path) -> str | None:
+    try:
+        raw = path.read_text(encoding="utf-8").strip()[:32]
+    except OSError:
+        return None
+    return raw if re.fullmatch(r"[0-9T:.+Z-]{10,32}", raw) else None
+
+
 def _schedule(directory: Path) -> dict[str, Any] | None:
     """O que o schedule.sh anotou (só leitura): diário, uma vez ou desligado."""
     data = _read_json(directory / "schedule.json")
@@ -147,6 +159,7 @@ def read_deploy_status(directory: Path | None = None) -> dict[str, Any]:
         "last": last,
         "history": history,
         "running": running if _SHA.match(running) else None,
+        "backup_at": _stamp(directory / "last-backup"),
     }
 
 
@@ -247,6 +260,7 @@ async def fetch_github(
                 "behind_by": 0,
                 "commits": [],
                 "files": 0,
+                "file_list": [],
                 "migrations": [],
                 "touches_deploy": False,
             }
@@ -284,6 +298,7 @@ def _summarize_compare(raw: dict[str, Any]) -> dict[str, Any]:
         "behind_by": int(raw.get("behind_by") or 0),
         "commits": commits,
         "files": int(raw.get("total_files") or len(files)) if raw.get("files") else 0,
+        "file_list": files[:60],
         "migrations": [
             name for name in files if "migrations/" in name or "alembic" in name
         ][:20],

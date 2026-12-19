@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api import notify, notify_watch
 from api.core.config import settings
@@ -59,6 +59,7 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
         },
         "previews": {event: _message(event, config) for event in notify.CATALOG},
         "ledger": await notify.read_ledger(db),
+        "status": await notify.read_status(db),
         "tracking": {"provider": "ntfy", "interval_seconds": notify_watch.TICK_SECONDS},
     }
 
@@ -154,3 +155,24 @@ async def send_test(
         "ledger": await notify.read_ledger(db),
         "server": settings.ntfy_url != "",
     }
+
+
+class PauseBody(BaseModel):
+    minutes: Annotated[int, Field(ge=0, le=10080)]
+
+
+@router.post("/pause", dependencies=[auth.require_permission("operations")])
+async def pause(body: PauseBody, request: Request, db: DatabaseDep) -> dict[str, Any]:
+    """Pausa os avisos por um tempo (ex.: durante uma manutenção). Zero retoma."""
+    until = await notify.set_pause(db, body.minutes)
+
+    async def write(session):
+        await log(
+            session,
+            "notify.pause",
+            detail=f"até {until}" if until else "retomado",
+            actor=request.state.admin,
+        )
+
+    await db.write(write)
+    return await notify.read_status(db)

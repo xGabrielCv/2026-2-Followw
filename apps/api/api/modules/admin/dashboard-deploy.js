@@ -51,8 +51,9 @@ function newPanel(data) {
     const link = REPO_PATTERN.test(data.config.repo)
         ? el('a', { href: `https://github.com/${data.config.repo}/compare/${short(running)}...${short(head)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Ver a comparação no GitHub')
         : null;
-    const rows = compare.commits.map((commit) => el('tr', {},
-        el('td', {}, el('code', {}, commit.sha)), el('td', {}, commit.message || '—'), el('td', {}, commit.date ? when(commit.date) : '—')));
+    const shown = compare.commits.slice(0, data.config.commits_shown || 30);
+    const rows = shown.map((commit) => el('tr', {},
+        el('td', {}, REPO_PATTERN.test(data.config.repo) ? el('a', { href: `https://github.com/${data.config.repo}/commit/${commit.sha}`, target: '_blank', rel: 'noopener noreferrer' }, el('code', {}, commit.sha)) : el('code', {}, commit.sha)), el('td', {}, commit.message || '—'), el('td', {}, commit.date ? when(commit.date) : '—')));
     return el('section', { class: 'panel' },
         el('h3', {}, `O que há de novo no GitHub (${compare.ahead_by} ${compare.ahead_by === 1 ? 'commit' : 'commits'})`),
         el('p', { class: 'muted' }, `${compare.files} arquivos mudaram. `, link),
@@ -63,8 +64,11 @@ function newPanel(data) {
             ? el('p', {}, el('span', { class: 'badge warn' }, 'Tem migração de banco'), ` ${compare.migrations.join(', ')}. Migrações não são desfeitas numa volta: confira o backup antes de publicar.`)
             : null,
         compare.touches_deploy ? el('p', {}, el('span', { class: 'badge warn' }, 'Mexe nos arquivos de deploy'), ' Vale ler a mudança antes de publicar.') : null,
-        compare.ahead_by > compare.commits.length ? el('p', { class: 'muted' }, `Mostrando os ${compare.commits.length} mais recentes.`) : null,
-        el('table', {}, el('thead', {}, el('tr', {}, ['Commit', 'Mensagem', 'Data'].map((label) => el('th', {}, label)))), el('tbody', {}, rows)));
+        compare.ahead_by > shown.length ? el('p', { class: 'muted' }, `Mostrando os ${shown.length} mais recentes.`) : null,
+        el('table', {}, el('thead', {}, el('tr', {}, ['Commit', 'Mensagem', 'Data'].map((label) => el('th', {}, label)))), el('tbody', {}, rows)),
+        data.config.show_files && compare.file_list?.length
+            ? el('details', {}, el('summary', {}, `Arquivos que mudaram (${compare.files})`), el('ul', {}, compare.file_list.map((name) => el('li', {}, el('code', {}, name)))), compare.files > compare.file_list.length ? el('p', { class: 'muted' }, `Mostrando os ${compare.file_list.length} primeiros.`) : null)
+            : null);
 }
 
 const AREAS = { 'apps/api': 'Servidor (API e painel)', 'apps/web': 'Site e app', deploy: 'Arquivos de deploy', packages: 'Pacotes internos', docs: 'Documentação' };
@@ -82,6 +86,52 @@ function schedulePanel(status) {
         el('p', { class: 'muted' }, 'Só informação: o agendamento é feito na VPS, com o arquivo deploy/schedule.sh (veja o deploy/LEIA-ME.txt). Este painel não agenda nem publica.'));
 }
 
+function ago(iso) {
+    if (!iso) return '—';
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    if (minutes < 2) return 'agora há pouco';
+    if (minutes < 120) return `há ${minutes} minutos`;
+    if (minutes < 2880) return `há ${Math.round(minutes / 60)} horas`;
+    return `há ${Math.round(minutes / 1440)} dias`;
+}
+
+function duration(item) {
+    if (!item?.started_at || !item?.finished_at) return null;
+    const seconds = Math.round((new Date(item.finished_at) - new Date(item.started_at)) / 1000);
+    if (!(seconds >= 0)) return null;
+    return seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+}
+
+function statsPanel(status) {
+    const items = (status.history || []).filter((item) => item.state !== 'em_andamento');
+    if (!items.length) return null;
+    const count = (state) => items.filter((item) => item.state === state).length;
+    const done = items.filter((item) => duration(item));
+    const seconds = done.map((item) => (new Date(item.finished_at) - new Date(item.started_at)) / 1000);
+    const average = seconds.length ? Math.round(seconds.reduce((a, b) => a + b, 0) / seconds.length) : null;
+    const rate = Math.round((count('sucesso') / items.length) * 100);
+    return el('div', { class: 'grid g4' },
+        tile('Publicações registradas', String(items.length), { hint: `${count('sucesso')} deram certo · ${count('voltou')} voltaram · ${count('falhou')} falharam` }),
+        tile('Taxa de sucesso', `${rate}%`, { warn: rate < 80, hint: 'Entre as últimas publicações do histórico' }),
+        tile('Duração média', average === null ? '—' : average < 90 ? `${average} s` : `${Math.round(average / 60)} min`, { hint: `Última: ${duration(items[0]) || '—'}` }),
+        tile('Última publicação', ago(items[0].finished_at), { hint: STATE[items[0].state] || items[0].state }));
+}
+
+function stepsPanel() {
+    const steps = [
+        ['bash deploy/update.sh --check', 'Só confere se há versão nova e se pode atualizar. Não muda nada.'],
+        ['bash deploy/update.sh', 'Atualiza agora: backup, nova versão, espera ficar saudável e volta sozinho se falhar.'],
+        ['bash deploy/rollback.sh', 'Volta para a versão anterior, se algo der errado depois.'],
+        ['sudo bash deploy/schedule.sh daily 00:00', 'Agenda a atualização automática todo dia, à meia-noite.'],
+        ['bash deploy/schedule.sh status', 'Mostra o que está agendado e o último resultado.'],
+    ];
+    return el('details', { class: 'panel alert-version' }, el('summary', {}, 'Como publicar, na VPS (passo a passo)'),
+        el('p', { class: 'muted' }, 'Este painel só informa. Para publicar, entre na VPS, vá à pasta do Followw e rode um destes comandos:'),
+        el('table', {}, el('tbody', {}, steps.map(([command, text]) => el('tr', {},
+            el('td', {}, el('code', {}, command)), el('td', {}, text),
+            el('td', {}, el('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(command); notice('Comando copiado.'); } catch { notice('Não consegui copiar; selecione o texto.', true); } } }, 'Copiar')))))));
+}
+
 function configPanel(data, render) {
     const config = data.config;
     const editable = hasPermission('configure');
@@ -95,7 +145,9 @@ function configPanel(data, render) {
         try {
             await call('/deploy/config', { method: 'PUT', body: JSON.stringify({
                 enabled: values.get('enabled') === 'on', repo, branch: String(values.get('branch')).trim() || 'main',
-                interval_minutes: Number(values.get('interval_minutes')) } ) });
+                interval_minutes: Number(values.get('interval_minutes')),
+                warn_after_days: Number(values.get('warn_after_days')), commits_shown: Number(values.get('commits_shown')),
+                show_files: values.get('show_files') === 'on' } ) });
             notice('Acompanhamento salvo.');
             await render();
         } catch (error) { notice(error.message, true); submit.disabled = false; }
@@ -109,6 +161,11 @@ function configPanel(data, render) {
         el('label', { 'data-help': 'O ramo que a VPS acompanha (normalmente main).' }, 'Ramo', el('input', { name: 'branch', value: config.branch, maxlength: 80, disabled: !editable })),
         el('label', { 'data-help': 'De quanto em quanto tempo o servidor consulta o GitHub. O GitHub aceita 60 consultas por hora sem login; este painel usa 2 por verificação.' }, 'Verificar a cada',
             el('select', { name: 'interval_minutes', disabled: !editable }, INTERVALS.map(([minutes, label]) => el('option', { value: minutes, selected: minutes === config.interval_minutes }, label))))),
+    el('h3', {}, 'Como mostrar'),
+    el('div', { class: 'grid g3' },
+        el('label', { 'data-help': 'Se há versão nova esperando há mais de tantos dias, a situação fica em destaque. 0 desliga o destaque.' }, 'Destacar atraso depois de (dias)', el('input', { type: 'number', name: 'warn_after_days', min: 0, max: 365, value: config.warn_after_days, disabled: !editable, required: true })),
+        el('label', { 'data-help': 'Quantos commits novos listar na tabela (os mais recentes).' }, 'Commits na lista', el('input', { type: 'number', name: 'commits_shown', min: 5, max: 30, value: config.commits_shown, disabled: !editable, required: true })),
+        el('label', { class: 'switch-row', 'data-help': 'Mostra a lista dos arquivos que mudaram na versão nova.' }, el('input', { type: 'checkbox', role: 'switch', name: 'show_files', checked: config.show_files, disabled: !editable }), ' Listar os arquivos que mudaram')),
     editable ? el('div', { class: 'toolbar' }, el('button', { type: 'submit', class: 'primary' }, 'Salvar')) : null);
     return form;
 }
@@ -125,19 +182,27 @@ export async function deployView(render) {
         try { await call('/deploy/check', { method: 'POST' }); await render(); }
         catch (error) { notice(error.message, true); event.target.disabled = false; event.target.textContent = 'Verificar agora'; }
     } }, 'Verificar agora');
-    const warn = ['atrasado', 'divergente', 'erro', 'adiantado'].includes(data.verdict);
+    const oldest = data.github?.compare?.commits?.at(-1)?.date;
+    const lateDays = oldest ? Math.floor((Date.now() - new Date(oldest).getTime()) / 86400000) : 0;
+    const late = data.config.warn_after_days > 0 && data.verdict === 'atrasado' && lateDays >= data.config.warn_after_days;
+    const warn = late || ['atrasado', 'divergente', 'erro', 'adiantado'].includes(data.verdict);
     return el('div', {},
         pageHeader('Deploy', 'O que está no ar na VPS e o que há de novo no GitHub. Só informação: a publicação é feita na própria VPS, nunca por este painel.', run),
-        el('div', { class: 'grid g4' },
+        el('div', { class: 'grid g3' },
             tile('No ar agora', short(running), { hint: data.status.last?.state === 'sucesso' || data.status.last?.state === 'voltou' ? (data.status.last.subject || '') : (running ? '' : 'Sem registro de publicação') }),
             tile('Último no GitHub', short(head?.sha), { hint: head ? head.message : (data.github_error || 'Ainda não consultado') }),
             tile('Situação', verdictLabel, { warn, hint: verdictText }),
+            tile('Backup antes de atualizar', data.status.backup_at ? ago(data.status.backup_at) : 'Sem registro', { warn: !data.status.backup_at && data.status.available, hint: data.status.backup_at ? when(data.status.backup_at) : 'O update.sh grava quando faz o backup' }),
+            tile('Atualização automática', data.status.schedule ? (data.status.schedule.mode === 'daily' ? `Todo dia ${data.status.schedule.at}` : data.status.schedule.mode === 'once' ? data.status.schedule.at : 'Desligada') : 'Sem informação', { hint: data.status.schedule?.next ? `Próxima: ${when(data.status.schedule.next)}` : 'Agendada na VPS, só mostrada aqui' }),
             tile('Última consulta', data.checked_at ? when(data.checked_at) : '—', { hint: `${data.config.repo} · ${data.config.branch}` })),
         data.github_error ? el('p', { class: 'muted' }, `Motivo: ${data.github_error} ${lastGood}`) : (lastGood ? el('p', { class: 'muted' }, lastGood) : null),
         data.github?.compare_error ? el('p', { class: 'muted' }, data.github.compare_error) : null,
+        late ? el('p', {}, el('span', { class: 'badge warn' }, `Atrasado há ${lateDays} dias`), ' Há versão nova esperando além do prazo que você definiu.') : null,
+        statsPanel(data.status),
         newPanel(data),
         schedulePanel(data.status),
         resultPanel(data.status),
         historyPanel(data.status),
+        stepsPanel(),
         configPanel(data, render));
 }

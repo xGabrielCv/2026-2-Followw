@@ -64,7 +64,7 @@ def test_painel_mostra_tipos_topicos_e_previas_de_todos_os_avisos(roles, servido
         assert previa["title"] and previa["body"]
     assert "recovered" in dados["previews"]["site_fora"]
     assert "Resumo de ontem" in dados["previews"]["relatorio_diario"]["alert"]["title"]
-    assert dados["config"]["enabled"] is True and dados["server"]["reachable"]
+    assert dados["config"]["enabled"] is False and dados["server"]["reachable"]
     assert dados["subscribe"]["topics"]["urgente"]["name"] == "followw-urgente"
     assert "segredo" not in str(dados).lower() or "senha" in str(dados).lower()
 
@@ -165,3 +165,39 @@ def test_o_painel_serve_a_aba_nova_e_o_deploy_tem_nome_claro(roles):
     pagina = client.get("/admin").text
     assert 'data-view="notify"' in pagina and ">Notificações<" in pagina
     assert 'data-view="deploy"' in pagina and ">Deploy<" in pagina
+
+
+def test_ligar_tudo_e_pausar_pelo_painel(roles, servidor):
+    client = _como(roles, "owner")
+    atual = client.get("/admin/api/notifications", headers=HEADERS).json()["config"]
+    ligado = client.put(
+        "/admin/api/notifications/config",
+        json={**atual, "enabled": True},
+        headers=HEADERS,
+    ).json()
+    assert (
+        ligado["config"]["enabled"] is True and ligado["status"]["paused_until"] is None
+    )
+    pausado = client.post(
+        "/admin/api/notifications/pause", json={"minutes": 60}, headers=HEADERS
+    )
+    assert pausado.status_code == 200 and pausado.json()["paused_until"]
+    assert (
+        client.post(
+            "/admin/api/notifications/pause", json={"minutes": 0}, headers=HEADERS
+        ).json()["paused_until"]
+        is None
+    )
+    assert (
+        client.post(
+            "/admin/api/notifications/pause", json={"minutes": 99999}, headers=HEADERS
+        ).status_code
+        == 422
+    )
+    client = _como(roles, "moderator")
+    assert (
+        client.post(
+            "/admin/api/notifications/pause", json={"minutes": 5}, headers=HEADERS
+        ).status_code
+        == 403
+    )

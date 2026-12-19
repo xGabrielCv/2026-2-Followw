@@ -42,6 +42,7 @@ def test_sem_pasta_de_registro_nao_ha_o_que_mostrar(tmp_path):
         "last": None,
         "history": [],
         "running": None,
+        "backup_at": None,
     }
 
 

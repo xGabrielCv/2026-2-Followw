@@ -32,6 +32,11 @@ JARGAO = (
 @pytest.fixture(autouse=True)
 def servidor(monkeypatch, tmp_path):
     notify._MEMORY_STATE.clear()
+
+    async def ligado(self):
+        return NotifyConfig(enabled=True)
+
+    monkeypatch.setattr(Notifier, "config", ligado)
     monkeypatch.setattr(settings, "ntfy_url", "http://ntfy.test")
     monkeypatch.setattr(settings, "ntfy_password", "segredo")
     monkeypatch.setattr(settings, "deploy_status_dir", str(tmp_path / "status"))
@@ -92,6 +97,13 @@ def test_relatorio_destaca_problemas():
     assert "quinta às 14:32" in corpo
 
 
+def test_vem_desligado_por_padrao_e_com_protecoes_ligadas():
+    padrao = NotifyConfig()
+    assert padrao.enabled is False
+    assert padrao.identical_hours == 6 and padrao.pause_keeps_urgent is True
+    assert padrao.burst_limit >= 3 and padrao.daily_cap >= 1
+
+
 def test_config_recusa_topicos_repetidos_ruins_e_tipos_desconhecidos():
     assert NotifyConfig().topics == {
         "urgente": "urgente",
@@ -148,7 +160,7 @@ async def test_mesmo_aviso_nao_repete_dentro_do_prazo():
 
 async def test_desligado_nao_envia_mas_teste_manual_passa():
     enviados = []
-    config = NotifyConfig(events={"deploy_ok": {"enabled": False}})
+    config = NotifyConfig(enabled=True, events={"deploy_ok": {"enabled": False}})
     async with _cliente(enviados) as cliente:
         notifier = Notifier()
         assert (
@@ -185,12 +197,12 @@ async def test_horario_de_silencio_guarda_o_comum_e_deixa_passar_o_urgente(monke
 
 async def test_limite_por_hora_agrupa_o_excesso():
     enviados = []
-    config = NotifyConfig(quiet_enabled=False, hourly_cap=2)
+    config = NotifyConfig(enabled=True, quiet_enabled=False, hourly_cap=2)
     async with _cliente(enviados) as cliente:
         notifier = Notifier()
         resultados = [
             await notifier.publish(
-                "deploy_ok", {}, client=cliente, config=config, dedupe=str(i)
+                "deploy_ok", {"subject": f"v{i}"}, client=cliente, config=config
             )
             for i in range(4)
         ]
@@ -210,7 +222,7 @@ class _SemRelatorio(Notifier):
     """Notifier com o resumo do dia só às 23:59, para os testes do meio-dia não o receberem."""
 
     async def config(self):
-        return NotifyConfig(report_time="23:59")
+        return NotifyConfig(enabled=True, report_time="23:59")
 
 
 def _estado():
@@ -390,3 +402,120 @@ def test_estado_guarda_so_o_necessario_e_poda_o_que_e_velho():
     notify._trim(estado)
     assert list(estado["sent"]) == ["b"]
     assert notify_watch.BANS_SPIKE >= 5
+
+
+async def test_mensagem_identica_nao_sai_de_novo_mesmo_por_outro_caminho():
+    enviados = []
+    cfg = NotifyConfig(enabled=True, quiet_enabled=False)
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        a = await n.publish(
+            "deploy_ok", {"subject": "x"}, client=cliente, config=cfg, dedupe="1"
+        )
+        b = await n.publish(
+            "deploy_ok", {"subject": "x"}, client=cliente, config=cfg, dedupe="2"
+        )
+        c = await n.publish(
+            "deploy_ok", {"subject": "y"}, client=cliente, config=cfg, dedupe="3"
+        )
+    assert (a, b, c) == ("enviada", "repetida", "enviada")
+    dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
+    assert dia["blocked"]["repetida"] == 1
+
+
+async def test_teste_manual_nao_conta_nos_limites_nem_trava_o_aviso_real():
+    enviados = []
+    cfg = NotifyConfig(enabled=True)
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        ctx = {"percent": 95}
+        assert (
+            await n.publish("disco_cheio", ctx, client=cliente, config=cfg, manual=True)
+            == "enviada"
+        )
+        assert (
+            await n.publish("disco_cheio", ctx, client=cliente, config=cfg) == "enviada"
+        )
+
+
+async def test_pausa_segura_o_comum_deixa_o_urgente_e_retoma():
+    enviados = []
+    cfg = NotifyConfig(enabled=True, quiet_enabled=False)
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        assert await notify.set_pause(None, 60)
+        assert await n.publish("deploy_ok", {}, client=cliente, config=cfg) == "pausada"
+        assert await n.publish("site_fora", {}, client=cliente, config=cfg) == "enviada"
+        sem = NotifyConfig(enabled=True, quiet_enabled=False, pause_keeps_urgent=False)
+        assert (
+            await n.publish("banco_fora", {}, client=cliente, config=sem) == "pausada"
+        )
+        assert await notify.set_pause(None, 0) is None
+        assert await n.publish("deploy_ok", {}, client=cliente, config=cfg) == "enviada"
+
+
+async def test_teto_diario_disjuntor_e_teto_de_urgentes():
+    enviados = []
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        diario = NotifyConfig(
+            enabled=True,
+            quiet_enabled=False,
+            daily_cap=2,
+            hourly_cap=60,
+            burst_limit=60,
+        )
+        r = [
+            await n.publish(
+                "deploy_ok", {"subject": str(i)}, client=cliente, config=diario
+            )
+            for i in range(4)
+        ]
+        assert r == ["enviada", "enviada", "limite", "limite"]
+    notify._MEMORY_STATE.clear()
+    enviados.clear()
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        rajada = NotifyConfig(
+            enabled=True,
+            quiet_enabled=False,
+            burst_limit=3,
+            hourly_cap=60,
+            daily_cap=500,
+        )
+        r = [
+            await n.publish(
+                "deploy_ok", {"subject": str(i)}, client=cliente, config=rajada
+            )
+            for i in range(5)
+        ]
+        assert r == ["enviada"] * 3 + ["agrupada"] * 2
+    notify._MEMORY_STATE.clear()
+    enviados.clear()
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        urg = NotifyConfig(enabled=True, urgent_hourly_cap=2)
+        r = [
+            await n.publish(
+                "disco_cheio",
+                {"percent": 91 + i},
+                client=cliente,
+                config=urg,
+                dedupe=str(i),
+            )
+            for i in range(4)
+        ]
+        assert r == ["enviada", "enviada", "limite", "limite"]
+
+
+async def test_painel_conta_o_que_foi_contido_hoje():
+    enviados = []
+    cfg = NotifyConfig(enabled=True, quiet_enabled=False)
+    async with _cliente(enviados) as cliente:
+        n = Notifier()
+        await n.publish("deploy_ok", {"subject": "x"}, client=cliente, config=cfg)
+        await n.publish(
+            "deploy_ok", {"subject": "x"}, client=cliente, config=cfg, dedupe="b"
+        )
+    dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
+    assert dia["sent"] == 1 and dia["blocked"] == {"repetida": 1}
