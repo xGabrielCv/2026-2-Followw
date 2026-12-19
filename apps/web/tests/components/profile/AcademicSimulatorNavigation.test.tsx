@@ -98,7 +98,7 @@ async function renderMais(
     );
 }
 
-test('exibe atalho de Simular IRA e MP na aba Mais após Estatísticas comparadas', async () => {
+test('exibe atalho de Simular IRA e MP em Ferramentas na aba Mais', async () => {
     const baseUser: components['schemas']['UserProfile'] = {
         name: 'Discente',
         registration: '202600001',
@@ -118,7 +118,7 @@ test('exibe atalho de Simular IRA e MP na aba Mais após Estatísticas comparada
     expect(grad).toContain('href="/perfil/simulador"');
     expect(grad).toContain('Simular IRA e MP');
     expect(grad.indexOf('Estatísticas comparadas')).toBeLessThan(grad.indexOf('Simular IRA e MP'));
-    expect(grad.indexOf('Simular IRA e MP')).toBeLessThan(grad.indexOf('Comunidade'));
+    expect(grad.indexOf('Ferramentas')).toBeLessThan(grad.indexOf('Simular IRA e MP'));
 
     const guest = await renderMais(null);
     expect(guest).toContain('Simular IRA e MP');

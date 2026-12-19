@@ -165,6 +165,28 @@ export const DEFAULT_PART2_ITEMS: PasPartItemsInput = {
     customX: ''
 };
 
+/** Aviso de preenchimento: só formato e limites que a própria tela já informa (sem regra acadêmica nova). */
+export function fieldIssue(
+    raw: unknown,
+    kind: 'decimal' | 'integer',
+    example: string,
+    max?: number,
+    signed = false
+): string | null {
+    const text = typeof raw === 'string' ? raw.trim() : typeof raw === 'number' ? String(raw) : '';
+    if (!text) return null;
+    if (kind === 'integer') {
+        if (!/^\d+$/.test(text))
+            return `Use só números inteiros, sem vírgula ou sinal (ex.: ${example}).`;
+    } else if (!(signed ? /^[+-]?\d+([.,]\d+)?$/ : /^\d+([.,]\d+)?$/).test(text)) {
+        return `Formato inválido. Use números com vírgula ou ponto, sem letras ou sinal (ex.: ${example}).`;
+    }
+    if (max !== undefined && Number(text.replace(',', '.')) > max) {
+        return `O valor máximo deste campo é ${String(max).replace('.', ',')}.`;
+    }
+    return null;
+}
+
 export function parseDecimal(raw: string | number | null | undefined): number | null {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;

@@ -9,6 +9,7 @@ import {
     calculateStage,
     computeEssayNote,
     computeItemsScore,
+    fieldIssue,
     roundHalfUp,
     solveTargetScenarios,
     type PasStageState
@@ -221,5 +222,15 @@ describe('motor oficial de cálculo do PAS', () => {
         expect(cons.targetApPerRemainingStage[2]).toBe(10);
         expect(cons.targetApPerRemainingStage[3]).toBe(10);
         expect(cons.estimatedRequirements[3].neededEbp2).toBeGreaterThan(30);
+    });
+});
+
+describe('validação de campos do simulador', () => {
+    test('AP e escores brutos aceitam valor negativo, contagens e redação não', () => {
+        expect(fieldIssue('-4,5', 'decimal', '10,5', undefined, true)).toBeNull();
+        expect(fieldIssue('-4,5', 'decimal', '7,5', 10, false)).toContain('sem letras ou sinal');
+        expect(fieldIssue('12', 'decimal', '7,5', 10)).toContain('máximo');
+        expect(fieldIssue('abc', 'integer', '10')).toContain('inteiros');
+        expect(fieldIssue('', 'integer', '10')).toBeNull();
     });
 });

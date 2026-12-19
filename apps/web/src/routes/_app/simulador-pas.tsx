@@ -40,6 +40,7 @@ import {
     calculatePasTotal,
     computeEssayNote,
     computeItemsScore,
+    fieldIssue,
     parseDecimal,
     resolvePart1Stats,
     roundHalfUp,
@@ -158,38 +159,19 @@ function parsePasParamsList(rawList: unknown): PasProgramParameters[] {
     return out;
 }
 
-/** Aviso de preenchimento: só formato e limites que a própria tela já informa (sem regra acadêmica nova). */
-function fieldIssue(
-    raw: unknown,
-    kind: 'decimal' | 'integer',
-    example: string,
-    max?: number
-): string | null {
-    const text = String(raw ?? '').trim();
-    if (!text) return null;
-    if (kind === 'integer') {
-        if (!/^\d+$/.test(text))
-            return `Use só números inteiros, sem vírgula ou sinal (ex.: ${example}).`;
-    } else if (!/^\d+([.,]\d+)?$/.test(text)) {
-        return `Formato inválido. Use números com vírgula ou ponto, sem letras ou sinal (ex.: ${example}).`;
-    }
-    if (max !== undefined && Number(text.replace(',', '.')) > max) {
-        return `O valor máximo deste campo é ${String(max).replace('.', ',')}.`;
-    }
-    return null;
-}
-
 function LabeledNumberInput({
     label,
     help,
     className,
     inputClassName,
+    signed,
     ...inputProps
 }: {
     label: string;
     help?: ReactNode;
     className?: string;
     inputClassName?: string;
+    signed?: boolean;
 } & React.ComponentProps<typeof Input>) {
     const id = useId();
     const decimal = inputProps.inputMode === 'decimal' || inputProps.step !== undefined;
@@ -207,7 +189,8 @@ function LabeledNumberInput({
                   inputProps.value,
                   decimal ? 'decimal' : 'integer',
                   example,
-                  Number.isFinite(maxValue) ? maxValue : undefined
+                  Number.isFinite(maxValue) ? maxValue : undefined,
+                  signed
               );
     return (
         <div className={cn('flex flex-col gap-1', className)}>
@@ -232,13 +215,9 @@ function LabeledNumberInput({
                 )}
             />
             {issue && (
-                <p
-                    id={`${id}-issue`}
-                    role="status"
-                    className="text-[11px] leading-snug text-warning"
-                >
+                <output id={`${id}-issue`} className="text-[11px] leading-snug text-warning">
                     {issue}
-                </p>
+                </output>
             )}
         </div>
     );
@@ -808,6 +787,7 @@ function PasSimulatorContent() {
                                                     {st.mode === 'argumento' ? (
                                                         <LabeledNumberInput
                                                             label={`AP${st.stage}`}
+                                                            signed
                                                             className="text-xs font-medium text-foreground"
                                                             type="text"
                                                             inputMode="decimal"
@@ -1106,6 +1086,7 @@ function PasSimulatorContent() {
                                                     {st.mode === 'argumento' && (
                                                         <LabeledNumberInput
                                                             label={`AP${st.stage}`}
+                                                            signed
                                                             className="text-xs"
                                                             type="text"
                                                             inputMode="decimal"
@@ -1121,6 +1102,7 @@ function PasSimulatorContent() {
                                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                                             <LabeledNumberInput
                                                                 label="EBP1"
+                                                                signed
                                                                 help={
                                                                     <HelpHint
                                                                         topic={
@@ -1143,6 +1125,7 @@ function PasSimulatorContent() {
                                                             />
                                                             <LabeledNumberInput
                                                                 label="EBP2"
+                                                                signed
                                                                 className="text-[11px]"
                                                                 type="text"
                                                                 inputMode="decimal"
