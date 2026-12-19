@@ -9,6 +9,7 @@ import type { UserProfile } from '#/queries/me';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
 import { MatrixSelector } from '#/components/graduation/MatrixSelector';
+import { IntegralizationNotice } from '#/components/profile/IntegralizationNotice';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
@@ -59,7 +60,7 @@ export function IntegralizationSimulator({
     semester: string;
     onBack: () => void;
 }) {
-    const [scenario, setScenario] = useState<Scenario>({});
+    const [overrides, setOverrides] = useState<Record<string, Partial<Scenario[string]>>>({});
     const [extraOptional, setExtraOptional] = useState(0);
     const [extraComplementary, setExtraComplementary] = useState(0);
     const courseId = user.course?.id ?? 0;
@@ -108,23 +109,14 @@ export function IntegralizationSimulator({
     }, [user, activeMatrix, selectedId, classrooms, codes]);
 
     const items = integralizationSubjects(classrooms, semester);
-    const inferredCategory = (item: Classroom): Category => {
-        if (selectedId !== undefined && activeMatrix) {
-            return (
-                matrixSubjectCategory(activeMatrix, item.subject.code) ??
-                item.subject.kind ??
-                'unknown'
-            );
-        }
-        return (
-            item.subject.kind ?? matrixSubjectCategory(activeMatrix, item.subject.code) ?? 'unknown'
-        );
-    };
-    const choice = (item: Classroom) =>
-        scenario[item.subject.code] ?? {
-            outcome: 'pending' as const,
-            category: inferredCategory(item)
-        };
+    const choice = (item: Classroom): Scenario[string] => ({
+        outcome: 'approved',
+        category:
+            matrixSubjectCategory(activeMatrix, item.subject.code) ??
+            item.subject.kind ??
+            'unknown',
+        ...overrides[item.subject.code]
+    });
     const result = simulateIntegralization(
         effectiveUser,
         items,
@@ -133,16 +125,13 @@ export function IntegralizationSimulator({
         { optional: extraOptional, complementary: extraComplementary }
     );
     const approveAll = () =>
-        setScenario(
+        setOverrides((previous) =>
             Object.fromEntries(
-                items.map((item) => [
-                    item.subject.code,
-                    { outcome: 'approved' as const, category: choice(item).category }
-                ])
+                Object.entries(previous).map(([code, { category }]) => [code, { category }])
             )
         );
     const clearAll = () => {
-        setScenario({});
+        setOverrides({});
         setExtraOptional(0);
         setExtraComplementary(0);
     };
@@ -175,6 +164,7 @@ export function IntegralizationSimulator({
 
     return (
         <div className="my-4 flex flex-col gap-4">
+            <IntegralizationNotice onBack={onBack} />
             <Button variant="ghost" className="self-start" onClick={onBack}>
                 Voltar ao simulador de IRA e MP
             </Button>
@@ -183,7 +173,11 @@ export function IntegralizationSimulator({
                 Simule os resultados de {semester} para o início de {nextRegularSemester(semester)}.
                 A projeção usa sua carga horária total e as pendências por categoria da matriz.
             </p>
-            <GraduationEstimateNotice />
+            <GraduationEstimateNotice className="border-info/40 bg-info/10">
+                <strong>Ferramenta de estimativa.</strong> No fim do semestre, horas de disciplinas
+                já concluídas podem ainda estar pendentes no SIGAA. O percentual oficial pode
+                aparecer em número inteiro.
+            </GraduationEstimateNotice>
             {automatic.data && activeMatrix && (
                 <MatrixSelector
                     automatic={automatic.data}
@@ -293,6 +287,12 @@ export function IntegralizationSimulator({
                         </Button>
                     )}
                 </div>
+                {items.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                        A simulação parte da aprovação nas disciplinas em curso. Você pode ajustar o
+                        resultado e a categoria de cada uma.
+                    </p>
+                )}
                 {items.length === 0 && (
                     <p className="text-muted-foreground">
                         Nenhuma disciplina em curso neste semestre.
@@ -301,7 +301,10 @@ export function IntegralizationSimulator({
                 {items.map((item) => {
                     const current = choice(item);
                     const update = (patch: Partial<Scenario[string]>) =>
-                        setScenario({ ...scenario, [item.subject.code]: { ...current, ...patch } });
+                        setOverrides((previous) => ({
+                            ...previous,
+                            [item.subject.code]: { ...previous[item.subject.code], ...patch }
+                        }));
                     const name = titleCase(item.subject.name);
                     return (
                         <Card key={item.subject.code} className="gap-3 px-4">
@@ -372,83 +375,101 @@ export function IntegralizationSimulator({
                     );
                 })}
             </section>
-            <Card className="gap-3 px-4">
-                <div>
-                    <h3 className="text-sm font-semibold">
-                        Simular aproveitamentos e horas extras
-                    </h3>
+            <section
+                aria-labelledby="integralization-extra-hours"
+                className="flex flex-col gap-3 border-t border-border pt-4"
+            >
+                <h3 id="integralization-extra-hours" className="text-sm font-semibold">
+                    Simular aproveitamentos e horas extras
+                </h3>
+                <Card className="gap-3 px-4">
                     <p className="text-xs text-muted-foreground">
                         Adicione horas previstas de extensão, certificados externos ou próximas
                         disciplinas para testar o impacto nas pendências.
                     </p>
-                </div>
-                <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                        <label htmlFor="extra-optional-hours" className="text-xs font-medium">
-                            Horas extras como optativa (h)
-                        </label>
-                        <Input
-                            id="extra-optional-hours"
-                            type="number"
-                            min={0}
-                            max={1200}
-                            step={15}
-                            value={extraOptional}
-                            onChange={(event) =>
-                                setExtraOptional(Math.max(0, Number(event.target.value) || 0))
-                            }
-                        />
-                        <div className="flex flex-wrap gap-1">
-                            {EXTRA_PRESETS.map((preset) => (
-                                <Button
-                                    key={preset}
-                                    type="button"
-                                    variant={extraOptional === preset ? 'secondary' : 'ghost'}
-                                    size="sm"
-                                    onClick={() => setExtraOptional(preset)}
-                                >
-                                    {preset === 0 ? '0h' : `+${preset}h`}
-                                </Button>
-                            ))}
+                    <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
+                        <div className="flex flex-col gap-1.5">
+                            <label htmlFor="extra-optional-hours" className="text-xs font-medium">
+                                Horas extras como optativa (h)
+                            </label>
+                            <Input
+                                id="extra-optional-hours"
+                                type="number"
+                                min={0}
+                                max={1200}
+                                step={15}
+                                value={extraOptional}
+                                onChange={(event) =>
+                                    setExtraOptional(Math.max(0, Number(event.target.value) || 0))
+                                }
+                            />
+                            <div className="flex flex-wrap gap-1">
+                                {EXTRA_PRESETS.map((preset) => (
+                                    <Button
+                                        key={preset}
+                                        type="button"
+                                        variant={extraOptional === preset ? 'secondary' : 'ghost'}
+                                        size="sm"
+                                        onClick={() => setExtraOptional(preset)}
+                                    >
+                                        {preset === 0 ? '0h' : `+${preset}h`}
+                                    </Button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                            <label
+                                htmlFor="extra-complementary-hours"
+                                className="text-xs font-medium"
+                            >
+                                Horas extras complementares (h)
+                            </label>
+                            <Input
+                                id="extra-complementary-hours"
+                                type="number"
+                                min={0}
+                                max={600}
+                                step={15}
+                                value={extraComplementary}
+                                onChange={(event) =>
+                                    setExtraComplementary(
+                                        Math.max(0, Number(event.target.value) || 0)
+                                    )
+                                }
+                            />
+                            <div className="flex flex-wrap gap-1">
+                                {EXTRA_PRESETS.map((preset) => (
+                                    <Button
+                                        key={preset}
+                                        type="button"
+                                        variant={
+                                            extraComplementary === preset ? 'secondary' : 'ghost'
+                                        }
+                                        size="sm"
+                                        onClick={() => setExtraComplementary(preset)}
+                                    >
+                                        {preset === 0 ? '0h' : `+${preset}h`}
+                                    </Button>
+                                ))}
+                            </div>
                         </div>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                        <label htmlFor="extra-complementary-hours" className="text-xs font-medium">
-                            Horas extras complementares (h)
-                        </label>
-                        <Input
-                            id="extra-complementary-hours"
-                            type="number"
-                            min={0}
-                            max={600}
-                            step={15}
-                            value={extraComplementary}
-                            onChange={(event) =>
-                                setExtraComplementary(Math.max(0, Number(event.target.value) || 0))
-                            }
-                        />
-                        <div className="flex flex-wrap gap-1">
-                            {EXTRA_PRESETS.map((preset) => (
-                                <Button
-                                    key={preset}
-                                    type="button"
-                                    variant={extraComplementary === preset ? 'secondary' : 'ghost'}
-                                    size="sm"
-                                    onClick={() => setExtraComplementary(preset)}
-                                >
-                                    {preset === 0 ? '0h' : `+${preset}h`}
-                                </Button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </Card>
-            <FreeCreditsEstimator
-                pendingOptionalHours={user.workload?.optional ?? undefined}
-                pendingComplementaryHours={user.workload?.complementary ?? undefined}
-            />
+                </Card>
+            </section>
+            <section
+                aria-labelledby="integralization-free-module"
+                className="flex flex-col gap-3 border-t border-border pt-4"
+            >
+                <h3 id="integralization-free-module" className="text-sm font-semibold">
+                    Simular módulo livre
+                </h3>
+                <FreeCreditsEstimator
+                    pendingOptionalHours={user.workload?.optional ?? undefined}
+                    pendingComplementaryHours={user.workload?.complementary ?? undefined}
+                />
+            </section>
             <Button variant="outline" className="self-start" onClick={clearAll}>
-                Limpar simulação de integralização
+                Restaurar resultados e horas extras
             </Button>
             <p className="text-xs text-muted-foreground">
                 Esta simulação vive só nesta tela e é descartada ao sair. Não altera suas menções de

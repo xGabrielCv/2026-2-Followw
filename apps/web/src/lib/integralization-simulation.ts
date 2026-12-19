@@ -18,6 +18,10 @@ export interface ExtraHoursSimulation {
     complementary?: number;
 }
 
+function extraHours(hours = 0) {
+    return Number.isFinite(hours) ? Math.max(0, Math.floor(hours)) : 0;
+}
+
 export function integralizationSubjects(classrooms: Classroom[], semester: string) {
     const approved = approvedCodes(classrooms);
     const unique = new Map<string, Classroom>();
@@ -50,8 +54,8 @@ export function simulateIntegralization(
     const room = freeRoom(history, user.elective_max_workload);
     const approved = {
         mandatory: 0,
-        optional: Math.max(0, Math.floor(extra.optional ?? 0)),
-        complementary: Math.max(0, Math.floor(extra.complementary ?? 0)),
+        optional: extraHours(extra.optional),
+        complementary: extraHours(extra.complementary),
         free: 0
     };
     const uncertain: string[] = [];

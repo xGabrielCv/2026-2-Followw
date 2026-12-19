@@ -143,7 +143,7 @@ export function findCommonPasCycle(
     const parseVal = (entry: PasCycleEntry | null): number | null => {
         if (!entry) return null;
         const raw = quotaKey === 'universal' ? entry.minimo : entry.cotas?.[quotaKey]?.minimo;
-        if (raw == null) return null;
+        if (!raw?.trim()) return null;
         const num = Number(raw.replace(',', '.'));
         return Number.isFinite(num) ? num : null;
     };
@@ -194,7 +194,7 @@ export function findCommonVestibularEdition(
     const parseVal = (entry: CutScoreEntry | null): number | null => {
         if (!entry) return null;
         const raw = quotaKey === 'universal' ? entry.minimo : entry.cotas?.[quotaKey]?.minimo;
-        if (raw == null) return null;
+        if (!raw?.trim()) return null;
         const num = Number(raw.replace(',', '.'));
         return Number.isFinite(num) ? num : null;
     };

@@ -44,6 +44,18 @@ class ReminderRule(BaseModel):
     chance: int = Field(default=8, ge=0, le=100)
 
 
+class IntegralizationNoticeConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    enabled: bool = True
+    title: str = Field(default="", max_length=120)
+    introduction: str = Field(default="", max_length=300)
+    semester_end_title: str = Field(default="", max_length=160)
+    semester_end_message: str = Field(default="", max_length=600)
+    rounding_message: str = Field(default="", max_length=400)
+    curriculum_message: str = Field(default="", max_length=400)
+
+
 class UpdatePopupsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +70,9 @@ class UpdatePopupsConfig(BaseModel):
     remind_material: ReminderRule = Field(default_factory=ReminderRule)
     remind_backup: ReminderRule = Field(default_factory=ReminderRule)
     remind_share: ReminderRule = Field(default_factory=lambda: ReminderRule(chance=40))
+    integralization_notice: IntegralizationNoticeConfig = Field(
+        default_factory=IntegralizationNoticeConfig
+    )
     # tempo mínimo entre dois lembretes aleatórios para a mesma pessoa
     reminder_interval_days: int = Field(default=7, ge=1, le=90)
     # quem abre primeiro quando mais de um pop-up quer aparecer

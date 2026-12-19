@@ -61,6 +61,12 @@ function stage(num: 1 | 2 | 3, overrides?: Partial<PasStageState>): PasStageStat
 }
 
 describe('motor oficial de cálculo do PAS', () => {
+    test('não calcula argumento com texto fora do formato decimal', () => {
+        for (const apInput of ['1 2', '2e1', '0x10']) {
+            expect(calculateStage(stage(1, { apInput }), PARAMS_MAP).apEffective).toBeNull();
+        }
+    });
+
     test('deixa escore em aberto com contagens incompletas e rejeita quantidades inválidas', () => {
         const input = { ...DEFAULT_PART1_ITEMS, naCorrect: '', naWrong: '2', naBlank: '2' };
         expect(computeItemsScore(input)).toMatchObject({ rawScore: null });

@@ -116,18 +116,22 @@ test('exibe atalho de Simular IRA e MP em Ferramentas na aba Mais', async () => 
     };
     const grad = await renderMais(baseUser);
     expect(grad).toContain('href="/perfil/simulador"');
-    expect(grad).toContain('Simular IRA e MP');
-    expect(grad.indexOf('Estatísticas comparadas')).toBeLessThan(grad.indexOf('Simular IRA e MP'));
-    expect(grad.indexOf('Ferramentas')).toBeLessThan(grad.indexOf('Simular IRA e MP'));
+    expect(grad).toContain('Simular IRA, MP e integralização');
+    expect(grad.indexOf('Estatísticas comparadas')).toBeLessThan(
+        grad.indexOf('Simular IRA, MP e integralização')
+    );
+    expect(grad.indexOf('Ferramentas')).toBeLessThan(
+        grad.indexOf('Simular IRA, MP e integralização')
+    );
 
     const guest = await renderMais(null);
-    expect(guest).toContain('Simular IRA e MP');
+    expect(guest).toContain('Simular IRA, MP e integralização');
     expect(guest).not.toContain('href="/perfil/simulador"');
 
     const pos = await renderMais({ ...baseUser, level: 'Pós-graduação' });
-    expect(pos).not.toContain('Simular IRA e MP');
+    expect(pos).not.toContain('Simular IRA, MP e integralização');
 
     const hidden = await renderMais(baseUser, { simulador_ira: false });
-    expect(hidden).not.toContain('Simular IRA e MP');
+    expect(hidden).not.toContain('Simular IRA, MP e integralização');
     expect(hidden).not.toContain('href="/perfil/simulador"');
 });

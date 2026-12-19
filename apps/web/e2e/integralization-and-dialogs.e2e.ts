@@ -102,9 +102,17 @@ test('integralização abre dentro do simulador, calcula resultados e não alter
     await login(page);
     await page.getByRole('link', { name: 'Simular IRA e MP', exact: true }).click();
     await ready(page);
+    const notice = page.getByRole('dialog', { name: 'A integralização futura é uma estimativa' });
+    await expect(notice).toHaveCount(0);
     const open = page.getByRole('button', { name: 'Simular integralização futura', exact: true });
     await open.scrollIntoViewIfNeeded();
     await open.click();
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('68,5%');
+    await expect(notice).toContainText('concluída no histórico');
+    const continueButton = notice.getByRole('button', { name: 'Continuar' });
+    await continueButton.scrollIntoViewIfNeeded();
+    await continueButton.click();
     await expect(
         page.getByRole('heading', { name: 'Simular integralização futura', exact: true })
     ).toBeVisible();
@@ -135,4 +143,10 @@ test('integralização abre dentro do simulador, calcula resultados e não alter
     expect(await overflowingText(page)).toEqual([]);
     await page.getByRole('button', { name: 'Voltar ao simulador de IRA e MP' }).click();
     await expect(page.getByText('IRA atual', { exact: true })).toBeVisible();
+    await open.click();
+    await expect(notice).toBeVisible();
+    await notice.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await expect(page.getByText('IRA atual', { exact: true })).toBeVisible();
+    await page.goto('/perfil/simulador?view=integralization');
+    await expect(notice).toBeVisible();
 });

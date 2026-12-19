@@ -10,6 +10,8 @@ import {
     buildComparisonSeries,
     evaluateMetricDiff,
     findCommonDpoYear,
+    findCommonPasCycle,
+    findCommonVestibularEdition,
     summarizeCurriculum
 } from '#/lib/course-compare';
 import { searchCourses } from '#/lib/course-search';
@@ -61,6 +63,35 @@ const SAMPLE_COURSES: PublicCourse[] = [
         unit: { id: 200, code: 'ICE', name: 'INSTITUTO DE CIÊNCIAS EXATAS' }
     }
 ];
+
+test('nota de corte em branco fica indisponível na comparação', () => {
+    const entry = {
+        sistema: 'UnB',
+        url: 'https://www.unb.br/',
+        modalidades: [],
+        nome: 'Administração',
+        campus: 'Darcy Ribeiro',
+        grau: 'Bacharelado',
+        graus: [],
+        turno: 'Diurno',
+        pagina: 1,
+        ingresso_conjunto: false,
+        cotas: {}
+    };
+    const pas = { ...entry, ciclo: '2023–2025' };
+    expect(
+        findCommonPasCycle([{ ...pas, minimo: ' ' }], [{ ...pas, minimo: '12,5' }], 'universal')
+    ).toMatchObject({ scoreA: null, scoreB: 12.5 });
+
+    const vestibular = { ...entry, edicao: '2025' };
+    expect(
+        findCommonVestibularEdition(
+            [{ ...vestibular, minimo: '' }],
+            [{ ...vestibular, minimo: '0' }],
+            'universal'
+        )
+    ).toMatchObject({ scoreA: null, scoreB: 0 });
+});
 
 describe('busca unificada de cursos e seletor', () => {
     test('encontra cursos com abreviações, sem acentos, com erro de digitação e sem métricas', () => {

@@ -1,5 +1,6 @@
-/* oxlint-disable no-await-in-loop -- a mesma página percorre matérias e larguras em sequência */
 import { expect, test } from '@playwright/test';
+/* oxlint-disable no-await-in-loop -- a mesma página percorre matérias e larguras em sequência */
+import { readFile } from 'node:fs/promises';
 
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
@@ -53,6 +54,22 @@ test('simulador permite prévia e exige pré-requisitos apenas quando solicitado
         .click();
     await page.goto('/simulador');
     await ready(page);
+    await page.setViewportSize({ width: 320, height: 740 });
+    const selector = page.getByRole('group', { name: 'Grades', exact: true });
+    const firstGrade = selector.getByRole('button', { name: /Grade 1/ }).first();
+    await expect(firstGrade).toBeVisible();
+    expect(
+        await firstGrade.evaluate((button) => {
+            const group = button.closest('fieldset')!.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            return Math.min(box.left - group.left, box.top - group.top, group.bottom - box.bottom);
+        })
+    ).toBeGreaterThanOrEqual(3);
+    const downloadReady = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Baixar PDF' }).click();
+    const download = await downloadReady;
+    expect(download.suggestedFilename()).toBe('minha-grade-followw-2027.1.pdf');
+    expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe('%PDF-');
     await page.getByRole('button', { name: 'Sugerir grades', exact: true }).click();
     await expect(page.getByText('Opção 1', { exact: true })).toBeVisible();
     await expect(page.getByText(/Confira os pré-requisitos no SIGAA/)).toBeVisible();

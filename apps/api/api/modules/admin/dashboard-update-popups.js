@@ -58,8 +58,31 @@ export async function updatePopupsView(render) {
         el('span', { class: 'muted' }, PRIORITY[id][1]))));
     draw();
     const interval = el('input', { type: 'number', min: 1, max: 90, step: 1, value: cfg.reminder_interval_days, required: true });
+    const integralization = cfg.integralization_notice;
+    const integralizationEnabled = checkbox(integralization.enabled);
+    const integralizationFields = [
+        ['title', 'Título do pop-up', 120, false],
+        ['introduction', 'Introdução', 300, true],
+        ['semester_end_title', 'Título do aviso de fim de semestre', 160, false],
+        ['semester_end_message', 'Aviso de fim de semestre', 600, true],
+        ['rounding_message', 'Aviso sobre o percentual inteiro', 400, true],
+        ['curriculum_message', 'Aviso sobre as regras da matriz e do PPC', 400, true],
+    ].map(([key, label, max, multiline]) => {
+        const attrs = { maxlength: max, placeholder: 'Usar o texto padrão' };
+        const input = multiline
+            ? el('textarea', { ...attrs, rows: 2 }, integralization[key])
+            : el('input', { ...attrs, type: 'text', value: integralization[key] });
+        return { key, input, field: el('label', { class: 'form-field' }, label, input) };
+    });
     const payload = () => {
-        const body = { reminder_interval_days: Number(interval.value), priority: order };
+        const body = {
+            reminder_interval_days: Number(interval.value),
+            priority: order,
+            integralization_notice: {
+                enabled: integralizationEnabled.checked,
+                ...Object.fromEntries(integralizationFields.map(({ key, input }) => [key, input.value.trim()])),
+            },
+        };
         for (const [key, r] of rows) {
             body[key] = { mode: !r.on.checked ? 'off' : r.test.checked ? 'test' : 'on', title: r.title.value.trim(), message: r.message.value.trim() };
             if (r.chance) body[key].chance = Number(r.chance.value);
@@ -81,6 +104,12 @@ export async function updatePopupsView(render) {
         el('p', { class: 'muted' }, 'Aparecem por sorteio a cada abertura do app, no máximo um por intervalo para a mesma pessoa.'),
         ...REMINDERS.map((item) => row(item, true)),
         el('label', { class: 'form-field' }, 'Dias mínimos entre dois lembretes', interval),
+        el('h4', {}, 'Avisos ao entrar em uma ferramenta'),
+        el('details', { class: 'alert-version' },
+            el('summary', {}, 'Simular integralização futura'),
+            el('p', { class: 'muted' }, 'Quando ativado, aparece a cada entrada na Integralização Futura. Desativar mantém o aviso amarelo na tela. Campos em branco usam o texto padrão.'),
+            el('label', { class: 'switch' }, el('span', {}, 'Ativar aviso da Integralização Futura'), integralizationEnabled),
+            ...integralizationFields.map(({ field }) => field)),
         el('h4', {}, 'Prioridade dos pop-ups'),
         el('p', { class: 'muted' }, 'Quando mais de um pop-up quer aparecer, o de cima abre primeiro e os outros esperam a vez. Nunca aparecem dois juntos.'),
         list,

@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
-import { CalendarDays, Columns3, Download, X } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarDays, Columns3, X } from 'lucide-react';
 
 import { PlannedClassList } from '#/components/schedule/PlannedClassList';
+import { ScheduleExport } from '#/components/schedule/ScheduleExport';
 import { usePlannedSchedule } from '#/components/schedule/usePlannedSchedule';
 import { WeeklyTable } from '#/components/schedule/WeeklyTable';
 import { SelectionBar } from '#/components/SelectionBar';
@@ -15,27 +15,12 @@ import {
     DialogTitle,
     DialogTrigger
 } from '#/components/ui/dialog';
-import { saveFile } from '#/lib/download';
 import { weeklyGrid } from '#/lib/planned-schedule';
-import { createSchedulePng } from '#/lib/schedule-image';
 import { cn } from '#/lib/shadcn';
 
 export function SchedulePreview() {
     const { items, maxHours, toggle, clear } = usePlannedSchedule();
-    const [exporting, setExporting] = useState(false);
-    const [exportError, setExportError] = useState(false);
     const grid = weeklyGrid(items);
-    const download = async () => {
-        setExporting(true);
-        setExportError(false);
-        try {
-            saveFile(await createSchedulePng(grid), 'minha-grade-followw.png');
-        } catch {
-            setExportError(true);
-        } finally {
-            setExporting(false);
-        }
-    };
 
     return (
         <Dialog>
@@ -90,19 +75,7 @@ export function SchedulePreview() {
                 ) : (
                     <PlannedClassList items={items} onRemove={toggle} />
                 )}
-                <Button
-                    variant="outline"
-                    disabled={items.length === 0 || exporting}
-                    onClick={() => void download()}
-                >
-                    <Download aria-hidden="true" />
-                    {exporting ? 'Gerando imagem...' : 'Baixar imagem'}
-                </Button>
-                {exportError && (
-                    <p role="alert" className="text-sm text-destructive">
-                        Não foi possível baixar a grade. Tente novamente.
-                    </p>
-                )}
+                <ScheduleExport grid={grid} includeImage />
             </DialogContent>
         </Dialog>
     );

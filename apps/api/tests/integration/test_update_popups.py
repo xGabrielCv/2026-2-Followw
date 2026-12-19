@@ -40,6 +40,22 @@ def test_painel_muda_modos_e_chance_e_o_app_enxerga(owner, client):
     assert publico["reminder_interval_days"] == 14
 
 
+def test_aviso_da_integralizacao_nasce_ligado_e_o_painel_edita(owner, client):
+    padrao = client.get("/public/config").json()["update_popups"]
+    assert padrao["integralization_notice"]["enabled"] is True
+    assert padrao["integralization_notice"]["title"] == ""
+    corpo = client.get(BASE, headers=admin.HEADERS).json()
+    corpo["integralization_notice"] = {"enabled": False, "title": "Atenção"}
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 200
+    salvo = client.get("/public/config").json()["update_popups"][
+        "integralization_notice"
+    ]
+    assert salvo["enabled"] is False
+    assert salvo["title"] == "Atenção"
+    corpo["integralization_notice"] = {"title": "x" * 121}
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 422
+
+
 @pytest.mark.parametrize(
     "invalido",
     [

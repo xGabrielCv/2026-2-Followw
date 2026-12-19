@@ -3315,6 +3315,44 @@ export interface components {
             items: components["schemas"]["RequestItem"][];
         };
         /** UpdatePopupsConfig */
+        /** IntegralizationNoticeConfig */
+        IntegralizationNoticeConfig: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Introduction
+             * @default
+             */
+            introduction: string;
+            /**
+             * Semester End Title
+             * @default
+             */
+            semester_end_title: string;
+            /**
+             * Semester End Message
+             * @default
+             */
+            semester_end_message: string;
+            /**
+             * Rounding Message
+             * @default
+             */
+            rounding_message: string;
+            /**
+             * Curriculum Message
+             * @default
+             */
+            curriculum_message: string;
+        };
         UpdatePopupsConfig: {
             offer?: components["schemas"]["EventRule"];
             calendar?: components["schemas"]["EventRule"];
@@ -3327,6 +3365,7 @@ export interface components {
             remind_material?: components["schemas"]["ReminderRule"];
             remind_backup?: components["schemas"]["ReminderRule"];
             remind_share?: components["schemas"]["ReminderRule"];
+            integralization_notice?: components["schemas"]["IntegralizationNoticeConfig"];
             /** Reminder Interval Days */
             reminder_interval_days?: number;
             priority?: ("whatsnew" | "alert" | "share" | "event" | "reminder")[];

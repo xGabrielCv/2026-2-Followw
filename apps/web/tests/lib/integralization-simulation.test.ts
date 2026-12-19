@@ -86,3 +86,15 @@ test('sem carga válida não inventa percentual e sem percentual usa horas ofici
     ).toBeNull();
     expect(simulateIntegralization({ ...user, integralization: null }, [], {})?.current).toBe(50);
 });
+
+test('ignora horas extras inválidas e não presume teto de eletivas infinito', () => {
+    expect(
+        simulateIntegralization(
+            { ...user, elective_max_workload: Infinity },
+            [item('A')],
+            { A: { outcome: 'approved', category: 'free' } },
+            [],
+            { optional: NaN, complementary: Infinity }
+        )
+    ).toMatchObject({ future: 50, added: 0, uncertain: ['A'] });
+});

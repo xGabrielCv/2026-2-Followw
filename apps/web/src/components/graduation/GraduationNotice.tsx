@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 
@@ -145,7 +147,13 @@ export function GraduationMandatoryDialog({
 }
 
 /** Aviso compacto exibido em todas as seções e simuladores de planejamento/integralização. */
-export function GraduationEstimateNotice({ className }: { className?: string }) {
+export function GraduationEstimateNotice({
+    className,
+    children
+}: {
+    className?: string;
+    children?: ReactNode;
+}) {
     return (
         <aside
             aria-label="Aviso de estimativa"
@@ -156,15 +164,19 @@ export function GraduationEstimateNotice({ className }: { className?: string }) 
         >
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <p className="min-w-0">
-                <strong>Ferramenta de estimativa:</strong> esta projeção não aplica travas próprias
-                do PPC da sua matriz (por exemplo, mínimo de integralização como 70% para{' '}
-                <strong>TCC</strong> ou <strong>Estágio Supervisionado</strong>, nem limites
-                internos de extensão e complementares), pois essas regras{' '}
-                <strong>variam conforme cada curso</strong>. Confira o PPC pelos{' '}
-                <a href="/mural-unb" className="font-semibold text-primary underline">
-                    links oficiais no Mural UnB
-                </a>
-                .
+                {children ?? (
+                    <>
+                        <strong>Ferramenta de estimativa:</strong> esta projeção não aplica travas
+                        próprias do PPC da sua matriz (por exemplo, mínimo de integralização como
+                        70% para <strong>TCC</strong> ou <strong>Estágio Supervisionado</strong>,
+                        nem limites internos de extensão e complementares), pois essas regras{' '}
+                        <strong>variam conforme cada curso</strong>. Confira o PPC pelos{' '}
+                        <a href="/mural-unb" className="font-semibold text-primary underline">
+                            links oficiais no Mural UnB
+                        </a>
+                        .
+                    </>
+                )}
             </p>
         </aside>
     );

@@ -76,8 +76,10 @@ test('exibe evolução e integralização antes do histórico e restaura só as 
     const integralization = text.indexOf('Simular integralização futura');
     const history = text.indexOf('Semestres anteriores');
     expect(evolution).toBeGreaterThanOrEqual(0);
-    expect(evolution).toBeLessThan(integralization);
-    expect(integralization).toBeLessThan(history);
+    // o atalho da integralização fica no topo, antes do IRA e do MP atuais
+    expect(integralization).toBeGreaterThanOrEqual(0);
+    expect(integralization).toBeLessThan(evolution);
+    expect(evolution).toBeLessThan(history);
 
     const restore = view.getByRole('button', {
         name: 'Restaurar menções anteriores do SIGAA'

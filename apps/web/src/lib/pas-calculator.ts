@@ -190,9 +190,9 @@ export function fieldIssue(
 export function parseDecimal(raw: string | number | null | undefined): number | null {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-    const cleaned = raw.trim().replace(/\s+/g, '').replace(',', '.');
-    if (!cleaned) return null;
-    const parsed = Number(cleaned);
+    const cleaned = raw.trim();
+    if (!/^[+-]?\d+([.,]\d+)?$/.test(cleaned)) return null;
+    const parsed = Number(cleaned.replace(',', '.'));
     return Number.isFinite(parsed) ? parsed : null;
 }
 

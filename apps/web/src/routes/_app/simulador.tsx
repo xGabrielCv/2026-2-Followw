@@ -11,6 +11,7 @@ import { useProfessorRatings } from '#/components/community/RatingBadge';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { PlannedClassList } from '#/components/schedule/PlannedClassList';
+import { ScheduleExport } from '#/components/schedule/ScheduleExport';
 import { SuggestedPlans } from '#/components/schedule/SuggestedPlans';
 import { usePlannedSchedule } from '#/components/schedule/usePlannedSchedule';
 import { WeeklyTable } from '#/components/schedule/WeeklyTable';
@@ -135,7 +136,7 @@ function SimuladorPage() {
                 />
             )}
             <fieldset
-                className="flex items-center gap-2 overflow-x-auto pb-1 max-md:no-scrollbar"
+                className="flex min-w-0 items-center gap-2 overflow-x-auto p-1 max-md:no-scrollbar"
                 aria-label="Grades"
             >
                 {value.plans.map((plan) => (
@@ -148,7 +149,7 @@ function SimuladorPage() {
                             setEditing(false);
                         }}
                         className={cn(
-                            'flex shrink-0 flex-col items-start rounded-2xl px-3 py-2 text-left ring-1 transition-colors',
+                            'focus-visible:focus-ring flex shrink-0 flex-col items-start rounded-2xl px-3 py-2 text-left ring-1 transition-colors',
                             plan.id === active?.id
                                 ? 'bg-primary/10 ring-primary/50'
                                 : 'bg-card ring-foreground/8 hover:ring-primary/30'
@@ -241,6 +242,7 @@ function SimuladorPage() {
                                 <WeeklyTable grid={grid} maxHours={maxHours} />
                             </div>
                             <PlannedClassList items={items} onRemove={toggle} />
+                            <ScheduleExport grid={[grid]} name={active.name} />
                         </>
                     ) : (
                         <p className="text-sm text-muted-foreground">

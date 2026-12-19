@@ -33,7 +33,7 @@ export function curriculumProgress(workload: Workload | null | undefined) {
 
 /** Quanto ainda cabe de módulo livre; `null` quando a matriz não informa o teto. */
 export function freeRoom(classrooms: readonly Classroom[], limit: number | null | undefined) {
-    if (limit == null || limit < 0) return null;
+    if (limit == null || !Number.isFinite(limit) || limit < 0) return null;
     const approved = approvedCodes([...classrooms]);
     const done = new Map<string, number>();
     for (const { subject } of classrooms) {
