@@ -117,20 +117,60 @@ describe('Wrapped calculado no navegador', () => {
 describe('Período do Wrapped', () => {
     test('ano e semestre válidos; texto inválido cai no padrão', () => {
         expect(periodFromKey('2026')?.semesters).toEqual(['2026.1', '2026.2']);
-        expect(periodFromKey('2026.2')?.semesters).toEqual(['2026.2']);
+        // semestral desabilitado por enquanto
+        expect(periodFromKey('2026.2')).toBeNull();
+        expect(configuredPeriod('2026.2').key).toBe('2026');
         expect(periodFromKey('abc')).toBeNull();
         expect(configuredPeriod('2027').year).toBe(2027);
         expect(configuredPeriod('auto').semesters.length).toBeGreaterThan(0);
     });
 
-    test('períodos disponíveis: anos e semestres, do mais novo ao mais antigo', () => {
+    test('períodos disponíveis: só anos, do mais novo ao mais antigo', () => {
         expect(availablePeriods(['2025.2', '2026.1', '2026.1']).map((item) => item.key)).toEqual([
             '2026',
-            '2025',
-            '2026.1',
-            '2025.2'
+            '2025'
         ]);
     });
+
+    test.each(['2022', '2023', '2024', '2025', '2026'])(
+        'o ano %s junta o .1 e o .2 e só eles',
+        (year) => {
+            const period = periodFromKey(year)!;
+            expect(period.semesters).toEqual([`${year}.1`, `${year}.2`]);
+            const semesters = [1, 2, 3].flatMap((n) => [
+                `${Number(year) - 1}.${n}`,
+                `${year}.${n}`,
+                `${Number(year) + 1}.${n}`
+            ]);
+            expect(availablePeriods(semesters).map((item) => item.key)).toContain(year);
+        }
+    );
+});
+
+describe('Wrapped anual junta os semestres do ano', () => {
+    const todas = ['2022', '2023', '2024', '2025', '2026'].flatMap((ano) =>
+        ['1', '2', '3'].map((n) =>
+            turma({ id: `${ano}.${n}`, code: `CIC${ano}${n}`, semester: `${ano}.${n}`, hours: 60 })
+        )
+    );
+
+    test.each(['2022', '2023', '2024', '2025', '2026'])(
+        '%s: matérias do .1 e do .2, sem misturar outros anos',
+        (ano) => {
+            const wrapped = buildWrapped({
+                period: periodFromKey(ano)!,
+                today: '2027-06-01',
+                registration: '1',
+                classrooms: todas,
+                entrySemester: '2022.1',
+                integralization: null,
+                profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
+            });
+            expect(wrapped.subjects.semesters).toEqual([`${ano}.1`, `${ano}.2`]);
+            expect(wrapped.subjects.count).toBe(2);
+            expect(wrapped.subjects.hours).toBe(120);
+        }
+    );
 });
 
 describe('Progresso no curso e comparativos públicos', () => {
