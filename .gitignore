@@ -59,3 +59,8 @@ docs-interno/
 # Documentação pública (vai para o GitHub Pages); o site gerado não é versionado
 !/documentacao/**/*.md
 /documentacao/site/
+
+# Estado e registros da atualização na VPS (deploy/update.sh)
+deploy/status/
+deploy/logs/
+deploy/backups/

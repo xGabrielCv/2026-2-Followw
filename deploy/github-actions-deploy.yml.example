@@ -1,0 +1,44 @@
+# MODELO, desligado: para usar, copie para .github/workflows/deploy.yml no SEU fork.
+# Cria o botão "Run workflow" (aba Actions) que entra na VPS por SSH e roda o update.sh.
+# Só dispara à mão (workflow_dispatch): um push no GitHub nunca publica sozinho.
+#
+# Segredos do repositório (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST          endereço (IP ou nome) da VPS
+#   DEPLOY_USER          usuário SSH que pertence ao grupo docker (não use root)
+#   DEPLOY_SSH_KEY       chave privada criada SÓ para isso (ssh-keygen -t ed25519), cuja pública
+#                        está no authorized_keys do usuário acima
+#   DEPLOY_KNOWN_HOSTS   saída de:  ssh-keyscan -t ed25519 <endereço da VPS>
+# Com o Cloudflare Tunnel a VPS fecha todas as portas menos o SSH; abra a 22 só para o que for usar
+# (ou use Cloudflare Access para SSH) e prefira restringir o login por chave.
+name: Publicar na VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Só mostrar o que mudaria (não atualiza)"
+        type: boolean
+        default: false
+
+concurrency: deploy-vps
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: producao   # crie este ambiente em Settings > Environments e exija sua aprovação
+    steps:
+      - name: Preparar SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Atualizar
+        run: |
+          flag=""
+          if [ "${{ inputs.check_only }}" = "true" ]; then flag="--check"; fi
+          ssh -o BatchMode=yes "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "cd /opt/followw && bash deploy/update.sh $flag"

@@ -1,0 +1,111 @@
+PUBLICAR O FOLLOWW EM UMA VPS (guia para quem nunca fez)
+==========================================================
+
+Nada aqui é executado sozinho. São os arquivos prontos para o dia em que você decidir publicar.
+
+
+1. A IDEIA EM POUCAS PALAVRAS
+-----------------------------
+- O código mora no GitHub. A VPS tem uma cópia dele (um "clone").
+- "Atualizar" é: a VPS baixa o que mudou no GitHub, reconstrói os programas e reinicia.
+  Quem faz isso é o script deploy/update.sh. Ele nunca envia nada ao GitHub; só baixa.
+- A configuração (painel do admin, 2FA, links, avisos) NÃO está no código: está no BANCO DE DADOS
+  da VPS. Por isso subir o código do GitHub não traz a configuração do seu PC, e também por isso
+  uma atualização de código nunca apaga a configuração.
+- Os segredos (deploy/production.env) são criados na própria VPS e nunca vão ao GitHub.
+
+
+2. O QUE VAI E O QUE NÃO VAI
+----------------------------
+Sobe pelo GitHub (a cópia certa): só código-fonte, testes e estes arquivos de deploy.
+Já ficam de fora, pelo .gitignore: docs-interno, legacy, seus dados locais (.local), segredos e
+arquivos .md. Não precisa "tirar a pasta legacy": ela nem está no GitHub.
+
+Precisa levar à mão, se quiser: o arquivo do Anuário (.local/data/dpo/anuario.json). Sem ele
+a VPS usa só o que está no repositório (sem a edição preliminar mais nova).
+
+Por que não subir a cópia do PC: ela traz seu banco local (suas sessões, seus dados de teste) e
+segredos de desenvolvimento. O Followw não guarda dado pessoal no servidor; a produção deve nascer
+limpa. A configuração do admin se refaz em minutos (veja o item 5).
+
+
+3. O PRIMEIRO DEPLOY (uma vez só)
+---------------------------------
+Você:   cria a VPS (Ubuntu 24.04, 2 a 4 GB de RAM) e o túnel na Cloudflare (Zero Trust > Networks
+        > Tunnels), guardando o token. Chaves e senhas são suas.
+Na VPS, como root:
+    git clone https://github.com/xGabrielCv/2026-2-Followw /opt/followw
+    cd /opt/followw
+    sudo bash deploy/bootstrap-vps.sh        # Docker, firewall fechado, atualizações de segurança
+    bash deploy/gen-secrets.sh               # cria deploy/production.env com segredos novos
+    nano deploy/production.env               # PUBLIC_HOST, ADMIN_ALLOWED_IPS, TUNNEL_TOKEN
+    docker compose -f deploy/compose.production.yml --env-file deploy/production.env \
+        run --rm migrate admin-password      # gera o hash da senha do admin (cole em ADMIN_PASSWORD_HASH)
+    bash deploy/update.sh                    # sobe tudo
+Na Cloudflare: aponte o nome público do túnel para  http://proxy:8080
+Depois: entre em /api/admin, configure o 2FA e faça um backup de teste (item 6).
+
+GUARDE FORA DA VPS uma cópia da DATA_ENCRYPTION_KEY: sem ela o conteúdo cifrado não volta.
+
+
+4. DEPOIS: COMO ATUALIZAR
+-------------------------
+Fluxo de sempre: você mexe no PC, testa, e envia ao GitHub (git push). Nada muda na VPS até alguém
+mandar atualizar. Há três maneiras, da mais manual à mais automática:
+
+  a) À mão, na VPS:
+        cd /opt/followw && bash deploy/update.sh
+     Antes de mexer, veja o que mudaria:  bash deploy/update.sh --check
+
+  b) Agendada (por exemplo, à meia-noite, quando há menos gente):
+        sudo bash deploy/schedule.sh daily 00:00           # todo dia; só age se houver commit novo
+        sudo bash deploy/schedule.sh once "2026-12-21 00:00"   # uma vez, em data e hora certas
+        sudo bash deploy/schedule.sh off                   # desliga
+              bash deploy/schedule.sh status               # o que está agendado e o último resultado
+     O horário é o de Brasília (SCHEDULE_TZ muda). Para backup antes de cada atualização, rode o
+     schedule.sh com BACKUP_PASSPHRASE_FILE=/caminho/frase.txt na frente (a frase fica FORA do repositório).
+
+  c) Sob comando, de qualquer lugar (opcional): o modelo github-actions-deploy.yml.example, copiado
+     para .github/workflows/, cria um botão "Run workflow" no GitHub que entra na VPS por SSH e
+     roda o update.sh. Exige uma chave SSH só para isso, guardada nos Secrets do GitHub.
+
+O que o update.sh faz, nesta ordem:
+  1. Confere que não há atualização em andamento (trava) e que a VPS não foi alterada à mão.
+  2. Baixa o GitHub e só avança em linha reta; se a VPS divergiu, para e avisa.
+  3. Se BACKUP_PASSPHRASE_FILE existir, faz um backup cifrado antes. Backup falhou: não atualiza.
+  4. Reconstrói as imagens e sobe. As migrações do banco rodam sozinhas, antes da API.
+  5. Espera a API ficar saudável (até 5 min). Se não ficar, VOLTA SOZINHO ao commit anterior.
+  6. Grava o resultado em deploy/status/last-deploy.json e o registro em deploy/logs/.
+Um commit que falhou não é repetido pelo agendamento (para não derrubar o site toda noite).
+
+Se algo der errado depois de "sucesso":
+        bash deploy/rollback.sh          # volta ao commit anterior (pede a palavra VOLTAR)
+Migrações de banco NÃO são desfeitas automaticamente. Se uma atualização trouxe uma migração e
+precisa voltar, restaure o backup feito antes dela (deploy/restore.sh).
+
+
+5. CONFIGURAÇÃO DO ADMIN NA PRODUÇÃO
+------------------------------------
+Os interruptores, links, avisos e textos do painel ficam no banco. Na produção:
+  - o admin se cria pelo comando do passo 3 e o 2FA se configura no primeiro acesso;
+  - o resto você ajusta uma vez no painel (ou restaura de um backup da própria produção);
+  - atualizações de código nunca apagam isso.
+Atenção a "Links das ferramentas": se um link já foi salvo no painel, ele vence o padrão do código.
+
+
+6. BACKUP E RESTAURAÇÃO
+-----------------------
+    BACKUP_PASSPHRASE_FILE=/caminho/fora/do/repo/frase.txt bash deploy/backup.sh
+    BACKUP_PASSPHRASE_FILE=... bash deploy/restore.sh deploy/backups/followw-AAAA.dump.gpg
+Agende o backup (cron ou systemd) e COPIE os arquivos para fora da VPS. Teste uma restauração
+antes de precisar dela.
+
+
+7. LIMITES CONHECIDOS
+---------------------
+- O caminho com Docker nunca foi executado neste computador (não há Docker aqui). Os scripts de
+  atualização foram testados com um Docker simulado (sucesso, falha com volta automática,
+  divergência e rollback). O primeiro deploy real pode pedir um ajuste; conte com isso.
+- Painel de admin que dispara deploy: de propósito não existe. Para isso o site precisaria de
+  acesso ao Docker do servidor, o que daria a quem invadir o painel o controle total da máquina.
+  O painel pode, no máximo, MOSTRAR o último resultado (deploy/status/last-deploy.json).

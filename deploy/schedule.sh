@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Agenda a atualização da VPS (usa o systemd; precisa de sudo). O horário é o de Brasília.
+#   sudo bash deploy/schedule.sh daily 00:00            # todo dia à meia-noite (só faz algo se houver commit novo)
+#   sudo bash deploy/schedule.sh once "2026-12-21 00:00" # uma vez só, na data e hora dadas
+#   sudo bash deploy/schedule.sh off                     # desliga todos os agendamentos
+#        bash deploy/schedule.sh status                  # mostra o que está agendado e o último resultado
+# Variáveis opcionais, gravadas no agendamento: MODE, BRANCH, BACKUP_PASSPHRASE_FILE, KEEP_BACKUP_DAYS.
+set -euo pipefail
+APP_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TZ_NAME="${SCHEDULE_TZ:-America/Sao_Paulo}"
+RUN_USER="${RUN_AS:-$(stat -c %U "$APP_ROOT")}"
+cmd="${1:-status}"
+
+env_lines() {
+  for name in MODE BRANCH REMOTE BACKUP_PASSPHRASE_FILE KEEP_BACKUP_DAYS; do
+    [[ -n "${!name:-}" ]] && printf 'Environment=%s=%s\n' "$name" "${!name}"
+  done
+  return 0
+}
+
+need_root() { [[ $EUID -eq 0 ]] || { echo "Rode com sudo." >&2; exit 1; }; }
+valid_hhmm() { [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; }
+
+case "$cmd" in
+  daily)
+    need_root
+    at="${2:-00:00}"
+    valid_hhmm "$at" || { echo "Use o formato HH:MM, por exemplo 00:00." >&2; exit 2; }
+    cat > /etc/systemd/system/followw-deploy.service <<EOF
+[Unit]
+Description=Atualiza o Followw a partir do GitHub
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=$RUN_USER
+WorkingDirectory=$APP_ROOT
+$(env_lines)
+ExecStart=/usr/bin/bash $APP_ROOT/deploy/update.sh --if-changed
+TimeoutStartSec=45min
+EOF
+    cat > /etc/systemd/system/followw-deploy.timer <<EOF
+[Unit]
+Description=Horário da atualização diária do Followw
+
+[Timer]
+OnCalendar=*-*-* $at:00 $TZ_NAME
+Persistent=true
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload
+    systemctl enable --now followw-deploy.timer
+    echo "Agendado: todo dia às $at ($TZ_NAME)."
+    ;;
+  once)
+    need_root
+    when="${2:?informe a data e hora, por exemplo \"2026-12-21 00:00\"}"
+    [[ "$when" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-2][0-9]:[0-5][0-9]$ ]] || { echo "Use o formato \"AAAA-MM-DD HH:MM\"." >&2; exit 2; }
+    systemd-run --unit="followw-deploy-once-$(date +%s)" --on-calendar="$when:00 $TZ_NAME" \
+      --uid="$RUN_USER" --working-directory="$APP_ROOT" \
+      $(env_lines | sed 's/^Environment=/--setenv=/') \
+      /usr/bin/bash "$APP_ROOT/deploy/update.sh" --if-changed
+    echo "Agendado uma vez para $when ($TZ_NAME)."
+    ;;
+  off)
+    need_root
+    systemctl disable --now followw-deploy.timer 2>/dev/null || true
+    systemctl list-units --all --plain --no-legend 'followw-deploy-once-*.timer' | awk '{print $1}' | xargs -r systemctl stop
+    echo "Agendamentos desligados."
+    ;;
+  status)
+    systemctl list-timers --all --no-pager 'followw-deploy*' || true
+    if [[ -s "$APP_ROOT/deploy/status/last-deploy.json" ]]; then
+      echo; echo "Último resultado:"; cat "$APP_ROOT/deploy/status/last-deploy.json"
+    fi
+    ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac
