@@ -216,6 +216,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/classrooms/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar os resultados de várias turmas do usuário de uma vez
+         * @description Mesmos percentuais da rota individual, com uma só leitura da lista de turmas. Devolve do banco o índice já fechado e só busca no SIGAA o que falta; `source` diz de onde veio. Turmas que não são do usuário são omitidas.
+         */
+        get: operations["get_classrooms_statistics_classrooms_statistics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/classrooms/{classroom_id}/statistics": {
         parameters: {
             query?: never;
@@ -1812,6 +1832,18 @@ export interface components {
             email?: string | null;
             course?: components["schemas"]["CourseRef"] | null;
             unit?: components["schemas"]["UnitRef"] | null;
+        };
+        /**
+         * ClassroomStatisticsResult
+         * @description Os índices de uma turma encerrada e de onde vieram: do banco ou lidos agora no SIGAA.
+         */
+        ClassroomStatisticsResult: {
+            /** Classroom Id */
+            classroom_id: string;
+            /** Shares */
+            shares: components["schemas"]["StatisticsShare"][];
+            /** Source */
+            source?: ("servidor" | "sigaa") | null;
         };
         /** ClassroomMembers */
         ClassroomMembers: {
@@ -5354,6 +5386,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassroomMembers"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Turma não encontrada entre as turmas do usuário. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_classrooms_statistics_classrooms_statistics_get: {
+        parameters: {
+            query: {
+                /** @description frontEndIdTurma ou sigaa_id de cada turma. */
+                ids: string[];
+            };
+            header?: {
+                /** @description `no-cache` (ou `max-age=0`) busca na origem antes de responder; `max-age=N` aceita cache de até N s; `stale-if-error[=N]` devolve o cache se a origem falhar; `only-if-cached` nunca busca (504 sem cache). */
+                "Cache-Control"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassroomStatisticsResult"][];
                 };
             };
             /** @description Credenciais ausentes ou inválidas. */

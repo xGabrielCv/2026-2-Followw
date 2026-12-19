@@ -606,6 +606,107 @@ def test_indice_da_turma_encerrada_fica_publico_e_o_da_atual_nem_e_buscado(
         assert turma.statistics_synced_at is not None
 
 
+INDICE = (
+    StatisticsShare(situation=StudentSituation.APROVADO, percentage=80),
+    StatisticsShare(situation=StudentSituation.REPROVADO, percentage=20),
+)
+
+
+def test_indice_ja_guardado_e_fechado_nao_volta_ao_sigaa(aluno, stub_sigaa):
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    aluno.get("/classrooms", params={"semester": "all"})
+    primeira = aluno.get("/classrooms/BBB222/statistics").json()
+    segunda = aluno.get("/classrooms/BBB222/statistics").json()
+    assert primeira == segunda
+    assert [s["percentage"] for s in segunda] == [80, 20]
+    # a segunda leitura veio do banco, que o primeiro aluno da turma já tinha preenchido
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 1
+
+
+def test_indice_ainda_na_janela_de_consolidacao_e_lido_de_novo(
+    aluno, stub_sigaa, monkeypatch
+):
+    monkeypatch.setattr(academic_calendar, "grades_frozen", lambda *args, **kw: False)
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    aluno.get("/classrooms", params={"semester": "all"})
+    aluno.get("/classrooms/BBB222/statistics")
+    aluno.get("/classrooms/BBB222/statistics")
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 2
+
+
+def test_indice_vazio_guardado_nunca_vale(aluno, stub_sigaa):
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = ()
+    aluno.get("/classrooms", params={"semester": "all"})
+    aluno.get("/classrooms/BBB222/statistics")
+    aluno.get("/classrooms/BBB222/statistics")
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 2
+
+
+def test_lote_le_a_lista_uma_vez_e_diz_de_onde_veio_cada_indice(aluno, stub_sigaa):
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    antes = stub_sigaa.classrooms.list_classrooms.await_count
+    primeira = aluno.get(
+        "/classrooms/statistics", params=[("ids", "AAA111"), ("ids", "BBB222")]
+    )
+    assert primeira.status_code == 200, primeira.text
+    por_id = {item["classroom_id"]: item for item in primeira.json()}
+    # a atual nem é buscada; a encerrada veio do SIGAA na primeira vez
+    assert por_id["AAA111"]["shares"] == []
+    assert por_id["BBB222"]["source"] == "sigaa"
+    assert stub_sigaa.classrooms.list_classrooms.await_count - antes == 1
+
+    segunda = aluno.get("/classrooms/statistics", params=[("ids", "BBB222")]).json()
+    assert segunda[0]["source"] == "servidor"
+    assert [s["percentage"] for s in segunda[0]["shares"]] == [80, 20]
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 1
+
+
+def test_lote_omite_turma_de_outro_aluno_e_recusa_id_invalido(aluno, stub_sigaa):
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    resposta = aluno.get(
+        "/classrooms/statistics", params=[("ids", "ZZZ999"), ("ids", "BBB222")]
+    ).json()
+    assert [item["classroom_id"] for item in resposta] == ["BBB222"]
+    assert (
+        aluno.get("/classrooms/statistics", params=[("ids", "a b")]).status_code == 422
+    )
+    assert aluno.get("/classrooms/statistics").status_code == 422
+
+
+def test_lote_reduz_as_idas_ao_sigaa_e_o_segundo_aluno_nem_busca_o_grafico(
+    client, cookies, stub_sigaa
+):
+    """Seis turmas encerradas: antes eram 6 leituras da lista e 6 gráficos; agora 1 e, na segunda vez, 0."""
+    turmas = [
+        Classroom(
+            id=f"T{n:02d}",
+            number="01",
+            semester="2025.2",
+            subject=Subject(code=f"MAT{n:04d}", name=f"MATERIA {n}", hours=60),
+        )
+        for n in range(6)
+    ]
+    stub_sigaa.classrooms.list_classrooms.return_value = turmas
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    ids = [("ids", turma.id) for turma in turmas]
+
+    listas = stub_sigaa.classrooms.list_classrooms.await_count
+    graficos = stub_sigaa.classrooms.get_classroom_statistics.await_count
+    primeira = client.get("/classrooms/statistics", params=ids).json()
+    assert {item["source"] for item in primeira} == {"sigaa"}
+    assert stub_sigaa.classrooms.list_classrooms.await_count - listas == 1
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count - graficos == 6
+
+    # outro aluno das mesmas turmas: tudo sai do banco
+    listas = stub_sigaa.classrooms.list_classrooms.await_count
+    graficos = stub_sigaa.classrooms.get_classroom_statistics.await_count
+    segunda = client.get("/classrooms/statistics", params=ids).json()
+    assert {item["source"] for item in segunda} == {"servidor"}
+    assert stub_sigaa.classrooms.list_classrooms.await_count - listas == 1
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count - graficos == 0
+
+
 def _frequencia(*entries):
     return ClassroomFrequency(
         progress=ClassroomProgress(taught=30, total=90, percentage=33),

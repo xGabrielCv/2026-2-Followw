@@ -103,6 +103,15 @@ export const classroomTeachingPlanQueryOptions = (id: string) =>
         { staleTime: 6 * 60 * MINUTE }
     );
 
+// Os índices de várias turmas numa só consulta: a API devolve do banco o que já está fechado.
+export const classroomsStatisticsQueryOptions = (ids: readonly string[]) =>
+    api.queryOptions(
+        'get',
+        '/classrooms/statistics',
+        { params: { query: { ids: [...ids] } } },
+        { staleTime: 0, gcTime: 0 }
+    );
+
 // O índice de turma encerrada não muda mais.
 export const classroomStatisticsQueryOptions = (id: string) =>
     api.queryOptions(

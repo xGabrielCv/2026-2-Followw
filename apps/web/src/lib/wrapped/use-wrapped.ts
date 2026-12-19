@@ -23,10 +23,12 @@ import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
     classroomMembersQueryOptions,
+    classroomsStatisticsQueryOptions,
     classroomStatisticsQueryOptions,
     type Classroom
 } from '#/queries/classrooms';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
+import { settingsStore, syncStatisticsSharing } from '#/queries/settings';
 
 import type { Wrapped, WrappedProgress } from './types';
 
@@ -96,10 +98,55 @@ function useProgress(key: string): WrappedProgress | null {
     );
 }
 
+type Shares = { situation: string; percentage: number }[];
+
+/**
+ * Índices públicos das turmas encerradas numa só consulta. O que já está no aparelho não é pedido;
+ * a API devolve do banco o que outro aluno da turma já trouxe e só lê no SIGAA o que falta. Se
+ * algo novo veio do SIGAA e a pessoa liberou o compartilhamento, o app o libera junto. `null` quando
+ * a consulta falha: cada turma cai na consulta individual.
+ */
+export async function loadClosedStatistics(
+    queryClient: QueryClient,
+    registration: string,
+    closed: readonly Classroom[]
+): Promise<Map<string, Shares> | null> {
+    const found = new Map<string, Shares>();
+    const missing: string[] = [];
+    for (const classroom of closed) {
+        const cached = queryClient.getQueryData<Shares>(
+            classroomStatisticsQueryOptions(classroom.id).queryKey
+        );
+        if (cached?.length) found.set(classroom.id, cached);
+        else missing.push(classroom.id);
+    }
+    if (!missing.length) return found;
+    try {
+        const rows = await queryClient.query(classroomsStatisticsQueryOptions(missing));
+        let fromSigaa = 0;
+        for (const row of rows) {
+            if (!row.shares.length) continue;
+            found.set(row.classroom_id, row.shares);
+            queryClient.setQueryData(
+                classroomStatisticsQueryOptions(row.classroom_id).queryKey,
+                row.shares
+            );
+            if (row.source === 'sigaa') fromSigaa += 1;
+        }
+        if (fromSigaa > 0 && settingsStore(registration).getSnapshot().shareStatistics) {
+            void syncStatisticsSharing(true).catch(() => {});
+        }
+        return found;
+    } catch {
+        return null;
+    }
+}
+
 async function loadClassroom(
     queryClient: QueryClient,
     classroom: Classroom,
     withClassmates: boolean,
+    statistics: Map<string, Shares> | null,
     signal?: AbortSignal
 ): Promise<YearClassroom & { incomplete: boolean }> {
     const frequency = await queryClient
@@ -110,11 +157,15 @@ async function loadClassroom(
         ? await queryClient.query(classroomMembersQueryOptions(classroom.id)).catch(() => null)
         : null;
     // gráfico público de situação: só existe com a turma encerrada e fica salvo para sempre
-    const statistics = classroom.current
+    const shares = classroom.current
         ? null
-        : await queryClient.query(classroomStatisticsQueryOptions(classroom.id)).catch(() => null);
+        : statistics
+          ? (statistics.get(classroom.id) ?? null)
+          : await queryClient
+                .query(classroomStatisticsQueryOptions(classroom.id))
+                .catch(() => null);
     return {
-        cohortApproval: cohortApprovalRate(statistics),
+        cohortApproval: cohortApprovalRate(shares),
         incomplete: frequency === null || (withClassmates && members === null),
         id: classroom.id,
         semester: classroom.semester,
@@ -174,9 +225,21 @@ export async function loadWrapped(
     const publicMetrics = own.length ? publicCourseMetrics(queryClient, user) : null;
     let synced = 0;
     onProgress({ synced, total: own.length, grades_synced: true });
+    const statistics = await loadClosedStatistics(
+        queryClient,
+        user.registration,
+        own.filter((classroom) => !classroom.current)
+    );
+    signal?.throwIfAborted();
     const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
         signal?.throwIfAborted();
-        const loaded = await loadClassroom(queryClient, classroom, withClassmates, signal);
+        const loaded = await loadClassroom(
+            queryClient,
+            classroom,
+            withClassmates,
+            statistics,
+            signal
+        );
         signal?.throwIfAborted();
         onProgress({ synced: ++synced, total: own.length, grades_synced: true });
         return loaded;

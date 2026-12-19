@@ -1,3 +1,4 @@
+import re
 from collections.abc import AsyncIterator
 from typing import Annotated
 
@@ -22,6 +23,7 @@ from api.modules.classrooms.posts import ClassroomPostsServiceDep
 from api.modules.classrooms.service import (
     ClassroomMembers,
     ClassroomServiceDep,
+    ClassroomStatisticsResult,
     ParticipantClassroom,
 )
 
@@ -213,6 +215,29 @@ async def get_classroom_members(
     classroom_id: ClassroomId,
 ) -> ClassroomMembers:
     return await service.list_members(classroom_id)
+
+
+@router.get(
+    "/statistics",
+    response_model=list[ClassroomStatisticsResult],
+    summary="Consultar os resultados de várias turmas do usuário de uma vez",
+    description="Mesmos percentuais da rota individual, com uma só leitura da lista de turmas. Devolve do banco o índice já fechado e só busca no SIGAA o que falta; `source` diz de onde veio. Turmas que não são do usuário são omitidas.",
+    responses=CLASSROOM_ERRORS,
+)
+async def get_classrooms_statistics(
+    service: ClassroomServiceDep,
+    ids: Annotated[
+        list[str],
+        Query(
+            min_length=1,
+            max_length=40,
+            description="frontEndIdTurma ou sigaa_id de cada turma.",
+        ),
+    ],
+) -> list[ClassroomStatisticsResult]:
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", item) for item in ids):
+        raise HTTPException(status_code=422, detail="Identificador de turma inválido.")
+    return await service.get_statistics_batch(ids)
 
 
 @router.get(

@@ -7,6 +7,7 @@ Do que vem, o banco guarda só a turma pública (horário, sala, docentes, aulas
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 import sigaa_client
 from fastapi import Depends
@@ -17,6 +18,7 @@ from sigaa_client import (
     Grade,
     StatisticsShare,
 )
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import academic_calendar
@@ -168,17 +170,70 @@ class ClassroomService:
 
     async def get_statistics(self, classroom_id: str) -> list[StatisticsShare]:
         turma = await self.get_turma(classroom_id)
-        if turma.current:
-            return []
-        client = await self._account.client()
-        shares = await client.classrooms.get_classroom_statistics(turma.front_end_id)
-        # O índice da turma encerrada é público e anônimo: alimenta as estatísticas.
-        await self._db.write(
-            lambda session: ClassroomRepository(session).save_statistics(
-                turma.row.id, shares, datetime.now(UTC)
+        return (await self._statistics_of([turma]))[0].shares
+
+    async def get_statistics_batch(
+        self, classroom_ids: list[str]
+    ) -> list[ClassroomStatisticsResult]:
+        """Os índices de várias turmas do aluno com uma só leitura da lista do SIGAA."""
+        turmas = await self.list_turmas("all")
+        wanted = dict.fromkeys(classroom_ids)
+        chosen = [
+            turma
+            for turma in turmas
+            if turma.front_end_id in wanted or str(turma.row.sigaa_id) in wanted
+        ]
+        return await self._statistics_of(chosen)
+
+    async def _statistics_of(
+        self, turmas: list[Turma]
+    ) -> list[ClassroomStatisticsResult]:
+        """Do banco quando o índice público da turma já está fechado; senão, do SIGAA.
+
+        O índice da turma encerrada é público e anônimo (percentuais, sem ninguém): o que um aluno
+        da turma já trouxe serve aos outros, e só o que falta é buscado no SIGAA, em sequência
+        porque as turmas dividem a sessão. Só o aluno da turma chega aqui: a lista é a dele.
+        """
+        calendar = await self._db.read(academic_calendar.read_calendar)
+        saved = await self._db.read(
+            lambda session: _saved_statistics(
+                session, [turma.row.id for turma in turmas if not turma.current]
             )
         )
-        return list(shares)
+        results: list[ClassroomStatisticsResult] = []
+        for turma in turmas:
+            if turma.current:
+                results.append(
+                    ClassroomStatisticsResult(
+                        classroom_id=turma.front_end_id, shares=[]
+                    )
+                )
+                continue
+            stored = _stored_statistics(turma, saved.get(turma.row.id), calendar)
+            if stored is not None:
+                results.append(
+                    ClassroomStatisticsResult(
+                        classroom_id=turma.front_end_id,
+                        shares=stored,
+                        source="servidor",
+                    )
+                )
+                continue
+            client = await self._account.client()
+            shares = await client.classrooms.get_classroom_statistics(
+                turma.front_end_id
+            )
+            await self._db.write(
+                lambda session, turma=turma, shares=shares: ClassroomRepository(
+                    session
+                ).save_statistics(turma.row.id, shares, datetime.now(UTC))
+            )
+            results.append(
+                ClassroomStatisticsResult(
+                    classroom_id=turma.front_end_id, shares=list(shares), source="sigaa"
+                )
+            )
+        return results
 
     async def get_teaching_plan(
         self, classroom_id: str
@@ -186,6 +241,47 @@ class ClassroomService:
         turma = await self.get_turma(classroom_id)
         client = await self._account.client()
         return await client.classrooms.get_classroom_teaching_plan(turma.front_end_id)
+
+
+class ClassroomStatisticsResult(BaseModel):
+    """Os índices de uma turma encerrada e de onde vieram: do banco ou lidos agora no SIGAA."""
+
+    classroom_id: str
+    shares: list[StatisticsShare]
+    source: Literal["servidor", "sigaa"] | None = None
+
+
+async def _saved_statistics(
+    session: AsyncSession, classroom_ids: list[UUID]
+) -> dict[UUID, tuple[list[dict[str, object]] | None, datetime | None]]:
+    """Os índices guardados das turmas, numa leitura só (as colunas são adiadas no modelo)."""
+    if not classroom_ids:
+        return {}
+    rows = await session.execute(
+        select(
+            Classroom.id, Classroom.statistics, Classroom.statistics_synced_at
+        ).where(Classroom.id.in_(classroom_ids))
+    )
+    return {row.id: (row.statistics, row.statistics_synced_at) for row in rows}
+
+
+def _stored_statistics(
+    turma: Turma,
+    saved: tuple[list[dict[str, object]] | None, datetime | None] | None,
+    calendar: academic_calendar.AcademicCalendar | None,
+) -> list[StatisticsShare] | None:
+    """Índice já guardado e lido depois da consolidação das menções; vazio nunca vale."""
+    if saved is None:
+        return None
+    statistics, synced_at = saved
+    if not statistics or synced_at is None:
+        return None
+    if not academic_calendar.grades_frozen(turma.row.semester, synced_at, calendar):
+        return None
+    try:
+        return [StatisticsShare.model_validate(item) for item in statistics]
+    except ValueError:
+        return None
 
 
 def _in_semester(item: sigaa_client.Classroom, semester: str | None) -> bool:

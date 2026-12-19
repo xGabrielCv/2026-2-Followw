@@ -115,6 +115,19 @@ def members_frozen(
     )
 
 
+def grades_frozen(
+    semester: str, synced_at: datetime, calendar: AcademicCalendar | None = None
+) -> bool:
+    """Índices lidos depois da consolidação das menções não mudam mais: dá para reaproveitá-los."""
+    return ended(
+        semester,
+        Event.GRADES_CONSOLIDATION,
+        GRADES_TOLERANCE,
+        local_date(synced_at),
+        calendar=calendar,
+    )
+
+
 def grades_closed(semester: str, calendar: AcademicCalendar | None = None) -> bool:
     """A tolerância da consolidação já passou: a menção já deveria estar lançada."""
     return ended(
