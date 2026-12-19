@@ -102,6 +102,11 @@ async function updatePending() {
       $(selector).hidden = !total;
       $(selector).textContent = total;
     }
+    const hub = await call("/community/overview");
+    const attention = hub.totals.novos + hub.totals.pendentes;
+    $("#community-count").hidden = !attention;
+    $("#community-count").textContent = attention > 99 ? "99+" : attention;
+    $("#community-count").title = `${hub.totals.novos} novos para conferir, ${hub.totals.pendentes} aguardando aprovação, ${hub.totals.prioridade} em prioridade`;
   } catch {}
 }
 

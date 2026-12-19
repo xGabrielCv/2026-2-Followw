@@ -794,7 +794,11 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
                 "Repositório Institucional",
                 "https://repositorio.unb.br/",
             ),
-            ("unb_repositorio_bdm", "Monografias (BDM)", "https://bdm.unb.br/"),
+            (
+                "unb_repositorio_bdm",
+                "Monografias (BDM)",
+                "https://bce.unb.br/bibliotecas-digitais/bdm/",
+            ),
         ),
     ),
     "unb_acessibilidade": (

@@ -446,3 +446,22 @@ form h4 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transfo
 .thumb { width: auto; height: auto; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); cursor: zoom-in; }
 .thumb.large { grid-column: 1 / -1; aspect-ratio: auto; cursor: zoom-out; }
 .thumb.large img { max-height: 70vh; }
+
+/* Central da comunidade: versão compacta */
+.grid.tight { gap: 10px; }
+.community-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.community-card.compact { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--side); text-align: left; min-width: 0; }
+.community-card.compact .cc-name { font-weight: 650; font-size: 13px; overflow-wrap: anywhere; }
+.community-card.compact .cc-line { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+.community-card.compact .cc-line strong { font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.community-card.compact small { font-size: 11px; color: var(--muted); }
+.community-card.compact.hot:not([aria-pressed="true"]) { border-color: var(--warn); }
+.tabbar { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabbtn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+.tabbtn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); box-shadow: 0 0 0 1.5px var(--primary); font-weight: 650; }
+.pill { display: inline-block; min-width: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; background: var(--side); border: 1px solid var(--line); color: var(--muted); }
+.pill.hot { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.mini-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; padding: 0 4px; }
+.finder.panel { padding: 0; border: 0; background: transparent; }
+.trend summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.trend { padding: 10px 14px; }

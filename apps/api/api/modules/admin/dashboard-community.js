@@ -163,6 +163,13 @@ function row(item, refresh, selected, labels = {}) {
         el('div', { class: 'toolbar' }, el('button', { type: 'button', onclick: () => openItem(item, refresh) }, item.kind === 'material' || item.photos ? 'Ver e editar' : 'Ler e editar'), ...actions));
 }
 
+/** Abas compactas: a escolhida fica marcada e o número fica amarelo quando há algo a fazer. */
+function tabbar(options, current, pick, label) {
+    return el('div', { class: 'tabbar', role: 'group', 'aria-label': label }, options.map(({ key, title, hint, count, hot }) => el('button', {
+        type: 'button', class: 'tabbtn', title: hint || '', 'aria-pressed': String(current === key), onclick: () => pick(key),
+    }, title, count === undefined ? null : el('span', { class: `pill${hot ? ' hot' : ''}` }, count))));
+}
+
 /** Cartões de escolha: o selecionado fica marcado, com número e destaque quando há algo a fazer. */
 function choices(options, current, pick, className = '') {
     return el('div', { class: `choice-row ${className}`, role: 'group' }, options.map(({ key, title, hint, count, hot }) => el('button', {
@@ -175,12 +182,13 @@ function choices(options, current, pick, className = '') {
 function cards(data, render) {
     return el('div', { class: 'community-cards' }, data.cards.map((card) => {
         const open = state.kind === card.kind;
-        return el('button', { type: 'button', class: `panel community-card${open ? ' open' : ''}${card.pendentes || card.prioridade ? ' hot' : ''}`, 'aria-pressed': String(open), onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; state.scope = 'kind'; if (card.pendentes && !card.novos) state.tab = 'pendente'; render(); } },
-            el('strong', {}, card.label, open ? el('span', { class: 'choice-mark' }, 'aberto') : null),
-            el('span', { class: 'value' }, fmt(card.novos), el('small', {}, ' novos')),
-            el('span', { class: 'muted' }, `${fmt(card.total)} no ar · ${fmt(card.novos_hoje)} hoje`),
-            el('span', {}, card.pendentes ? el('span', { class: 'badge warn' }, `${card.pendentes} aguardando`) : null, card.prioridade ? el('span', { class: 'badge warn' }, `${card.prioridade} prioridade`) : card.reportados ? el('span', { class: 'badge' }, `${card.reportados} denunciado(s)`) : null),
-            card.approval === null ? el('span', { class: 'muted' }, 'Publica direto') : el('span', { class: `badge ${card.approval ? 'warn' : 'ok'}` }, card.approval ? 'Exige aprovação' : 'Envio automático'));
+        const how = card.approval === null ? 'publica direto' : card.approval ? 'exige aprovação' : 'envio automático';
+        return el('button', { type: 'button', class: `community-card compact${open ? ' open' : ''}${card.pendentes || card.prioridade ? ' hot' : ''}`, 'aria-pressed': String(open), title: `${card.label}: ${fmt(card.total)} no ar, ${fmt(card.novos_hoje)} hoje, ${how}`, onclick: () => { state.kind = card.kind; state.page = 1; state.section = 'items'; state.scope = 'kind'; if (card.pendentes && !card.novos) state.tab = 'pendente'; render(); } },
+            el('span', { class: 'cc-name' }, card.label),
+            el('span', { class: 'cc-line' }, el('strong', {}, fmt(card.novos)), el('small', {}, ' novos'),
+                card.pendentes ? el('span', { class: 'pill hot' }, `${card.pendentes} aguard.`) : null,
+                card.prioridade ? el('span', { class: 'pill hot' }, `${card.prioridade} prior.`) : card.reportados ? el('span', { class: 'pill' }, `${card.reportados} den.`) : null),
+            el('small', { class: 'muted' }, how));
     }));
 }
 
@@ -216,7 +224,12 @@ async function itemsSection(data, render) {
         el('option', { value: 'kind', selected: state.scope === 'kind' }, `Só em ${card.label}`), el('option', { value: 'all', selected: state.scope === 'all' }, 'Em todos os tipos'));
     const order = el('select', { 'aria-label': 'Ordem', onchange: (e) => { state.order = e.target.value; state.page = 1; render(); } },
         el('option', { value: 'newest', selected: state.order === 'newest' }, 'Mais recentes primeiro'), el('option', { value: 'oldest', selected: state.order === 'oldest' }, 'Mais antigos primeiro'));
-    const finder = el('div', { class: 'panel finder' }, el('div', { class: 'toolbar' }, searchBox, scope, order,
+    const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch mini-switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
+        el('span', {}, 'Exigir aprovação'),
+        el('input', { type: 'checkbox', role: 'switch', checked: card.approval, disabled: !hasPermission('configure'), onchange: async (event) => {
+            try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
+        } }));
+    const finder = el('div', { class: 'finder' }, el('div', { class: 'toolbar' }, searchBox, scope, order, approvalSwitch,
         state.q ? el('button', { type: 'button', onclick: () => { state.q = ''; state.page = 1; render(); } }, 'Limpar busca') : null),
     state.q ? el('p', { class: 'muted' }, `Buscando por “${state.q}” ${everywhere ? 'em todos os tipos' : `em ${card.label}`}. Procura no título, no texto e nos detalhes.`) : null);
     const states = [
@@ -229,18 +242,11 @@ async function itemsSection(data, render) {
         { key: 'alterado', title: 'Alterados depois', hint: 'mudaram após aprovar', count: '·' },
         { key: 'todos', title: 'Todos', hint: 'tudo que está no ar', count: fmt(card.total) },
     ];
-    const tabs = choices(states, state.tab, (key) => { state.tab = key; state.page = 1; state.q = ''; render(); }, 'state-row');
-    const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
-        el('span', {}, `Exigir aprovação antes de publicar (${card.label})`),
-        el('input', { type: 'checkbox', role: 'switch', checked: card.approval, disabled: !hasPermission('configure'), onchange: async (event) => {
-            try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
-        } }));
+    const tabs = tabbar(states, state.tab, (key) => { state.tab = key; state.page = 1; state.q = ''; render(); }, 'Estado dos itens');
     const exporter = el('button', { type: 'button', 'data-help': 'Baixa esta lista em planilha (CSV), com título, texto, estado, denúncias e nota de spam. Não há autoria: ela não existe no sistema.', onclick: () => exportList(card, state.tab, state.q).catch((error) => notice(error.message, true)) }, 'Exportar lista');
     const days = Array.from({ length: card.serie.length }, (_, n) => { const d = new Date(); d.setDate(d.getDate() - (card.serie.length - 1 - n)); return d.toISOString().slice(0, 10); });
-    const header = [
-        approvalSwitch ? el('div', { class: 'panel' }, approvalSwitch) : null,
-        el('div', { class: 'panel' }, el('h3', {}, `Envios por dia: ${card.label}`), chart(days, card.serie, { unit: 'envios em 14 dias', height: 160, name: `Envios por dia de ${card.label}`, types: false })),
-    ];
+    const trend = el('details', { class: 'panel trend' }, el('summary', {}, `Envios por dia nos últimos 14 dias: ${card.label} (${fmt(card.serie.reduce((a, b) => a + b, 0))})`),
+        chart(days, card.serie, { unit: 'envios em 14 dias', height: 150, name: `Envios por dia de ${card.label}`, types: false }));
     if (everywhere) {
         const parts = await globalSearch(data, state.q, state.order);
         return el('section', { class: 'grid' }, finder, bar,
@@ -249,13 +255,14 @@ async function itemsSection(data, render) {
     const list = await call(`/community/items?kind=${state.kind}&state=${state.tab}&page=${state.page}&page_size=20&order=${state.order}${state.q ? `&q=${encodeURIComponent(state.q)}` : ''}`);
     const pages = Math.max(1, Math.ceil(list.total / list.page_size));
     const all = el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', 'aria-label': 'Marcar todos desta página', onchange: (e) => { document.querySelectorAll('.row-check').forEach((c, i) => { c.checked = e.target.checked; if (e.target.checked) selected.add(list.items[i]); else selected.delete(list.items[i]); }); updateBar(); } }), ' Marcar todos desta página');
-    return el('section', { class: 'grid' }, ...header, tabs,
+    return el('section', { class: 'grid tight' }, tabs,
         card.approval ? el('p', { class: 'muted' }, 'A aprovação prévia está ligada: o envio só aparece no aplicativo depois de aprovado em “Aguardando aprovação”.') : el('p', { class: 'muted' }, 'Este tipo é publicado na hora. Aqui você confere depois: aprovar só tira o item da lista de novos, ele continua no aplicativo.'),
         finder,
         el('div', { class: 'toolbar' }, all, el('span', { class: 'grow' }), exporter),
         bar,
         ...(list.items.length ? list.items.map((item) => row(item, refresh, selected, { q: state.q })) : [el('p', { class: 'panel muted' }, state.q ? 'Nenhum item com essa busca nesta lista.' : 'Nada nesta lista.')]),
-        el('div', { class: 'toolbar' }, el('button', { type: 'button', disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'), el('span', { class: 'muted' }, `Página ${state.page} de ${pages} · ${fmt(list.total)} item(ns)`), el('button', { type: 'button', disabled: state.page >= pages, onclick: () => { state.page += 1; render(); } }, 'Próxima')));
+        el('div', { class: 'toolbar' }, el('button', { type: 'button', disabled: state.page <= 1, onclick: () => { state.page -= 1; render(); } }, 'Anterior'), el('span', { class: 'muted' }, `Página ${state.page} de ${pages} · ${fmt(list.total)} item(ns)`), el('button', { type: 'button', disabled: state.page >= pages, onclick: () => { state.page += 1; render(); } }, 'Próxima')),
+        trend);
 }
 
 function askCode(title, description) {
@@ -307,9 +314,8 @@ export async function communityView(render, editTutorial) {
                 : state.section === 'approvals' ? await embedded(() => approvalsView(render, { rules: false }))
                     : await itemsSection(data, render);
     return el('div', { class: 'grid' },
-        pageHeader('Central da comunidade', 'Tudo o que os alunos enviam: confira, aprove, edite ou exclua. O que tem muitas denúncias sobe sozinho.'),
-        el('div', { class: 'grid g4' }, tile('Novos para conferir', fmt(t.novos)), tile('Aguardando aprovação', fmt(t.pendentes), { warn: t.pendentes > 0 }), tile('Prioridade (denúncias)', fmt(t.prioridade), { warn: t.prioridade > 0, hint: `${data.strong_reports}+ denúncias abertas` }), tile('Chegaram hoje', fmt(t.novos_hoje), { hint: `Filtro de spam: ${modeText.toLowerCase()}` })),
+        pageHeader('Central da comunidade', `${fmt(t.novos)} novos · ${fmt(t.pendentes)} aguardando aprovação · ${fmt(t.prioridade)} em prioridade · ${fmt(t.novos_hoje)} chegaram hoje · filtro de spam: ${modeText.toLowerCase()}`),
         cards(data, render),
-        choices(sections, state.section, (key) => { state.section = key; render(); }, 'section-row'),
+        tabbar(sections, state.section, (key) => { state.section = key; render(); }, 'Seção'),
         body);
 }
