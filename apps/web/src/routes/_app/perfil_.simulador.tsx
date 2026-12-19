@@ -21,10 +21,11 @@ import { meQueryOptions } from '#/queries/me';
 const simulatorSearchParsers = {
     view: parseAsStringLiteral(['indexes', 'integralization']).withDefault('indexes')
 };
+const title = 'Simular IRA, MP e integralização';
 
 export const Route = createFileRoute('/_app/perfil_/simulador')({
     validateSearch: createStandardSchemaV1(simulatorSearchParsers, { partialOutput: true }),
-    head: () => ({ meta: [{ title: 'Simulador de IRA e MP | Followw' }] }),
+    head: () => ({ meta: [{ title: `${title} | Followw` }] }),
     loader: async ({ context: { queryClient } }) => {
         const user = await loadQuery(queryClient, meQueryOptions);
         if (!user) throw redirect({ to: '/login' });
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/_app/perfil_/simulador')({
         await loadPersonal(queryClient, allClassroomsQueryOptions);
     },
     staticData: {
-        header: () => <BackHeader to="/perfil" title="Simulador de IRA e MP" />
+        header: () => <BackHeader to="/perfil" title={title} />
     },
     errorComponent: ErrorState,
     component: SimulatorPage

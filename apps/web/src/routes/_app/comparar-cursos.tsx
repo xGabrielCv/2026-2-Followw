@@ -127,7 +127,7 @@ function CompareRow({
 }: {
     label: string;
     hint?: string;
-    helpTopic?: HelpTopic;
+    helpTopic: HelpTopic;
     valueA: string;
     valueB: string;
     subA?: string | null;
@@ -142,7 +142,7 @@ function CompareRow({
             <div className="col-span-2 min-w-0 space-y-0.5 sm:col-span-1">
                 <div className="flex items-center gap-1.5">
                     <span className="text-xs font-medium break-words text-foreground">{label}</span>
-                    {helpTopic && <HelpHint topic={helpTopic} compact />}
+                    <HelpHint topic={helpTopic} compact />
                 </div>
                 {hint && <p className="text-[11px] leading-snug text-muted-foreground">{hint}</p>}
                 {diff?.reason && (
@@ -565,6 +565,10 @@ function CompareCoursesContent() {
                                         ))}
                                     </select>
                                 </label>
+                                <HelpHint
+                                    topic={COMPARATOR_HELP_TOPICS.modalidade_ingresso}
+                                    compact
+                                />
                                 <Badge variant="outline">
                                     {preliminary
                                         ? 'DPO: inclui dados preliminares'
@@ -692,16 +696,19 @@ function CompareCoursesContent() {
                             >
                                 <CompareRow
                                     label="Nome completo no SIGAA"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.nome_sigaa}
                                     valueA={courseA?.name ?? '—'}
                                     valueB={courseB?.name ?? '—'}
                                 />
                                 <CompareRow
                                     label="Grau e turno"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.grau_turno}
                                     valueA={`${courseA?.degree ?? '—'} · ${courseA?.shift ?? 'N/D'}`}
                                     valueB={`${courseB?.degree ?? '—'} · ${courseB?.shift ?? 'N/D'}`}
                                 />
                                 <CompareRow
                                     label="Campus / Unidade acadêmica"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.campus_unidade}
                                     valueA={
                                         courseA
                                             ? `${courseCampusLabel(courseA)} (${courseA.unit.code})`
@@ -806,6 +813,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Vagas ofertadas / Não preenchidas (PAS)"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.vagas_pas}
                                     valueA={
                                         commonPas.entryA?.vagas_ofertadas != null
                                             ? `${commonPas.entryA.vagas_ofertadas} (${commonPas.entryA.vagas_nao_preenchidas ?? 0} sobra)`
@@ -825,6 +833,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label={`Corte Vestibular Tradicional (${quotaId === 'universal' ? 'Universal' : quotaId})`}
+                                    helpTopic={COMPARATOR_HELP_TOPICS.corte_vestibular}
                                     hint={
                                         commonVest.edition
                                             ? `Edição: VestUnB ${commonVest.edition}`
@@ -863,7 +872,7 @@ function CompareCoursesContent() {
                             >
                                 <CompareRow
                                     label="Matriz curricular vigente"
-                                    helpTopic={COMPARATOR_HELP_TOPICS.carga_horaria}
+                                    helpTopic={COMPARATOR_HELP_TOPICS.matriz_vigente}
                                     valueA={
                                         currSumA
                                             ? `${currSumA.matrixCode} (${currSumA.validFrom})`
@@ -877,6 +886,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Carga horária total (~créditos)"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.carga_horaria}
                                     valueA={
                                         currSumA?.totalWorkload != null
                                             ? `${currSumA.totalWorkload}h (~${currSumA.creditsApprox} cr)`
@@ -896,6 +906,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Obrigatórias / Optativas mínimas"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.obrigatorias_optativas}
                                     valueA={
                                         currSumA
                                             ? `${currSumA.requiredWorkload ?? '—'}h / ${currSumA.optionalMinWorkload ?? '—'}h`
@@ -909,6 +920,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Complementares mín. / Máx. módulo livre"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.complementares_modulo_livre}
                                     valueA={
                                         currSumA
                                             ? `${currSumA.complementaryMinWorkload ?? '—'}h / ${currSumA.electiveMaxWorkload ?? '—'}h`
@@ -922,6 +934,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Duração prevista (mín. – máx. semestres)"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.duracao_curso}
                                     valueA={
                                         currSumA?.minSemesters != null
                                             ? `${currSumA.minSemesters} a ${currSumA.maxSemesters ?? '—'} sem.`
@@ -935,6 +948,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="TCC / Estágio na matriz obrigatória"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.tcc_estagio}
                                     valueA={
                                         currSumA
                                             ? `TCC: ${currSumA.hasTccRequired ? 'Sim' : 'Não listado'} · Estágio: ${currSumA.hasEstagioRequired ? 'Sim' : 'Não listado'}`
@@ -982,6 +996,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Reprovação em disciplinas (%)"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.reprovacao_disciplinas}
                                     valueA={formatIndicatorPercent(
                                         metA?.disciplinas?.taxa_reprovacao
                                     )}
@@ -1001,6 +1016,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Trancamento de disciplinas (%)"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.trancamento_disciplinas}
                                     valueA={formatIndicatorPercent(
                                         metA?.disciplinas?.taxa_trancamento
                                     )}
@@ -1020,6 +1036,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Total de matrículas em disciplinas"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.matriculas_disciplinas}
                                     valueA={formatIndicatorNumber(metA?.disciplinas?.matriculas)}
                                     valueB={formatIndicatorNumber(metB?.disciplinas?.matriculas)}
                                 />
@@ -1049,11 +1066,13 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Matriculados ativos"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.matriculados_ativos}
                                     valueA={formatIndicatorNumber(metA?.matriculados)}
                                     valueB={formatIndicatorNumber(metB?.matriculados)}
                                 />
                                 <CompareRow
                                     label="Ingressantes / Concluintes no ano"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.ingressantes_concluintes}
                                     valueA={`${formatIndicatorNumber(metA?.ingressantes)} / ${formatIndicatorNumber(metA?.concluintes)}`}
                                     valueB={`${formatIndicatorNumber(metB?.ingressantes)} / ${formatIndicatorNumber(metB?.concluintes)}`}
                                 />
@@ -1086,6 +1105,7 @@ function CompareCoursesContent() {
                                 />
                                 <CompareRow
                                     label="Estudantes PcD / Bolsas de pesquisa"
+                                    helpTopic={COMPARATOR_HELP_TOPICS.pcd_bolsas}
                                     valueA={`${formatIndicatorNumber(metA?.pcd)} / ${formatIndicatorNumber(metA?.bolsas_pesquisa)}`}
                                     valueB={`${formatIndicatorNumber(metB?.pcd)} / ${formatIndicatorNumber(metB?.bolsas_pesquisa)}`}
                                 />
@@ -1099,7 +1119,7 @@ function CompareCoursesContent() {
                                 openSections={openSections}
                                 onToggle={toggleSection}
                             >
-                                <div className="flex flex-wrap gap-1.5 py-2">
+                                <div className="flex flex-wrap items-center gap-1.5 py-2">
                                     {(
                                         [
                                             ['pas', 'Corte PAS'],
@@ -1118,6 +1138,19 @@ function CompareCoursesContent() {
                                             {lbl}
                                         </Button>
                                     ))}
+                                    <HelpHint
+                                        topic={
+                                            {
+                                                pas: COMPARATOR_HELP_TOPICS.nota_corte,
+                                                evasao: COMPARATOR_HELP_TOPICS.evasao_anual,
+                                                aprovacao:
+                                                    COMPARATOR_HELP_TOPICS.aprovacao_disciplinas,
+                                                matriculados:
+                                                    COMPARATOR_HELP_TOPICS.matriculados_ativos
+                                            }[chartMetric]
+                                        }
+                                        compact
+                                    />
                                 </div>
 
                                 {seriesData.length === 0 ? (

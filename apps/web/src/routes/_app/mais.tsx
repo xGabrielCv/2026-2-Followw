@@ -231,7 +231,7 @@ function MaisPage() {
                     link={user ? { to: '/perfil/simulador' } : { to: '/login' }}
                     icon={<Calculator className="size-5" aria-hidden="true" />}
                     tone="bg-flow-6/15 text-flow-6"
-                    title="Simular IRA e MP"
+                    title="Simular IRA, MP e integralização"
                     description="Simule suas menções e índices acadêmicos."
                 />
             ),

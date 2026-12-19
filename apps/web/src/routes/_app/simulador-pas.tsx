@@ -660,6 +660,10 @@ function PasSimulatorContent() {
                     Limpar notas das etapas
                 </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+                Cada etapa mantém os dados e a fonte selecionada ao trocar de aba. Você pode
+                combinar Argumentos, Boletim e Questões na mesma simulação.
+            </p>
 
             {/* Navegação dos 4 modos */}
             {draft.tab !== 'meta' && (
@@ -1691,7 +1695,9 @@ function PasSimulatorContent() {
                                                 ? 'text-destructive'
                                                 : total.hasAllStages
                                                   ? 'text-foreground'
-                                                  : 'text-muted-foreground'
+                                                  : total.partialWeightedSum !== null
+                                                    ? 'text-success'
+                                                    : 'text-muted-foreground'
                                         )}
                                     >
                                         {total.hasAllStages && total.af !== null

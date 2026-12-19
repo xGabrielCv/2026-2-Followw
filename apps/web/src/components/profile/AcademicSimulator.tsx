@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, GraduationCap } from 'lucide-react';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 
 import type { Grade } from '#/lib/academic-simulation';
@@ -138,6 +138,12 @@ export function AcademicSimulator({
 
     return (
         <div className="my-4 flex flex-col gap-4">
+            {onIntegralization && (
+                <Button type="button" size="lg" className="w-full py-3" onClick={onIntegralization}>
+                    <GraduationCap aria-hidden="true" />
+                    Simular integralização futura
+                </Button>
+            )}
             <Card className="gap-3 px-4">
                 <p className="text-xs text-muted-foreground">
                     Projeção indicativa: não inclui penalidades de trancamento nem ajustes de
@@ -269,11 +275,6 @@ export function AcademicSimulator({
                     )}
                 </Card>
             </section>
-            {onIntegralization && (
-                <Button variant="outline" className="w-full" onClick={onIntegralization}>
-                    Simular integralização futura
-                </Button>
-            )}
             {previous.length > 0 && (
                 <section className="flex flex-col gap-2" aria-labelledby="simulator-previous">
                     <h2 id="simulator-previous" className="px-1 text-sm font-semibold">
