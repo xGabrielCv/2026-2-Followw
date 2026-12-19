@@ -36,6 +36,7 @@ from sqlalchemy import func, inspect, select
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
 
+from api import academic_calendar
 from api.academic_calendar import class_days
 from api.db.enums import LessonStatus
 from api.db.models import Classroom as ClassroomRow
@@ -376,14 +377,41 @@ def aluno(client, cookies, stub_sigaa):
     return client
 
 
+def test_mencao_ja_lancada_aparece_em_turma_ainda_atual_depois_do_fim_do_semestre(
+    aluno, stub_sigaa, monkeypatch
+):
+    stub_sigaa.classrooms.list_grades.return_value = [
+        ClassroomGrade(subject_code="mat0027", semester="2026.2", grade=Grade.SS)
+    ]
+    # depois do fim do semestre o SIGAA ainda lista a turma como atual
+    monkeypatch.setattr(academic_calendar, "today", lambda: date(2027, 6, 1))
+    atual = aluno.get("/classrooms").json()[0]
+    assert atual["status"] == "cursando"
+    # `grade` continua vazio nas atuais; a menção do relatório vem à parte
+    assert atual["grade"] is None
+    assert atual["reported_grade"] == "SS"
+    stub_sigaa.classrooms.list_grades.assert_awaited()
+
+
+def test_turma_atual_no_meio_do_semestre_nao_vai_ao_relatorio_de_notas(
+    aluno, stub_sigaa, monkeypatch
+):
+    monkeypatch.setattr(academic_calendar, "today", lambda: date(2026, 10, 1))
+    atual = aluno.get("/classrooms").json()[0]
+    assert atual["reported_grade"] is None
+    stub_sigaa.classrooms.list_grades.assert_not_awaited()
+
+
 def _tabelas(database) -> set[str]:
     with database() as session:
         return set(inspect(session.get_bind()).get_table_names())
 
 
 def test_lista_vem_do_sigaa_e_o_banco_so_guarda_a_turma_publica(
-    aluno, database, stub_sigaa
+    aluno, database, stub_sigaa, monkeypatch
 ):
+    # no meio do semestre: o resultado não depende do dia em que o teste roda
+    monkeypatch.setattr(academic_calendar, "today", lambda: date(2026, 10, 1))
     atuais = aluno.get("/classrooms")
     assert atuais.status_code == 200
     assert [c["id"] for c in atuais.json()] == ["AAA111"]

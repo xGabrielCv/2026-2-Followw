@@ -2814,6 +2814,7 @@ export interface components {
             current: boolean;
             subject: components["schemas"]["ParticipantSubject"];
             grade?: components["schemas"]["Grade"] | null;
+            reported_grade?: components["schemas"]["Grade"] | null;
             status?: components["schemas"]["ClassroomStatus"] | null;
         };
         /** ParticipantSubject */

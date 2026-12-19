@@ -111,6 +111,35 @@ export interface Wrapped {
     badges: WrappedBadge[];
     badgeClaimed: boolean;
     claimedBadge?: OwnedBadge;
+    // números de entrada, para conferir com o SIGAA (só no aparelho; nada disto vai ao servidor)
+    audit?: WrappedAudit;
+}
+
+export interface WrappedAuditClassroom {
+    code: string;
+    name: string;
+    semester: string;
+    current: boolean;
+    status: string | null;
+    /** Menção usada nos cartões. */
+    grade: Grade | null;
+    /** Menção que a lista de turmas trouxe como `grade` (vazia nas turmas ainda atuais). */
+    listedGrade: Grade | null;
+    /** Menção do relatório de notas, mesmo com a turma ainda atual. */
+    reportedGrade: Grade | null;
+    lessons: number;
+    registered: number;
+    notRegistered: number;
+    canceled: number;
+    students: number;
+    reliableAttendance: boolean;
+    incomplete: boolean;
+}
+
+export interface WrappedAudit {
+    today: string;
+    classrooms: WrappedAuditClassroom[];
+    publicMetrics: { approvalRate: number | null; year: number | null } | null;
 }
 
 /** Dados das cartas extras; calculados sempre, mostrados só com o interruptor ligado no painel. */

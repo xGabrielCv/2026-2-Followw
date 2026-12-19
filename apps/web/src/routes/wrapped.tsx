@@ -6,6 +6,7 @@ import type { UserProfile } from '#/queries/me';
 
 import { ErrorState } from '#/components/ErrorState';
 import { buildStories } from '#/components/wrapped/stories';
+import { WrappedAuditPanel } from '#/components/wrapped/WrappedAuditPanel';
 import { WrappedExperience } from '#/components/wrapped/WrappedExperience';
 import { WrappedError } from '#/components/wrapped/WrappedLoading';
 import {
@@ -25,10 +26,18 @@ import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/wrapped')({
     ssr: false,
-    validateSearch: (search: Record<string, unknown>): { periodo?: string } =>
-        typeof search.periodo === 'string' && periodFromKey(search.periodo)
+    validateSearch: (
+        search: Record<string, unknown>
+    ): { periodo?: string; conferencia?: true } => ({
+        ...(typeof search.periodo === 'string' && periodFromKey(search.periodo)
             ? { periodo: search.periodo }
-            : {},
+            : {}),
+        ...(search.conferencia === true ||
+        search.conferencia === 'true' ||
+        search.conferencia === '1'
+            ? { conferencia: true as const }
+            : {})
+    }),
     head: () => ({ meta: [{ title: 'Seu período na UnB | Followw' }] }),
     errorComponent: ErrorState,
     component: WrappedPage
@@ -56,7 +65,7 @@ function WrappedPage() {
 }
 
 function WrappedContent({ user }: { user: UserProfile }) {
-    const { periodo } = Route.useSearch();
+    const { periodo, conferencia } = Route.useSearch();
     const { wrappedPeriod, wrappedClassmates, wrappedExtras } = useAppConfig();
     const period = useMemo(
         () => periodFromKey(periodo) ?? configuredPeriod(wrappedPeriod),
@@ -99,6 +108,7 @@ function WrappedContent({ user }: { user: UserProfile }) {
     );
 
     if (state.status === 'error') return <WrappedError />;
+    if (conferencia && wrapped) return <WrappedAuditPanel wrapped={wrapped} back={period.key} />;
     return (
         <WrappedExperience
             year={period.year}

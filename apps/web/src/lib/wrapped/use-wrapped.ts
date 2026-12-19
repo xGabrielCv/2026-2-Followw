@@ -7,6 +7,7 @@ import { getCurrentSemester, getSemester } from '#/calendar';
 import { curriculumProgress } from '#/lib/integralization';
 import { coursePeriod, titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
+import { buildAudit } from '#/lib/wrapped/audit';
 import { badgeFor, badgesStore, wrappedBadgeSource } from '#/lib/wrapped/badges';
 import { buildWrapped, type YearClassroom } from '#/lib/wrapped/build';
 import { buildComparisons, type PublicCourseMetrics } from '#/lib/wrapped/compare';
@@ -29,6 +30,10 @@ export const WRAPPED_CONCURRENCY = 6;
 
 // turmas que não chegaram a ser cursadas ficam fora da retrospectiva
 const SKIPPED = new Set(['trancado', 'denied', 'pending_enrollment']);
+
+/** A menção que o SIGAA já traz, mesmo com a turma ainda listada como atual depois das aulas. */
+export const reportedGrade = (classroom: Classroom) =>
+    classroom.grade ?? classroom.reported_grade ?? null;
 
 export const countsInWrapped = (classroom: Classroom) =>
     !SKIPPED.has(classroom.status ?? '') && classroom.status !== undefined;
@@ -111,7 +116,7 @@ async function loadClassroom(
             name: titleCase(professor.name),
             photo: professor.photo
         })),
-        grade: classroom.grade ?? null,
+        grade: reportedGrade(classroom),
         schedule: classroom.schedule ?? null,
         lessons: frequency?.lessons ?? [],
         students: (members?.students ?? []).map((student) => ({
@@ -174,17 +179,18 @@ export async function loadWrapped(
             .map((classroom) => ({
                 semester: classroom.semester,
                 hours: classroom.subject.hours ?? null,
-                grade: classroom.grade ?? null,
+                grade: reportedGrade(classroom),
                 current: classroom.current
             })),
         period
     });
+    const metrics = await publicMetrics;
     const comparisons = buildComparisons({
         progress: courseProgress,
         minSemesters: user.min_semesters,
-        grades: own.map((classroom) => classroom.grade ?? null),
+        grades: own.map((classroom) => reportedGrade(classroom)),
         period,
-        metrics: await publicMetrics
+        metrics
     });
     const wrapped = buildWrapped({
         period,
@@ -210,14 +216,17 @@ export async function loadWrapped(
     return {
         ...wrapped,
         incomplete: classrooms.some((item) => item.incomplete),
-        signature: classroomsSignature(own)
+        signature: classroomsSignature(own),
+        audit: buildAudit({ today, listed: own, loaded: classrooms, metrics })
     };
 }
 
 /** Turmas e menções que entram no Wrapped: se mudar (nota nova, turma nova), o resultado salvo vale menos. */
 export function classroomsSignature(classrooms: readonly Classroom[]) {
     return classrooms
-        .map((item) => `${item.id}|${item.grade ?? '-'}|${item.status ?? '-'}`)
+        .map(
+            (item) => `${item.id}|${item.grade ?? item.reported_grade ?? '-'}|${item.status ?? '-'}`
+        )
         .toSorted()
         .join(';');
 }

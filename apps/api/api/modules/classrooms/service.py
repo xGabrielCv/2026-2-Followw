@@ -68,6 +68,9 @@ class ParticipantClassroom(sigaa_client.Classroom, ClassroomOffer):
 
     subject: ParticipantSubject
     grade: Grade | None = None
+    # A menção que o relatório do SIGAA já traz, mesmo com a turma ainda listada como atual
+    # (depois do fim das aulas o SIGAA demora a encerrá-la). `grade` segue só nas encerradas.
+    reported_grade: Grade | None = None
     status: ClassroomStatus | None = None
 
 
@@ -93,13 +96,23 @@ class ClassroomService:
         self, semester: str | None = None
     ) -> list[ParticipantClassroom]:
         turmas = await self.list_turmas(semester)
-        # A menção só existe nas encerradas: sem elas, nem vai ao relatório de notas.
+        cal = await self._db.read(academic_calendar.read_calendar)
+        # A menção só existe nas encerradas (ou em turma atual cujo semestre já acabou pelo
+        # calendário): sem elas, nem vai ao relatório de notas.
         grades = (
             {
                 (item.subject_code.strip().upper(), item.semester): item.grade
                 for item in await self._account.grades()
             }
-            if any(not turma.current for turma in turmas)
+            if any(
+                not turma.current
+                or academic_calendar.ended(
+                    turma.row.semester,
+                    academic_calendar.Event.SEMESTER_END,
+                    calendar=cal,
+                )
+                for turma in turmas
+            )
             else {}
         )
         profile = await self._account.profile()
@@ -119,7 +132,6 @@ class ClassroomService:
             }
 
         curriculum = await self._db.read(kinds)
-        cal = await self._db.read(academic_calendar.read_calendar)
         return [to_classroom(turma, grades, curriculum, cal) for turma in turmas]
 
     async def list_turmas(self, semester: str | None = None) -> list[Turma]:
@@ -209,6 +221,7 @@ def to_classroom(
             else None,
         ),
         grade=None if turma.current else grade,
+        reported_grade=grade,
         status=(
             ClassroomStatus.CURSANDO
             if turma.current
