@@ -9,6 +9,7 @@ import { buildStories } from '#/components/wrapped/stories';
 import { WrappedAuditPanel } from '#/components/wrapped/WrappedAuditPanel';
 import { WrappedExperience } from '#/components/wrapped/WrappedExperience';
 import { WrappedError } from '#/components/wrapped/WrappedLoading';
+import { filterComparisons } from '#/lib/wrapped/compare';
 import {
     configuredPeriod,
     defaultWrappedPeriod,
@@ -66,15 +67,26 @@ function WrappedPage() {
 
 function WrappedContent({ user }: { user: UserProfile }) {
     const { periodo, conferencia } = Route.useSearch();
-    const { wrappedPeriod, wrappedClassmates, wrappedExtras } = useAppConfig();
+    const {
+        wrappedPeriod,
+        wrappedClassmates,
+        wrappedExtras,
+        wrappedComparePace,
+        wrappedCompareApproval,
+        wrappedAudit
+    } = useAppConfig();
     const period = useMemo(
         () => periodFromKey(periodo) ?? configuredPeriod(wrappedPeriod),
         [wrappedPeriod, periodo]
     );
     const loaded = useWrapped(user, period);
     const state = useMemo(
-        () => (wrappedClassmates ? loaded : withoutClassmates(loaded)),
-        [loaded, wrappedClassmates]
+        () =>
+            withComparisons(wrappedClassmates ? loaded : withoutClassmates(loaded), {
+                pace: wrappedComparePace,
+                approval: wrappedCompareApproval
+            }),
+        [loaded, wrappedClassmates, wrappedComparePace, wrappedCompareApproval]
     );
     const { data: allClassrooms } = useQuery(allClassroomsQueryOptions);
     const [selected, setSelected] = useState<PersonaKey>();
@@ -108,7 +120,8 @@ function WrappedContent({ user }: { user: UserProfile }) {
     );
 
     if (state.status === 'error') return <WrappedError />;
-    if (conferencia && wrapped) return <WrappedAuditPanel wrapped={wrapped} back={period.key} />;
+    if (conferencia && wrappedAudit && wrapped)
+        return <WrappedAuditPanel wrapped={wrapped} back={period.key} />;
     return (
         <WrappedExperience
             year={period.year}
@@ -116,6 +129,21 @@ function WrappedContent({ user }: { user: UserProfile }) {
             stories={stories}
         />
     );
+}
+
+/** Comparativos desligados no painel somem do resultado, sem recalcular nada. */
+function withComparisons(
+    state: ReturnType<typeof useWrapped>,
+    allowed: { pace: boolean; approval: boolean }
+): ReturnType<typeof useWrapped> {
+    if (state.status !== 'success' || (allowed.pace && allowed.approval)) return state;
+    return {
+        status: 'success',
+        wrapped: {
+            ...state.wrapped,
+            comparisons: filterComparisons(state.wrapped.comparisons, allowed)
+        }
+    };
 }
 
 /** Com as cartas de colegas desligadas no painel, os colegas e a personalidade deles somem. */

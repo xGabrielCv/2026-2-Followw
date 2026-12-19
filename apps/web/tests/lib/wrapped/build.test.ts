@@ -4,7 +4,7 @@ import type { Grade } from '#/lib/wrapped/types';
 
 import { buildExtraStories, NO_EXTRA_CARDS } from '#/components/wrapped/extra-stories';
 import { buildWrapped, type LessonInput, type YearClassroom } from '#/lib/wrapped/build';
-import { buildComparisons } from '#/lib/wrapped/compare';
+import { buildComparisons, filterComparisons } from '#/lib/wrapped/compare';
 import { availablePeriods, configuredPeriod, periodFromKey } from '#/lib/wrapped/period';
 import { plannedSlotLessons } from '#/lib/wrapped/planned';
 import { estimateCourseProgress } from '#/lib/wrapped/progress';
@@ -499,4 +499,25 @@ test('a retrospectiva sobrevive ao salvamento local (JSON sem perda)', () => {
         profile: { firstName: 'Ana', photo: null, course: null, period: 5 }
     });
     expect(JSON.parse(JSON.stringify(wrapped))).toEqual(wrapped);
+});
+
+describe('Comparativos ligados e desligados no painel', () => {
+    const comparisons = {
+        pace: { yours: 10, standard: 12.5 },
+        approval: { yours: 78, course: 48, year: 2025 }
+    };
+    test('os dois ligados mantêm tudo', () => {
+        expect(filterComparisons(comparisons, { pace: true, approval: true })).toEqual(comparisons);
+    });
+    test('desligar um tira só ele; os dois, tudo', () => {
+        expect(filterComparisons(comparisons, { pace: false, approval: true })).toEqual({
+            pace: null,
+            approval: comparisons.approval
+        });
+        expect(
+            filterComparisons(comparisons, { pace: true, approval: false })?.approval
+        ).toBeNull();
+        expect(filterComparisons(comparisons, { pace: false, approval: false })).toBeNull();
+        expect(filterComparisons(null, { pace: true, approval: true })).toBeNull();
+    });
 });

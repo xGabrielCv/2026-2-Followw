@@ -65,6 +65,9 @@ export function useAppConfig() {
             hours: query.data?.flags?.wrapped_card_hours === true
         },
         wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
+        wrappedComparePace: query.data?.flags?.wrapped_compare_pace !== false,
+        wrappedCompareApproval: query.data?.flags?.wrapped_compare_approval !== false,
+        wrappedAudit: query.data?.flags?.wrapped_audit !== false,
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
         wrappedOpens: query.data?.entry?.wrapped_opens ?? '98%',
         wrappedCloses: query.data?.entry?.wrapped_closes ?? '10%',

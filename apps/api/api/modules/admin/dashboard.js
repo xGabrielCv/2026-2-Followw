@@ -82,7 +82,7 @@ async function render() {
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
     main.dataset.view = state.view;
-    main.replaceChildren(...present(children));
+    main.replaceChildren(...present([children]));
     window.scrollTo(0, scroll);
   } catch (error) {
     if (version !== rendering || error.name === 'AbortError') return;

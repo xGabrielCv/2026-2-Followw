@@ -47,3 +47,14 @@ export function buildComparisons({
             : null;
     return pace || approval ? { pace, approval } : null;
 }
+
+/** Comparativos desligados no painel somem do resultado, sem recalcular nada. */
+export function filterComparisons(
+    comparisons: Wrapped['comparisons'],
+    allowed: { pace: boolean; approval: boolean }
+): Wrapped['comparisons'] {
+    if (!comparisons) return null;
+    const pace = allowed.pace ? comparisons.pace : null;
+    const approval = allowed.approval ? comparisons.approval : null;
+    return pace || approval ? { pace, approval } : null;
+}
