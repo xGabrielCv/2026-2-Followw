@@ -126,16 +126,22 @@ async def reject_personal_file(session: AsyncSession, content: str) -> None:
 
 
 async def hold_hours(
-    session: AsyncSession, kind: Kind, *texts: str | None
+    session: AsyncSession,
+    kind: Kind,
+    *texts: str | None,
+    scan_only: tuple[str | None, ...] = (),
 ) -> int | None:
     """Horas estimadas se este envio precisa de aprovação; `None` se publica na hora.
 
     Todo texto publicado passa por aqui, então é também onde dados pessoais são barrados.
+    `scan_only` (ex.: o texto de dentro de um arquivo) entra só no spam e nos termos bloqueados:
+    o dado pessoal dentro de arquivos tem a sua própria checagem, mais branda.
     """
     settings = await read_settings(session)
     reject_identifiable(settings.personal_data, *texts)
-    spam_held = await _spam_decision(session, settings, kind, texts)
-    content = _fold(" ".join(value for value in texts if value))
+    everything = (*texts, *scan_only)
+    spam_held = await _spam_decision(session, settings, kind, everything)
+    content = _fold(" ".join(value for value in everything if value))
     if (
         spam_held
         or settings.requires_approval(kind)
