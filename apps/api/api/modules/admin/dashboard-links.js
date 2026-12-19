@@ -14,9 +14,26 @@ export async function updateLinkBadge() {
     } catch {}
 }
 
+/** Tabela de links de um grupo: abertos (pendências, sem confirmação) ou recolhidos (verificados). */
+function linksTable(title, items, empty, { open, since = false, hint = '' }) {
+    const rows = items.map((item) => el('tr', {},
+        el('td', {}, el('strong', {}, item.label.replace('Mural UnB · ', '')), el('br'), el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer' }, item.url)),
+        el('td', {}, el('span', { class: `badge ${item.status === 'ok' ? '' : 'warn'}` }, STATUS_LABEL[item.status] || item.status), item.code ? ` (HTTP ${item.code})` : ''),
+        since ? el('td', {}, item.since ? when(item.since) : '—') : null));
+    const heads = ['Link', 'Situação', ...(since ? ['Desde'] : [])];
+    const body = items.length
+        ? [hint ? el('p', { class: 'muted' }, hint) : null,
+            el('table', {}, el('thead', {}, el('tr', {}, heads.map((label) => el('th', {}, label)))), el('tbody', {}, rows))]
+        : [el('p', {}, empty)];
+    return el('details', { class: 'panel alert-version', open: open && items.length > 0 },
+        el('summary', {}, `${title} (${items.length})`), ...body);
+}
+
 export async function linksView(render) {
     const summary = await call('/link-health');
     const broken = summary.broken;
+    const uncertain = summary.uncertain_items || [];
+    const verified = summary.ok_items || [];
     const run = el('button', { class: 'primary', hidden: !hasPermission('operations'), 'data-help': 'Confere todos os links agora. Leva alguns segundos.', onclick: async (event) => {
         event.target.disabled = true;
         event.target.textContent = 'Verificando…';
@@ -31,12 +48,7 @@ export async function linksView(render) {
             tile('Fora do ar', String(broken.length), { warn: broken.length > 0, hint: broken.length ? 'Corrija em Sistema › Links das ferramentas' : 'Nenhuma pendência' }),
             tile('Sem confirmação', String(summary.uncertain), { hint: 'O site bloqueia robôs (ex.: 403); abra à mão para conferir' })),
         summary.enabled === false ? el('p', { class: 'muted' }, 'A verificação automática está desligada nos interruptores.') : null,
-        broken.length
-            ? el('section', { class: 'panel' }, el('h3', {}, 'Pendências'),
-                el('table', {}, el('thead', {}, el('tr', {}, ['Link', 'Situação', 'Desde'].map((label) => el('th', {}, label)))),
-                    el('tbody', {}, broken.map((item) => el('tr', {},
-                        el('td', {}, el('strong', {}, item.label.replace('Mural UnB · ', '')), el('br'), el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer' }, item.url)),
-                        el('td', {}, el('span', { class: 'badge warn' }, STATUS_LABEL[item.status]), item.code ? ` (HTTP ${item.code})` : ''),
-                        el('td', {}, item.since ? when(item.since) : '—'))))))
-            : el('section', { class: 'panel' }, el('p', {}, 'Nenhum link fora do ar.')));
+        linksTable('Pendências', broken, 'Nenhum link fora do ar.', { open: true, since: true }),
+        linksTable('Sem confirmação', uncertain, 'Nenhum link sem confirmação.', { open: true, hint: 'O site recusa o verificador automático. Abra à mão para conferir; se abrir, está tudo certo.' }),
+        linksTable('Verificados', verified, 'Nenhum link verificado ainda.', { open: false }));
 }

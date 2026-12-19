@@ -41,6 +41,8 @@ export interface YearClassroom {
     schedule: string | null;
     lessons: LessonInput[];
     students: PersonInput[];
+    /** Aprovação de todos os alunos da turma (gráfico público do SIGAA), em %; sem dado, `null`. */
+    cohortApproval?: number | null;
 }
 
 export interface BuildInput {

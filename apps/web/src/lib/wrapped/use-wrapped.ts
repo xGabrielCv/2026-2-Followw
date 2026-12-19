@@ -10,7 +10,11 @@ import { nowInBrasilia } from '#/lib/schedule';
 import { buildAudit } from '#/lib/wrapped/audit';
 import { badgeFor, badgesStore, wrappedBadgeSource } from '#/lib/wrapped/badges';
 import { buildWrapped, type YearClassroom } from '#/lib/wrapped/build';
-import { buildComparisons, type PublicCourseMetrics } from '#/lib/wrapped/compare';
+import {
+    buildComparisons,
+    cohortApprovalRate,
+    type PublicCourseMetrics
+} from '#/lib/wrapped/compare';
 import { defaultWrappedPeriod, type WrappedPeriod } from '#/lib/wrapped/period';
 import { plannedSlotLessons } from '#/lib/wrapped/planned';
 import { estimateCourseProgress } from '#/lib/wrapped/progress';
@@ -19,6 +23,7 @@ import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
     classroomMembersQueryOptions,
+    classroomStatisticsQueryOptions,
     type Classroom
 } from '#/queries/classrooms';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
@@ -104,7 +109,12 @@ async function loadClassroom(
     const members = withClassmates
         ? await queryClient.query(classroomMembersQueryOptions(classroom.id)).catch(() => null)
         : null;
+    // gráfico público de situação: só existe com a turma encerrada e fica salvo para sempre
+    const statistics = classroom.current
+        ? null
+        : await queryClient.query(classroomStatisticsQueryOptions(classroom.id)).catch(() => null);
     return {
+        cohortApproval: cohortApprovalRate(statistics),
         incomplete: frequency === null || (withClassmates && members === null),
         id: classroom.id,
         semester: classroom.semester,
@@ -190,7 +200,12 @@ export async function loadWrapped(
         minSemesters: user.min_semesters,
         grades: own.map((classroom) => reportedGrade(classroom)),
         period,
-        metrics
+        metrics,
+        cohorts: classrooms.map((item) => ({
+            grade: item.grade,
+            rate: item.cohortApproval ?? null,
+            students: item.students.length
+        }))
     });
     const wrapped = buildWrapped({
         period,

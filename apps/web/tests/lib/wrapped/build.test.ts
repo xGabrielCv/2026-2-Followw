@@ -4,7 +4,12 @@ import type { Grade } from '#/lib/wrapped/types';
 
 import { buildExtraStories, NO_EXTRA_CARDS } from '#/components/wrapped/extra-stories';
 import { buildWrapped, type LessonInput, type YearClassroom } from '#/lib/wrapped/build';
-import { buildComparisons, filterComparisons } from '#/lib/wrapped/compare';
+import {
+    buildClassroomApproval,
+    buildComparisons,
+    cohortApprovalRate,
+    filterComparisons
+} from '#/lib/wrapped/compare';
 import { availablePeriods, configuredPeriod, periodFromKey } from '#/lib/wrapped/period';
 import { plannedSlotLessons } from '#/lib/wrapped/planned';
 import { estimateCourseProgress } from '#/lib/wrapped/progress';
@@ -507,17 +512,64 @@ describe('Comparativos ligados e desligados no painel', () => {
         approval: { yours: 78, course: 48, year: 2025 }
     };
     test('os dois ligados mantêm tudo', () => {
-        expect(filterComparisons(comparisons, { pace: true, approval: true })).toEqual(comparisons);
+        expect(filterComparisons(comparisons, { pace: true, approval: true })).toEqual({
+            ...comparisons,
+            classrooms: null
+        });
     });
     test('desligar um tira só ele; os dois, tudo', () => {
         expect(filterComparisons(comparisons, { pace: false, approval: true })).toEqual({
             pace: null,
-            approval: comparisons.approval
+            approval: comparisons.approval,
+            classrooms: null
         });
         expect(
             filterComparisons(comparisons, { pace: true, approval: false })?.approval
         ).toBeNull();
         expect(filterComparisons(comparisons, { pace: false, approval: false })).toBeNull();
         expect(filterComparisons(null, { pace: true, approval: true })).toBeNull();
+    });
+});
+
+describe('Aprovação contra os alunos das mesmas turmas', () => {
+    test('tira trancados e quem ainda cursa; soma aprovados por nota', () => {
+        expect(
+            cohortApprovalRate([
+                { situation: 'aprovado', percentage: 60 },
+                { situation: 'aprovado_por_nota', percentage: 10 },
+                { situation: 'reprovado_por_faltas', percentage: 10 },
+                { situation: 'trancado', percentage: 15 },
+                { situation: 'matriculado', percentage: 5 }
+            ])
+        ).toBeCloseTo(87.5, 5);
+        expect(cohortApprovalRate([])).toBeNull();
+        expect(cohortApprovalRate([{ situation: 'trancado', percentage: 100 }])).toBeNull();
+    });
+
+    const turma = (grade: Grade | null, rate: number | null, students = 0) => ({
+        grade,
+        rate,
+        students
+    });
+
+    test('só entram turmas com menção e estatística, no mínimo 3', () => {
+        expect(buildClassroomApproval([turma('SS', 80), turma('MI', 70)])).toBeNull();
+        const result = buildClassroomApproval([
+            turma('SS', 80),
+            turma('MI', 60),
+            turma('MM', 70),
+            turma('MS', null),
+            turma(null, 90)
+        ]);
+        expect(result).toEqual({ yours: 67, everyone: 70, count: 3, of: 5 });
+    });
+
+    test('pesa pelo tamanho da turma quando todas têm a lista de alunos', () => {
+        const result = buildClassroomApproval([
+            turma('SS', 100, 10),
+            turma('SS', 50, 30),
+            turma('MM', 50, 10)
+        ]);
+        expect(result?.everyone).toBe(60);
     });
 });

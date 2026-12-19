@@ -104,6 +104,8 @@ export interface Wrapped {
     comparisons?: {
         pace: { yours: number; standard: number } | null;
         approval: { yours: number; course: number; year: number | null } | null;
+        // as mesmas turmas da pessoa: aprovação dela contra a de todos os alunos dessas turmas
+        classrooms?: { yours: number; everyone: number; count: number; of: number } | null;
     } | null;
     persona: { key: PersonaKey } & PersonaText;
     unlockedPersonas: Wrapped['persona'][];
@@ -132,6 +134,8 @@ export interface WrappedAuditClassroom {
     notRegistered: number;
     canceled: number;
     students: number;
+    /** Aprovação de todos os alunos da turma (estatística pública do SIGAA), em %. */
+    cohortApproval: number | null;
     reliableAttendance: boolean;
     incomplete: boolean;
 }

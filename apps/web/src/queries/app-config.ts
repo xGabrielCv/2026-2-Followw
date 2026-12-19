@@ -67,6 +67,7 @@ export function useAppConfig() {
         wrappedClassmates: query.data?.flags?.wrapped_classmates !== false,
         wrappedComparePace: query.data?.flags?.wrapped_compare_pace !== false,
         wrappedCompareApproval: query.data?.flags?.wrapped_compare_approval !== false,
+        wrappedCompareClassrooms: query.data?.flags?.wrapped_compare_classrooms !== false,
         wrappedAudit: query.data?.flags?.wrapped_audit !== false,
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
         wrappedOpens: query.data?.entry?.wrapped_opens ?? '98%',

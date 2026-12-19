@@ -1003,11 +1003,13 @@ const GRADES_BEST_MAX = 4;
 
 function Grades({
     grades,
-    approval
+    comparisons
 }: {
     grades: NonNullable<Wrapped['grades']>;
-    approval?: NonNullable<Wrapped['comparisons']>['approval'];
+    comparisons?: Wrapped['comparisons'];
 }) {
+    const approval = comparisons?.approval;
+    const turmas = comparisons?.classrooms;
     const max = Math.max(...grades.counts.map((item) => item.count));
     const [top] = grades.counts;
     return (
@@ -1075,13 +1077,27 @@ function Grades({
                         )}
                     </span>
                 </Rise>
-                {approval != null && (
+                {turmas != null && (
                     <Rise delay={2.1} className="max-w-xs text-base font-medium text-white/85">
                         Você passou em{' '}
-                        <strong className="font-black text-white">{approval.yours}%</strong> das
-                        turmas. No curso, a taxa de aprovação nas disciplinas é de{' '}
-                        <strong className="font-black text-white">{approval.course}%</strong>
-                        {approval.year ? ` (Anuário ${approval.year})` : ''}.
+                        <strong className="font-black text-white">{turmas.yours}%</strong> das
+                        turmas com estatística ({turmas.count} de {turmas.of}). Somando todos os
+                        alunos dessas mesmas turmas, a aprovação foi de{' '}
+                        <strong className="font-black text-white">{turmas.everyone}%</strong>.
+                    </Rise>
+                )}
+                {approval != null && (
+                    <Rise delay={2.3} className="max-w-xs text-base font-medium text-white/85">
+                        {turmas == null && (
+                            <>
+                                Você passou em{' '}
+                                <strong className="font-black text-white">{approval.yours}%</strong>{' '}
+                                das turmas.{' '}
+                            </>
+                        )}
+                        No seu curso, o Anuário{approval.year ? ` ${approval.year}` : ''} registra{' '}
+                        <strong className="font-black text-white">{approval.course}%</strong> de
+                        aprovação nas matrículas das disciplinas, contando trancamentos.
                     </Rise>
                 )}
                 {grades.pending > 0 && (
@@ -1537,9 +1553,7 @@ export function buildStories(
             shareAfter: 2.4,
             label: 'Menções',
             className: 'bg-wrapped-ink text-white',
-            render: () => (
-                <Grades grades={wrapped.grades!} approval={wrapped.comparisons?.approval} />
-            )
+            render: () => <Grades grades={wrapped.grades!} comparisons={wrapped.comparisons} />
         },
         wrapped.classmates && {
             id: 'classmates-count',

@@ -73,6 +73,7 @@ function WrappedContent({ user }: { user: UserProfile }) {
         wrappedExtras,
         wrappedComparePace,
         wrappedCompareApproval,
+        wrappedCompareClassrooms,
         wrappedAudit
     } = useAppConfig();
     const period = useMemo(
@@ -84,9 +85,16 @@ function WrappedContent({ user }: { user: UserProfile }) {
         () =>
             withComparisons(wrappedClassmates ? loaded : withoutClassmates(loaded), {
                 pace: wrappedComparePace,
-                approval: wrappedCompareApproval
+                approval: wrappedCompareApproval,
+                classrooms: wrappedCompareClassrooms
             }),
-        [loaded, wrappedClassmates, wrappedComparePace, wrappedCompareApproval]
+        [
+            loaded,
+            wrappedClassmates,
+            wrappedComparePace,
+            wrappedCompareApproval,
+            wrappedCompareClassrooms
+        ]
     );
     const { data: allClassrooms } = useQuery(allClassroomsQueryOptions);
     const [selected, setSelected] = useState<PersonaKey>();
@@ -134,9 +142,10 @@ function WrappedContent({ user }: { user: UserProfile }) {
 /** Comparativos desligados no painel somem do resultado, sem recalcular nada. */
 function withComparisons(
     state: ReturnType<typeof useWrapped>,
-    allowed: { pace: boolean; approval: boolean }
+    allowed: { pace: boolean; approval: boolean; classrooms: boolean }
 ): ReturnType<typeof useWrapped> {
-    if (state.status !== 'success' || (allowed.pace && allowed.approval)) return state;
+    if (state.status !== 'success' || (allowed.pace && allowed.approval && allowed.classrooms))
+        return state;
     return {
         status: 'success',
         wrapped: {

@@ -122,3 +122,59 @@ async def test_quando_head_e_recusado_get_nao_baixa_o_corpo():
             200,
         )
     assert recorded == ["HEAD", "GET"]
+
+
+async def test_site_que_recusa_o_verificador_mas_atende_navegador_fica_ok():
+    recorded = []
+
+    def respond(request):
+        recorded.append(
+            (request.method, "Mozilla" in request.headers.get("user-agent", ""))
+        )
+        if "Mozilla" in request.headers.get("user-agent", ""):
+            return httpx.Response(200)
+        return httpx.Response(405)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        assert await link_health.check_url(client, "https://example.org/") == (
+            "ok",
+            200,
+        )
+    assert recorded[-1] == ("GET", True)
+
+
+async def test_site_que_recusa_ate_o_navegador_continua_sem_confirmacao():
+    def respond(request):
+        return httpx.Response(403)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        assert await link_health.check_url(client, "https://example.org/") == (
+            "incerto",
+            403,
+        )
+
+
+def test_resumo_lista_pendencias_sem_confirmacao_e_verificados():
+    resumo = link_health.summarize(
+        {
+            "checked_at": "2026-12-19T00:00:00+00:00",
+            "items": {
+                "unb_sigaa": {"status": "ok", "code": 200, "url": "https://a.unb.br/"},
+                "unb_noticias": {
+                    "status": "incerto",
+                    "code": 403,
+                    "url": "https://b.unb.br/",
+                },
+                "unb_moradia": {
+                    "status": "quebrado",
+                    "code": 404,
+                    "url": "https://c.unb.br/",
+                },
+            },
+        }
+    )
+    assert resumo["total"] == 3
+    assert [item["key"] for item in resumo["broken"]] == ["unb_moradia"]
+    assert [item["key"] for item in resumo["uncertain_items"]] == ["unb_noticias"]
+    assert [item["key"] for item in resumo["ok_items"]] == ["unb_sigaa"]
+    assert resumo["uncertain"] == 1

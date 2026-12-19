@@ -43,6 +43,7 @@ export function buildAudit({
             notRegistered: lessons.filter((lesson) => lesson.status === 'nao_registrada').length,
             canceled: lessons.filter((lesson) => lesson.status === 'cancelada').length,
             students: item.students.length,
+            cohortApproval: item.cohortApproval ?? null,
             reliableAttendance: hasReliableAttendance(lessons),
             incomplete: item.incomplete
         };

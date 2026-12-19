@@ -26,6 +26,14 @@ CONCURRENCY = 4
 TIMEOUT = 12.0
 FAILURES_TO_BREAK = 2
 USER_AGENT = "FollowwLinkCheck/1.0 (+verificacao automatica de links publicos)"
+# Alguns sites oficiais (ex.: Portal da Transparência) recusam qualquer cliente que não pareça um
+# navegador com 405/403. Antes de dizer "sem confirmação", tenta uma vez com cabeçalhos comuns.
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9",
+}
 
 Status = Literal["ok", "incerto", "falha", "quebrado"]
 
@@ -91,6 +99,10 @@ async def check_url(client: httpx.AsyncClient, url: str) -> tuple[Status, int | 
         if code in {403, 405, 406, 501}:
             async with client.stream("GET", url) as response:
                 code = response.status_code
+        if classify(code) == "incerto":
+            # a barreira costuma ser o cliente, não o link: uma segunda chance, só os cabeçalhos
+            async with client.stream("GET", url, headers=BROWSER_HEADERS) as response:
+                code = response.status_code
     except httpx.HTTPError, OSError:
         return "falha", None
     return classify(code), code
@@ -133,11 +145,33 @@ def summarize(data: dict[str, Any]) -> dict[str, Any]:
         for key, value in items.items()
         if value.get("status") == "quebrado"
     ]
+
+    def listed(status: str) -> list[dict[str, Any]]:
+        return sorted(
+            (
+                {
+                    "key": key,
+                    "label": TEXTS[key][0] if key in TEXTS else key,
+                    "url": value.get("url"),
+                    **{
+                        k: value.get(k)
+                        for k in ("status", "code", "since", "checked_at")
+                    },
+                }
+                for key, value in items.items()
+                if value.get("status") == status
+            ),
+            key=lambda item: item["label"],
+        )
+
+    uncertain_items = listed("incerto")
     return {
         "checked_at": data.get("checked_at"),
         "total": len(items),
         "broken": broken,
-        "uncertain": sum(1 for v in items.values() if v.get("status") == "incerto"),
+        "uncertain": len(uncertain_items),
+        "uncertain_items": uncertain_items,
+        "ok_items": listed("ok"),
         "enabled": data.get("enabled", True),
     }
 

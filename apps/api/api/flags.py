@@ -51,6 +51,7 @@ FLAGS: dict[str, str] = {
     "wrapped_account": "Wrapped: item em Conta (períodos anteriores)",
     "wrapped_classmates": "Cartas do Wrapped com colegas de turma",
     "wrapped_compare_pace": "Wrapped: comparar o ritmo com o fluxo padrão do curso",
+    "wrapped_compare_classrooms": "Wrapped: comparar a aprovação com os alunos das mesmas turmas",
     "wrapped_compare_approval": "Wrapped: comparar a aprovação com o Anuário do curso (DPO)",
     "wrapped_audit": "Wrapped: tela de conferência dos números (só no aparelho)",
     "wrapped_card_busy_day": "Wrapped (carta extra): dia da semana mais cheio de aulas",
@@ -304,7 +305,7 @@ UNB_LINKS = {
     ),
     "unb_extensao_sigaa": (
         "Ações de extensão no SIGAA público",
-        "https://sigaa.unb.br/sigaa/public/extensao/paginaListaProgramasAcoesExtensao.jsf",
+        "https://sigaa.unb.br/sigaa/public/extensao/consulta_extensao.jsf",
     ),
 }
 
