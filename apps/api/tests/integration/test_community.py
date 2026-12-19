@@ -490,7 +490,13 @@ def test_login_do_painel_com_sessao_em_cookie_seguro(client, base, painel, ler_c
     assert client.get("/admin/api/overview").status_code == 401
 
 
-def test_login_do_painel_bloqueia_depois_de_muitas_tentativas(client, base, painel):
+def test_login_do_painel_bloqueia_depois_de_muitas_tentativas(
+    client, base, painel, monkeypatch
+):
+    from api import rate_limit
+
+    start = int(rate_limit.time()) // 900 * 900
+    monkeypatch.setattr(rate_limit, "time", lambda: start + 5)
     for _ in range(5):
         assert _entrar_admin(client, "chute").status_code == 401
     # nem a senha certa entra durante o bloqueio

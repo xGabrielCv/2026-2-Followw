@@ -1,5 +1,6 @@
 """Verificação de links: só endereços públicos e falhas confirmadas viram "quebrado"."""
 
+import httpx
 import pytest
 
 from api import link_health
@@ -15,6 +16,8 @@ from api import link_health
         "https://servidor.local/x",
         "https://usuario:senha@www.unb.br/x",
         "https://semponto/x",
+        "https://example.org:8443/x",
+        "https://example.org:porta/x",
     ],
 )
 def test_endereco_interno_ou_inseguro_nunca_e_consultado(url):
@@ -91,11 +94,31 @@ def test_resolucao_para_rede_interna_e_recusada(endereco, privado):
 
 
 async def test_redirecionamento_para_destino_interno_e_barrado():
-    import httpx
-
     pedido = httpx.Request("GET", "https://127.0.0.1/segredo")
     with pytest.raises(httpx.UnsupportedProtocol):
         await link_health.guard_request(pedido)
     http_puro = httpx.Request("GET", "http://www.unb.br/")
     with pytest.raises(httpx.UnsupportedProtocol):
         await link_health.guard_request(http_puro)
+
+
+async def test_quando_head_e_recusado_get_nao_baixa_o_corpo():
+    class NoBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            pytest.fail("O verificador só precisa dos cabeçalhos.")
+            yield b""
+
+    recorded = []
+
+    def respond(request):
+        recorded.append(request.method)
+        if request.method == "HEAD":
+            return httpx.Response(405)
+        return httpx.Response(200, stream=NoBody())
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        assert await link_health.check_url(client, "https://example.org/") == (
+            "ok",
+            200,
+        )
+    assert recorded == ["HEAD", "GET"]

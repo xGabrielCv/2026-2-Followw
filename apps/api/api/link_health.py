@@ -32,8 +32,14 @@ Status = Literal["ok", "incerto", "falha", "quebrado"]
 
 def safe_public_url(url: str) -> bool:
     """Só https para nome de domínio público: nunca IP, localhost ou rede interna."""
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError:
+        return False
+    if port not in (None, 443):
+        return False
     if parts.scheme != "https" or not host or parts.username or parts.password:
         return False
     if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
@@ -82,9 +88,9 @@ async def check_url(client: httpx.AsyncClient, url: str) -> tuple[Status, int | 
     try:
         response = await client.head(url)
         code = response.status_code
-        if code >= 400:  # alguns servidores recusam HEAD
-            response = await client.get(url)
-            code = response.status_code
+        if code in {403, 405, 406, 501}:
+            async with client.stream("GET", url) as response:
+                code = response.status_code
     except httpx.HTTPError, OSError:
         return "falha", None
     return classify(code), code
