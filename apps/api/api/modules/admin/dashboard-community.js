@@ -106,7 +106,7 @@ async function dismissReports(items, refresh) {
 
 async function exportList(card, tab, q) {
     const rows = [];
-    for (let page = 1; page <= 20; page += 1) {
+    for (let page = 1; page <= 200; page += 1) {
         const part = await call(`/community/items?kind=${card.kind}&state=${tab}&page=${page}&page_size=50${q ? `&q=${encodeURIComponent(q)}` : ''}`);
         rows.push(...part.items.map((i) => ({ tipo: card.label, titulo: i.title, texto: i.detail || '', estado: i.state, criado_em: i.created_at, denuncias_abertas: i.reports.open, nota_spam: i.spam.score, motivos_spam: i.spam.reasons.join(' | ') })));
         if (rows.length >= part.total) break;
@@ -133,6 +133,14 @@ async function removeMany(items, refresh) {
         notice(`${items.length} item(ns) excluído(s).`); await refresh();
     } catch (error) { notice(error.message, true); }
 }
+
+const SECTION_NOTES = {
+    items: 'Os envios dos alunos, tipo por tipo: confira o que chegou, aprove, edite ou exclua.',
+    moderation: 'Denúncias: alunos que apontaram um conteúdo com problema (você decide se apaga ou mantém). Guias: os guias da UnB enviados por alunos, que esperam você aprovar ou recusar. Também mostra os arquivos barrados pela segurança.',
+    approvals: 'Envios que ficaram retidos porque a aprovação prévia está ligada. Nada aqui aparece no aplicativo até você aprovar. As regras da aprovação ficam logo abaixo da fila.',
+    rules: 'Filtro de spam, limites de criação por rede e prioridade por denúncias, tudo configurável.',
+    reset: 'Só no seu computador: apaga todo o conteúdo de teste da comunidade, com confirmação e código do autenticador.',
+};
 
 const mark = (text, q) => {
     if (!q || !text) return text;
@@ -211,7 +219,7 @@ async function itemsSection(data, render) {
         bar.replaceChildren(el('strong', {}, `${items.length} marcado(s)`),
             pending ? el('button', { type: 'button', class: 'primary', onclick: () => decidePending(items, 'approve', refresh) }, 'Aprovar e publicar marcados') : el('button', { type: 'button', class: 'primary', disabled: items.some((i) => i.pending), onclick: () => approve(items, refresh) }, 'Aprovar marcados'),
             pending ? el('button', { type: 'button', class: 'danger', onclick: () => decidePending(items, 'reject', refresh) }, 'Recusar marcados') : el('button', { type: 'button', class: 'danger', disabled: items.some((i) => i.pending), onclick: () => removeMany(items, refresh) }, 'Excluir marcados'),
-            hasReports && !pending ? el('button', { type: 'button', onclick: () => dismissReports(items.filter((i) => i.reports.open), refresh) }, 'Dispensar denúncias dos marcados') : null,
+            ...(hasReports && !pending ? [el('button', { type: 'button', onclick: () => dismissReports(items.filter((i) => i.reports.open), refresh) }, 'Dispensar denúncias dos marcados')] : []),
             el('button', { type: 'button', onclick: () => { selected.clear(); document.querySelectorAll('.row-check').forEach((c) => { c.checked = false; }); updateBar(); } }, 'Limpar seleção'));
     };
     selected.notify = updateBar;
@@ -227,6 +235,13 @@ async function itemsSection(data, render) {
     const approvalSwitch = card.approval === null ? null : el('label', { class: 'switch mini-switch', 'data-help': 'Ligado: o envio só aparece no aplicativo depois que você aprovar. Desligado: publica direto e você confere depois aqui.' },
         el('span', {}, 'Exigir aprovação'),
         el('input', { type: 'checkbox', role: 'switch', checked: card.approval, disabled: !hasPermission('configure'), onchange: async (event) => {
+            const wanted = event.target.checked;
+            const sure = await confirmation(
+                wanted ? `Exigir aprovação em “${card.label}”?` : `Publicar “${card.label}” na hora?`,
+                wanted ? 'A partir de agora, tudo o que os alunos enviarem neste tipo fica esperando a sua aprovação e só aparece no aplicativo depois de aprovado. O aluno vê o aviso de que o envio passa por análise e o tempo médio. O que já está no ar não muda.'
+                    : 'A partir de agora, os envios deste tipo aparecem no aplicativo assim que o aluno enviar, sem passar por aprovação. Os que já estão esperando continuam na fila até você decidir. Você ainda confere tudo depois, aqui na Central.',
+                { label: wanted ? 'Exigir aprovação' : 'Publicar direto' });
+            if (!sure) { event.target.checked = !wanted; return; }
             try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
         } }));
     const finder = el('div', { class: 'finder' }, el('div', { class: 'toolbar' }, searchBox, scope, order, approvalSwitch,
@@ -317,5 +332,6 @@ export async function communityView(render, editTutorial) {
         pageHeader('Central da comunidade', `${fmt(t.novos)} novos · ${fmt(t.pendentes)} aguardando aprovação · ${fmt(t.prioridade)} em prioridade · ${fmt(t.novos_hoje)} chegaram hoje · filtro de spam: ${modeText.toLowerCase()}`),
         cards(data, render),
         tabbar(sections, state.section, (key) => { state.section = key; render(); }, 'Seção'),
+        el('p', { class: 'muted section-note' }, SECTION_NOTES[state.section]),
         body);
 }
