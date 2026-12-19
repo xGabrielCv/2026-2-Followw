@@ -23,6 +23,8 @@ import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
     classroomMembersQueryOptions,
+    classroomsFrequenciesQueryOptions,
+    classroomsMembersQueryOptions,
     classroomsStatisticsQueryOptions,
     classroomStatisticsQueryOptions,
     type Classroom
@@ -142,6 +144,63 @@ export async function loadClosedStatistics(
     }
 }
 
+/** Ids cujo dado no aparelho falta ou já está velho para a consulta individual. */
+function notFresh(
+    queryClient: QueryClient,
+    ids: readonly string[],
+    options: (id: string) => { queryKey: readonly unknown[]; staleTime?: unknown }
+): string[] {
+    return ids.filter((id) => {
+        const { queryKey, staleTime } = options(id);
+        const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+        if (!query || query.state.data === undefined) return true;
+        return query.isStaleByTime(typeof staleTime === 'number' ? staleTime : 0);
+    });
+}
+
+/**
+ * Frequência e colegas (dados pessoais, lidos do SIGAA na hora e só devolvidos pela API) de todas
+ * as turmas em duas consultas, em vez de uma por turma: a API lê a lista de turmas uma vez, não
+ * uma por turma. Cada resposta vai para o cache da consulta individual, que segue como reserva
+ * para a turma que faltar ou falhar. Nada disso sobe para o servidor.
+ */
+export async function prefetchPersonal(
+    queryClient: QueryClient,
+    classrooms: readonly Classroom[],
+    withClassmates: boolean
+): Promise<void> {
+    const ids = classrooms.map((classroom) => classroom.id);
+    const frequencies = notFresh(queryClient, ids, classroomFrequencyQueryOptions);
+    if (frequencies.length > 1) {
+        try {
+            for (const row of await queryClient.query(
+                classroomsFrequenciesQueryOptions(frequencies)
+            )) {
+                queryClient.setQueryData(
+                    classroomFrequencyQueryOptions(row.classroom.id).queryKey,
+                    row.frequency
+                );
+            }
+        } catch {
+            // cada turma cai na consulta individual
+        }
+    }
+    if (!withClassmates) return;
+    const members = notFresh(queryClient, ids, classroomMembersQueryOptions);
+    if (members.length > 1) {
+        try {
+            for (const row of await queryClient.query(classroomsMembersQueryOptions(members))) {
+                queryClient.setQueryData(
+                    classroomMembersQueryOptions(row.classroom_id).queryKey,
+                    row.members
+                );
+            }
+        } catch {
+            // idem
+        }
+    }
+}
+
 async function loadClassroom(
     queryClient: QueryClient,
     classroom: Classroom,
@@ -230,6 +289,8 @@ export async function loadWrapped(
         user.registration,
         own.filter((classroom) => !classroom.current)
     );
+    signal?.throwIfAborted();
+    await prefetchPersonal(queryClient, own, withClassmates);
     signal?.throwIfAborted();
     const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
         signal?.throwIfAborted();

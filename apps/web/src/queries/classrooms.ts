@@ -112,6 +112,24 @@ export const classroomsStatisticsQueryOptions = (ids: readonly string[]) =>
         { staleTime: 0, gcTime: 0 }
     );
 
+// Participantes de várias turmas numa só consulta (uma leitura da lista de turmas no SIGAA).
+export const classroomsMembersQueryOptions = (ids: readonly string[]) =>
+    api.queryOptions(
+        'get',
+        '/classrooms/members',
+        { params: { query: { ids: [...ids] } } },
+        { staleTime: 0, gcTime: 0 }
+    );
+
+// Frequência de várias turmas numa só consulta.
+export const classroomsFrequenciesQueryOptions = (ids: readonly string[]) =>
+    api.queryOptions(
+        'get',
+        '/classrooms/frequencies',
+        { params: { query: { ids: [...ids] } } },
+        { staleTime: 0, gcTime: 0 }
+    );
+
 // O índice de turma encerrada não muda mais.
 export const classroomStatisticsQueryOptions = (id: string) =>
     api.queryOptions(

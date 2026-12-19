@@ -24,6 +24,7 @@ from sigaa_client import (
     MaterialFile,
     News,
     PostType,
+    SigaaError,
     SigaaParseError,
     StatisticsShare,
     StudentSituation,
@@ -705,6 +706,84 @@ def test_lote_reduz_as_idas_ao_sigaa_e_o_segundo_aluno_nem_busca_o_grafico(
     assert {item["source"] for item in segunda} == {"servidor"}
     assert stub_sigaa.classrooms.list_classrooms.await_count - listas == 1
     assert stub_sigaa.classrooms.get_classroom_statistics.await_count - graficos == 0
+
+
+def test_lote_de_participantes_le_a_lista_uma_vez_e_so_docente_fica_no_banco(
+    aluno, database, stub_sigaa
+):
+    stub_sigaa.classrooms.list_classroom_members.return_value = [
+        ClassroomMember(
+            name="NOME DOCENTE", role=ClassroomRole.PROFESSOR, email="docente@unb.br"
+        ),
+        ClassroomMember(
+            name="Colega Dois",
+            role=ClassroomRole.ALUNO,
+            registration="252000000",
+            course="ENGENHARIA DE SOFTWARE",
+            unit="FCTE",
+        ),
+    ]
+    listas = stub_sigaa.classrooms.list_classrooms.await_count
+    resposta = aluno.get(
+        "/classrooms/members",
+        params=[("ids", "AAA111"), ("ids", "BBB222"), ("ids", "ZZZ999")],
+    )
+    assert resposta.status_code == 200, resposta.text
+    por_id = {item["classroom_id"]: item["members"] for item in resposta.json()}
+    # ZZZ999 não é do aluno e fica de fora
+    assert set(por_id) == {"AAA111", "BBB222"}
+    assert [m["name"] for m in por_id["AAA111"]["students"]] == ["Colega Dois"]
+    assert stub_sigaa.classrooms.list_classrooms.await_count - listas == 1
+    assert stub_sigaa.classrooms.list_classroom_members.await_count == 2
+    with database() as session:
+        despejo = " ".join(
+            str(row)
+            for tabela in ("classrooms", "professors", "courses", "lessons")
+            for row in session.execute(
+                select(ClassroomRow.__table__.metadata.tables[tabela])
+            ).all()
+        )
+    assert "252000000" not in despejo and "Colega" not in despejo
+
+
+def test_lote_de_participantes_pula_a_turma_que_falhou(aluno, stub_sigaa):
+    stub_sigaa.classrooms.list_classroom_members.side_effect = [
+        SigaaError("fora do ar"),
+        [ClassroomMember(name="Docente", role=ClassroomRole.PROFESSOR)],
+    ]
+    resposta = aluno.get(
+        "/classrooms/members", params=[("ids", "AAA111"), ("ids", "BBB222")]
+    ).json()
+    assert [item["classroom_id"] for item in resposta] == ["BBB222"]
+
+
+def test_lote_de_frequencia_nao_grava_a_presenca_e_le_a_lista_uma_vez(
+    aluno, stub_sigaa, hoje
+):
+    hoje(datetime(2026, 9, 25, 18))
+    stub_sigaa.classrooms.get_classroom_frequency.return_value = _frequencia(
+        AttendanceEntry(
+            occurred_on=date(2026, 9, 22), status=AttendanceStatus.FALTA, absences=2
+        ),
+    )
+    listas = stub_sigaa.classrooms.list_classrooms.await_count
+    resposta = aluno.get(
+        "/classrooms/frequencies", params=[("ids", "AAA111"), ("ids", "ZZZ999")]
+    )
+    assert resposta.status_code == 200, resposta.text
+    itens = resposta.json()
+    assert [item["classroom"]["id"] for item in itens] == ["AAA111"]
+    assert ("2026-09-22", "falta") in {
+        (l["occurred_on"], l["status"]) for l in itens[0]["frequency"]["lessons"]
+    }
+    assert stub_sigaa.classrooms.list_classrooms.await_count - listas == 1
+    assert aluno.get("/classrooms/frequencies").status_code == 422
+    assert (
+        aluno.get("/classrooms/frequencies", params=[("ids", "a b")]).status_code == 422
+    )
+    # a situação da aula (falta) é do aluno: a tabela de aulas nem tem onde guardá-la
+    colunas = {c.name for c in Lesson.__table__.columns}
+    assert not colunas & {"status", "absences", "registration", "student_id"}
 
 
 def _frequencia(*entries):

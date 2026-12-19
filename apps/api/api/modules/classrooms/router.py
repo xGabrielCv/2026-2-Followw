@@ -22,6 +22,7 @@ from api.modules.classrooms.lessons import ClassroomFrequencyView
 from api.modules.classrooms.posts import ClassroomPostsServiceDep
 from api.modules.classrooms.service import (
     ClassroomMembers,
+    ClassroomMembersResult,
     ClassroomServiceDep,
     ClassroomStatisticsResult,
     ParticipantClassroom,
@@ -217,6 +218,48 @@ async def get_classroom_members(
     return await service.list_members(classroom_id)
 
 
+def _ids(ids: list[str]) -> list[str]:
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", item) for item in ids):
+        raise HTTPException(status_code=422, detail="Identificador de turma inválido.")
+    return ids
+
+
+ClassroomIds = Annotated[
+    list[str],
+    Query(
+        min_length=1,
+        max_length=40,
+        description="frontEndIdTurma ou sigaa_id de cada turma.",
+    ),
+]
+
+
+@router.get(
+    "/members",
+    response_model=list[ClassroomMembersResult],
+    summary="Consultar os participantes de várias turmas do usuário de uma vez",
+    description="Mesma leitura da rota individual, com uma só leitura da lista de turmas. Lida do SIGAA na hora e só devolvida: nada além dos docentes é gravado. Turmas que não são do usuário ou cuja leitura falhou são omitidas.",
+    responses=CLASSROOM_ERRORS,
+)
+async def get_classrooms_members(
+    service: ClassroomServiceDep, ids: ClassroomIds
+) -> list[ClassroomMembersResult]:
+    return await service.list_members_batch(_ids(ids))
+
+
+@router.get(
+    "/frequencies",
+    response_model=list[ClassroomFrequencyResult],
+    summary="Consultar a frequência de várias turmas do usuário de uma vez",
+    description="Mesma leitura da rota individual, com uma só leitura da lista de turmas. Lida do SIGAA na hora e só devolvida: a situação do aluno não é gravada. Turmas que não são do usuário ou cuja leitura falhou são omitidas.",
+    responses=CLASSROOM_ERRORS,
+)
+async def get_classrooms_frequencies(
+    service: FrequencyServiceDep, ids: ClassroomIds
+) -> list[ClassroomFrequencyResult]:
+    return await service.list_frequencies_of(_ids(ids))
+
+
 @router.get(
     "/statistics",
     response_model=list[ClassroomStatisticsResult],
@@ -225,19 +268,9 @@ async def get_classroom_members(
     responses=CLASSROOM_ERRORS,
 )
 async def get_classrooms_statistics(
-    service: ClassroomServiceDep,
-    ids: Annotated[
-        list[str],
-        Query(
-            min_length=1,
-            max_length=40,
-            description="frontEndIdTurma ou sigaa_id de cada turma.",
-        ),
-    ],
+    service: ClassroomServiceDep, ids: ClassroomIds
 ) -> list[ClassroomStatisticsResult]:
-    if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", item) for item in ids):
-        raise HTTPException(status_code=422, detail="Identificador de turma inválido.")
-    return await service.get_statistics_batch(ids)
+    return await service.get_statistics_batch(_ids(ids))
 
 
 @router.get(

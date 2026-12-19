@@ -216,6 +216,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/classrooms/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar os participantes de várias turmas do usuário de uma vez
+         * @description Mesma leitura da rota individual, com uma só leitura da lista de turmas. Lida do SIGAA na hora e só devolvida: nada além dos docentes é gravado. Turmas que não são do usuário ou cuja leitura falhou são omitidas.
+         */
+        get: operations["get_classrooms_members_classrooms_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classrooms/frequencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar a frequência de várias turmas do usuário de uma vez
+         * @description Mesma leitura da rota individual, com uma só leitura da lista de turmas. Lida do SIGAA na hora e só devolvida: a situação do aluno não é gravada. Turmas que não são do usuário ou cuja leitura falhou são omitidas.
+         */
+        get: operations["get_classrooms_frequencies_classrooms_frequencies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/classrooms/statistics": {
         parameters: {
             query?: never;
@@ -1832,6 +1872,12 @@ export interface components {
             email?: string | null;
             course?: components["schemas"]["CourseRef"] | null;
             unit?: components["schemas"]["UnitRef"] | null;
+        };
+        /** ClassroomMembersResult */
+        ClassroomMembersResult: {
+            /** Classroom Id */
+            classroom_id: string;
+            members: components["schemas"]["ClassroomMembers"];
         };
         /**
          * ClassroomStatisticsResult
@@ -5386,6 +5432,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassroomMembers"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Turma não encontrada entre as turmas do usuário. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_classrooms_members_classrooms_members_get: {
+        parameters: {
+            query: {
+                /** @description frontEndIdTurma ou sigaa_id de cada turma. */
+                ids: string[];
+            };
+            header?: {
+                /** @description `no-cache` (ou `max-age=0`) busca na origem antes de responder; `max-age=N` aceita cache de até N s; `stale-if-error[=N]` devolve o cache se a origem falhar; `only-if-cached` nunca busca (504 sem cache). */
+                "Cache-Control"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassroomMembersResult"][];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Turma não encontrada entre as turmas do usuário. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_classrooms_frequencies_classrooms_frequencies_get: {
+        parameters: {
+            query: {
+                /** @description frontEndIdTurma ou sigaa_id de cada turma. */
+                ids: string[];
+            };
+            header?: {
+                /** @description `no-cache` (ou `max-age=0`) busca na origem antes de responder; `max-age=N` aceita cache de até N s; `stale-if-error[=N]` devolve o cache se a origem falhar; `only-if-cached` nunca busca (504 sem cache). */
+                "Cache-Control"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassroomFrequencyResult"][];
                 };
             };
             /** @description Credenciais ausentes ou inválidas. */

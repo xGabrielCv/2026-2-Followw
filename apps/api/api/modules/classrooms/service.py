@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
+import httpx
 import sigaa_client
 from fastapi import Depends
 from pydantic import BaseModel, ConfigDict
@@ -16,6 +17,7 @@ from sigaa_client import (
     ClassroomNotFound,
     ClassroomTeachingPlan,
     Grade,
+    SigaaError,
     StatisticsShare,
 )
 from sqlalchemy import select
@@ -172,18 +174,50 @@ class ClassroomService:
         turma = await self.get_turma(classroom_id)
         return (await self._statistics_of([turma]))[0].shares
 
+    async def get_turmas(self, classroom_ids: list[str]) -> list[Turma]:
+        """As turmas do aluno entre as pedidas, com uma só leitura da lista do SIGAA.
+
+        Quem não é do aluno fica de fora: a lista lida agora é a prova do vínculo.
+        """
+        wanted = set(classroom_ids)
+        return [
+            turma
+            for turma in await self.list_turmas("all")
+            if turma.front_end_id in wanted or str(turma.row.sigaa_id) in wanted
+        ]
+
     async def get_statistics_batch(
         self, classroom_ids: list[str]
     ) -> list[ClassroomStatisticsResult]:
         """Os índices de várias turmas do aluno com uma só leitura da lista do SIGAA."""
-        turmas = await self.list_turmas("all")
-        wanted = dict.fromkeys(classroom_ids)
-        chosen = [
-            turma
-            for turma in turmas
-            if turma.front_end_id in wanted or str(turma.row.sigaa_id) in wanted
-        ]
-        return await self._statistics_of(chosen)
+        return await self._statistics_of(await self.get_turmas(classroom_ids))
+
+    async def list_members_batch(
+        self, classroom_ids: list[str]
+    ) -> list[ClassroomMembersResult]:
+        """Participantes de várias turmas do aluno; só a resposta os leva, nada além dos docentes é gravado.
+
+        Em sequência, pois as turmas dividem a sessão. A turma cuja leitura falha fica de fora,
+        e quem pediu repete só ela.
+        """
+        results: list[ClassroomMembersResult] = []
+        for turma in await self.get_turmas(classroom_ids):
+            try:
+                client = await self._account.client()
+                members = await client.classrooms.list_classroom_members(
+                    turma.front_end_id
+                )
+            except SigaaError, httpx.HTTPError, TimeoutError:
+                continue
+            view = await self._db.write(
+                lambda session, turma=turma, members=members: _members(
+                    session, turma.row.id, members
+                )
+            )
+            results.append(
+                ClassroomMembersResult(classroom_id=turma.front_end_id, members=view)
+            )
+        return results
 
     async def _statistics_of(
         self, turmas: list[Turma]
@@ -241,6 +275,11 @@ class ClassroomService:
         turma = await self.get_turma(classroom_id)
         client = await self._account.client()
         return await client.classrooms.get_classroom_teaching_plan(turma.front_end_id)
+
+
+class ClassroomMembersResult(BaseModel):
+    classroom_id: str
+    members: ClassroomMembers
 
 
 class ClassroomStatisticsResult(BaseModel):

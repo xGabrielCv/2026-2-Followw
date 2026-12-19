@@ -2,8 +2,10 @@
 
 from typing import Annotated
 
+import httpx
 from fastapi import Depends
 from pydantic import BaseModel
+from sigaa_client import SigaaError
 
 from api import academic_calendar
 from api.db.main import DatabaseDep
@@ -43,6 +45,25 @@ class FrequencyService:
             )
             for turma in turmas
         ]
+
+    async def list_frequencies_of(
+        self, classroom_ids: list[str]
+    ) -> list[ClassroomFrequencyResult]:
+        """A frequência de várias turmas do aluno com uma só leitura da lista do SIGAA.
+
+        Como na rota individual, a presença volta só na resposta. A turma cuja leitura falha fica
+        de fora, e quem pediu repete só ela.
+        """
+        results: list[ClassroomFrequencyResult] = []
+        for turma in await self._classrooms.get_turmas(classroom_ids):
+            try:
+                view = await self._view(turma)
+            except SigaaError, httpx.HTTPError, TimeoutError:
+                continue
+            results.append(
+                ClassroomFrequencyResult(classroom=to_classroom(turma), frequency=view)
+            )
+        return results
 
     async def _view(self, turma: Turma) -> ClassroomFrequencyView:
         client = await self._classrooms.account.client()
