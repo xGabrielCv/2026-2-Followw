@@ -99,6 +99,7 @@ if [[ -n "${BACKUP_PASSPHRASE_FILE:-}" ]]; then
   }
   find "$APP_ROOT/deploy/backups" -maxdepth 1 -type f \( -name 'followw-*' -o -name 'materials-*' -o -name 'SHA256SUMS-*' \) \
     -mtime "+${KEEP_BACKUP_DAYS:-30}" -delete
+  now_utc > "$STATUS_DIR/last-backup" && chmod a+r "$STATUS_DIR/last-backup" 2>/dev/null || true
 else
   echo "Aviso: BACKUP_PASSPHRASE_FILE não definida; atualizando sem backup antes."
 fi

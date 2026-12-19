@@ -21,7 +21,11 @@ from api.db.main import Database, async_session
 from api.flags import TEXTS, flags, texts
 from api.logger import event
 
-RESULT_FILE = Path(__file__).resolve().parents[3] / ".local/data/link_health.json"
+RESULT_FILE = (
+    Path(settings.state_dir)
+    if settings.state_dir
+    else Path(__file__).resolve().parents[3] / ".local/data"
+) / "link_health.json"
 CONCURRENCY = 4
 TIMEOUT = 12.0
 FAILURES_TO_BREAK = 2

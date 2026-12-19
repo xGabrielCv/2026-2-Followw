@@ -18,6 +18,21 @@ env_lines() {
   return 0
 }
 
+# Anota o agendamento em deploy/status/schedule.json para o painel (aba Deploy) só mostrar, sem mexer.
+write_schedule() { # modo, horário/data (texto simples, já validado)
+  local dir="$APP_ROOT/deploy/status" next=""
+  mkdir -p "$dir"
+  if [[ "$1" == "daily" ]]; then
+    next="$(systemctl show followw-deploy.timer -p NextElapseUSecRealtime --value 2>/dev/null || true)"
+    [[ -n "$next" ]] && next="$(date -u -d "$next" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)"
+  fi
+  printf '{"mode":"%s","at":"%s","timezone":"%s","next":"%s","saved_at":"%s"}\n' \
+    "$1" "${2:-}" "$TZ_NAME" "$next" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$dir/.schedule.json.$$"
+  mv "$dir/.schedule.json.$$" "$dir/schedule.json"
+  chmod a+r "$dir/schedule.json" 2>/dev/null || true
+  chown "$RUN_USER" "$dir/schedule.json" 2>/dev/null || true
+}
+
 need_root() { [[ $EUID -eq 0 ]] || { echo "Rode com sudo." >&2; exit 1; }; }
 valid_hhmm() { [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; }
 
@@ -54,6 +69,7 @@ WantedBy=timers.target
 EOF
     systemctl daemon-reload
     systemctl enable --now followw-deploy.timer
+    write_schedule daily "$at"
     echo "Agendado: todo dia às $at ($TZ_NAME)."
     ;;
   once)
@@ -64,12 +80,14 @@ EOF
       --uid="$RUN_USER" --working-directory="$APP_ROOT" \
       $(env_lines | sed 's/^Environment=/--setenv=/') \
       /usr/bin/bash "$APP_ROOT/deploy/update.sh" --if-changed
+    write_schedule once "$when"
     echo "Agendado uma vez para $when ($TZ_NAME)."
     ;;
   off)
     need_root
     systemctl disable --now followw-deploy.timer 2>/dev/null || true
     systemctl list-units --all --plain --no-legend 'followw-deploy-once-*.timer' | awk '{print $1}' | xargs -r systemctl stop
+    write_schedule off ""
     echo "Agendamentos desligados."
     ;;
   status)

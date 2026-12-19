@@ -49,6 +49,7 @@ from api.modules.support.router import router as support_router
 from api.modules.sync.scheduler import get_scheduler
 from api.modules.tutorials.router import router as tutorials_router
 from api.network_guard import NetworkGuardMiddleware
+from api.notify_watch import notify_watch_loop
 from api.rate_limit import RateLimitMiddleware
 from api.security import BodyTooLarge, SecurityMiddleware
 
@@ -201,9 +202,20 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
         else None
     )
+    notify = (
+        asyncio.create_task(notify_watch_loop())
+        if (
+            settings.notify_watch_enabled
+            if settings.notify_watch_enabled is not None
+            else settings.environment != "testing"
+        )
+        else None
+    )
     try:
         yield
     finally:
+        if notify:
+            notify.cancel()
         if deploy_watch:
             deploy_watch.cancel()
         if links:

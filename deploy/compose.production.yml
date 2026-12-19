@@ -103,8 +103,16 @@ services:
       WEB_CONCURRENCY: ${API_WORKERS:-2}
       # o painel mostra o resultado da última publicação (só leitura; quem escreve é o update.sh)
       DEPLOY_STATUS_DIR: /data/deploy-status
+      STATE_DIR: /data/state
+      # avisos no celular (ntfy): a API só publica; o servidor fica na rede interna
+      NTFY_URL: http://ntfy:8081
+      NTFY_USER: followw-publisher
+      NTFY_PASSWORD: ${NTFY_PUBLISHER_PASSWORD:?defina NTFY_PUBLISHER_PASSWORD}
+      NTFY_PUBLIC_URL: ${NTFY_PUBLIC_URL:-}
+      NTFY_TOPIC_PREFIX: ${NTFY_TOPIC_PREFIX:-followw}
     user: "10001"
     volumes:
+      - api_state:/data/state
       - materials:/data/materials
       - tamburetei:/data/tamburetei
       - dpo:/data/dpo
@@ -117,6 +125,56 @@ services:
     mem_limit: 1g
     cpus: 1.5
     stop_grace_period: 30s
+
+  # Avisos no celular. Sobe junto com o Followw, fica só na rede interna e fecha tudo por padrão
+  # (deny-all, sem cadastro aberto). O celular chega nele por NTFY_HOST, pelo túnel (ver Caddyfile.tunnel).
+  ntfy:
+    <<: *hardening
+    image: binwiederhier/ntfy:v2.11.0
+    entrypoint: ["/bin/sh", "/ntfy-start.sh"]
+    environment:
+      NTFY_BASE_URL: ${NTFY_PUBLIC_URL:-http://localhost:8081}
+      NTFY_LISTEN_HTTP: ":8081"
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_SIGNUP: "false"
+      NTFY_ENABLE_LOGIN: "true"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 24h
+      NTFY_TOPIC_PREFIX: ${NTFY_TOPIC_PREFIX:-followw}
+      NTFY_PUBLISHER_PASSWORD: ${NTFY_PUBLISHER_PASSWORD:?defina NTFY_PUBLISHER_PASSWORD}
+      NTFY_READER_PASSWORD: ${NTFY_READER_PASSWORD:?defina NTFY_READER_PASSWORD}
+    volumes:
+      - ./ntfy/start.sh:/ntfy-start.sh:ro
+      - ntfy_data:/var/lib/ntfy
+    tmpfs: ["/tmp"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/v1/health | grep -q '\"healthy\":true'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 64m
+    cpus: 0.25
+
+  # Vigia reserva: só avisa quando a API inteira cai (ela não consegue avisar da própria queda).
+  vigia:
+    <<: *hardening
+    image: binwiederhier/ntfy:v2.11.0
+    entrypoint: ["/bin/sh", "/vigia.sh"]
+    environment:
+      NTFY_USER: followw-publisher
+      NTFY_PASSWORD: ${NTFY_PUBLISHER_PASSWORD:?defina NTFY_PUBLISHER_PASSWORD}
+      NTFY_TOPIC_PREFIX: ${NTFY_TOPIC_PREFIX:-followw}
+    volumes:
+      - ./ntfy/vigia.sh:/vigia.sh:ro
+      - api_state:/state:ro
+    tmpfs: ["/tmp"]
+    networks: [internal]
+    depends_on: [ntfy]
+    mem_limit: 32m
+    cpus: 0.1
 
   # Carteiro do monitor de vagas: abre o endereço lacrado e entrega o aviso. Sem banco, sem log e
   # sem os segredos da API; a chave dele fica num volume que a API não monta.
@@ -161,6 +219,7 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?defina PUBLIC_HOST}
+      NTFY_HOST: ${NTFY_HOST:-ntfy.invalido}
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:?defina ADMIN_ALLOWED_IPS (IPs que podem abrir o painel)}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -208,6 +267,8 @@ volumes:
   dpo:
   campus_transport:
   courier:
+  api_state:
+  ntfy_data:
   clamav_db:
   caddy_data:
   caddy_config:

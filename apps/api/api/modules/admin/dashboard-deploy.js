@@ -56,12 +56,30 @@ function newPanel(data) {
     return el('section', { class: 'panel' },
         el('h3', {}, `O que há de novo no GitHub (${compare.ahead_by} ${compare.ahead_by === 1 ? 'commit' : 'commits'})`),
         el('p', { class: 'muted' }, `${compare.files} arquivos mudaram. `, link),
+        Object.keys(compare.areas || {}).length
+            ? el('p', {}, 'Onde mexeu: ', Object.entries(compare.areas).map(([area, count]) => el('span', { class: 'badge' }, `${AREAS[area] || area} · ${count}`)))
+            : null,
         compare.migrations?.length
             ? el('p', {}, el('span', { class: 'badge warn' }, 'Tem migração de banco'), ` ${compare.migrations.join(', ')}. Migrações não são desfeitas numa volta: confira o backup antes de publicar.`)
             : null,
         compare.touches_deploy ? el('p', {}, el('span', { class: 'badge warn' }, 'Mexe nos arquivos de deploy'), ' Vale ler a mudança antes de publicar.') : null,
         compare.ahead_by > compare.commits.length ? el('p', { class: 'muted' }, `Mostrando os ${compare.commits.length} mais recentes.`) : null,
         el('table', {}, el('thead', {}, el('tr', {}, ['Commit', 'Mensagem', 'Data'].map((label) => el('th', {}, label)))), el('tbody', {}, rows)));
+}
+
+const AREAS = { 'apps/api': 'Servidor (API e painel)', 'apps/web': 'Site e app', deploy: 'Arquivos de deploy', packages: 'Pacotes internos', docs: 'Documentação' };
+
+function schedulePanel(status) {
+    const plan = status.schedule;
+    let text;
+    if (!plan) text = 'A VPS ainda não informou nenhum agendamento. Quando você agendar, ele aparece aqui.';
+    else if (plan.mode === 'off') text = 'Nenhuma atualização automática agendada.';
+    else if (plan.mode === 'daily') text = `Atualização automática todo dia às ${plan.at} (${plan.timezone || 'Brasília'}), só se houver versão nova.`;
+    else text = `Atualização automática marcada uma vez para ${plan.at} (${plan.timezone || 'Brasília'}).`;
+    return el('section', { class: 'panel' }, el('h3', {}, 'Agendamento da atualização'),
+        el('p', {}, el('span', { class: `badge ${plan && plan.mode !== 'off' ? 'ok' : ''}` }, !plan ? 'Sem informação' : plan.mode === 'off' ? 'Desligado' : 'Agendado'), ' ', text),
+        plan?.next ? el('p', { class: 'muted' }, `Próxima tentativa: ${when(plan.next)}.`) : null,
+        el('p', { class: 'muted' }, 'Só informação: o agendamento é feito na VPS, com o arquivo deploy/schedule.sh (veja o deploy/LEIA-ME.txt). Este painel não agenda nem publica.'));
 }
 
 function configPanel(data, render) {
@@ -109,7 +127,7 @@ export async function deployView(render) {
     } }, 'Verificar agora');
     const warn = ['atrasado', 'divergente', 'erro', 'adiantado'].includes(data.verdict);
     return el('div', {},
-        pageHeader('Publicação', 'O que está no ar na VPS e o que há de novo no GitHub. Só informação: a publicação é feita na própria VPS, nunca por este painel.', run),
+        pageHeader('Deploy', 'O que está no ar na VPS e o que há de novo no GitHub. Só informação: a publicação é feita na própria VPS, nunca por este painel.', run),
         el('div', { class: 'grid g4' },
             tile('No ar agora', short(running), { hint: data.status.last?.state === 'sucesso' || data.status.last?.state === 'voltou' ? (data.status.last.subject || '') : (running ? '' : 'Sem registro de publicação') }),
             tile('Último no GitHub', short(head?.sha), { hint: head ? head.message : (data.github_error || 'Ainda não consultado') }),
@@ -118,6 +136,7 @@ export async function deployView(render) {
         data.github_error ? el('p', { class: 'muted' }, `Motivo: ${data.github_error} ${lastGood}`) : (lastGood ? el('p', { class: 'muted' }, lastGood) : null),
         data.github?.compare_error ? el('p', { class: 'muted' }, data.github.compare_error) : null,
         newPanel(data),
+        schedulePanel(data.status),
         resultPanel(data.status),
         historyPanel(data.status),
         configPanel(data, render));

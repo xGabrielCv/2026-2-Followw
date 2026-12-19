@@ -38,6 +38,18 @@ class Settings(BaseSettings):
     deploy_watch_enabled: bool | None = None
     # Pasta onde o deploy/update.sh registra o resultado; vazio usa deploy/status do repositório.
     deploy_status_dir: str = ""
+    # Onde a API guarda resultados que precisam sobreviver a reinício (o sistema de arquivos do
+    # contêiner é só leitura); vazio usa .local/data do repositório.
+    state_dir: str = ""
+    # Notificações (ntfy). Vazio em `ntfy_url` = sem servidor instalado: o painel só mostra prévias.
+    ntfy_url: str = ""
+    ntfy_user: str = "followw-publisher"
+    ntfy_password: str = Field(default="", repr=False)
+    ntfy_public_url: str = ""
+    ntfy_topic_prefix: str = Field(default="followw", pattern=r"^[a-z0-9]{2,20}$")
+    # Endereço que o vigia consulta para saber se o site responde; vazio usa PUBLIC_URL + /api/health.
+    notify_probe_url: str = ""
+    notify_watch_enabled: bool | None = None
     # Eventos técnicos (avisos, erros, sincronização) guardados para o painel; `None` liga fora dos testes.
     log_events_enabled: bool | None = None
     log_retention_days: int = Field(default=14, ge=1, le=90)

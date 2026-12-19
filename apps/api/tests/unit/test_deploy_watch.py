@@ -36,7 +36,13 @@ def _registro(tmp_path, **extra):
 
 def test_sem_pasta_de_registro_nao_ha_o_que_mostrar(tmp_path):
     status = deploy_watch.read_deploy_status(tmp_path / "nao-existe")
-    assert status == {"available": False, "last": None, "history": [], "running": None}
+    assert status == {
+        "schedule": None,
+        "available": False,
+        "last": None,
+        "history": [],
+        "running": None,
+    }
 
 
 def test_le_ultimo_resultado_historico_e_commit_no_ar(tmp_path):
@@ -155,6 +161,7 @@ async def test_atrasado_traz_commits_arquivos_e_migracoes():
     assert [c["message"] for c in compare["commits"]] == ["Segundo", "Primeiro"]
     assert compare["migrations"] == ["apps/api/api/db/migrations/0042.py"]
     assert compare["touches_deploy"] is True
+    assert compare["areas"] == {"apps/api": 1, "deploy": 1, "apps/web": 1}
 
 
 async def test_limite_do_github_vira_mensagem_e_nao_excecao():
@@ -257,3 +264,24 @@ def test_falha_na_consulta_mantem_o_ultimo_dado_bom_marcado_como_antigo(
     resumo = deploy_watch.summarize(CONFIG)
     assert resumo["stale"] is True and resumo["verdict"] == "atrasado"
     assert resumo["github_error"].startswith("Não consegui")
+
+
+def test_agendamento_anotado_pela_vps_aparece_so_para_leitura(tmp_path):
+    (tmp_path / "schedule.json").write_text(
+        json.dumps(
+            {
+                "mode": "daily",
+                "at": "00:00",
+                "timezone": "America/Sao_Paulo",
+                "next": "2026-12-20T03:00:00Z",
+                "saved_at": "2026-12-19T20:00:00Z",
+                "lixo": "ignorado",
+            }
+        ),
+        encoding="utf-8",
+    )
+    plano = deploy_watch.read_deploy_status(tmp_path)["schedule"]
+    assert plano["mode"] == "daily" and plano["at"] == "00:00" and "lixo" not in plano
+    (tmp_path / "schedule.json").write_text('{"mode":"rm -rf"}', encoding="utf-8")
+    assert deploy_watch.read_deploy_status(tmp_path)["schedule"] is None
+    assert deploy_watch.read_deploy_status(tmp_path / "nada")["schedule"] is None

@@ -109,13 +109,35 @@ antes de precisar dela.
 - Painel de admin que dispara deploy: de propósito não existe. Para isso o site precisaria de
   acesso ao Docker do servidor, o que daria a quem invadisse o painel o controle total da máquina.
 
-8. PAINEL "PUBLICAÇÃO" (SÓ INFORMAÇÃO)
---------------------------------------
-No admin, menu Acompanhamento > Publicação, você vê sem poder mexer em nada na VPS:
+8. PAINEL "DEPLOY" (SÓ INFORMAÇÃO)
+----------------------------------
+No admin, menu Acompanhamento > Deploy, você vê sem poder mexer em nada na VPS:
   - o commit que está no ar (registrado pelo update.sh) e o mais novo do GitHub;
   - se há versão nova, quantos commits, quais, quantos arquivos mudaram e se há migração de banco;
+  - em quais partes do código a mudança mexe (servidor, site, deploy);
+  - o agendamento da atualização (o que o schedule.sh deixou marcado e a próxima tentativa);
   - o último resultado da publicação e o histórico das últimas 30;
   - as configurações: ligar/desligar, repositório, ramo e de quanto em quanto tempo consultar o GitHub.
 O servidor consulta o GitHub de forma pública e anônima (sem enviar dado de usuário). O que se
 compara são COMMITS do ramo (main), não "releases": toda atualização que você manda ao GitHub aparece,
 sem precisar criar versão. A pasta deploy/status é montada na API só para leitura.
+
+9. AVISOS NO CELULAR (NOTIFICAÇÕES)
+-----------------------------------
+O servidor de avisos (ntfy) sobe junto com o Followw, num contêiner à parte, só na rede interna e
+com tudo fechado por padrão: ninguém lê nem escreve sem senha. Só envia AVISOS; não recebe comando.
+Um segundo contêiner pequeno ("vigia") avisa quando a própria API cai, quando ela não consegue avisar.
+
+Na primeira vez (gen-secrets.sh já cria as duas senhas em deploy/production.env):
+  1. Na Cloudflare, crie um nome público a mais (ex.: avisos.seudominio.com) apontando para o mesmo
+     túnel:  http://proxy:8080  . Coloque o nome em NTFY_HOST e https://esse-nome em NTFY_PUBLIC_URL.
+  2. Suba de novo:  docker compose ... up -d   (o ntfy cria os dois usuários sozinho).
+  3. No celular, instale o app "ntfy", adicione o servidor (NTFY_PUBLIC_URL), usuário followw-leitor e
+     a senha NTFY_READER_PASSWORD, e inscreva-se nos tópicos que o painel mostra.
+Depois é tudo pelo painel (menu Acompanhamento > Notificações): ligar e desligar cada tipo de aviso,
+trocar o nome dos tópicos, o horário de silêncio, a hora do resumo do dia, e ver como cada mensagem
+chega antes de receber. O botão "Enviar este exemplo ao meu celular" faz um teste de verdade.
+Para não virar enxurrada: o problema precisa durar alguns minutos para virar aviso, o mesmo aviso não
+se repete dentro do prazo, avisos comuns respeitam o silêncio e um limite por hora (os urgentes
+sempre passam) e o que ficou guardado entra no resumo do dia. As mensagens nunca têm dados de aluno.
+Se mudar o NTFY_TOPIC_PREFIX depois, o ntfy refaz as permissões na próxima subida.

@@ -13,5 +13,13 @@
 import /etc/caddy/snippets/followw.caddy
 
 :8080 {
+	# Servidor de notificações (ntfy): o celular chega aqui pelo nome NTFY_HOST, que também aponta
+	# para este túnel. Sem NTFY_HOST, o nome reservado abaixo nunca casa com nada.
+	@ntfy host {$NTFY_HOST:ntfy.invalido}
+	handle @ntfy {
+		reverse_proxy ntfy:8081 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
 	import followw https
 }

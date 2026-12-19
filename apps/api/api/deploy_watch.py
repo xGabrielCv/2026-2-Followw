@@ -32,7 +32,11 @@ HISTORY_LIMIT = 30
 _REPO = r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
 _BRANCH = r"^[A-Za-z0-9._/-]{1,80}$"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
-RESULT_FILE = Path(__file__).resolve().parents[3] / ".local/data/deploy_watch.json"
+RESULT_FILE = (
+    Path(settings.state_dir)
+    if settings.state_dir
+    else Path(__file__).resolve().parents[3] / ".local/data"
+) / "deploy_watch.json"
 STATE_VALUES = {"em_andamento", "sucesso", "falhou", "voltou"}
 
 Verdict = Literal[
@@ -101,6 +105,21 @@ def _clean(entry: object) -> dict[str, Any] | None:
     }
 
 
+def _schedule(directory: Path) -> dict[str, Any] | None:
+    """O que o schedule.sh anotou (só leitura): diário, uma vez ou desligado."""
+    data = _read_json(directory / "schedule.json")
+    if not data or data.get("mode") not in {"daily", "once", "off"}:
+        return None
+    text = lambda key, limit=40: str(data.get(key) or "")[:limit]
+    return {
+        "mode": data["mode"],
+        "at": text("at"),
+        "timezone": text("timezone"),
+        "next": text("next", 32) or None,
+        "saved_at": text("saved_at", 32) or None,
+    }
+
+
 def read_deploy_status(directory: Path | None = None) -> dict[str, Any]:
     """Último resultado, histórico (mais novo primeiro) e commit no ar, como o update.sh gravou."""
     directory = directory or status_dir()
@@ -123,6 +142,7 @@ def read_deploy_status(directory: Path | None = None) -> dict[str, Any]:
     except OSError:
         running = ""
     return {
+        "schedule": _schedule(directory),
         "available": directory.is_dir() and (last is not None or bool(running)),
         "last": last,
         "history": history,
@@ -252,7 +272,13 @@ def _summarize_compare(raw: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict)
     ]
     commits.reverse()
+    areas: dict[str, int] = {}
+    for name in files:
+        parts = name.split("/")
+        area = "/".join(parts[:2]) if parts[0] in {"apps", "packages"} else parts[0]
+        areas[area[:60]] = areas.get(area[:60], 0) + 1
     return {
+        "areas": dict(sorted(areas.items(), key=lambda kv: -kv[1])[:8]),
         "status": str(raw.get("status") or ""),
         "ahead_by": int(raw.get("ahead_by") or 0),
         "behind_by": int(raw.get("behind_by") or 0),

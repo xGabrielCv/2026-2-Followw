@@ -12,6 +12,8 @@ sed \
   -e "s|^DATA_ENCRYPTION_KEY=.*|DATA_ENCRYPTION_KEY=$(secret)|" \
   -e "s|^RATE_LIMIT_SECRET_KEY=.*|RATE_LIMIT_SECRET_KEY=$(secret)|" \
   -e "s|^SEAT_COURIER_TOKEN=.*|SEAT_COURIER_TOKEN=$(secret)|" \
+  -e "s|^NTFY_PUBLISHER_PASSWORD=.*|NTFY_PUBLISHER_PASSWORD=$(secret)|" \
+  -e "s|^NTFY_READER_PASSWORD=.*|NTFY_READER_PASSWORD=$(secret)|" \
   production.env.example > production.env
 echo "Criado deploy/production.env. Guarde uma cópia da DATA_ENCRYPTION_KEY FORA da VPS:"
 echo "sem ela o conteúdo cifrado não volta. Agora edite PUBLIC_HOST, ADMIN_ALLOWED_IPS e TUNNEL_TOKEN."
