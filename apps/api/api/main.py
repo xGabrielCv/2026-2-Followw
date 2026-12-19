@@ -16,6 +16,7 @@ from api import http_pool, remote_access, session_lock
 from api.cache import NoStore
 from api.core.config import settings
 from api.db.main import SessionmakerDep, engine, maintenance_engine
+from api.deploy_watch import deploy_watch_loop
 from api.errors import EXCEPTION_HANDLERS
 from api.link_health import link_check_loop
 from api.logger import RequestLoggingMiddleware
@@ -191,9 +192,20 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
         else None
     )
+    deploy_watch = (
+        asyncio.create_task(deploy_watch_loop())
+        if (
+            settings.deploy_watch_enabled
+            if settings.deploy_watch_enabled is not None
+            else settings.environment != "testing"
+        )
+        else None
+    )
     try:
         yield
     finally:
+        if deploy_watch:
+            deploy_watch.cancel()
         if links:
             links.cancel()
             await asyncio.gather(links, return_exceptions=True)

@@ -107,5 +107,15 @@ antes de precisar dela.
   atualização foram testados com um Docker simulado (sucesso, falha com volta automática,
   divergência e rollback). O primeiro deploy real pode pedir um ajuste; conte com isso.
 - Painel de admin que dispara deploy: de propósito não existe. Para isso o site precisaria de
-  acesso ao Docker do servidor, o que daria a quem invadir o painel o controle total da máquina.
-  O painel pode, no máximo, MOSTRAR o último resultado (deploy/status/last-deploy.json).
+  acesso ao Docker do servidor, o que daria a quem invadisse o painel o controle total da máquina.
+
+8. PAINEL "PUBLICAÇÃO" (SÓ INFORMAÇÃO)
+--------------------------------------
+No admin, menu Acompanhamento > Publicação, você vê sem poder mexer em nada na VPS:
+  - o commit que está no ar (registrado pelo update.sh) e o mais novo do GitHub;
+  - se há versão nova, quantos commits, quais, quantos arquivos mudaram e se há migração de banco;
+  - o último resultado da publicação e o histórico das últimas 30;
+  - as configurações: ligar/desligar, repositório, ramo e de quanto em quanto tempo consultar o GitHub.
+O servidor consulta o GitHub de forma pública e anônima (sem enviar dado de usuário). O que se
+compara são COMMITS do ramo (main), não "releases": toda atualização que você manda ao GitHub aparece,
+sem precisar criar versão. A pasta deploy/status é montada na API só para leitura.

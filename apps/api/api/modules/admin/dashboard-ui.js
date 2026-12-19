@@ -19,6 +19,7 @@ const ICONS = {
     curricula: 'M5 3h5v5H5zM14 16h5v5h-5zM5 16h5v5H5zM7.5 8v8M7.5 12h9v4',
     links: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     entry: 'M3 5h18v14H3zM3 9h18',
+    deploy: 'M12 3c4 2 6 6 5 11l-3 3h-4l-3-3C6 9 8 5 12 3zM9 17l-3 4M15 17l3 4M12 9h.01',
     devices: 'M7 3h10v18H7zM11 18h2',
     seatmonitor: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0',
     moderation: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
@@ -37,7 +38,7 @@ const ICONS = {
 };
 
 export const PAGES = {
-    overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', curricula: 'Matrizes curriculares', links: 'Links do app', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos', entry: 'Entrada e aparência',
+    overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', curricula: 'Matrizes curriculares', links: 'Links do app', deploy: 'Publicação', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos', entry: 'Entrada e aparência',
     moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
     whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', wrapped: 'Wrapped', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
 };

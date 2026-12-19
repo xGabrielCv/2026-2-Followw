@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
-from api import link_health, metrics
+from api import deploy_watch, link_health, metrics
 from api.cache import NoStore
 from api.db.context import set_context
 from api.db.main import DatabaseDep
@@ -32,6 +32,7 @@ from api.modules.admin.service import (
     Page,
     Series,
     TutorialEdit,
+    log,
 )
 from api.schemas import SearchText
 from api.unb_channels import Channels, OfficialChannel
@@ -128,6 +129,7 @@ async def dashboard_asset(
         "dashboard-wrapped.js",
         "dashboard-search.js",
         "dashboard-links.js",
+        "dashboard-deploy.js",
     ],
 ) -> Response:
     return Response(
@@ -485,6 +487,34 @@ async def link_health_summary() -> dict[str, Any]:
 @api.post("/link-health/run", dependencies=[auth.require_permission("operations")])
 async def link_health_run(db: DatabaseDep) -> dict[str, Any]:
     return link_health.summarize(await link_health.run_check(db))
+
+
+@api.get("/deploy", dependencies=[auth.require_permission("operations")])
+async def deploy_overview(db: DatabaseDep) -> dict[str, Any]:
+    return deploy_watch.summarize(await db.read(deploy_watch.read_config))
+
+
+@api.post("/deploy/check", dependencies=[auth.require_permission("operations")])
+async def deploy_check(db: DatabaseDep) -> dict[str, Any]:
+    """Consulta o GitHub agora. Só lê: não publica nada."""
+    return await deploy_watch.run_check(db)
+
+
+@api.put("/deploy/config", dependencies=[auth.require_permission("configure")])
+async def deploy_config(
+    body: deploy_watch.DeployWatchConfig, request: Request, db: DatabaseDep
+) -> dict[str, Any]:
+    async def write(session):
+        await deploy_watch.save_config(session, body)
+        await log(
+            session,
+            "deploy_watch.change",
+            detail=body.model_dump_json(),
+            actor=request.state.admin,
+        )
+
+    await db.write(write)
+    return await deploy_watch.run_check(db)
 
 
 @api.get(

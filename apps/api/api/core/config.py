@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # Verificação dos links do app (Mural UnB e ferramentas); `None` liga fora dos testes.
     link_check_enabled: bool | None = None
     link_check_interval_hours: float = Field(default=24, ge=1, le=168)
+    # Acompanhamento da publicação (painel, só leitura); `None` liga fora dos testes.
+    deploy_watch_enabled: bool | None = None
+    # Pasta onde o deploy/update.sh registra o resultado; vazio usa deploy/status do repositório.
+    deploy_status_dir: str = ""
     # Eventos técnicos (avisos, erros, sincronização) guardados para o painel; `None` liga fora dos testes.
     log_events_enabled: bool | None = None
     log_retention_days: int = Field(default=14, ge=1, le=90)

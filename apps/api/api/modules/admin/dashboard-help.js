@@ -8,6 +8,7 @@ export const HELP = {
     'Operações e atividade': 'Como o servidor está agora: pedidos chegando, erros, banco de dados e avisos.',
     'Distribuições': 'Como o conteúdo da comunidade se divide: notas, matérias, tipos e motivos.',
     'Sincronização e catálogos': 'Atualização dos dados públicos da UnB: turmas, matérias, cardápio e calendário.',
+    'Publicação': 'Mostra o que está no ar na VPS e o que há de novo no GitHub, com o histórico das publicações. É só informação: o painel não publica nada.',
     'Links do app': 'Confere sozinho, uma vez por dia, se os links do Mural UnB e das ferramentas ainda abrem. Mostra o que está fora do ar e deixa verificar na hora.',
     'Matrizes curriculares': 'Todas as matrizes dos cursos: quais estão ativas, quais o app exibe e quais têm dado faltando.',
     'Outros aparelhos': 'Abrir este Followw local no celular, tablet ou outro computador.',

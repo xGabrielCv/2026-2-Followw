@@ -21,16 +21,34 @@ now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 json_text() { printf '%s' "$1" | tr -d '"\\' | tr '\n\r\t' '   ' | cut -c1-300; }
 
 # write_status <estado> <mensagem> [de] [para]
-# Estados: em_andamento, sucesso, falhou, voltou (revertido ao commit anterior), nada_novo.
+# Estados: em_andamento, sucesso, falhou, voltou (revertido ao commit anterior).
 # O arquivo é gravado inteiro e só então trocado, para quem lê (painel, monitor) nunca ver pela metade.
+# O painel do admin só LÊ esta pasta (montada somente leitura na API): last-deploy.json (último
+# resultado), history.jsonl (os últimos 50) e running-commit (o commit que está no ar de fato, que só
+# muda em `sucesso` e `voltou`).
 write_status() {
   local state="$1" message="$2" from="${3:-}" to="${4:-}"
   mkdir -p "$STATUS_DIR"
-  local tmp="$STATUS_DIR/.last-deploy.json.$$"
-  printf '{"state":"%s","message":"%s","from":"%s","to":"%s","mode":"%s","branch":"%s","started_at":"%s","finished_at":"%s"}\n' \
-    "$state" "$(json_text "$message")" "$from" "$to" "$MODE" "$BRANCH" \
-    "${STARTED_AT:-$(now_utc)}" "$([[ "$state" == "em_andamento" ]] && echo "" || now_utc)" > "$tmp"
+  local head subject finished line tmp
+  head="$(git -C "$APP_ROOT" rev-parse HEAD 2>/dev/null || true)"
+  subject="$(git -C "$APP_ROOT" log -1 --format=%s 2>/dev/null || true)"
+  finished=""
+  [[ "$state" == "em_andamento" ]] || finished="$(now_utc)"
+  printf -v line '{"state":"%s","message":"%s","from":"%s","to":"%s","commit":"%s","subject":"%s","mode":"%s","branch":"%s","started_at":"%s","finished_at":"%s"}' \
+    "$state" "$(json_text "$message")" "$from" "$to" "$head" "$(json_text "$subject")" "$MODE" "$BRANCH" \
+    "${STARTED_AT:-$(now_utc)}" "$finished"
+  tmp="$STATUS_DIR/.last-deploy.json.$$"
+  printf '%s\n' "$line" > "$tmp"
   mv "$tmp" "$STATUS_DIR/last-deploy.json"
+  if [[ "$state" != "em_andamento" ]]; then
+    printf '%s\n' "$line" >> "$STATUS_DIR/history.jsonl"
+    tail -n 50 "$STATUS_DIR/history.jsonl" > "$tmp" && mv "$tmp" "$STATUS_DIR/history.jsonl"
+  fi
+  if [[ "$state" == "sucesso" || "$state" == "voltou" ]] && [[ -n "$head" ]]; then
+    printf '%s\n' "$head" > "$tmp" && mv "$tmp" "$STATUS_DIR/running-commit"
+  fi
+  # a pasta é lida pelo contêiner da API (usuário sem privilégios) em somente leitura
+  chmod -R a+rX "$STATUS_DIR" 2>/dev/null || true
 }
 
 # Só uma atualização por vez (o agendamento e você, por exemplo, não colidem).

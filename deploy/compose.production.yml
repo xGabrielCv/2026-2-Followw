@@ -101,12 +101,15 @@ services:
       # a API NÃO conhece a conta de manutenção (sem bypass de RLS)
       DATABASE_MAINTENANCE_URL: ""
       WEB_CONCURRENCY: ${API_WORKERS:-2}
+      # o painel mostra o resultado da última publicação (só leitura; quem escreve é o update.sh)
+      DEPLOY_STATUS_DIR: /data/deploy-status
     user: "10001"
     volumes:
       - materials:/data/materials
       - tamburetei:/data/tamburetei
       - dpo:/data/dpo
       - campus_transport:/data/campus-transport
+      - ../deploy/status:/data/deploy-status:ro
     tmpfs: ["/tmp"]
     networks: [internal, egress]
     depends_on:
