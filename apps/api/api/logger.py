@@ -8,6 +8,7 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
+import httpx
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.metrics import begin_request, end_request, observe_origin, observe_request
@@ -30,6 +31,9 @@ _FIELDS = {
     "status_code",
     "duration_ms",
     "error_type",
+    "origin_status_code",
+    "origin_method",
+    "reason",
     "task",
     "attempt",
     "step_count",
@@ -57,8 +61,19 @@ def set_sink(sink: Callable[[int, str, dict], None] | None) -> None:
     _sink = sink
 
 
+def _find_error[T: BaseException](error: BaseException, kind: type[T]) -> T | None:
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, kind):
+            return current
+        current = current.__cause__
+    return None
+
+
 def error_fields(error: BaseException) -> dict:
-    fields = {"error_type": type(error).__name__}
+    fields: dict[str, str | int] = {"error_type": type(error).__name__}
     frame = error.__traceback__
     if frame is not None:
         while frame.tb_next is not None:
@@ -68,6 +83,9 @@ def error_fields(error: BaseException) -> dict:
             error_function=frame.tb_frame.f_code.co_name,
             error_line=frame.tb_lineno,
         )
+    if (http_error := _find_error(error, httpx.HTTPStatusError)) is not None:
+        fields["origin_status_code"] = http_error.response.status_code
+        fields["origin_method"] = http_error.request.method
     return fields
 
 

@@ -403,3 +403,26 @@ async def test_tela_sem_imagem_nao_e_confundida_com_foto_removida():
         with pytest.raises(SigaaParseError, match="Imagem de perfil ausente"):
             await client.profile.update_profile(password="segredo", remove_photo=True)
     assert all(request.method == "GET" for request in fake.requests)
+
+
+async def test_perfil_lato_sensu_vira_pos_graduacao():
+    from sigaa_client import UserLevel
+
+    page = DASHBOARD.replace("Graduação", "Lato Sensu")
+    sigaa = FakeDashboard(page=page)
+    async with SigaaClient(session_token="tok", transport=sigaa.transport) as client:
+        profile = await client.profile.get_profile()
+    assert profile.level == UserLevel.POS_GRADUACAO
+
+
+async def test_perfil_com_erro_interno_do_sigaa_levanta_profile_unavailable():
+    from sigaa_client import ProfileUnavailable
+
+    page = (
+        "<html><body><div id='painel-erro'><div id='mensagem-erro'>"
+        "<h3>Comportamento Inesperado!</h3></div></div></body></html>"
+    )
+    sigaa = FakeDashboard(page=page)
+    async with SigaaClient(session_token="tok", transport=sigaa.transport) as client:
+        with pytest.raises(ProfileUnavailable, match="erro interno"):
+            await client.profile.get_profile()

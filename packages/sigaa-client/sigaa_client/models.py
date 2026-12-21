@@ -281,6 +281,7 @@ class TranscriptStatus(str, enum.Enum):
     CANC = "CANC"
     CUMP = "CUMP"
     DISP = "DISP"
+    ESP = "ESP"
     MATR = "MATR"
     REP = "REP"
     REPF = "REPF"
@@ -292,8 +293,10 @@ class TranscriptComponent(BaseModel):
     model_config = ConfigDict(frozen=True)
     code: str
     status: TranscriptStatus
+    hours: int | None = Field(default=None, ge=0)
     grade: Grade | None = None
     semester: str | None = None
+    classroom_number: str | None = None
 
 
 class Transcript(BaseModel):
@@ -301,7 +304,7 @@ class Transcript(BaseModel):
 
     model_config = ConfigDict(frozen=True)
     curriculum_code: str
-    valid_from: str
+    valid_from: str | None
     components: tuple[TranscriptComponent, ...]
 
 
@@ -340,13 +343,14 @@ class ClassroomTeachingPlan(BaseModel):
 
 
 class ClassroomGrade(BaseModel):
-    """O relatório de notas identifica a disciplina pelo código e semestre."""
+    """Menções e resultados conflitantes por código e semestre."""
 
     model_config = ConfigDict(frozen=True)
 
     subject_code: str
     semester: str
     grade: Grade | None = None
+    conflicting_grades: frozenset[Grade | None] = frozenset()
 
 
 class ClassroomMember(BaseModel):

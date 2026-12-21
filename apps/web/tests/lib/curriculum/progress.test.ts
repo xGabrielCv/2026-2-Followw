@@ -102,4 +102,38 @@ describe('integralização estimada em outros cursos', () => {
         expect(breakdown.done.mandatory).toBe(60);
         expect(matrixSubjectCategory(withSpecific, 'esp0001')).toBe('mandatory');
     });
+
+    test('prioriza matéria com menos alternativas ao consumir equivalências deduplicadas', () => {
+        const prioritized: CourseCurriculum = {
+            ...MATRIX,
+            periods: [
+                {
+                    period: 1,
+                    subjects: [
+                        {
+                            code: 'OBR0001',
+                            name: 'Duas alternativas',
+                            hours: 60,
+                            equivalences: [
+                                [{ code: 'ALT0001', subject: null }],
+                                [{ code: 'ALT0002', subject: null }]
+                            ],
+                            specific_equivalences: [[{ code: 'ALT0001', subject: null }]]
+                        },
+                        {
+                            code: 'OBR0002',
+                            name: 'Uma alternativa',
+                            hours: 60,
+                            specific_equivalences: [[{ code: 'ALT0001', subject: null }]]
+                        }
+                    ]
+                }
+            ]
+        };
+        const breakdown = estimatedProgressBreakdown(prioritized, {
+            ALT0001: { hours: 60 },
+            ALT0002: { hours: 60 }
+        })!;
+        expect(breakdown.done.mandatory).toBe(120);
+    });
 });

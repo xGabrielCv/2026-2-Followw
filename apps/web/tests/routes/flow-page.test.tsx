@@ -9,7 +9,16 @@ import {
     Outlet,
     RouterProvider
 } from '@tanstack/react-router';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import {
+    afterAll,
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    setSystemTime,
+    test
+} from 'bun:test';
 import { Window } from 'happy-dom';
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router';
 import { renderToString } from 'react-dom/server';
@@ -225,6 +234,7 @@ describe('fluxograma integrado', () => {
     let client: QueryClient;
     let middleware: Middleware;
     beforeEach(() => {
+        setSystemTime(new Date('2026-10-20T12:00:00-03:00'));
         width = 390;
         client = new QueryClient({
             defaultOptions: { queries: { staleTime: Infinity, retry: false } }
@@ -248,6 +258,7 @@ describe('fluxograma integrado', () => {
         apiClient.use(middleware);
     });
     afterEach(() => {
+        setSystemTime();
         testing.cleanup();
         client.clear();
         apiClient.eject(middleware);

@@ -460,3 +460,36 @@ async def test_home_sem_paineis_nao_tem_posts():
 async def test_post_da_home_fora_do_formato_e_barulhento(broken):
     with pytest.raises(SigaaParseError):
         await _dashboard_posts(broken)
+
+
+def test_preserva_imagem_inline_video_embutido_e_link_com_legenda():
+    html = """
+    <form id="formAva">
+      <div class="topico-aula">
+        <div class="titulo">Mídias (10/12/2026 - 12/12/2026)</div>
+        <div class="conteudotopico">
+          <div class="item">
+            <a href="/sigaa/ava/"><img src="https://sigaa.unb.br/img/diagrama.png" alt="Diagrama"/></a>
+            <img src="/sigaa/img/indicator.gif"/>
+          </div>
+          <div class="item">
+            <h1>Aula gravada</h1>
+            <iframe src="https://example.org/video"></iframe>
+          </div>
+          <div class="item">
+            <a href="https://example.org/galeria"><img src="https://example.org/thumb.png"/></a>
+            <p>Legenda da imagem</p>
+          </div>
+        </div>
+      </div>
+    </form>
+    """
+    posts = _parse_topics(BeautifulSoup(html, "lxml"))
+    topic, video, gallery = posts
+    assert topic.type == PostType.TOPIC
+    assert "diagrama.png" in (topic.content or "")
+    assert "indicator.gif" not in (topic.content or "")
+    assert video.title == "Aula gravada"
+    assert video.url == "https://example.org/video"
+    assert gallery.title == "Legenda da imagem"
+    assert gallery.url == "https://example.org/galeria"

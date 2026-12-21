@@ -374,7 +374,15 @@ function extrasOf(own: YearClassroom[], counted: LessonInput[]): WrappedExtras {
 
 export function buildWrapped(input: BuildInput): Wrapped {
     const { period, today, registration } = input;
-    const own = input.classrooms.filter((item) => period.semesters.includes(item.semester));
+    const own = input.classrooms
+        .filter((item) => period.semesters.includes(item.semester))
+        .toSorted(
+            (a, b) =>
+                a.semester.localeCompare(b.semester) ||
+                a.name.localeCompare(b.name) ||
+                a.code.localeCompare(b.code) ||
+                a.id.localeCompare(b.id)
+        );
     // só vale a chamada do SIGAA até hoje: as marcações do aluno ficam de fora
     const lessons = new Map(
         own.map((item) => [

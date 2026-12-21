@@ -196,8 +196,8 @@ async def test_le_apenas_a_coluna_de_mencao_do_historico(monkeypatch, coluna):
         (["CUMP", "Legenda"], "Componente inválido"),
         (["APR", "Legenda"], "Componente inválido"),
         (["MAT0001 Cálculo CUMP", "Legenda"], "Componente inválido"),
-        (["MAT0001 Cálculo 60 01 100,0 SS", "Legenda"], "Situação `SS` inválida"),
-        (["MAT0001 Cálculo 60 -- -- - FOO", "Legenda"], "Situação `FOO` inválida"),
+        (["MAT0001 Cálculo 60 01 100,0 SS", "Legenda"], "Situação inválida"),
+        (["MAT0001 Cálculo 60 -- -- - FOO", "Legenda"], "Situação inválida"),
         (["MAT0001 Cálculo 60 -- -- XX DISP", "Legenda"], "Menção inválida"),
     ],
 )
@@ -285,3 +285,61 @@ def test_le_o_pdf_de_exemplo_do_historico():
 def test_pdf_de_exemplo_rejeita_outra_matricula():
     with pytest.raises(SigaaParseError, match="não confere"):
         parse_transcript(HISTORICO.read_bytes(), "999999999")
+
+
+def test_aceita_esp_e_curriculo_sem_vigencia_ou_em_duas_linhas(monkeypatch):
+    from sigaa_client.private import transcript
+
+    texto = (
+        "Matrícula: 251000000\n"
+        "Currículo: 6360/2 -\n"
+        "Componentes Curriculares Cursados/Cursando\n"
+        "CH Turma Freq % Nota Situação\n"
+        "2025.2 MAT0014 Espanhol 60 -- -- -- ESP\n"
+        "Legenda"
+    )
+    monkeypatch.setattr(transcript, "extract_text", lambda *a, **kw: texto)
+    result = transcript.parse_transcript(b"", "251000000")
+    assert (result.curriculum_code, result.valid_from) == ("6360/2", None)
+    assert [
+        (item.semester, item.code, item.hours, item.classroom_number, item.status)
+        for item in result.components
+    ] == [("2025.2", "MAT0014", 60, None, "ESP")]
+
+
+@pytest.mark.parametrize(
+    ("colunas", "horas", "turma"),
+    [
+        ("60 01 100,0 - MATR", 60, "01"),
+        ("30 06 -- - TRANC", 30, "06"),
+        ("90 02 95,5% -- MATR", 90, "02"),
+        ("60 03 100,0    DISP", 60, "03"),
+        ("60   01     --              APR", 60, "01"),
+        ("60   --     --              CUMP", 60, None),
+    ],
+)
+def test_sem_mencao_nao_confunde_turma_numerica_com_carga_horaria(
+    colunas, horas, turma
+):
+    pdf = _pdf(
+        [
+            "Matrícula: 251000000",
+            "Currículo: 6360/2 - 2024.2",
+            "Componentes Curriculares Cursados/Cursando",
+            "CH Turma Freq % Nota Situação",
+            f"2026.2 MAT0001 Cálculo 1 {colunas}",
+            "Legenda",
+        ]
+    )
+    [item] = parse_transcript(pdf, "251000000").components
+    assert item.hours == horas
+    assert item.classroom_number == turma
+    assert item.grade is None
+
+
+def test_erro_de_leitura_de_pdf_nao_expoe_causa_interna():
+    from sigaa_client.utils.pdf import extract_text
+
+    with pytest.raises(SigaaParseError, match="não pôde ser lido") as exc:
+        extract_text(b"nao-e-um-pdf")
+    assert exc.value.__cause__ is None

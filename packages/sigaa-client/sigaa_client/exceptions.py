@@ -21,6 +21,10 @@ class SigaaParseError(SigaaError):
     """O HTML não tem a estrutura esperada — provável mudança de layout."""
 
 
+class ProfileUnavailable(SigaaError):
+    """O SIGAA exibiu uma página de erro no lugar do perfil."""
+
+
 class ProfileReadFailedAfterEdit(SigaaError):
     """O formulário confirmou a edição, mas a leitura do painel falhou."""
 

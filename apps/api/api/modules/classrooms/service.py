@@ -19,6 +19,8 @@ from sigaa_client import (
     Grade,
     SigaaError,
     StatisticsShare,
+    Transcript,
+    TranscriptStatus,
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,9 +41,44 @@ from api.schemas import (
     UnitRef,
     UserSubject,
     course_ref,
+    normalize,
     professor_refs,
     unit_ref,
 )
+
+GRADED_TRANSCRIPT_STATUSES = frozenset(
+    (
+        TranscriptStatus.APR,
+        TranscriptStatus.REP,
+        TranscriptStatus.REPF,
+        TranscriptStatus.REPMF,
+    )
+)
+
+
+def _resolve_grade_conflicts(
+    transcript: Transcript,
+    conflicts: dict[tuple[str, str], frozenset[Grade | None]],
+) -> dict[tuple[str, str, str], Grade]:
+    """Confirma uma única menção do relatório por código, semestre e turma, sem persistir nada."""
+    candidates: dict[tuple[str, str, str], set[Grade]] = {}
+    for item in transcript.components:
+        if (
+            item.status not in GRADED_TRANSCRIPT_STATUSES
+            or not item.semester
+            or not item.classroom_number
+            or item.grade is None
+        ):
+            continue
+        pair = (normalize(item.code), item.semester)
+        if pair not in conflicts:
+            continue
+        candidates.setdefault((*pair, item.classroom_number), set()).add(item.grade)
+    return {
+        key: next(iter(found))
+        for key, found in candidates.items()
+        if len(found) == 1 and next(iter(found)) in conflicts[key[:2]]
+    }
 
 
 class ClassroomMember(BaseModel):
@@ -103,22 +140,43 @@ class ClassroomService:
         cal = await self._db.read(academic_calendar.read_calendar)
         # A menção só existe nas encerradas (ou em turma atual cujo semestre já acabou pelo
         # calendário): sem elas, nem vai ao relatório de notas.
-        grades = (
-            {
-                (item.subject_code.strip().upper(), item.semester): item.grade
-                for item in await self._account.grades()
-            }
-            if any(
-                not turma.current
-                or academic_calendar.ended(
-                    turma.row.semester,
-                    academic_calendar.Event.SEMESTER_END,
-                    calendar=cal,
-                )
-                for turma in turmas
+        has_gradable = any(
+            not turma.current
+            or academic_calendar.ended(
+                turma.row.semester,
+                academic_calendar.Event.SEMESTER_END,
+                calendar=cal,
             )
-            else {}
+            for turma in turmas
         )
+        grades: dict[tuple[str, str], Grade | None] = {}
+        resolved_grades: dict[tuple[str, str, str], Grade] = {}
+        if has_gradable:
+            raw_grades = await self._account.grades()
+            conflicts: dict[tuple[str, str], frozenset[Grade | None]] = {}
+            for item in raw_grades:
+                key = (normalize(item.subject_code), item.semester)
+                if item.conflicting_grades:
+                    conflicts[key] = item.conflicting_grades
+                else:
+                    grades[key] = item.grade
+            turma_keys = {
+                (normalize(turma.row.subject_code), turma.row.semester)
+                for turma in turmas
+            }
+            needed_conflicts = {k: v for k, v in conflicts.items() if k in turma_keys}
+            if needed_conflicts:
+                try:
+                    client = await self._account.client()
+                    transcript = await client.documents.get_transcript(
+                        self._account.registration
+                    )
+                    resolved_grades = _resolve_grade_conflicts(
+                        transcript, needed_conflicts
+                    )
+                except SigaaError, httpx.HTTPError:
+                    # Falha no histórico não derruba a lista; menção conflitante fica vazia.
+                    resolved_grades = {}
         profile = await self._account.profile()
 
         async def kinds(session: AsyncSession):
@@ -136,7 +194,10 @@ class ClassroomService:
             }
 
         curriculum = await self._db.read(kinds)
-        return [to_classroom(turma, grades, curriculum, cal) for turma in turmas]
+        return [
+            to_classroom(turma, grades, curriculum, cal, resolved_grades)
+            for turma in turmas
+        ]
 
     async def list_turmas(self, semester: str | None = None) -> list[Turma]:
         """As turmas da lista do aluno, na ordem em que ela é exibida."""
@@ -334,10 +395,14 @@ def to_classroom(
     grades: dict[tuple[str, str], Grade | None] | None = None,
     curriculum: dict[str, str] | None = None,
     calendar: academic_calendar.AcademicCalendar | None = None,
+    resolved_grades: dict[tuple[str, str, str], Grade] | None = None,
 ) -> ParticipantClassroom:
     classroom = turma.row
     subject = classroom.subject
-    grade = (grades or {}).get((classroom.subject_code, classroom.semester))
+    pair = (normalize(classroom.subject_code), classroom.semester)
+    grade = (grades or {}).get(pair)
+    if pair not in (grades or {}) and resolved_grades:
+        grade = resolved_grades.get((*pair, classroom.number))
     return ParticipantClassroom(
         id=turma.front_end_id,
         sigaa_id=classroom.sigaa_id,

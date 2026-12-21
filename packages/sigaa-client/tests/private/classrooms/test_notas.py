@@ -120,7 +120,6 @@ def test_relatorio_sem_disciplinas_retorna_lista_vazia():
         GRADES.replace("Código", "ID"),
         GRADES.replace("2026.2", "2026-2"),
         GRADES.replace("<td>MM</td><td>MS</td><td>0</td>", ""),
-        GRADES.replace("FGA0158", "FGA0146"),
         GRADES.replace("<td>FGA0158</td>", "<td></td>"),
         "<html><body><div id='painel-erros'>Outro aviso</div></body></html>",
     ],
@@ -224,3 +223,22 @@ async def test_notas_nao_tentam_relogin_indefinidamente():
             await client.classrooms.list_grades()
     assert len(sigaa.payloads) == 2
     assert sigaa.auth.logins == 1
+
+
+def test_notas_duplicadas_com_mencoes_diferentes_marcam_conflito():
+    pagina = GRADES.replace("FGA0158", "FGA0146").replace(
+        "ORIENTAÇÃO A OBJETOS", "ESTRUTURAS DE DADOS 1"
+    )
+    resultado = _parse_grades(BeautifulSoup(pagina, "lxml"))
+    assert resultado[0] == ClassroomGrade(
+        subject_code="FGA0146",
+        semester="2026.2",
+        grade=None,
+        conflicting_grades=frozenset({Grade.MS, None}),
+    )
+
+
+def test_notas_mesmo_codigo_com_nomes_diferentes_recusam():
+    pagina = GRADES.replace("FGA0158", "FGA0146")
+    with pytest.raises(SigaaParseError, match="disciplinas diferentes"):
+        _parse_grades(BeautifulSoup(pagina, "lxml"))

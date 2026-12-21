@@ -1,7 +1,7 @@
 import type { Classroom } from '#/queries/classrooms';
 import type { CourseCurriculum, CurriculumSubject } from '#/queries/curriculum';
 
-import { approvedCodes } from '#/queries/subjects';
+import { approvedCodes, effectiveEquivalences, type Requirements } from '#/queries/subjects';
 
 export type CompletedSubjectHours = Record<string, { hours?: number | null }>;
 
@@ -83,20 +83,23 @@ export function estimatedProgressBreakdown(
 
     function credit(subjects: CurriculumSubject[]) {
         let credited = 0;
-        const unmatched: CurriculumSubject[] = [];
+        const unmatched: { code: string; hours?: number | null; groups: Requirements }[] = [];
         for (const subject of subjects) {
             const code = subject.code.trim().toUpperCase();
             if (listed.has(code)) continue;
             listed.add(code);
             if (available.delete(code)) credited += subject.hours ?? hoursLookup.get(code) ?? 0;
-            else unmatched.push(subject);
+            else
+                unmatched.push({
+                    code,
+                    hours: subject.hours,
+                    groups: effectiveEquivalences(subject)
+                });
         }
+        // Prioriza matérias com menos alternativas para evitar consumir equivalentes escassas cedo.
+        unmatched.sort((a, b) => a.groups.length - b.groups.length);
         for (const subject of unmatched) {
-            const equivalents = [
-                ...(subject.equivalences ?? []),
-                ...(subject.specific_equivalences ?? [])
-            ];
-            const group = equivalents.find(
+            const group = subject.groups.find(
                 (codes) =>
                     codes.length > 0 &&
                     codes.every(({ code }) => available.has(code.trim().toUpperCase()))

@@ -65,7 +65,18 @@ async def _authentication_failed(_: Request, __: Exception) -> JSONResponse:
 
 
 async def _document_unavailable(_: Request, error: Exception) -> JSONResponse:
-    detail = f"Não foi possível emitir o documento: {error}"
+    missing_photo = isinstance(error, MissingProfilePhoto)
+    event(
+        "document.unavailable",
+        level=logging.INFO,
+        error_type=type(error).__name__,
+        reason="missing_profile_photo" if missing_photo else "document_unavailable",
+    )
+    detail = (
+        "Não foi possível emitir a carteirinha pois você não possui foto de perfil."
+        if missing_photo
+        else f"Não foi possível emitir o documento: {error}"
+    )
     return JSONResponse({"detail": detail}, status_code=422)
 
 
@@ -81,10 +92,6 @@ EXCEPTION_HANDLERS: dict[type[Exception], Handler] = {
     InternshipNotFound: _error(404, "Internship not found"),
     SigaaSearchError: _error(422),
     UnitNotFound: _error(422),
-    MissingProfilePhoto: _error(
-        422,
-        "Não foi possível emitir a carteirinha pois você não possui foto de perfil.",
-    ),
     DocumentUnavailable: _document_unavailable,
     SigaaError: _error(502, "SIGAA is unavailable"),
     httpx.HTTPError: _error(502, "SIGAA is unavailable"),
