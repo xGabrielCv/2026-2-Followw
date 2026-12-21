@@ -9,12 +9,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.models import SystemText
 
 KEY = "semester_alert"
-AlertPreset = Literal["first_day", "last_day", "mid_semester", "custom"]
+AlertPreset = Literal[
+    "first_day", "post_semester", "last_day", "mid_semester", "custom"
+]
+AlertTargetSemester = Literal["auto", "current", "previous"]
 
 ALERT_PRESETS: dict[str, tuple[str, str]] = {
     "first_day": (
         "Avalie seus professores do semestre anterior",
         "Novo semestre começando! Aproveite para avaliar seus professores do semestre anterior e ajudar os colegas.",
+    ),
+    "post_semester": (
+        "Semestre encerrado: avalie seus professores",
+        "As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.",
     ),
     "mid_semester": (
         "50% do semestre: avalie seus professores",
@@ -32,6 +39,7 @@ class SemesterAlertConfig(BaseModel):
 
     enabled: bool = True
     always_on: bool = False
+    target_semester: AlertTargetSemester = "auto"
     preset: AlertPreset = "custom"
     title: str = Field(
         default="Avalie seus professores do semestre",
@@ -63,6 +71,17 @@ class SemesterAlertConfig(BaseModel):
     )
     last_day_message: str = Field(
         default="Último dia letivo do semestre! Avalie seus professores e compartilhe as estatísticas das suas turmas anonimamente.",
+        min_length=3,
+        max_length=600,
+    )
+    post_semester_enabled: bool = True
+    post_semester_title: str = Field(
+        default="Semestre encerrado: avalie seus professores",
+        min_length=3,
+        max_length=120,
+    )
+    post_semester_message: str = Field(
+        default="As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.",
         min_length=3,
         max_length=600,
     )

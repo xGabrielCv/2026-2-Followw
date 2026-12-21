@@ -237,6 +237,16 @@ async def get_alert_admin(db: DatabaseDep) -> dict:
     async def read(session: AsyncSession) -> dict:
         cal = await academic_calendar.read_calendar(session)
         config = await read_alert(session)
+        today = academic_calendar.today()
+        ended = sorted(
+            (
+                key
+                for key, item in cal.semesters.items()
+                if key.endswith((".1", ".2")) and item.classes.end < today
+            ),
+            key=lambda key: cal.semesters[key].classes.end,
+            reverse=True,
+        )
         return {
             "config": config,
             "presets": {
@@ -246,6 +256,7 @@ async def get_alert_admin(db: DatabaseDep) -> dict:
             "current_semester": academic_calendar.current_regular_semester(
                 calendar=cal
             ),
+            "last_ended_semester": ended[0] if ended else None,
             "progress_percent": academic_calendar.semester_progress_percent(
                 calendar=cal
             ),
@@ -275,7 +286,7 @@ async def update_alert_admin(
         await log(
             session,
             "community.alert",
-            detail=f"enabled={saved.enabled} always_on={saved.always_on} mid={saved.mid_semester_enabled}:{saved.mid_semester_every_n}x",
+            detail=f"enabled={saved.enabled} always_on={saved.always_on} target={saved.target_semester} post={saved.post_semester_enabled} mid={saved.mid_semester_enabled}:{saved.mid_semester_every_n}x",
             actor=request.state.admin,
         )
         return saved

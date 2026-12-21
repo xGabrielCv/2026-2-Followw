@@ -1,5 +1,5 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, useHydrated } from '@tanstack/react-router';
+import { createFileRoute, redirect, useHydrated } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
 import { getNoClassReason } from '#/calendar';
@@ -14,6 +14,7 @@ import { usePageState } from '#/components/PageState';
 import { useAgenda } from '#/components/schedule/useAgenda';
 import { academicEventsOn, entriesOn } from '#/lib/agenda';
 import { useBrasiliaClock } from '#/lib/clock';
+import { resolveEntryRedirect } from '#/lib/entry';
 import { dayOverview, nowInBrasilia } from '#/lib/schedule';
 import { publicPageHead } from '#/lib/seo';
 import { classroomsQueryOptions } from '#/queries/classrooms';
@@ -50,6 +51,15 @@ const WEEKDAYS = [
 ];
 
 export const Route = createFileRoute('/_app/')({
+    beforeLoad: async ({ context: { queryClient }, location, preload }) => {
+        const target = await resolveEntryRedirect({
+            queryClient,
+            pathname: location.pathname,
+            searchStr: location.searchStr,
+            preload
+        });
+        if (target) throw redirect({ to: target, replace: true });
+    },
     head: () => ({
         ...publicPageHead({
             path: '/',

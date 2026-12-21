@@ -3921,7 +3921,13 @@ export interface components {
              * @default custom
              * @enum {string}
              */
-            preset: "first_day" | "last_day" | "mid_semester" | "custom";
+            /**
+             * Target Semester
+             * @default auto
+             * @enum {string}
+             */
+            target_semester?: "auto" | "current" | "previous";
+            preset: "first_day" | "post_semester" | "last_day" | "mid_semester" | "custom";
             /**
              * Title
              * @default Avalie seus professores do semestre
@@ -3971,6 +3977,21 @@ export interface components {
              * First Day Enabled
              * @default true
              */
+            /**
+             * Post Semester Enabled
+             * @default true
+             */
+            post_semester_enabled?: boolean;
+            /**
+             * Post Semester Title
+             * @default Semestre encerrado: avalie seus professores
+             */
+            post_semester_title?: string;
+            /**
+             * Post Semester Message
+             * @default As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.
+             */
+            post_semester_message?: string;
             first_day_enabled: boolean;
             /**
              * First Day Title

@@ -150,6 +150,7 @@ export function materialSemesters(oldest: string, today: string): string[] {
 
 export function previousRegularSemester(semester: string) {
     const [year = 0, term = 1] = semester.split('.').map(Number);
+    if (term >= 3) return `${year}.2`;
     return term === 2 ? `${year}.1` : `${year - 1}.2`;
 }
 

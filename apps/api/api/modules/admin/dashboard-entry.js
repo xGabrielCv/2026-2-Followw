@@ -98,10 +98,10 @@ export async function entryView(render) {
             render();
         } },
         el('h3', {}, 'Página inicial'),
-        el('p', { class: 'muted' }, 'Vale quando o app é aberto. Navegando, o botão Início continua levando ao Início.'),
+        el('p', { class: 'muted' }, 'Define para onde o app abre diretamente (no servidor e na primeira abertura da aba), sem piscar a tela de Início antes. Navegando depois, o botão Início continua levando ao Início.'),
         el('div', { class: 'grid g2' },
-            el('label', { class: 'form-field' }, 'Quem abre sem login', select('anonymous_page', PAGES, data.anonymous_page)),
-            el('label', { class: 'form-field' }, 'Quem já entrou', select('logged_page', [...PAGES, ...MEMBER], data.logged_page))),
+            el('label', { class: 'form-field' }, 'Quem abre sem login (visitantes)', select('anonymous_page', PAGES, data.anonymous_page)),
+            el('label', { class: 'form-field' }, 'Quem já entrou (logados)', select('logged_page', [...PAGES, ...MEMBER], data.logged_page))),
         el('h3', {}, 'Dados preliminares do DPO por padrão'),
         el('p', { class: 'muted' }, 'Define o padrão inicial para quem ainda não personalizou em Perfil › Conta (respeita a bandeira "Exibir edição preliminar do Anuário DPO" em Sistema).'),
         el('label', { class: 'form-field' }, 'Edição preliminar no destaque do DPO', select('dpo_preliminar_padrao', DPO_MODES, data.dpo_preliminar_padrao || 'incluir')),

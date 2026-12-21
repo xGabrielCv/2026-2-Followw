@@ -469,6 +469,7 @@ def test_calendario_alerta_e_bandeira_respeitam_rbac_e_refletem_no_public_config
         json={
             "enabled": True,
             "always_on": False,
+            "target_semester": "auto",
             "preset": "first_day",
             "title": "Avalie o semestre",
             "message": "Mensagem personalizada de início do semestre.",
@@ -479,6 +480,9 @@ def test_calendario_alerta_e_bandeira_respeitam_rbac_e_refletem_no_public_config
             "last_day_enabled": True,
             "last_day_title": "Último dia do semestre",
             "last_day_message": "Avalie hoje no último dia.",
+            "post_semester_enabled": True,
+            "post_semester_title": "Semestre encerrado",
+            "post_semester_message": "Avalie o último semestre.",
             "first_day_enabled": True,
             "first_day_title": "Semestre anterior",
             "first_day_message": "Avalie o semestre anterior.",

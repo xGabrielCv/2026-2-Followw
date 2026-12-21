@@ -11,6 +11,7 @@ export function alertPanel(info, refresh, calendar) {
     ["custom", "Personalizado (Disparo manual)"],
     ["mid_semester", "50% do semestre"],
     ["last_day", "Último dia do semestre"],
+    ["post_semester", "Semestre encerrado / recesso (anterior)"],
     ["first_day", "Primeiro dia (semestre anterior)"],
   ].map(([value, label]) => el("option", { value, selected: cfg.preset === value }, label)));
   presetSelect.addEventListener("change", () => {
@@ -21,6 +22,11 @@ export function alertPanel(info, refresh, calendar) {
   });
   const enabledInput = el("input", { type:"checkbox", checked: cfg.enabled });
   const alwaysOnInput = el("input", { type:"checkbox", checked: cfg.always_on });
+  const targetSemesterSelect = el("select", { "aria-label":"Semestre dos docentes (teste e disparo manual)" }, [
+    ["auto", "Automático (atual; se vazio ou encerrado, semestre anterior)"],
+    ["current", "Somente semestre atual"],
+    ["previous", "Sempre último semestre regular encerrado"],
+  ].map(([value, label]) => el("option", { value, selected: (cfg.target_semester || "auto") === value }, label)));
   const midEnabledInput = el("input", { type:"checkbox", checked: cfg.mid_semester_enabled });
   const midEveryNInput = el("input", { type:"number", min:1, max:20, step:1, value: cfg.mid_semester_every_n ?? 3, required:true });
   const midTitleInput = el("input", { type:"text", value: cfg.mid_semester_title, maxlength:120, required:true });
@@ -28,12 +34,16 @@ export function alertPanel(info, refresh, calendar) {
   const lastDayEnabledInput = el("input", { type:"checkbox", checked: cfg.last_day_enabled ?? true });
   const lastDayTitleInput = el("input", { type:"text", value: cfg.last_day_title || "Último dia do semestre: avalie seus professores", maxlength:120, required:true });
   const lastDayMessageInput = el("textarea", { rows:2, maxlength:600, required:true }, cfg.last_day_message || "Último dia letivo do semestre! Avalie seus professores e compartilhe as estatísticas das suas turmas anonimamente.");
+  const postSemesterEnabledInput = el("input", { type:"checkbox", checked: cfg.post_semester_enabled ?? true });
+  const postSemesterTitleInput = el("input", { type:"text", value: cfg.post_semester_title || "Semestre encerrado: avalie seus professores", maxlength:120, required:true });
+  const postSemesterMessageInput = el("textarea", { rows:2, maxlength:600, required:true }, cfg.post_semester_message || "As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.");
   const firstDayEnabledInput = el("input", { type:"checkbox", checked: cfg.first_day_enabled ?? true });
   const firstDayTitleInput = el("input", { type:"text", value: cfg.first_day_title || "Avalie seus professores do semestre anterior", maxlength:120, required:true });
   const firstDayMessageInput = el("textarea", { rows:2, maxlength:600, required:true }, cfg.first_day_message || "Novo semestre começando! Aproveite para avaliar seus professores do semestre anterior e ajudar os colegas.");
   const readPayload = () => ({
     enabled: enabledInput.checked,
     always_on: alwaysOnInput.checked,
+    target_semester: targetSemesterSelect.value,
     preset: presetSelect.value,
     title: titleInput.value.trim(),
     message: messageInput.value.trim(),
@@ -44,6 +54,9 @@ export function alertPanel(info, refresh, calendar) {
     last_day_enabled: lastDayEnabledInput.checked,
     last_day_title: lastDayTitleInput.value.trim(),
     last_day_message: lastDayMessageInput.value.trim(),
+    post_semester_enabled: postSemesterEnabledInput.checked,
+    post_semester_title: postSemesterTitleInput.value.trim(),
+    post_semester_message: postSemesterMessageInput.value.trim(),
     first_day_enabled: firstDayEnabledInput.checked,
     first_day_title: firstDayTitleInput.value.trim(),
     first_day_message: firstDayMessageInput.value.trim(),
@@ -57,15 +70,17 @@ export function alertPanel(info, refresh, calendar) {
     el("p", { class:"muted" }, "Convide estudantes a avaliar docentes e, se quiserem, compartilhar índices das turmas. A participação é opcional. Nenhuma avaliação ou estatística é enviada automaticamente."),
     currentSemester(calendar, info.progress_percent) || el("div", { class:"alert-status" },
       el("strong", {}, `Semestre: ${info.current_semester}`),
-      el("span", {}, info.progress_percent != null ? `${info.progress_percent}% do período de aulas` : "Sem datas para este semestre: cadastre abaixo")),
+      el("span", {}, info.progress_percent != null ? `${info.progress_percent}% do período de aulas` : "Fora do período de aulas")),
+    info.last_ended_semester ? el("p", { class:"muted" }, `Último semestre regular encerrado detectado: ${info.last_ended_semester}.`) : null,
     el("p", { class:"muted" }, cfg.triggered_at ? `Última campanha enviada: ${when(cfg.triggered_at)}` : "Nenhuma campanha manual enviada ainda."),
     el("div", { class:"grid g2" },
       el("label", { class:"switch" }, el("span", {}, "Ativar lembretes"), enabledInput),
       el("label", { class:"switch" }, el("span", {}, "Forçar exibição para teste"), alwaysOnInput)),
-    el("p", { class:"muted" }, "Desativar lembretes interrompe os convites, inclusive o modo de teste. Ativo, o teste permite abrir sem avaliações pendentes. Alterações chegam ao app em até um minuto ou ao voltar à aba. Fechar vale para esta sessão; ‘Não mostrar novamente’ vale para a versão ou campanha neste aparelho."),
+    el("label", { class:"form-field" }, "Semestre dos docentes (teste e disparo manual)", targetSemesterSelect),
+    el("p", { class:"muted" }, "Desativar lembretes interrompe os convites, inclusive o modo de teste. Ativo, o teste permite abrir sem avaliações pendentes. No modo automático, quando o semestre atual não tem turmas ou já encerrou (recesso ou verão), o pop-up usa os docentes do último semestre regular encerrado. Fechar vale para esta sessão; ‘Não mostrar novamente’ vale para a versão ou campanha neste aparelho."),
     datesEditor(calendar, refresh),
     el("h4", {}, "Lembretes automáticos"),
-    el("p", { class:"muted" }, "Usam as datas publicadas do semestre, sem precisar trocar o ano. Só aparecem para estudantes autenticados com avaliações pendentes. O primeiro dia tem prioridade, seguido do último dia, campanha manual e metade do semestre."),
+    el("p", { class:"muted" }, "Usam as datas publicadas do semestre, sem precisar trocar o ano. Só aparecem para estudantes autenticados com avaliações pendentes. Prioridade: primeiro dia, último dia, campanha manual, pós-semestre/recesso e metade do semestre."),
     version("Metade do semestre", "A partir de 50% do período de aulas, na primeira abertura e depois a cada N novas sessões do navegador.",
       el("label", { class:"switch" }, el("span", {}, "Ativar aviso aos 50%+ do semestre"), midEnabledInput),
       el("div", { class:"grid g2" },
@@ -76,7 +91,11 @@ export function alertPanel(info, refresh, calendar) {
       el("label", { class:"switch" }, el("span", {}, "Ativar no último dia do semestre"), lastDayEnabledInput),
       el("label", { class:"form-field" }, "Título", lastDayTitleInput),
       el("label", { class:"form-field" }, "Mensagem", lastDayMessageInput)),
-    version("Primeiro dia de aulas", "Convida a avaliar docentes do semestre regular anterior. Usa o histórico lido pelo navegador, sem guardar turmas pessoais no servidor.",
+    version("Pós-semestre e recesso", "Entre o fim das aulas de um semestre regular e o início do próximo (incluindo férias e verão .4), convida a avaliar os docentes do último semestre regular encerrado.",
+      el("label", { class:"switch" }, el("span", {}, "Ativar após o fim do semestre (recesso)"), postSemesterEnabledInput),
+      el("label", { class:"form-field" }, "Título", postSemesterTitleInput),
+      el("label", { class:"form-field" }, "Mensagem", postSemesterMessageInput)),
+    version("Primeiro dia de aulas", "Convida a avaliar docentes do semestre regular anterior no primeiro dia letivo do novo semestre. Usa o histórico lido pelo navegador, sem guardar turmas pessoais no servidor.",
       el("label", { class:"switch" }, el("span", {}, "Ativar no primeiro dia do semestre"), firstDayEnabledInput),
       el("label", { class:"form-field" }, "Título", firstDayTitleInput),
       el("label", { class:"form-field" }, "Mensagem", firstDayMessageInput)),

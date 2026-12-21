@@ -34,6 +34,7 @@ export interface AlertDismissedRecord {
     triggerId?: string;
     midDismissedSemester?: string;
     lastDayDismissedSemester?: string;
+    postSemesterDismissed?: string;
     firstDayDismissedSemester?: string;
     midOpenCount?: number;
     midOpenSemester?: string;
@@ -88,7 +89,7 @@ export interface AlertProfessorItem {
     evaluated: boolean;
 }
 
-export type AlertMode = 'manual' | 'mid' | 'last_day' | 'first_day';
+export type AlertMode = 'manual' | 'mid' | 'last_day' | 'post_semester' | 'first_day';
 
 export interface AlertEvaluationResult {
     show: boolean;
@@ -96,16 +97,51 @@ export interface AlertEvaluationResult {
     title: string;
     message: string;
     periodLabel: 'atuais' | 'do semestre anterior';
+    semesterLabel?: string;
     professors: AlertProfessorItem[];
     totalSubjects: number;
     evaluatedSubjects: number;
     pendingCount: number;
 }
 
+const isRegularSemester = (semester: string) => /\.[12]$/.test(semester);
+
 /** O convite do primeiro dia é só de semestre regular: o verão não abre um semestre novo. */
 function startsRegularSemester({ semester, classes }: SemesterCalendar, today: string) {
-    return today === classes.start && /\.[12]$/.test(semester);
+    return today === classes.start && isRegularSemester(semester);
 }
+
+/** Último semestre regular (.1/.2) cujas aulas já terminaram antes de `today`. */
+export function lastEndedRegularSemester(
+    today: string,
+    custom?: Record<string, SemesterCalendar>
+): string | undefined {
+    if (!today) return undefined;
+    return listSemesters(custom)
+        .filter((item) => isRegularSemester(item.semester) && item.classes.end < today)
+        .toSorted((a, b) => b.classes.end.localeCompare(a.classes.end))[0]?.semester;
+}
+
+/** Verdadeiro entre o fim das aulas de um semestre regular e o início do próximo regular. */
+export function isPostSemesterWindow(
+    today: string,
+    custom?: Record<string, SemesterCalendar>
+): boolean {
+    if (!today) return false;
+    const regulars = listSemesters(custom).filter((item) => isRegularSemester(item.semester));
+    const ended = regulars
+        .filter((item) => item.classes.end < today)
+        .toSorted((a, b) => b.classes.end.localeCompare(a.classes.end))[0];
+    if (!ended) return false;
+    const activeRegular = regulars.some(
+        (item) => item.classes.start <= today && today <= item.classes.end
+    );
+    return !activeRegular;
+}
+
+const EXCLUDED_STATUSES = new Set(['trancado', 'denied', 'pending_enrollment']);
+const filterValidClassrooms = (list: Classroom[]) =>
+    list.filter((item) => !item.status || !EXCLUDED_STATUSES.has(item.status));
 
 const subscribeNothing = () => () => {};
 const isClient = () => true;
@@ -217,7 +253,55 @@ const emptyResult = (professors: AlertProfessorItem[]): AlertEvaluationResult =>
     ...summarize(professors)
 });
 
-/** Decide se e qual das 4 versões do alerta deve abrir neste acesso. */
+function pickTargetProfessors({
+    target,
+    currentProfessors,
+    currentSemester,
+    previousProfessors,
+    previousSemester
+}: {
+    target: 'auto' | 'current' | 'previous';
+    currentProfessors: AlertProfessorItem[];
+    currentSemester?: string;
+    previousProfessors: AlertProfessorItem[];
+    previousSemester?: string;
+}) {
+    if (target === 'previous') {
+        return {
+            periodLabel: 'do semestre anterior' as const,
+            semesterLabel: previousSemester,
+            professors: previousProfessors
+        };
+    }
+    if (target === 'current') {
+        return {
+            periodLabel: 'atuais' as const,
+            semesterLabel: currentSemester,
+            professors: currentProfessors
+        };
+    }
+    if (currentProfessors.length > 0) {
+        return {
+            periodLabel: 'atuais' as const,
+            semesterLabel: currentSemester,
+            professors: currentProfessors
+        };
+    }
+    if (previousProfessors.length > 0) {
+        return {
+            periodLabel: 'do semestre anterior' as const,
+            semesterLabel: previousSemester,
+            professors: previousProfessors
+        };
+    }
+    return {
+        periodLabel: 'atuais' as const,
+        semesterLabel: currentSemester,
+        professors: currentProfessors
+    };
+}
+
+/** Decide se e qual das versões do alerta deve abrir neste acesso. */
 export function evaluateSemesterAlert({
     alert,
     progress,
@@ -225,6 +309,8 @@ export function evaluateSemesterAlert({
     today = '',
     classrooms,
     previousClassrooms = [],
+    previousSemester,
+    isPostSemester = false,
     reviews,
     dismissed,
     closedInSession,
@@ -236,27 +322,41 @@ export function evaluateSemesterAlert({
     today?: string;
     classrooms: Classroom[];
     previousClassrooms?: Classroom[];
+    previousSemester?: string;
+    isPostSemester?: boolean;
     reviews: Record<string, { subject?: string | null }>;
     dismissed: AlertDismissedRecord;
     closedInSession: boolean;
     midOpenCount?: number;
 }): AlertEvaluationResult {
     const currentProfessors = collectCurrentProfessors(classrooms, reviews);
+    const previousProfessors = collectCurrentProfessors(previousClassrooms, reviews);
     const currentStats = summarize(currentProfessors);
+    const previousStats = summarize(previousProfessors);
+    const currentSemester = currentCalendar?.semester ?? progress?.semester;
+    const targetMode = alert.target_semester ?? 'auto';
 
     if (!alert.enabled || closedInSession) {
         return emptyResult(currentProfessors);
     }
 
     if (alert.always_on) {
+        const picked = pickTargetProfessors({
+            target: targetMode,
+            currentProfessors,
+            currentSemester,
+            previousProfessors,
+            previousSemester
+        });
         return {
             show: true,
             mode: 'manual',
             title: alert.title,
             message: alert.message,
-            periodLabel: 'atuais',
-            professors: currentProfessors,
-            ...currentStats
+            periodLabel: picked.periodLabel,
+            semesterLabel: picked.semesterLabel,
+            professors: picked.professors,
+            ...summarize(picked.professors)
         };
     }
 
@@ -268,21 +368,20 @@ export function evaluateSemesterAlert({
         isFirstDay &&
         currentCalendar &&
         alert.first_day_enabled &&
-        dismissed.firstDayDismissedSemester !== currentCalendar.semester
+        dismissed.firstDayDismissedSemester !== currentCalendar.semester &&
+        previousProfessors.length > 0 &&
+        previousStats.pendingCount > 0
     ) {
-        const previousProfessors = collectCurrentProfessors(previousClassrooms, reviews);
-        const previousStats = summarize(previousProfessors);
-        if (previousProfessors.length > 0 && previousStats.pendingCount > 0) {
-            return {
-                show: true,
-                mode: 'first_day',
-                title: alert.first_day_title,
-                message: alert.first_day_message,
-                periodLabel: 'do semestre anterior',
-                professors: previousProfessors,
-                ...previousStats
-            };
-        }
+        return {
+            show: true,
+            mode: 'first_day',
+            title: alert.first_day_title,
+            message: alert.first_day_message,
+            periodLabel: 'do semestre anterior',
+            semesterLabel: previousSemester,
+            professors: previousProfessors,
+            ...previousStats
+        };
     }
 
     // 2) Último dia letivo do semestre atual -> avalia professores do semestre atual.
@@ -300,31 +399,63 @@ export function evaluateSemesterAlert({
             title: alert.last_day_title,
             message: alert.last_day_message,
             periodLabel: 'atuais',
+            semesterLabel: currentCalendar.semester,
             professors: currentProfessors,
             ...currentStats
         };
     }
 
-    // 3) Disparo manual pelo admin.
+    // 3) Disparo manual pelo admin (segue target_semester: auto / current / previous).
     const manualTriggered = Boolean(alert.triggered_at) || alert.trigger_id !== 'default';
+    if (manualTriggered && dismissed.triggerId !== alert.trigger_id) {
+        const picked = pickTargetProfessors({
+            target: targetMode,
+            currentProfessors,
+            currentSemester,
+            previousProfessors,
+            previousSemester
+        });
+        const pickedStats = summarize(picked.professors);
+        if (picked.professors.length > 0 && pickedStats.pendingCount > 0) {
+            return {
+                show: true,
+                mode: 'manual',
+                title: alert.title,
+                message: alert.message,
+                periodLabel: picked.periodLabel,
+                semesterLabel: picked.semesterLabel,
+                professors: picked.professors,
+                ...pickedStats
+            };
+        }
+    }
+
+    // 4) Pós-semestre / recesso (incluindo verão) -> avalia professores do último semestre regular encerrado.
     if (
-        manualTriggered &&
-        dismissed.triggerId !== alert.trigger_id &&
-        currentProfessors.length > 0 &&
-        currentStats.pendingCount > 0
+        isPostSemester &&
+        !isFirstDay &&
+        !isLastDay &&
+        (alert.post_semester_enabled ?? true) &&
+        previousSemester &&
+        dismissed.postSemesterDismissed !== previousSemester &&
+        previousProfessors.length > 0 &&
+        previousStats.pendingCount > 0
     ) {
         return {
             show: true,
-            mode: 'manual',
-            title: alert.title,
-            message: alert.message,
-            periodLabel: 'atuais',
-            professors: currentProfessors,
-            ...currentStats
+            mode: 'post_semester',
+            title: alert.post_semester_title ?? 'Semestre encerrado: avalie seus professores',
+            message:
+                alert.post_semester_message ??
+                'As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.',
+            periodLabel: 'do semestre anterior',
+            semesterLabel: previousSemester,
+            professors: previousProfessors,
+            ...previousStats
         };
     }
 
-    // 4) Metade do semestre (>= 50%) com cadência determinística a cada N aberturas.
+    // 5) Metade do semestre (>= 50%) com cadência determinística a cada N aberturas.
     const step = Math.max(1, alert.mid_semester_every_n || 3);
     const matchesCadence = (Math.max(1, midOpenCount) - 1) % step === 0;
     const midEligible =
@@ -333,6 +464,7 @@ export function evaluateSemesterAlert({
         progress.percent >= 50 &&
         !isLastDay &&
         !isFirstDay &&
+        !isPostSemester &&
         dismissed.midDismissedSemester !== progress.semester &&
         matchesCadence &&
         currentProfessors.length > 0 &&
@@ -345,6 +477,7 @@ export function evaluateSemesterAlert({
             title: alert.mid_semester_title,
             message: alert.mid_semester_message,
             periodLabel: 'atuais',
+            semesterLabel: progress.semester,
             professors: currentProfessors,
             ...currentStats
         };
@@ -357,6 +490,7 @@ const MODE_BADGES: Record<AlertMode, string> = {
     manual: 'Participação na comunidade',
     mid: 'Metade do semestre',
     last_day: 'Último dia do semestre',
+    post_semester: 'Semestre encerrado',
     first_day: 'Semestre anterior'
 };
 
@@ -496,19 +630,25 @@ function AccountSemesterAlert() {
         !classroomsQuery.isPending &&
         !allClassroomsQuery.isPending;
     const progress = ready ? semesterProgress(today, calendar) : undefined;
+    const lastEnded = hydrated ? lastEndedRegularSemester(today, calendar) : undefined;
+    const isPostSemester = hydrated ? isPostSemesterWindow(today, calendar) : false;
     const currentSemesterName = currentCalendar?.semester ?? progress?.semester ?? '';
-    const previousSemesterName = currentSemesterName
-        ? previousRegularSemester(currentSemesterName)
-        : '';
+    const previousSemesterName =
+        lastEnded ?? (currentSemesterName ? previousRegularSemester(currentSemesterName) : '');
     const currentClassrooms = mergeSemesterClassrooms(
         classroomsQuery.data ?? [],
         allClassroomsQuery.data ?? [],
         currentSemesterName
     );
-    const previousClassrooms =
-        isFirstDay && previousSemesterName
-            ? (allClassroomsQuery.data ?? []).filter((c) => c.semester === previousSemesterName)
-            : [];
+    const previousClassrooms = previousSemesterName
+        ? filterValidClassrooms(
+              mergeSemesterClassrooms(
+                  (classroomsQuery.data ?? []).filter((c) => c.semester === previousSemesterName),
+                  allClassroomsQuery.data ?? [],
+                  previousSemesterName
+              )
+          )
+        : [];
 
     // Avança a cadência determinística no máximo 1x por sessão do navegador ao atingir 50%+.
     useEffect(() => {
@@ -530,14 +670,16 @@ function AccountSemesterAlert() {
         alert && (Boolean(alert.triggered_at) || alert.trigger_id !== 'default')
     );
     const modeToken = alert?.always_on
-        ? `test:${alert.trigger_id}`
+        ? `test:${alert.trigger_id}:${alert.target_semester ?? 'auto'}`
         : isFirstDay
           ? `first:${currentSemesterName}`
           : currentCalendar && today === currentCalendar.classes.end
             ? `last:${currentSemesterName}`
             : manualTriggered && alert
               ? alert.trigger_id
-              : 'mid';
+              : isPostSemester && previousSemesterName
+                ? `post:${previousSemesterName}`
+                : 'mid';
     const sessionToken = `${sessionId}:${currentSemesterName}:${modeToken}`;
     const closedInSession =
         dismissed.closedSession === sessionToken ||
@@ -559,6 +701,8 @@ function AccountSemesterAlert() {
                   today,
                   classrooms: currentClassrooms,
                   previousClassrooms,
+                  previousSemester: previousSemesterName || undefined,
+                  isPostSemester,
                   reviews,
                   dismissed,
                   closedInSession,
@@ -616,6 +760,8 @@ function AccountSemesterAlert() {
         const next: AlertDismissedRecord = { ...dismissed };
         if (evaluation.mode === 'first_day' && currentSemesterName) {
             next.firstDayDismissedSemester = currentSemesterName;
+        } else if (evaluation.mode === 'post_semester' && previousSemesterName) {
+            next.postSemesterDismissed = previousSemesterName;
         } else if (evaluation.mode === 'last_day' && currentSemesterName) {
             next.lastDayDismissedSemester = currentSemesterName;
         } else if (evaluation.mode === 'mid' && progress) {
@@ -680,7 +826,8 @@ function AccountSemesterAlert() {
 
                     <div className="flex min-w-0 flex-col gap-2.5">
                         <p className="text-xs font-medium text-muted-foreground">
-                            Docentes das suas turmas {evaluation.periodLabel} (
+                            Docentes das suas turmas {evaluation.periodLabel}
+                            {evaluation.semesterLabel ? ` · ${evaluation.semesterLabel}` : ''} (
                             {evaluation.evaluatedSubjects}/{evaluation.totalSubjects} avaliada
                             {evaluation.totalSubjects === 1 ? '' : 's'})
                         </p>
@@ -696,7 +843,9 @@ function AccountSemesterAlert() {
                         )}
                         {evaluation.professors.length === 0 ? (
                             <p className="rounded-2xl border border-dashed p-3 text-xs text-muted-foreground">
-                                Nenhum docente vinculado às suas turmas foi encontrado.
+                                {evaluation.periodLabel === 'do semestre anterior'
+                                    ? 'Nenhum docente encontrado para o último semestre encerrado.'
+                                    : 'Nenhum docente vinculado às suas turmas foi encontrado.'}
                             </p>
                         ) : (
                             <ul

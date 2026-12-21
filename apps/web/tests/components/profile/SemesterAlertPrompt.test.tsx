@@ -20,6 +20,8 @@ let SemesterAlertPrompt: typeof import('#/components/profile/SemesterAlertPrompt
 let collectCurrentProfessors: typeof import('#/components/profile/SemesterAlertPrompt').collectCurrentProfessors;
 let evaluateSemesterAlert: typeof import('#/components/profile/SemesterAlertPrompt').evaluateSemesterAlert;
 let mergeSemesterClassrooms: typeof import('#/components/profile/SemesterAlertPrompt').mergeSemesterClassrooms;
+let lastEndedRegularSemester: typeof import('#/components/profile/SemesterAlertPrompt').lastEndedRegularSemester;
+let isPostSemesterWindow: typeof import('#/components/profile/SemesterAlertPrompt').isPostSemesterWindow;
 let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
@@ -34,7 +36,9 @@ beforeAll(async () => {
         SemesterAlertPrompt,
         collectCurrentProfessors,
         evaluateSemesterAlert,
-        mergeSemesterClassrooms
+        mergeSemesterClassrooms,
+        lastEndedRegularSemester,
+        isPostSemesterWindow
     } = await import('#/components/profile/SemesterAlertPrompt'));
 });
 
@@ -531,5 +535,103 @@ describe('turmas do semestre para avaliar professores', () => {
         expect(mergeSemesterClassrooms(abertas, [turma('b', '2026.2', 'concluido')], '')).toEqual(
             abertas
         );
+    });
+
+    test('após o fim de 2026.2 detecta o último semestre encerrado e a janela de recesso', async () => {
+        const { previousRegularSemester } = await import('#/lib/materials');
+        expect(previousRegularSemester('2026.4')).toBe('2026.2');
+        expect(previousRegularSemester('2027.1')).toBe('2026.2');
+        expect(lastEndedRegularSemester('2026-12-21')).toBe('2026.2');
+        expect(isPostSemesterWindow('2026-12-21')).toBe(true);
+        expect(isPostSemesterWindow('2027-01-15')).toBe(true);
+        expect(isPostSemesterWindow('2026-10-15')).toBe(false);
+    });
+
+    test('modo teste e campanha manual usam semestre anterior quando atual está vazio ou configurado', () => {
+        const prev = [classroom('FGA0124', [{ siape: 404, name: 'Profa. Maria' }], '2026.2')];
+
+        const autoFallback = evaluateSemesterAlert({
+            alert: { ...baseAlert, always_on: true, target_semester: 'auto' },
+            progress: undefined,
+            classrooms: [],
+            previousClassrooms: prev,
+            previousSemester: '2026.2',
+            isPostSemester: true,
+            reviews: {},
+            dismissed: {},
+            closedInSession: false
+        });
+        expect(autoFallback.show).toBe(true);
+        expect(autoFallback.periodLabel).toBe('do semestre anterior');
+        expect(autoFallback.semesterLabel).toBe('2026.2');
+        expect(autoFallback.professors.map((p) => p.siape)).toEqual([404]);
+
+        const onlyCurrent = evaluateSemesterAlert({
+            alert: { ...baseAlert, always_on: true, target_semester: 'current' },
+            progress: undefined,
+            classrooms: [],
+            previousClassrooms: prev,
+            previousSemester: '2026.2',
+            isPostSemester: true,
+            reviews: {},
+            dismissed: {},
+            closedInSession: false
+        });
+        expect(onlyCurrent.professors).toEqual([]);
+
+        const manualPrev = evaluateSemesterAlert({
+            alert: {
+                ...baseAlert,
+                trigger_id: 'campanha-pos',
+                triggered_at: '2026-12-21T12:00:00Z',
+                target_semester: 'previous'
+            },
+            progress: undefined,
+            classrooms: [classroom('CIC0001', [{ siape: 101, name: 'Atual' }], '2026.4')],
+            previousClassrooms: prev,
+            previousSemester: '2026.2',
+            isPostSemester: true,
+            reviews: {},
+            dismissed: {},
+            closedInSession: false
+        });
+        expect(manualPrev.show).toBe(true);
+        expect(manualPrev.mode).toBe('manual');
+        expect(manualPrev.semesterLabel).toBe('2026.2');
+        expect(manualPrev.professors.map((p) => p.siape)).toEqual([404]);
+    });
+
+    test('pós-semestre abre automaticamente no recesso e respeita dispensa por semestre', () => {
+        const prev = [classroom('FGA0124', [{ siape: 404, name: 'Profa. Maria' }], '2026.2')];
+        const result = evaluateSemesterAlert({
+            alert: { ...baseAlert, post_semester_enabled: true },
+            progress: undefined,
+            today: '2026-12-21',
+            classrooms: [],
+            previousClassrooms: prev,
+            previousSemester: '2026.2',
+            isPostSemester: true,
+            reviews: {},
+            dismissed: {},
+            closedInSession: false
+        });
+        expect(result.show).toBe(true);
+        expect(result.mode).toBe('post_semester');
+        expect(result.semesterLabel).toBe('2026.2');
+        expect(result.periodLabel).toBe('do semestre anterior');
+
+        const dismissed = evaluateSemesterAlert({
+            alert: { ...baseAlert, post_semester_enabled: true },
+            progress: undefined,
+            today: '2026-12-21',
+            classrooms: [],
+            previousClassrooms: prev,
+            previousSemester: '2026.2',
+            isPostSemester: true,
+            reviews: {},
+            dismissed: { postSemesterDismissed: '2026.2' },
+            closedInSession: false
+        });
+        expect(dismissed.show).toBe(false);
     });
 });
