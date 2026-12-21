@@ -1252,7 +1252,6 @@ _DEFAULT_OFF = {
     "telemetry",
     "current_plan",
     "absence_hours",
-    "wrapped_preload",
     "wrapped_card_busy_day",
     "wrapped_card_busy_month",
     "wrapped_card_streak",

@@ -1,17 +1,24 @@
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
 
-import { runBackgroundSync, type SyncStep } from '#/integrations/prefetch/background-sync';
+import {
+    runBackgroundSync,
+    type SyncStep,
+    type WrappedSyncTarget
+} from '#/integrations/prefetch/background-sync';
 import { migrateLegacyAuthorship } from '#/lib/author-migration';
 import { useOnline } from '#/lib/online';
 import { electLeader, type LockManagerLike } from '#/lib/tab-leader';
-import { appConfigQueryOptions, menuVisible } from '#/queries/app-config';
+import { configuredPeriod } from '#/lib/wrapped/period';
+import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
+import { menuVisible, useAppConfig } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
 
 // de novo só quando o app volta depois de um tempo fechado ou em segundo plano
 const RERUN_AFTER_MS = 30 * 60_000;
 const LEADER_LOCK = 'followw-background-sync';
-let lastRun: { registration: string; at: number } | undefined;
+let lastRun: { key: string; at: number } | undefined;
 
 const hasWebLocks = () =>
     typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function';
@@ -25,15 +32,26 @@ declare global {
 
 /** Carrega em segundo plano o que o aluno vai abrir, depois de restaurar o cache salvo. */
 export function BackgroundSync() {
+    const router = useRouter();
     const queryClient = useQueryClient();
     const restoring = useIsRestoring();
     const online = useOnline();
     const { data: user } = useQuery(meQueryOptions);
-    const { data: config } = useQuery(appConfigQueryOptions);
+    const { config, wrapped, wrappedPreload, wrappedClassmates, wrappedPeriod } = useAppConfig();
+    const inWrappedWindow = useWrappedOpen();
     const registration = user?.registration;
     const internships = menuVisible(config, 'estagios');
     const shared = hasWebLocks();
     const [leader, setLeader] = useState(!shared);
+
+    const wrappedTarget = useMemo<WrappedSyncTarget | undefined>(() => {
+        if (!user || !wrapped || !wrappedPreload || !inWrappedWindow) return undefined;
+        return {
+            user,
+            period: configuredPeriod(wrappedPeriod),
+            withClassmates: wrappedClassmates
+        };
+    }, [user, wrapped, wrappedPreload, inWrappedWindow, wrappedPeriod, wrappedClassmates]);
 
     useEffect(() => {
         if (!shared) return undefined;
@@ -52,15 +70,27 @@ export function BackgroundSync() {
         if (!restoring && online && registration && leader) void migrateLegacyAuthorship();
     }, [restoring, online, registration, leader]);
 
+    // pré-carrega o código da rota /wrapped em segundo plano sem bloquear a navegação atual
     useEffect(() => {
-        if (restoring || !online || !registration || !leader) return undefined;
+        if (restoring || !online || !wrappedTarget || !leader) return undefined;
+        const timer = window.setTimeout(() => {
+            void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
+        }, 1200);
+        return () => window.clearTimeout(timer);
+    }, [restoring, online, wrappedTarget, leader, router]);
+
+    useEffect(() => {
+        if (restoring || !online || !registration || !leader || !config) return undefined;
+        const runKey = `${registration}:${wrappedTarget?.period.key ?? 'no-wrapped'}:${wrappedTarget?.withClassmates ? 1 : 0}`;
         const controller = new AbortController();
         const run = () => {
-            const recent =
-                lastRun?.registration === registration && Date.now() - lastRun.at < RERUN_AFTER_MS;
+            const recent = lastRun?.key === runKey && Date.now() - lastRun.at < RERUN_AFTER_MS;
             if (recent || document.visibilityState !== 'visible') return;
-            lastRun = { registration, at: Date.now() };
-            void runBackgroundSync(queryClient, controller.signal, { internships }).then((log) => {
+            lastRun = { key: runKey, at: Date.now() };
+            void runBackgroundSync(queryClient, controller.signal, {
+                internships,
+                wrapped: wrappedTarget
+            }).then((log) => {
                 window.followwSync = log;
                 return log;
             });
@@ -73,7 +103,7 @@ export function BackgroundSync() {
             document.removeEventListener('visibilitychange', run);
             controller.abort();
         };
-    }, [queryClient, restoring, online, registration, internships, leader]);
+    }, [queryClient, restoring, online, registration, internships, leader, config, wrappedTarget]);
 
     return null;
 }

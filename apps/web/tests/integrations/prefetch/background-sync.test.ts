@@ -3,7 +3,10 @@ import type { Middleware } from 'openapi-fetch';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, spyOn, test } from 'bun:test';
 
+import type { UserProfile } from '#/queries/me';
+
 import { runBackgroundSync, syncPause } from '#/integrations/prefetch/background-sync';
+import { periodFromKey } from '#/lib/wrapped/period';
 import { apiClient } from '#/queries/client';
 
 const turma = (id: string, current: boolean, semester = '2026.2') => ({
@@ -93,5 +96,74 @@ describe('carregamento em segundo plano', () => {
         const controller = new AbortController();
         controller.abort();
         expect(await runBackgroundSync(new QueryClient(), controller.signal)).toEqual([]);
+    });
+
+    test('prepara o Wrapped em segundo plano após aquecer o cache e pula quando já está completo', async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const period = periodFromKey('2026')!;
+        const user = {
+            registration: '251000000',
+            name: 'Estudante Teste',
+            bio: null,
+            course: null,
+            entry_semester: '2025.1',
+            unit: null,
+            photo: null,
+            integralization: null,
+            workload: null,
+            period_max_workload: null,
+            ira: null,
+            mp: null,
+            level: 'Graduação'
+        } as UserProfile;
+        const calls: string[] = [];
+        const middleware: Middleware = {
+            async onRequest({ request }) {
+                const url = new URL(request.url);
+                calls.push(url.pathname.replace('/api', '') + url.search);
+                if (url.pathname.endsWith('/classrooms')) {
+                    return Response.json(
+                        url.search.includes('all')
+                            ? [{ ...turma('T1', false, '2026.2'), status: 'concluido' }]
+                            : []
+                    );
+                }
+                if (url.pathname.endsWith('/frequency')) {
+                    return Response.json({ lessons: [] });
+                }
+                if (url.pathname.endsWith('/members')) {
+                    return Response.json({ students: [], professors: [] });
+                }
+                if (url.pathname.endsWith('/statistics')) {
+                    return Response.json([]);
+                }
+                if (url.pathname.endsWith('/teaching-plan')) return Response.json(null);
+                return Response.json([]);
+            }
+        };
+        apiClient.use(middleware);
+        try {
+            const first = await runBackgroundSync(client, new AbortController().signal, {
+                internships: false,
+                wrapped: { user, period, withClassmates: false }
+            });
+            const wrappedStep = first.find((step) => step.name === 'wrapped 2026');
+            expect(wrappedStep?.ok).toBe(true);
+            expect(wrappedStep?.cached).toBe(false);
+            expect(calls.filter((item) => item === '/classrooms?semester=all').length).toBe(1);
+
+            calls.length = 0;
+            const second = await runBackgroundSync(client, new AbortController().signal, {
+                internships: false,
+                wrapped: { user, period, withClassmates: false }
+            });
+            const wrappedAgain = second.find((step) => step.name === 'wrapped 2026');
+            expect(wrappedAgain?.ok).toBe(true);
+            expect(wrappedAgain?.cached).toBe(true);
+            expect(calls).toEqual([]);
+        } finally {
+            apiClient.eject(middleware);
+            client.clear();
+        }
     });
 });

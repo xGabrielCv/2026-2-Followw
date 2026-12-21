@@ -36,6 +36,9 @@ import type { Wrapped, WrappedProgress } from './types';
 
 /** Quantas turmas são lidas ao mesmo tempo: o suficiente para ser rápido sem pesar no SIGAA. */
 export const WRAPPED_CONCURRENCY = 6;
+/** Em segundo plano, usa menos concorrência e cede o navegador entre turmas para não travar a tela. */
+export const WRAPPED_BACKGROUND_CONCURRENCY = 2;
+export const WRAPPED_BACKGROUND_YIELD_MS = 80;
 
 // turmas que não chegaram a ser cursadas ficam fora da retrospectiva
 const SKIPPED = new Set(['trancado', 'denied', 'pending_enrollment']);
@@ -56,7 +59,8 @@ export type WrappedState =
 export async function mapWithLimit<T, R>(
     items: readonly T[],
     limit: number,
-    task: (item: T, index: number) => Promise<R>
+    task: (item: T, index: number) => Promise<R>,
+    yieldMs = 0
 ): Promise<R[]> {
     const results: R[] = Array.from({ length: items.length });
     let next = 0;
@@ -65,6 +69,10 @@ export async function mapWithLimit<T, R>(
             const index = next++;
             // oxlint-disable-next-line eslint/no-await-in-loop -- este laço limita a concorrência
             results[index] = await task(items[index], index);
+            if (yieldMs > 0 && next < items.length) {
+                // oxlint-disable-next-line eslint/no-await-in-loop -- cede a thread entre lotes em segundo plano
+                await new Promise<void>((resolve) => setTimeout(resolve, yieldMs));
+            }
         }
     };
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
@@ -273,7 +281,8 @@ export async function loadWrapped(
     period: WrappedPeriod,
     onProgress: (progress: WrappedProgress) => void,
     withClassmates = true,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: { concurrency?: number; yieldMs?: number }
 ): Promise<Wrapped> {
     const all = await queryClient.query(allClassroomsQueryOptions);
     signal?.throwIfAborted();
@@ -292,19 +301,24 @@ export async function loadWrapped(
     signal?.throwIfAborted();
     await prefetchPersonal(queryClient, own, withClassmates);
     signal?.throwIfAborted();
-    const classrooms = await mapWithLimit(own, WRAPPED_CONCURRENCY, async (classroom) => {
-        signal?.throwIfAborted();
-        const loaded = await loadClassroom(
-            queryClient,
-            classroom,
-            withClassmates,
-            statistics,
-            signal
-        );
-        signal?.throwIfAborted();
-        onProgress({ synced: ++synced, total: own.length, grades_synced: true });
-        return loaded;
-    });
+    const classrooms = await mapWithLimit(
+        own,
+        options?.concurrency ?? WRAPPED_CONCURRENCY,
+        async (classroom) => {
+            signal?.throwIfAborted();
+            const loaded = await loadClassroom(
+                queryClient,
+                classroom,
+                withClassmates,
+                statistics,
+                signal
+            );
+            signal?.throwIfAborted();
+            onProgress({ synced: ++synced, total: own.length, grades_synced: true });
+            return loaded;
+        },
+        options?.yieldMs ?? 0
+    );
     const today = nowInBrasilia().date;
     const courseProgress = estimateCourseProgress({
         workload: curriculumProgress(user.workload),
@@ -445,7 +459,8 @@ export function wrappedQueryOptions(
     queryClient: QueryClient,
     user: UserProfile | null | undefined,
     period: WrappedPeriod,
-    withClassmates: boolean
+    withClassmates: boolean,
+    loadOptions?: { concurrency?: number; yieldMs?: number }
 ) {
     const registration = user?.registration ?? '';
     const key = progressKey(registration, period.key, withClassmates);
@@ -461,7 +476,8 @@ export function wrappedQueryOptions(
                     period,
                     (next) => setProgress(key, next),
                     withClassmates,
-                    signal
+                    signal,
+                    loadOptions
                 );
             } finally {
                 setProgress(key, null);
@@ -471,6 +487,44 @@ export function wrappedQueryOptions(
         refetchOnWindowFocus: false,
         retry: false
     };
+}
+
+/**
+ * Prepara o Wrapped em segundo plano com baixa concorrência usando o histórico já buscado.
+ * Se já estiver salvo, completo e com as mesmas turmas/menções, não faz nenhuma requisição extra.
+ */
+export async function prepareWrappedInBackground(
+    queryClient: QueryClient,
+    user: UserProfile,
+    period: WrappedPeriod,
+    withClassmates: boolean,
+    allClassrooms: readonly Classroom[],
+    signal?: AbortSignal
+): Promise<'empty' | 'cached' | 'cancelled' | 'updated'> {
+    if (signal?.aborted) return 'cancelled';
+    const own = allClassrooms.filter(
+        (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
+    );
+    if (!own.length) return 'empty';
+    const options = wrappedQueryOptions(queryClient, user, period, withClassmates, {
+        concurrency: WRAPPED_BACKGROUND_CONCURRENCY,
+        yieldMs: WRAPPED_BACKGROUND_YIELD_MS
+    });
+    const cached = queryClient.getQueryData<Wrapped>(options.queryKey);
+    if (cached && !cached.incomplete && cached.signature === classroomsSignature(own)) {
+        return 'cached';
+    }
+    const controller = signal;
+    const onAbort = () => {
+        void queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+    };
+    controller?.addEventListener('abort', onAbort, { once: true });
+    try {
+        await queryClient.query(options);
+        return controller?.aborted ? 'cancelled' : 'updated';
+    } finally {
+        controller?.removeEventListener('abort', onAbort);
+    }
 }
 
 /**

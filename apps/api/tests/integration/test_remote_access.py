@@ -256,4 +256,4 @@ def test_admin_salva_so_a_janela_anual_do_wrapped(roles):
     assert client.put(path, json=config, headers=HEADERS).status_code == 200
     public = client.get("/public/config").json()
     assert public["entry"] == custom | config
-    assert public["flags"]["wrapped_preload"] is False
+    assert public["flags"]["wrapped_preload"] is True

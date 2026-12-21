@@ -9,14 +9,10 @@ import { useWrappedOpen } from '#/lib/wrapped/use-wrapped-open';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 
-/** Espera a Início assentar antes de baixar o código e preparar o Wrapped, para não disputar a vez com a navegação. */
-const PRELOAD_DELAY_MS = 5000;
-
 /**
- * Cartão da Início: só aparece com o Wrapped ligado no painel e com turma no período. Alguns
- * segundos depois de a Início assentar, o código da tela baixa e o Wrapped é preparado em segundo
- * plano; se a pessoa tocar no cartão antes de terminar, a tela abre mostrando o andamento. O
- * resultado fica salvo no aparelho: nas próximas vezes só há uma verificação leve das turmas.
+ * Cartão da Início: só aparece com o Wrapped ligado no painel e com turma no período. O preparo
+ * principal dos dados já roda globalmente em segundo plano (BackgroundSync) assim que o aluno abre
+ * e faz login; passar o mouse ou tocar no cartão também garante o aquecimento imediato.
  */
 export function WrappedHomeCard() {
     const { wrappedPreload, wrappedPeriod } = useAppConfig();
@@ -32,13 +28,9 @@ export function WrappedHomeCard() {
     const router = useRouter();
     const visible = inWindow && Boolean(hasClasses);
     useEffect(() => {
-        if (!visible) return undefined;
-        const timer = window.setTimeout(() => {
-            void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
-            if (wrappedPreload) setWarm(true);
-        }, PRELOAD_DELAY_MS);
-        return () => window.clearTimeout(timer);
-    }, [router, visible, wrappedPreload]);
+        if (!visible) return;
+        void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
+    }, [router, visible]);
     if (!visible) return null;
     const heat = () => {
         if (wrappedPreload) setWarm(true);

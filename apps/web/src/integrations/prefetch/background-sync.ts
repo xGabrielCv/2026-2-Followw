@@ -1,5 +1,8 @@
 import type { QueryClient, QueryExecuteOptions, QueryKey } from '@tanstack/react-query';
 
+import type { UserProfile } from '#/queries/me';
+
+import { prepareWrappedInBackground, type WrappedPeriod } from '#/lib/wrapped/model';
 import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
@@ -118,10 +121,16 @@ class Runner {
     }
 }
 
+export interface WrappedSyncTarget {
+    user: UserProfile;
+    period: WrappedPeriod;
+    withClassmates: boolean;
+}
+
 export async function runBackgroundSync(
     queryClient: QueryClient,
     signal: AbortSignal,
-    { internships = true }: { internships?: boolean } = {}
+    { internships = true, wrapped }: { internships?: boolean; wrapped?: WrappedSyncTarget } = {}
 ): Promise<SyncStep[]> {
     const runner = new Runner(queryClient, signal);
     // 1. o básico: a agenda do dia e Minhas Turmas
@@ -163,7 +172,41 @@ export async function runBackgroundSync(
                 classroomStatisticsQueryOptions(classroom.id)
             )
     );
-    // 5. por último, o mural de estágios
+    // 5. Wrapped em segundo plano, reaproveitando tudo que já entrou no cache acima
+    if (wrapped && !signal.aborted) {
+        const start = performance.now();
+        try {
+            const status = await prepareWrappedInBackground(
+                queryClient,
+                wrapped.user,
+                wrapped.period,
+                wrapped.withClassmates,
+                all,
+                signal
+            );
+            runner.log.push({
+                name: `wrapped ${wrapped.period.key}`,
+                ms: Math.round(performance.now() - start),
+                ok: status !== 'cancelled',
+                cached: status === 'cached' || status === 'empty',
+                outcome:
+                    status === 'cancelled'
+                        ? 'cancelled'
+                        : status === 'updated'
+                          ? 'updated'
+                          : 'cached'
+            });
+        } catch {
+            runner.log.push({
+                name: `wrapped ${wrapped.period.key}`,
+                ms: Math.round(performance.now() - start),
+                ok: false,
+                cached: false,
+                outcome: signal.aborted ? 'cancelled' : 'temporary'
+            });
+        }
+    }
+    // 6. por último, o mural de estágios
     if (internships) await runner.step('estágios', internshipsQueryOptions);
     return runner.log;
 }
