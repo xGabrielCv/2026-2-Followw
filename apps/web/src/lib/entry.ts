@@ -10,6 +10,7 @@ import { appConfigQueryOptions } from '#/queries/app-config';
 import { apiClient } from '#/queries/client.ts';
 import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
+import { ssrRequest } from '#/queries/ssr';
 
 export type EntryPage = NonNullable<AppConfig['entry']>['logged_page'];
 
@@ -39,6 +40,16 @@ export function resolveEntryPage(
     return page && page !== '/' ? page : undefined;
 }
 
+/**
+ * No servidor não há `sessionStorage` para saber se a aba já foi aberta. Só uma navegação nova conta:
+ * recarregar a página fica no Início, e o service worker baixa o HTML do Início para o modo offline.
+ */
+export function startsNavigation(headers: Pick<Headers, 'get'>): boolean {
+    const mode = headers.get('sec-fetch-mode');
+    if (mode && mode !== 'navigate') return false;
+    return !/max-age=0|no-cache/i.test(headers.get('cache-control') ?? '');
+}
+
 /** Resolve o destino inicial antes de renderizar o Início (SSR e primeira abertura no cliente). */
 export async function resolveEntryRedirect({
     queryClient,
@@ -60,6 +71,8 @@ export async function resolveEntryRedirect({
     }
 
     try {
+        const ssr = isServer ? await ssrRequest() : null;
+        if (ssr && !startsNavigation(ssr.getRequest().headers)) return undefined;
         const configPromise = isServer
             ? loadQuery(queryClient, appConfigQueryOptions).catch(() => undefined)
             : Promise.resolve(queryClient.getQueryData<AppConfig>(appConfigQueryOptions.queryKey))

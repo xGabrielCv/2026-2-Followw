@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { NotFoundPage } from '#/components/NotFoundPage';
 import { addDays, nowInBrasilia } from '#/lib/schedule';
+import { type AppConfig, appConfigQueryOptions } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
 import { menuQueryOptions } from '#/queries/restaurant';
 import { getRouter } from '#/router';
@@ -36,7 +37,7 @@ async function renderMissingPage(path: string) {
     return { router, markup: renderToStaticMarkup(<RouterProvider router={router} />) };
 }
 
-async function requestPage(path: string) {
+async function requestPage(path: string, anonymousPage: '/' | '/mais' = '/') {
     const request = new Request(`http://localhost${path}`);
     const handler = createRequestHandler({
         request,
@@ -45,6 +46,10 @@ async function requestPage(path: string) {
             const { queryClient } = router.options.context;
             const now = nowInBrasilia();
             queryClient.setQueryData(meQueryOptions.queryKey, null);
+            // sem isto, o teste dependeria da API local estar ligada
+            queryClient.setQueryData(appConfigQueryOptions.queryKey, {
+                entry: { anonymous_page: anonymousPage, logged_page: '/' }
+            } as AppConfig);
             for (const date of [now.date, addDays(now.date, 1)]) {
                 queryClient.setQueryData(menuQueryOptions({ date, user: null }).queryKey, []);
             }
@@ -69,6 +74,12 @@ describe('página não encontrada', () => {
     test.each(['/', '/ru'])('%s continua retornando HTTP 200', async (path) => {
         const response = await requestPage(path);
         expect(response.status).toBe(200);
+    });
+
+    test('/ leva o visitante à página inicial escolhida no painel', async () => {
+        const response = await requestPage('/', '/mais');
+        expect(response.status).toBe(307);
+        expect(response.headers.get('location')).toBe('/mais');
     });
 
     test.each(['/pagina-inexistente', '/nada/aqui?origem=teste', '/assets/arquivo-antigo.js'])(

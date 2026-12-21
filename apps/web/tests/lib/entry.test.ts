@@ -1,7 +1,13 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
-import { isFirstOpen, markOpened, resolveEntryPage, resolveEntryRedirect } from '#/lib/entry';
+import {
+    isFirstOpen,
+    markOpened,
+    resolveEntryPage,
+    resolveEntryRedirect,
+    startsNavigation
+} from '#/lib/entry';
 import { appConfigQueryOptions } from '#/queries/app-config';
 import { meQueryOptions, type UserProfile } from '#/queries/me';
 
@@ -87,6 +93,22 @@ describe('redirecionamento inicial sem piscar o Início', () => {
         expect(resolveEntryPage(entryConfig('/mais', '/'), profile)).toBeUndefined();
         expect(resolveEntryPage(entryConfig('/', '/turmas'), null)).toBeUndefined();
         expect(resolveEntryPage(entryConfig('/', '/turmas'), profile)).toBe('/turmas');
+    });
+
+    test('no servidor, só uma navegação nova sai do Início', () => {
+        const navigation = (headers: Record<string, string>) =>
+            startsNavigation(new Headers(headers));
+        expect(navigation({ 'Sec-Fetch-Mode': 'navigate' })).toBe(true);
+        expect(navigation({})).toBe(true);
+        // o modo offline baixa o HTML do Início com fetch: redirecionado, ele não pode ser guardado
+        expect(navigation({ 'Sec-Fetch-Mode': 'cors' })).toBe(false);
+        // recarregar a página não troca de tela
+        expect(navigation({ 'Sec-Fetch-Mode': 'navigate', 'Cache-Control': 'max-age=0' })).toBe(
+            false
+        );
+        expect(navigation({ 'Sec-Fetch-Mode': 'navigate', 'Cache-Control': 'no-cache' })).toBe(
+            false
+        );
     });
 
     test('redireciona na primeira abertura e preserva navegação manual ao Início depois', async () => {
