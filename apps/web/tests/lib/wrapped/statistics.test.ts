@@ -75,6 +75,17 @@ describe('índices públicos das turmas encerradas', () => {
         expect(client.getQueryData(classroomStatisticsQueryOptions('a').queryKey)).toBeUndefined();
     });
 
+    test('a turma que ficou fora do lote é tentada de novo sozinha', async () => {
+        resposta = () =>
+            pedidos.length === 1
+                ? Response.json([{ classroom_id: 'b', shares: INDICE, source: 'servidor' }])
+                : Response.json(INDICE);
+        const result = await loadClosedStatistics(client, '1', [turma('a'), turma('b')]);
+        expect(pedidos).toHaveLength(2);
+        expect(pedidos[1]).toContain('/classrooms/a/statistics');
+        expect(result?.get('a')).toEqual(INDICE);
+    });
+
     test('sem compartilhamento ligado, nada é liberado nos índices públicos', async () => {
         resposta = () => Response.json([{ classroom_id: 'a', shares: INDICE, source: 'sigaa' }]);
         await loadClosedStatistics(client, '1', [turma('a')]);

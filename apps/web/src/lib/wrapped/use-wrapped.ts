@@ -143,6 +143,15 @@ export async function loadClosedStatistics(
             );
             if (row.source === 'sigaa') fromSigaa += 1;
         }
+        // a turma que a API não conseguiu ler fica fora da resposta: só ela é tentada de novo
+        const answered = new Set(rows.map((row) => row.classroom_id));
+        for (const id of missing.filter((item) => !answered.has(item))) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- uma por vez: as turmas dividem a sessão do SIGAA
+            const shares = await queryClient
+                .query(classroomStatisticsQueryOptions(id))
+                .catch(() => null);
+            if (shares?.length) found.set(id, shares);
+        }
         if (fromSigaa > 0 && settingsStore(registration).getSnapshot().shareStatistics) {
             void syncStatisticsSharing(true).catch(() => {});
         }
@@ -514,16 +523,19 @@ export async function prepareWrappedInBackground(
     if (cached && !cached.incomplete && cached.signature === classroomsSignature(own)) {
         return 'cached';
     }
-    const controller = signal;
     const onAbort = () => {
+        const query = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true });
+        // com o Wrapped aberto na tela, a consulta é dela também: segue até o fim
+        if (query?.getObserversCount()) return;
         void queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
     };
-    controller?.addEventListener('abort', onAbort, { once: true });
+    signal?.addEventListener('abort', onAbort, { once: true });
     try {
-        await queryClient.query(options);
-        return controller?.aborted ? 'cancelled' : 'updated';
+        // o salvo já foi comparado acima e não serve: com o prazo normal, ele voltaria sem recalcular
+        await queryClient.query({ ...options, staleTime: 0 });
+        return signal?.aborted ? 'cancelled' : 'updated';
     } finally {
-        controller?.removeEventListener('abort', onAbort);
+        signal?.removeEventListener('abort', onAbort);
     }
 }
 

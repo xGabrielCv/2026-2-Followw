@@ -455,7 +455,8 @@ export function Portrait({
                     loading="lazy"
                     alt=""
                     referrerPolicy="no-referrer"
-                    decoding="async"
+                    // o WebKit pode omitir a foto do PNG compartilhado se a decodificação for assíncrona
+                    decoding="sync"
                     className="absolute inset-0 size-full object-cover"
                     onError={() => setFailedPhoto(source)}
                 />

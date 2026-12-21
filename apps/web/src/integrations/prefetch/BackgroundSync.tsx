@@ -83,14 +83,16 @@ export function BackgroundSync() {
         if (restoring || !online || !registration || !leader || !config) return undefined;
         const runKey = `${registration}:${wrappedTarget?.period.key ?? 'no-wrapped'}:${wrappedTarget?.withClassmates ? 1 : 0}`;
         const controller = new AbortController();
+        let running: typeof lastRun;
         const run = () => {
             const recent = lastRun?.key === runKey && Date.now() - lastRun.at < RERUN_AFTER_MS;
             if (recent || document.visibilityState !== 'visible') return;
-            lastRun = { key: runKey, at: Date.now() };
+            running = lastRun = { key: runKey, at: Date.now() };
             void runBackgroundSync(queryClient, controller.signal, {
                 internships,
                 wrapped: wrappedTarget
             }).then((log) => {
+                running = undefined;
                 window.followwSync = log;
                 return log;
             });
@@ -102,6 +104,8 @@ export function BackgroundSync() {
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', run);
             controller.abort();
+            // interrompida no meio (ex.: a internet caiu): a próxima não espera os 30 minutos
+            if (running && lastRun === running) lastRun = undefined;
         };
     }, [queryClient, restoring, online, registration, internships, leader, config, wrappedTarget]);
 
