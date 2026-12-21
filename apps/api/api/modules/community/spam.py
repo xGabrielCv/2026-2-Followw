@@ -222,6 +222,35 @@ def _links(text: str) -> list[str]:
     return found
 
 
+# nomes de tecnologias que terminam em .js: citar "Node.js" não é anexar um script
+_JS_NAMES = frozenset(
+    f"{name}.js"
+    for name in [
+        "alpine",
+        "angular",
+        "backbone",
+        "chart",
+        "d3",
+        "discord",
+        "ember",
+        "express",
+        "jquery",
+        "moment",
+        "nest",
+        "next",
+        "node",
+        "nuxt",
+        "p5",
+        "react",
+        "socket.io",
+        "solid",
+        "svelte",
+        "three",
+        "vue",
+    ]
+)
+
+
 def _dangerous_extensions(text: str, blocked_exts: list[str]) -> list[str]:
     """Procura extensões perigosas em nomes de arquivo e caminhos de URL (ignora TLDs de domínios)."""
     if not blocked_exts:
@@ -241,7 +270,7 @@ def _dangerous_extensions(text: str, blocked_exts: list[str]) -> list[str]:
     found: set[str] = set()
     for token in re.findall(r"[^\s/\\?#\"'<>]+", cleaned.lower()):
         token = token.rstrip(".,;:!?)")
-        if "." not in token:
+        if "." not in token or token.lstrip("([{") in _JS_NAMES:
             continue
         segments = token.split(".")[1:]
         for seg in segments:
@@ -390,3 +419,17 @@ class SpamRejected(HTTPException):
             "Tire links suspeitos e propagandas e tente de novo.",
         )
         self.reasons = reasons
+
+
+def screen(rules: SpamRules, *texts: str | None) -> Verdict:
+    """Analisa o envio contando repetições; levanta `SpamRejected` se as regras mandam recusar."""
+    verdict = analyze(rules, *texts)
+    joined = " ".join(value for value in texts if value)
+    if rules.duplicate_limit and repeated(joined) > rules.duplicate_limit:
+        verdict.score = min(100, verdict.score + 50)
+        verdict.reasons.append("O mesmo texto chegou várias vezes em poucos minutos")
+    if verdict.blocked or (
+        rules.mode == "block" and verdict.score >= rules.block_score
+    ):
+        raise SpamRejected(verdict.reasons)
+    return verdict

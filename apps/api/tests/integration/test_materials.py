@@ -9,7 +9,16 @@ from sigaa_client import Credentials
 from sqlalchemy import inspect, select
 
 from api.core.config import settings
-from api.db.models import Classroom, ClassroomProfessor, Material, Professor, Subject
+from api.db.models import (
+    Classroom,
+    ClassroomProfessor,
+    Material,
+    Professor,
+    Subject,
+    SystemText,
+)
+from api.modules.community.review_queue import SETTINGS_KEY, ModerationSettings
+from api.modules.community.spam import SpamRules
 from api.modules.materials import service as materials
 
 ANA = Credentials(registration="251000000", password=SecretStr("senha123"))
@@ -406,7 +415,6 @@ def test_limites_editados_refletem_imediato_e_mudam_versao_config(
     client, logado, materia, database
 ):
     from api.community_limits import KEY, CommunityLimits
-    from api.db.models import SystemText
 
     v_antes = client.get("/public/config/version").json()["parts"]["config"]
     with database.begin() as session:
@@ -710,3 +718,16 @@ def test_pedidos_desligados_no_painel_somem_e_nao_aceitam_atendimento(
         files={"file": ("lista.png", _png(), "image/png")},
     )
     assert comum.status_code == 201, comum.text
+
+
+def test_pedido_com_texto_funciona_com_o_filtro_de_spam_em_recusar(
+    logado, materia, database
+):
+    pedidos = f"{URL}/requests"
+    regras = ModerationSettings(spam=SpamRules(mode="block", blocked_domains=["x.com"]))
+    with database() as session:
+        session.merge(SystemText(key=SETTINGS_KEY, value=regras.model_dump_json()))
+        session.commit()
+    pedido = {"kind": "outro", "detail": "roteiro do laboratório de circuitos"}
+    aceito = logado.post(pedidos, json=pedido)
+    assert aceito.status_code == 201, aceito.text

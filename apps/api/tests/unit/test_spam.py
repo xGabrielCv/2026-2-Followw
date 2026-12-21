@@ -1,4 +1,13 @@
-from api.modules.community.spam import SpamRules, analyze, repeated, reset_memory
+import pytest
+
+from api.modules.community.spam import (
+    SpamRejected,
+    SpamRules,
+    analyze,
+    repeated,
+    reset_memory,
+    screen,
+)
 
 
 def test_texto_normal_e_link_de_grupo_conhecido_nao_pontuam():
@@ -46,7 +55,6 @@ def test_arquivo_perigoso_e_disfarcado_pontua_e_a_lista_e_configuravel():
 
 
 def test_hold_score_maior_que_block_score_e_recusado():
-    import pytest
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
@@ -62,3 +70,22 @@ def test_total_de_links_e_subdominio_de_encurtador_sao_contados():
     assert any("links" in r for r in verdict.reasons)
     short = analyze(rules, "Acesse https://go.bit.ly/teste")
     assert any("encurtado" in r for r in short.reasons)
+
+
+def test_citar_tecnologia_com_final_js_nao_e_arquivo_perigoso():
+    texto = "Projeto com Node.js, Next.js e (Vue.js)."
+    assert analyze(SpamRules(), texto).score == 0
+    assert analyze(SpamRules(), "baixe index.js").score >= 60
+    assert analyze(SpamRules(), "node.js.exe").score >= 60
+
+
+def test_triagem_recusa_por_repeticao_so_no_modo_recusar():
+    reset_memory()
+    texto = "Alguém tem a lista de exercícios resolvida?"
+    regras = {"duplicate_limit": 2, "hold_score": 40, "block_score": 50}
+    recusa = SpamRules(mode="block", **regras)
+    assert screen(recusa, texto).score == screen(recusa, texto).score == 0
+    with pytest.raises(SpamRejected):
+        screen(recusa, texto)
+    assert screen(SpamRules(mode="hold", **regras), texto).score == 50
+    reset_memory()

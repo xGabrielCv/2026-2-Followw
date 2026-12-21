@@ -18,7 +18,7 @@ validate_env_vars() {
   for name in MODE BRANCH REMOTE BACKUP_PASSPHRASE_FILE KEEP_BACKUP_DAYS; do
     val="${!name:-}"
     [[ -z "$val" ]] && continue
-    [[ "$val" != *$'\n'* && "$val" != *$'\r'* && "$val" != *'"'* && "$val" != *'\\'* ]] || {
+    [[ "$val" != *$'\n'* && "$val" != *$'\r'* && "$val" != *'"'* && "$val" != *'\'* ]] || {
       echo "Valor inválido para $name (contém quebra de linha, aspas ou barra invertida)." >&2
       exit 2
     }

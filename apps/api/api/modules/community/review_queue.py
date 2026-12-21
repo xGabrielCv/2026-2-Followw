@@ -35,7 +35,7 @@ from api.modules.community.personal_data import (
     reject_identifiable,
     reject_identifiable_file,
 )
-from api.modules.community.spam import SpamRejected, SpamRules, analyze, repeated
+from api.modules.community.spam import SpamRules, screen
 from api.storage import material_storage
 
 Kind = Literal[
@@ -176,15 +176,7 @@ async def _spam_decision(
     rules = settings.spam
     if rules.mode == "off":
         return False
-    verdict = analyze(rules, *texts)
-    joined = " ".join(value for value in texts if value)
-    if rules.duplicate_limit and repeated(joined) > rules.duplicate_limit:
-        verdict.score = min(100, verdict.score + 50)
-        verdict.reasons.append("O mesmo texto chegou várias vezes em poucos minutos")
-    if verdict.blocked or (
-        rules.mode == "block" and verdict.score >= rules.block_score
-    ):
-        raise SpamRejected(verdict.reasons)
+    verdict = screen(rules, *texts)
     if rules.mode in {"hold", "block"} and verdict.score >= rules.hold_score:
         return True
     if rules.mode in {"hold", "block"} and rules.flood_threshold:
