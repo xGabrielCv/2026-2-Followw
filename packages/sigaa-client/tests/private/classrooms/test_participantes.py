@@ -1,8 +1,11 @@
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 from bs4 import BeautifulSoup
 
 from sigaa_client import (
+    ClassroomMembersWithoutFaculty,
     ClassroomRole,
     SessionExpired,
     SigaaClient,
@@ -102,6 +105,29 @@ def test_lista_ausente_e_barulhenta():
         _parse_members(soup, "Discentes", ClassroomRole.ALUNO)
 
 
+async def test_sem_secao_de_docentes_exige_discentes_completos(monkeypatch):
+    only = PARTICIPANTS.split("</table>", 1)[1]
+    client = Classrooms(AsyncMock())
+    screen = AsyncMock(return_value=only)
+    monkeypatch.setattr(client, "_read_screen", screen)
+    with pytest.raises(SigaaParseError):
+        await client.list_classroom_members("AAA")
+    members = await client.list_classroom_members("AAA", allow_missing_faculty=True)
+    assert isinstance(members, ClassroomMembersWithoutFaculty)
+    assert [m.registration for m in members] == ["251034885"]
+    for bad in (
+        only.replace("Discentes (1)", "Discentes (2)"),
+        only.replace("251034885", ""),
+        '<div id="painel-erro">Erro no SIGAA</div>' + only,
+        "<legend>Docentes (1)</legend>" + only,
+        "<legend>Docentes (1)</legend><table class='participantes'></table>" + only,
+        "<legend>Discentes (0)</legend><table class='participantes'></table>",
+    ):
+        screen.return_value = bad
+        with pytest.raises(SigaaParseError):
+            await client.list_classroom_members("AAA", allow_missing_faculty=True)
+
+
 class ParticipantsSigaa:
     """Simula o CAS e expira a sessão ao abrir os participantes `expirations` vezes."""
 
@@ -177,3 +203,15 @@ async def test_participantes_esperam_mais_que_o_timeout_padrao():
     # Turma com milhares de alunos demora mais que isso para o SIGAA responder.
     assert timeouts[PARTICIPANTS_PATH] == PARTICIPANTS_TIMEOUT
     assert timeouts[CLASSROOMS_PATH] == 15
+
+
+async def test_alunos_nunca_saem_como_docentes_quando_falta_a_tabela_deles(monkeypatch):
+    alunos = PARTICIPANTS.split("</table>", 1)[1]
+    client = Classrooms(AsyncMock())
+    pagina = "<fieldset><legend>Docentes (1)</legend></fieldset>" + alunos
+    monkeypatch.setattr(client, "_read_screen", AsyncMock(return_value=pagina))
+    for aceita_sem_docentes in (False, True):
+        with pytest.raises(SigaaParseError, match="Tabela de docentes"):
+            await client.list_classroom_members(
+                "AAA", allow_missing_faculty=aceita_sem_docentes
+            )

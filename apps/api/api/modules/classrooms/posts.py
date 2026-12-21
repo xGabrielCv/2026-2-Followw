@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
-from sigaa_client import ClassroomPost, PostType
+from sigaa_client import ClassroomPost, PostType, SigaaParseError
 
 from api.modules.classrooms.service import (
     ClassroomServiceDep,
@@ -68,7 +68,13 @@ class ClassroomPostsService:
 
     async def _posts(self, turma: Turma) -> list[ClassroomPost]:
         client = await self._classrooms.account.client()
-        posts = await client.classrooms.list_classroom_posts(turma.front_end_id)
+        try:
+            posts = await client.classrooms.list_classroom_posts(turma.front_end_id)
+        except SigaaParseError:
+            # turma só com notícia: o painel de tópicos vem vazio, e a segunda leitura confirma
+            posts = await client.classrooms.list_classroom_posts(
+                turma.front_end_id, allow_empty_panel=True
+            )
         return sorted(
             (_listed(post, turma.row.sigaa_id) for post in posts),
             key=lambda post: (post.published_on or post.starts_on or date.min, post.id),

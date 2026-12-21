@@ -15,6 +15,7 @@ from sigaa_client import (
     NewsNotFound,
     SigaaError,
     SigaaSearchError,
+    lookup_key,
 )
 from unb_browser import UnbBrowserError
 
@@ -64,13 +65,34 @@ async def _authentication_failed(_: Request, __: Exception) -> JSONResponse:
     return response
 
 
+# O texto do SIGAA pode trazer dado do aluno: no log vai só o motivo, desta lista fechada.
+_DOCUMENT_REASONS = (
+    ("vinculo ativo", "document_enrollment_restriction"),
+    ("vinculo inativo", "document_enrollment_restriction"),
+    ("nao esta matriculad", "document_not_enrolled"),
+    ("sem matricula", "document_not_enrolled"),
+    ("pendencia", "document_pending_requirements"),
+    ("temporariamente indisponivel", "document_temporarily_unavailable"),
+)
+
+
+def _document_reason(error: Exception) -> str:
+    if isinstance(error, MissingProfilePhoto):
+        return "missing_profile_photo"
+    message = lookup_key(str(error))
+    return next(
+        (reason for text, reason in _DOCUMENT_REASONS if text in message),
+        "document_unavailable",
+    )
+
+
 async def _document_unavailable(_: Request, error: Exception) -> JSONResponse:
     missing_photo = isinstance(error, MissingProfilePhoto)
     event(
         "document.unavailable",
         level=logging.INFO,
         error_type=type(error).__name__,
-        reason="missing_profile_photo" if missing_photo else "document_unavailable",
+        reason=_document_reason(error),
     )
     detail = (
         "Não foi possível emitir a carteirinha pois você não possui foto de perfil."

@@ -18,6 +18,7 @@ from sigaa_client import (
     ClassroomTeachingPlan,
     Grade,
     SigaaError,
+    SigaaParseError,
     StatisticsShare,
     Transcript,
     TranscriptStatus,
@@ -226,7 +227,7 @@ class ClassroomService:
     async def list_members(self, classroom_id: str) -> ClassroomMembers:
         turma = await self.get_turma(classroom_id)
         client = await self._account.client()
-        members = await client.classrooms.list_classroom_members(turma.front_end_id)
+        members = await _read_members(client, turma.front_end_id)
         return await self._db.write(
             lambda session: _members(session, turma.row.id, members)
         )
@@ -250,8 +251,13 @@ class ClassroomService:
     async def get_statistics_batch(
         self, classroom_ids: list[str]
     ) -> list[ClassroomStatisticsResult]:
-        """Os índices de várias turmas do aluno com uma só leitura da lista do SIGAA."""
-        return await self._statistics_of(await self.get_turmas(classroom_ids))
+        """Os índices de várias turmas do aluno com uma só leitura da lista do SIGAA.
+
+        A turma cuja leitura falha fica de fora, e quem pediu repete só ela.
+        """
+        return await self._statistics_of(
+            await self.get_turmas(classroom_ids), skip_failed=True
+        )
 
     async def list_members_batch(
         self, classroom_ids: list[str]
@@ -265,9 +271,7 @@ class ClassroomService:
         for turma in await self.get_turmas(classroom_ids):
             try:
                 client = await self._account.client()
-                members = await client.classrooms.list_classroom_members(
-                    turma.front_end_id
-                )
+                members = await _read_members(client, turma.front_end_id)
             except SigaaError, httpx.HTTPError, TimeoutError:
                 continue
             view = await self._db.write(
@@ -281,7 +285,7 @@ class ClassroomService:
         return results
 
     async def _statistics_of(
-        self, turmas: list[Turma]
+        self, turmas: list[Turma], *, skip_failed: bool = False
     ) -> list[ClassroomStatisticsResult]:
         """Do banco quando o índice público da turma já está fechado; senão, do SIGAA.
 
@@ -314,10 +318,15 @@ class ClassroomService:
                     )
                 )
                 continue
-            client = await self._account.client()
-            shares = await client.classrooms.get_classroom_statistics(
-                turma.front_end_id
-            )
+            try:
+                client = await self._account.client()
+                shares = await client.classrooms.get_classroom_statistics(
+                    turma.front_end_id
+                )
+            except SigaaError, httpx.HTTPError, TimeoutError:
+                if skip_failed:
+                    continue
+                raise
             await self._db.write(
                 lambda session, turma=turma, shares=shares: ClassroomRepository(
                     session
@@ -431,6 +440,21 @@ def to_classroom(
         vacancies=classroom.vacancies,
         occupied=classroom.occupied,
     )
+
+
+async def _read_members(
+    client: sigaa_client.SigaaClient, classroom_id: str
+) -> list[sigaa_client.ClassroomMember]:
+    """Os participantes; só na segunda leitura seguida sem a seção de docentes ela é aceita sem eles.
+
+    Os docentes já guardados continuam valendo: sem nenhum na lista, o banco devolve os que tem.
+    """
+    try:
+        return await client.classrooms.list_classroom_members(classroom_id)
+    except SigaaParseError:
+        return await client.classrooms.list_classroom_members(
+            classroom_id, allow_missing_faculty=True
+        )
 
 
 async def _members(

@@ -4611,7 +4611,7 @@ export interface components {
          * UserLevel
          * @enum {string}
          */
-        UserLevel: "Graduação" | "Pós-graduação" | "Mestrado";
+        UserLevel: "Graduação" | "Pós-graduação" | "Lato Sensu" | "Stricto Sensu" | "Mestrado" | "Doutorado";
         /**
          * UserProfile
          * @description O perfil como a API devolve: sem curso conhecido, curso e unidade são nulos.

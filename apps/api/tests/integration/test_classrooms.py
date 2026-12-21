@@ -1127,3 +1127,72 @@ def test_download_do_topico_exige_login(client):
         ).status_code
         == 401
     )
+
+
+async def test_aluno_na_lista_de_docentes_nao_entra_no_catalogo(async_database):
+    turma = await _turma_publica(async_database)
+    await _salvar_docentes(
+        async_database,
+        turma.id,
+        [_docente("NOME DOCENTE"), _docente("COLEGA", registration="252000000")],
+    )
+    assert [p.name for p in await _docentes(async_database, turma.id)] == [
+        "NOME DOCENTE"
+    ]
+
+
+def test_sem_secao_de_docentes_mostra_os_alunos_e_mantem_os_docentes_guardados(
+    aluno, stub_sigaa
+):
+    colega = ClassroomMember(
+        name="Colega Dois", role=ClassroomRole.ALUNO, registration="252000000"
+    )
+    stub_sigaa.classrooms.list_classroom_members.side_effect = [
+        [ClassroomMember(name="NOME DOCENTE", role=ClassroomRole.PROFESSOR), colega],
+        SigaaParseError("Lista de docentes não encontrada na turma."),
+        [colega],
+    ]
+    antes = aluno.get("/classrooms/AAA111/members").json()
+    depois = aluno.get("/classrooms/AAA111/members").json()
+    assert antes == depois
+    assert [p["name"] for p in depois["professors"]] == ["NOME DOCENTE"]
+    assert stub_sigaa.classrooms.list_classroom_members.await_args.kwargs == {
+        "allow_missing_faculty": True
+    }
+
+
+def test_turma_so_com_noticia_abre_na_segunda_leitura(aluno, stub_sigaa):
+    noticia = _post("news:1", PostType.NEWS, "Aviso", date(2026, 9, 1))
+    stub_sigaa.classrooms.list_classroom_posts.side_effect = [
+        SigaaParseError("Página principal sem tópicos nem aviso de turma vazia."),
+        [noticia],
+    ]
+    resposta = aluno.get("/classrooms/AAA111/posts")
+    assert resposta.status_code == 200, resposta.text
+    assert [p["title"] for p in resposta.json()] == ["Aviso"]
+
+
+def test_lote_de_indices_pula_a_turma_que_falhou_e_a_consulta_unica_avisa(
+    client, cookies, stub_sigaa
+):
+    stub_sigaa.classrooms.list_classrooms.return_value = [
+        Classroom(
+            id=f"T{n}",
+            number="01",
+            semester="2025.2",
+            subject=Subject(code=f"MAT000{n}", name=f"MATERIA {n}", hours=60),
+        )
+        for n in range(2)
+    ]
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    stub_sigaa.classrooms.get_classroom_statistics.side_effect = [
+        SigaaError("fora do ar"),
+        INDICE,
+    ]
+    lote = client.get("/classrooms/statistics", params=[("ids", "T0"), ("ids", "T1")])
+    assert lote.status_code == 200, lote.text
+    assert [len(item["shares"]) for item in lote.json()] == [2]
+
+    stub_sigaa.classrooms.get_classroom_statistics.side_effect = SigaaError("fora")
+    falhou = "T0" if lote.json()[0]["classroom_id"] == "T1" else "T1"
+    assert client.get(f"/classrooms/{falhou}/statistics").status_code == 502

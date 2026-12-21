@@ -1,12 +1,6 @@
 import enum
 
 
-class UserLevel(str, enum.Enum):
-    GRADUACAO = "Graduação"
-    POS_GRADUACAO = "Pós-graduação"
-    MESTRADO = "Mestrado"
-
-
 class ClassroomRole(str, enum.Enum):
     ALUNO = "aluno"
     MONITOR = "monitor"

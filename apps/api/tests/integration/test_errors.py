@@ -1,6 +1,13 @@
 import httpx
 import pytest
-from sigaa_client import AuthenticationFailed, SessionExpired, SigaaParseError
+from sigaa_client import (
+    AuthenticationFailed,
+    DocumentUnavailable,
+    SessionExpired,
+    SigaaParseError,
+)
+
+from api.errors import _document_reason
 
 
 @pytest.mark.parametrize(
@@ -21,3 +28,17 @@ def test_erros_do_sigaa_sao_traduzidos_num_lugar_so(probe_app, error, status):
     assert response.status_code == status
     # Só a credencial recusada apaga a sessão guardada nos cookies.
     assert ("set-cookie" in response.headers) == (status == 401)
+
+
+@pytest.mark.parametrize(
+    ("mensagem", "motivo"),
+    [
+        ("Somente discentes com vínculo ativo podem emitir.", "enrollment_restriction"),
+        ("Você não está matriculado em nenhuma turma.", "not_enrolled"),
+        ("Há pendências na biblioteca.", "pending_requirements"),
+        ("Serviço temporariamente indisponível.", "temporarily_unavailable"),
+        ("Fulano de Tal, 251000000", "unavailable"),
+    ],
+)
+def test_motivo_do_documento_recusado_vem_de_lista_fechada(mensagem, motivo):
+    assert _document_reason(DocumentUnavailable(mensagem)) == f"document_{motivo}"

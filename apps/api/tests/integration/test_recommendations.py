@@ -1,12 +1,11 @@
 from uuid import uuid4
 
 import pytest
-from sigaa_client import Credentials, Grade
-from sigaa_client import UserLevel as SigaaUserLevel
+from sigaa_client import Credentials, Grade, UserLevel
 from sigaa_client import UserProfile as SigaaUserProfile
 
 from api import academic_calendar
-from api.db.enums import ClassroomRole, ClassroomStatus, UserLevel
+from api.db.enums import ClassroomRole, ClassroomStatus
 from api.db.models import (
     Classroom,
     Course,
@@ -41,7 +40,7 @@ class Scenario:
         self._cookies = cookies
         self.items: list[HistoryItem] = []
         self.profile = {
-            "level": SigaaUserLevel.GRADUACAO,
+            "level": UserLevel.GRADUACAO,
             "course": "ENGENHARIA DE SOFTWARE",
             "entry_semester": "2025.1",
         }
@@ -120,7 +119,7 @@ class Scenario:
     def user(self, *, level=None, course_id=..., curriculum_id=...):
         """Muda o perfil: sem curso ou sem matriz é um perfil que não casa com nenhuma."""
         if level is not None:
-            self.profile["level"] = SigaaUserLevel(level.value)
+            self.profile["level"] = level
         if course_id is None:
             self.profile["course"] = "CURSO FORA DO CATÁLOGO"
         if curriculum_id is None:

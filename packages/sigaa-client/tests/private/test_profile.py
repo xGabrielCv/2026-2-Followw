@@ -6,6 +6,7 @@ from sigaa_client import (
     CurriculumWorkload,
     SigaaClient,
     SigaaParseError,
+    UserLevel,
 )
 
 CARD = """
@@ -405,14 +406,21 @@ async def test_tela_sem_imagem_nao_e_confundida_com_foto_removida():
     assert all(request.method == "GET" for request in fake.requests)
 
 
-async def test_perfil_lato_sensu_vira_pos_graduacao():
-    from sigaa_client import UserLevel
-
-    page = DASHBOARD.replace("Graduação", "Lato Sensu")
-    sigaa = FakeDashboard(page=page)
+@pytest.mark.parametrize(
+    ("texto", "nivel"),
+    [
+        ("Pós-Graduação", UserLevel.POS_GRADUACAO),
+        ("Lato Sensu", UserLevel.LATO_SENSU),
+        ("STRICTO SENSU", UserLevel.STRICTO_SENSU),
+        ("Stricto-Sensu", UserLevel.STRICTO_SENSU),
+        ("Mestrado", UserLevel.MESTRADO),
+        ("DOUTORADO", UserLevel.DOUTORADO),
+    ],
+)
+async def test_perfil_reconhece_os_niveis_de_pos_graduacao(texto, nivel):
+    sigaa = FakeDashboard(page=DASHBOARD.replace("Graduação", texto))
     async with SigaaClient(session_token="tok", transport=sigaa.transport) as client:
-        profile = await client.profile.get_profile()
-    assert profile.level == UserLevel.POS_GRADUACAO
+        assert (await client.profile.get_profile()).level == nivel
 
 
 async def test_perfil_com_erro_interno_do_sigaa_levanta_profile_unavailable():

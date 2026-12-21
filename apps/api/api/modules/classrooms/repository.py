@@ -126,7 +126,10 @@ class ClassroomRepository:
     ) -> list[Professor]:
         """Os docentes da lista de participantes, que são públicos."""
         professor_members = [
-            m for m in members if m.role == sigaa_client.ClassroomRole.PROFESSOR
+            m
+            for m in members
+            # só aluno tem matrícula: nenhum pode entrar no catálogo público de docentes
+            if m.role == sigaa_client.ClassroomRole.PROFESSOR and not m.registration
         ]
         if not professor_members:
             classroom = await self._loaded({classroom_id})
