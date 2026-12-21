@@ -54,9 +54,24 @@
             }
         },
         {
-            "files": ["src/lib/contact.ts", "tests/**"],
+            "files": [
+                "src/lib/contact.ts",
+                "src/lib/unb-contacts.ts",
+                "src/components/UnbContactsDirectory.tsx",
+                "tests/**"
+            ],
             "rules": {
                 "followw/no-hardcoded-email": "off"
+            }
+        },
+        {
+            "files": ["tests/**"],
+            "rules": {
+                "typescript/no-unsafe-type-assertion": "off",
+                "typescript/no-unnecessary-type-assertion": "off",
+                "unicorn/consistent-function-scoping": "off",
+                "oxc/no-map-spread": "off",
+                "no-shadow": "off"
             }
         }
     ]

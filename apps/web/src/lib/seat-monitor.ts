@@ -240,6 +240,7 @@ export async function openVault(code: string, data: string): Promise<Watched[]> 
         await vaultCipher(code),
         bytes.slice(12)
     );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- o AES-GCM só abre o que este app cifrou
     return JSON.parse(new TextDecoder().decode(plain)) as Watched[];
 }
 
@@ -287,12 +288,15 @@ export async function createTicket(
 /** Cancela as inscrições do monitor; sem nome, todas. */
 export async function dropWorkers(name?: string): Promise<void> {
     if (!('serviceWorker' in navigator)) return;
-    for (const registration of await navigator.serviceWorker.getRegistrations()) {
-        const { pathname } = new URL(registration.scope);
-        if (name ? pathname !== scopeOf(name) : !pathname.startsWith(SCOPE)) continue;
-        await (await registration.pushManager?.getSubscription())?.unsubscribe();
-        await registration.unregister();
-    }
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(
+        registrations.map(async (registration) => {
+            const { pathname } = new URL(registration.scope);
+            if (name ? pathname !== scopeOf(name) : !pathname.startsWith(SCOPE)) return;
+            await (await registration.pushManager?.getSubscription())?.unsubscribe();
+            await registration.unregister();
+        })
+    );
 }
 
 /** Há inscrição ativa para a turma? Sem ela, foi parada pela própria notificação. */
@@ -374,6 +378,7 @@ export interface Received {
 export async function receivedNotices(): Promise<Received[]> {
     const cache = await globalThis.caches?.open(HISTORY);
     const saved = await cache?.match('/monitor-de-vagas/historico');
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- gravado só pelo service worker do monitor
     return saved ? ((await saved.json()) as Received[]) : [];
 }
 
@@ -382,6 +387,7 @@ export async function eraseMonitor(): Promise<void> {
     const { code, classes = [] } = savedMonitor.getSnapshot();
     if (code) {
         for (const item of classes)
+            // oxlint-disable-next-line eslint/no-await-in-loop -- uma por vez, para não esbarrar no limite de pedidos
             await request('/boxes', { method: 'DELETE', box: await boxKey(code, item) });
         await request('/vault', { method: 'DELETE', vault: await vaultKey(code) });
     }

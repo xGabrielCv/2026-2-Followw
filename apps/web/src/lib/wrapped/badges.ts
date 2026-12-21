@@ -18,6 +18,9 @@ export const badgesStore = (registration: string) =>
 
 export const wrappedBadgeSource = (periodKey: string) => `wrapped-${periodKey}`;
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as chaves de PERSONAS são exatamente as PersonaKey
+const PERSONA_KEYS = Object.keys(PERSONAS) as PersonaKey[];
+
 /** O catálogo é derivado das personalidades: nome, descrição e arte vêm do código, sem servidor. */
 export function badgeFor(key: PersonaKey): WrappedBadge {
     const persona = previewPersona(key);
@@ -32,8 +35,7 @@ export function badgeFor(key: PersonaKey): WrappedBadge {
     };
 }
 
-export const badgeCatalog = (): WrappedBadge[] =>
-    (Object.keys(PERSONAS) as PersonaKey[]).map((key) => badgeFor(key));
+export const badgeCatalog = (): WrappedBadge[] => PERSONA_KEYS.map((key) => badgeFor(key));
 
 export function validClaimed(value: unknown): value is ClaimedBadges {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -90,5 +92,3 @@ export function useClaimWrappedBadge(onClaimed?: (badge: OwnedBadge) => void) {
         }
     });
 }
-
-const PERSONA_KEYS = Object.keys(PERSONAS) as PersonaKey[];

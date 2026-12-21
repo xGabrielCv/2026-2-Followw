@@ -44,7 +44,10 @@ afterEach(() => {
 describe('frequência e colegas em lote', () => {
     test('duas consultas para todas as turmas, e o cache individual fica preenchido', async () => {
         await prefetchPersonal(client, [turma('a'), turma('b'), turma('c')], true);
-        expect(pedidos.sort()).toEqual(['/api/classrooms/frequencies', '/api/classrooms/members']);
+        expect(pedidos.toSorted()).toEqual([
+            '/api/classrooms/frequencies',
+            '/api/classrooms/members'
+        ]);
         expect(client.getQueryData(classroomFrequencyQueryOptions('c').queryKey)).toEqual(VIEW);
         expect(client.getQueryData(classroomMembersQueryOptions('b').queryKey)).toEqual(MEMBERS);
     });

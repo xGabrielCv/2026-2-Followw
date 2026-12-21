@@ -96,7 +96,7 @@ export function currentSemesterPhase(
     const inEnrollment = semesters.some((semester) => {
         const stages = semester.events.filter((event) => event.category === 'enrollment');
         if (stages.length === 0) return false;
-        const start = stages.map((event) => event.start_date).toSorted()[0]!;
+        const start = stages.map((event) => event.start_date).toSorted()[0];
         const end = stages
             .map((event) => event.end_date)
             .toSorted()

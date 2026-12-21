@@ -301,6 +301,7 @@ function Monitor({ state }: { state: MonitorState }) {
         queryFn: async () => {
             const found: Record<string, Seats[]> = {};
             const stopped: string[] = [];
+            /* oxlint-disable eslint/no-await-in-loop -- uma por vez, para não esbarrar no limite de pedidos */
             for (const item of savedMonitor.getSnapshot().classes ?? []) {
                 if (!item.on) continue;
                 try {
@@ -319,8 +320,10 @@ function Monitor({ state }: { state: MonitorState }) {
                     } else stopped.push(classId(item));
                 }
             }
+            /* oxlint-enable eslint/no-await-in-loop */
             if (stopped.length)
                 update({
+                    // oxlint-disable-next-line oxc/no-map-spread -- o estado salvo não pode ser alterado no lugar
                     classes: (savedMonitor.getSnapshot().classes ?? []).map((item) =>
                         stopped.includes(classId(item)) ? { ...item, on: false } : item
                     )

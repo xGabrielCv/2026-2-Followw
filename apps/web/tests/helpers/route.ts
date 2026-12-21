@@ -15,7 +15,6 @@ export function fakeQueryClient(
         query: async ({ queryKey }: { queryKey: QueryKey }) => respond(queryKey),
         invalidateQueries: async () => {}
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fake parcial
     return client as unknown as QueryClient;
 }
 

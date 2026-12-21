@@ -36,7 +36,6 @@ describe('chaves de autoria nos pedidos', () => {
     const call = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) => {
         const dispatch = Reflect.get(apiClient, method);
         if (typeof dispatch !== 'function') throw new Error('método ausente');
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- despachante genérico de teste
         return (dispatch as Dispatch).call(apiClient, path, { body, fetch: fakeFetch });
     };
 

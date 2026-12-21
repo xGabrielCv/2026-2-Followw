@@ -21,7 +21,6 @@ function turma(code: string, semester: string, grade: string | null, current = f
         professors: [],
         subject: { code, name: code }
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- turma parcial de teste
     return item as unknown as Classroom;
 }
 

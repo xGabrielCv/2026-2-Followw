@@ -46,7 +46,6 @@ test('trocar conversa descarta rascunho anterior e envia só a resposta da conve
             </RouterContextProvider>
         </QueryClientProvider>
     );
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial do endpoint de respostas
     const response = spyOn(apiClient, 'POST').mockResolvedValue({ data: post('b') } as never);
     try {
         const page = dom.testing.render(tree('a'));

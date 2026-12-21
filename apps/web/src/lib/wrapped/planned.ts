@@ -4,6 +4,7 @@ import { parseSchedule } from '#/lib/schedule';
 const MORNING_BEFORE = '08:30';
 const NIGHT_FROM = '18:00';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const dayOf = (date: string) => {
     const [year, month, day] = date.split('-').map(Number);
     return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
@@ -29,12 +30,9 @@ export function plannedSlotLessons(
             const classes = getSemester(semester)?.classes;
             if (classes) {
                 const end = classes.end < today ? classes.end : today;
-                const cursor = dayOf(classes.start);
-                const last = dayOf(end);
-                while (cursor <= last) {
-                    const iso = cursor.toISOString().slice(0, 10);
-                    if (!getNoClassReason(iso)) days.push(cursor.getTime());
-                    cursor.setUTCDate(cursor.getUTCDate() + 1);
+                const last = dayOf(end).getTime();
+                for (let day = dayOf(classes.start).getTime(); day <= last; day += DAY_MS) {
+                    if (!getNoClassReason(new Date(day).toISOString().slice(0, 10))) days.push(day);
                 }
             }
             daysBySemester.set(semester, days);

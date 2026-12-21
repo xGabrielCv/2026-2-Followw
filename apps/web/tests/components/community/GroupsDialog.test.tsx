@@ -61,7 +61,6 @@ test('sem grupos, inicia o cadastro e salva só a turma e os links', async () =>
         error: undefined,
         response: new Response()
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
     const put = spyOn(apiClient, 'PUT').mockResolvedValue(fake as never);
     try {
         const page = render([]);

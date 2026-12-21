@@ -33,8 +33,10 @@ import { useCompletedSubjects } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
 
 type Source = 'search' | 'recommended' | 'simulator';
-type Shift = '' | 'M' | 'T' | 'N';
-type Order = 'relevance' | 'name' | 'free';
+const SHIFTS = ['', 'M', 'T', 'N'] as const;
+const ORDERS = ['relevance', 'name', 'free'] as const;
+type Shift = (typeof SHIFTS)[number];
+type Order = (typeof ORDERS)[number];
 
 const PAGE = 20;
 const EMPTY_PLANS = { active: '', plans: [] };
@@ -110,11 +112,10 @@ export function AddClasses({
                     ? [
                           ...curriculum.data.periods.flatMap((period) => period.subjects),
                           ...curriculum.data.complementary
-                      ].flatMap((subject) => [
-                          subject.code,
+                      ].flatMap((subject) =>
                           // matriz antiga: as turmas saem no código que hoje vale pela matéria
-                          ...(subject.offered_as ?? []).map((other) => other.code)
-                      ])
+                          [subject, ...(subject.offered_as ?? [])].map((item) => item.code)
+                      )
                     : []
             ),
         [curriculum.data]
@@ -251,7 +252,12 @@ function SearchList({
     const busyTimes = useMemo(
         () =>
             (plans.plans.find((plan) => plan.id === plans.active)?.items ?? []).flatMap((item) =>
-                parseSchedule(item.schedule).map((time) => ({ ...time, code: item.code }))
+                parseSchedule(item.schedule).map(({ weekday, start, end }) => ({
+                    weekday,
+                    start,
+                    end,
+                    code: item.code
+                }))
             ),
         [plans]
     );
@@ -381,7 +387,7 @@ function SearchList({
                     label="Turno"
                     value={shift}
                     onChange={(value) => {
-                        setShift(value as Shift);
+                        setShift(SHIFTS.find((item) => item === value) ?? '');
                         reset();
                     }}
                     options={[
@@ -430,7 +436,7 @@ function SearchList({
             <Select
                 label="Ordem"
                 value={order}
-                onChange={(value) => setOrder(value as Order)}
+                onChange={(value) => setOrder(ORDERS.find((item) => item === value) ?? 'relevance')}
                 options={[
                     ['relevance', 'Ordem: mais relevantes'],
                     ['name', 'Ordem: nome'],
@@ -621,9 +627,10 @@ function FromSimulator({
     );
     const byCode = new Map(offer.map((subject) => [subject.code, subject]));
     const found = plans
-        .map((plan) => ({
-            ...plan,
-            subjects: plan.items.flatMap((item) => {
+        .map(({ id, name, items }) => ({
+            id,
+            name,
+            subjects: items.flatMap((item) => {
                 const subject = byCode.get(item.code);
                 const match = subject?.classes.find((c) => c.number === item.number);
                 return subject && match && item.semester === semester

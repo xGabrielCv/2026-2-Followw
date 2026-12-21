@@ -43,12 +43,13 @@ let cachedDefaultsKey = '';
 let cachedDefaults: ScaleByMode = BUILTIN_SCALE_DEFAULTS;
 
 function readScaleRecord(key: string): ScaleOverrides {
-    const stored = localStorageRepository.get<unknown>(key);
+    const stored = localStorageRepository.get(key);
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
-    const record = stored as Record<string, unknown>;
+    const record = new Map<string, unknown>(Object.entries(stored));
     const result: ScaleOverrides = {};
     for (const mode of MODES) {
-        if (valid(record[mode])) result[mode] = record[mode];
+        const value = record.get(mode);
+        if (valid(value)) result[mode] = value;
     }
     return result;
 }

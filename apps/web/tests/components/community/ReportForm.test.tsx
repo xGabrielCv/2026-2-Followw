@@ -11,7 +11,6 @@ afterEach(() => dom.testing.cleanup());
 
 test('pede a exclusão com o motivo e a mensagem, sem dado de quem pediu', async () => {
     const fake = { data: { id: 'r1' }, error: undefined, response: new Response() };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
     const post = spyOn(apiClient, 'POST').mockResolvedValue(fake as never);
     try {
         const page = dom.testing.render(

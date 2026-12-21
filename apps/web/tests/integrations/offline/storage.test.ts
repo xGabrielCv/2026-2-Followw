@@ -238,7 +238,6 @@ describe('persistência cifrada após atualização', () => {
             ])
         );
         const get = spyOn(idb, 'get').mockImplementation(async <T>(key: IDBValidKey) => {
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dublê do contrato genérico do IndexedDB
             return values.get(key) as T | undefined;
         });
         const set = spyOn(idb, 'set').mockImplementation(async (key, value) => {

@@ -48,7 +48,6 @@ test('avisa do anonimato e de que o texto pode identificar', () => {
 });
 
 test('envia a avaliação com credencial gerada no navegador e guarda o segredo para editar', async () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
     const post = spyOn(apiClient, 'POST').mockResolvedValue(created as never);
     const done: string[] = [];
     try {
@@ -110,7 +109,6 @@ test('quem já avaliou neste aparelho atualiza a mesma avaliação pelo segredo'
         error: undefined,
         response: new Response()
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
     const put = spyOn(apiClient, 'PUT').mockResolvedValue(fake as never);
     try {
         const page = render();
@@ -135,7 +133,6 @@ test('quem já avaliou neste aparelho atualiza a mesma avaliação pelo segredo'
 });
 
 test('marca critérios, escolhas fechadas e dica, e envia junto', async () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- resposta parcial da API
     const post = spyOn(apiClient, 'POST').mockResolvedValue(created as never);
     try {
         const page = render();

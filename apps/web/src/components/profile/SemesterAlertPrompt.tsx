@@ -211,10 +211,10 @@ export function collectCurrentProfessors(
     return [...bySiape.values()];
 }
 
-/** Junta as turmas abertas com as já encerradas do mesmo semestre, sem repetir nem pegar trancadas. */
 /** Tempo de espera, após abrir o app, antes de buscar o histórico completo de turmas. */
 const ALL_CLASSROOMS_DELAY_MS = 4000;
 
+/** Junta as turmas abertas com as já encerradas do mesmo semestre, sem repetir nem pegar trancadas. */
 export function mergeSemesterClassrooms(
     open: Classroom[],
     all: Classroom[],
@@ -222,13 +222,8 @@ export function mergeSemesterClassrooms(
 ): Classroom[] {
     if (!semester) return open;
     const seen = new Set(open.map((item) => item.id));
-    const finished = all.filter(
-        (item) =>
-            item.semester === semester &&
-            !seen.has(item.id) &&
-            item.status !== 'trancado' &&
-            item.status !== 'denied' &&
-            item.status !== 'pending_enrollment'
+    const finished = filterValidClassrooms(all).filter(
+        (item) => item.semester === semester && !seen.has(item.id)
     );
     return [...open, ...finished];
 }

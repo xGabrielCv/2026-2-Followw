@@ -82,6 +82,7 @@ interface Guide {
     blocked: string;
 }
 
+const PLATFORMS: readonly Platform[] = ['android', 'ios', 'desktop'];
 const GUIDES: Record<Platform, Guide> = {
     android: {
         label: 'Android',
@@ -178,7 +179,7 @@ export function PlatformGuide({
     return (
         <div className="flex flex-col gap-3">
             <fieldset className="grid grid-cols-3 gap-2" aria-label="Seu aparelho">
-                {(Object.keys(GUIDES) as Platform[]).map((key) => {
+                {PLATFORMS.map((key) => {
                     const { label, icon: Icon } = GUIDES[key];
                     return (
                         <button
