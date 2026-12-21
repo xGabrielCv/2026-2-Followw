@@ -10,6 +10,11 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Wrapped sempre em dia:** quando sai uma menção nova, a retrospectiva é refeita em segundo plano; se faltar o índice
+  de uma turma, só ela é tentada de novo. A sua foto já aparece no primeiro compartilhamento.
+- **Início sem internet:** a tela **Início** volta a abrir sem conexão, e recarregar a página não muda mais de tela.
+- **Leitura do SIGAA mais completa:** níveis de pós-graduação (Lato Sensu, Stricto Sensu e Doutorado), turmas só com
+  notícias e turmas sem docente listado.
 - **Wrapped (retrospectiva do período):** resumo visual calculado inteiramente no seu aparelho, com opção de conferência dos números lidos e comparação opcional com as mesmas turmas ou com o Anuário DPO.
 - **Simulador de notas do PAS e Comparador de cursos e turnos:** modos por argumentos padronizados, boletim, questões e meta ("quanto preciso tirar?"), além de comparação lado a lado com dados públicos do Cebraspe e do Anuário DPO.
 - **Mural UnB, ranking de concorrência e PDF da grade:** favoritos locais no Mural, ranking público de procura por curso/campus e exportação da grade montada em PDF.
