@@ -94,6 +94,19 @@ export function useLogin() {
     });
 }
 
+export const linkStateQueryOptions = api.queryOptions('get', '/auth/sigaa/link', undefined, {
+    staleTime: 60_000
+});
+
+export function useSwitchLink() {
+    const queryClient = useQueryClient();
+    return api.useMutation('post', '/auth/sigaa/link', {
+        onSuccess: async () => {
+            await startSession(queryClient);
+        }
+    });
+}
+
 export function useLogout(onLoggedOut?: () => void) {
     const queryClient = useQueryClient();
     return api.useMutation('delete', '/auth/sigaa', {

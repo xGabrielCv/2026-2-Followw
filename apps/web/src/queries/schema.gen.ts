@@ -1579,6 +1579,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sigaa/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sigaa Link State
+         * @description Se a sessão foi aberta escolhendo um vínculo, lido do cookie, sem ir ao SIGAA.
+         */
+        get: operations["sigaa_link_state_auth_sigaa_link_get"];
+        put?: never;
+        /**
+         * Sigaa Link
+         * @description Troca de vínculo sem pedir a senha de novo: sem `link`, devolve a lista.
+         */
+        post: operations["sigaa_link_auth_sigaa_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1663,6 +1687,7 @@ export interface components {
             /** Unb Channels */
             unb_channels?: components["schemas"]["OfficialChannel"][];
             campus_transport?: components["schemas"]["CampusTransport"] | null;
+            recap?: components["schemas"]["RecapConfig"];
         };
         /** AppLinks */
         AppLinks: {
@@ -4058,6 +4083,8 @@ export interface components {
             registration: string;
             /** Password */
             password: string;
+            /** Link */
+            link?: string | null;
         };
         /** StatisticsPeriod */
         StatisticsPeriod: {
@@ -4680,6 +4707,118 @@ export interface components {
             /** Complementary */
             complementary?: number | null;
         };
+        /** LinkChoice */
+        LinkChoice: {
+            detail: components["schemas"]["LinkList"];
+        };
+        /** LinkList */
+        LinkList: {
+            /** Message */
+            message: string;
+            /** Links */
+            links: components["schemas"]["LinkOption"][];
+        };
+        /** LinkOption */
+        LinkOption: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Registration */
+            registration: string | null;
+            /** Description */
+            description: string;
+            /** Active */
+            active: boolean;
+            /** Supported */
+            supported: boolean;
+        };
+        /** LinkRequest */
+        LinkRequest: {
+            /** Link */
+            link?: string | null;
+        };
+        /** LinkState */
+        LinkState: {
+            /** Chosen */
+            chosen: boolean;
+        };
+        /** RecapConfig */
+        RecapConfig: {
+            /**
+             * Mode
+             * @default monthly
+             * @enum {string}
+             */
+            mode: "monthly" | "dates" | "always";
+            /**
+             * Start Day
+             * @default 25
+             */
+            start_day: number;
+            /**
+             * Duration Days
+             * @default 10
+             */
+            duration_days: number;
+            /**
+             * Opens
+             * @default
+             */
+            opens: string;
+            /**
+             * Closes
+             * @default
+             */
+            closes: string;
+            /**
+             * Month
+             * @default auto
+             */
+            month: string;
+            /** Skip Months */
+            skip_months?: number[];
+            /**
+             * Home Card
+             * @default true
+             */
+            home_card: boolean;
+            /**
+             * Card Summary
+             * @default true
+             */
+            card_summary: boolean;
+            /**
+             * Card Rhythm
+             * @default true
+             */
+            card_rhythm: boolean;
+            /**
+             * Card Attendance
+             * @default true
+             */
+            card_attendance: boolean;
+            /**
+             * Card Subjects
+             * @default true
+             */
+            card_subjects: boolean;
+            /**
+             * Min Lessons
+             * @default 8
+             */
+            min_lessons: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -4955,6 +5094,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Escolha o vínculo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkChoice"];
                 };
             };
             /** @description Validation Error */
@@ -8814,6 +8962,82 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    sigaa_link_state_auth_sigaa_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkState"];
+                };
+            };
+        };
+    };
+    sigaa_link_auth_sigaa_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Escolha o vínculo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkChoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -72,6 +72,9 @@ export function useAppConfig() {
         wrappedPeriod: query.data?.entry?.wrapped_period ?? 'auto',
         wrappedOpens: query.data?.entry?.wrapped_opens ?? '98%',
         wrappedCloses: query.data?.entry?.wrapped_closes ?? '10%',
+        // recap mensal: nunca junto com o Wrapped (o servidor garante)
+        recap: query.data?.flags?.recap === true,
+        recapConfig: query.data?.recap,
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: query.data?.flags?.material_requests !== false,
         alert: query.data?.alert,

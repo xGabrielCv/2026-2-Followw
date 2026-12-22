@@ -126,7 +126,7 @@ function subjectAttendance(item: YearClassroom, lessons: LessonInput[]): Wrapped
     };
 }
 
-function attendanceOf(lessons: LessonInput[]) {
+export function attendanceOf(lessons: LessonInput[]) {
     const perWeekday = new Map(
         SCHOOL_DAYS.map((weekday) => [weekday, { weekday, presences: 0, absences: 0 }])
     );

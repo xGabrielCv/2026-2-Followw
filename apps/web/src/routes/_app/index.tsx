@@ -24,6 +24,11 @@ import { meQueryOptions } from '#/queries/me';
 import { campusOf, menuQueryOptions, useMenuPreview } from '#/queries/restaurant';
 
 // o Wrapped é um módulo à parte: a Início não espera por ele para abrir
+const RecapHomeCard = lazy(() =>
+    import('#/components/home/RecapHomeCard').then((module) => ({
+        default: module.RecapHomeCard
+    }))
+);
 const WrappedHomeCard = lazy(() =>
     import('#/components/home/WrappedHomeCard').then((module) => ({
         default: module.WrappedHomeCard
@@ -163,6 +168,7 @@ function HomePage() {
                 {user ? (
                     <Suspense fallback={null}>
                         <WrappedHomeCard />
+                        <RecapHomeCard />
                     </Suspense>
                 ) : (
                     <Suspense fallback={null}>

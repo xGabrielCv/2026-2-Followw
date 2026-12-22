@@ -33,6 +33,7 @@ import { Route as AppMateriaisRouteImport } from './routes/_app/materiais'
 import { Route as AppMonitorDeVagasRouteImport } from './routes/_app/monitor-de-vagas'
 import { Route as AppMuralUnbRouteImport } from './routes/_app/mural-unb'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
+import { Route as AppRecapRouteImport } from './routes/_app/recap'
 import { Route as AppRuRouteImport } from './routes/_app/ru'
 import { Route as AppSimuladorRouteImport } from './routes/_app/simulador'
 import { Route as AppSimuladorPasRouteImport } from './routes/_app/simulador-pas'
@@ -174,6 +175,11 @@ const AppPerfilRoute = AppPerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRecapRoute = AppRecapRouteImport.update({
+  id: '/recap',
+  path: '/recap',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRuRoute = AppRuRouteImport.update({
   id: '/ru',
   path: '/ru',
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
+  '/recap': typeof AppRecapRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/simulador-pas': typeof AppSimuladorPasRoute
@@ -349,6 +356,7 @@ export interface FileRoutesByTo {
   '/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
+  '/recap': typeof AppRecapRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/simulador-pas': typeof AppSimuladorPasRoute
@@ -397,6 +405,7 @@ export interface FileRoutesById {
   '/_app/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/_app/mural-unb': typeof AppMuralUnbRoute
   '/_app/perfil': typeof AppPerfilRoute
+  '/_app/recap': typeof AppRecapRoute
   '/_app/ru': typeof AppRuRoute
   '/_app/simulador': typeof AppSimuladorRoute
   '/_app/simulador-pas': typeof AppSimuladorPasRoute
@@ -446,6 +455,7 @@ export interface FileRouteTypes {
     | '/monitor-de-vagas'
     | '/mural-unb'
     | '/perfil'
+    | '/recap'
     | '/ru'
     | '/simulador'
     | '/simulador-pas'
@@ -491,6 +501,7 @@ export interface FileRouteTypes {
     | '/monitor-de-vagas'
     | '/mural-unb'
     | '/perfil'
+    | '/recap'
     | '/ru'
     | '/simulador'
     | '/simulador-pas'
@@ -538,6 +549,7 @@ export interface FileRouteTypes {
     | '/_app/monitor-de-vagas'
     | '/_app/mural-unb'
     | '/_app/perfil'
+    | '/_app/recap'
     | '/_app/ru'
     | '/_app/simulador'
     | '/_app/simulador-pas'
@@ -742,6 +754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPerfilRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/recap': {
+      id: '/_app/recap'
+      path: '/recap'
+      fullPath: '/recap'
+      preLoaderRoute: typeof AppRecapRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/ru': {
       id: '/_app/ru'
       path: '/ru'
@@ -911,6 +930,7 @@ interface AppRouteChildren {
   AppMonitorDeVagasRoute: typeof AppMonitorDeVagasRoute
   AppMuralUnbRoute: typeof AppMuralUnbRoute
   AppPerfilRoute: typeof AppPerfilRoute
+  AppRecapRoute: typeof AppRecapRoute
   AppRuRoute: typeof AppRuRoute
   AppSimuladorRoute: typeof AppSimuladorRoute
   AppSimuladorPasRoute: typeof AppSimuladorPasRoute
@@ -952,6 +972,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMonitorDeVagasRoute: AppMonitorDeVagasRoute,
   AppMuralUnbRoute: AppMuralUnbRoute,
   AppPerfilRoute: AppPerfilRoute,
+  AppRecapRoute: AppRecapRoute,
   AppRuRoute: AppRuRoute,
   AppSimuladorRoute: AppSimuladorRoute,
   AppSimuladorPasRoute: AppSimuladorPasRoute,

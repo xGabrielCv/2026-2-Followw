@@ -13,6 +13,7 @@ import { DpoPreliminarySetting } from '#/components/profile/DpoPreliminarySettin
 import { EditProfile } from '#/components/profile/EditProfile';
 import { InstallPromptCard } from '#/components/profile/InstallPromptCard';
 import { LayoutModeSetting } from '#/components/profile/LayoutModeSetting';
+import { LinkSetting } from '#/components/profile/LinkSetting';
 import {
     AcademicPerformance,
     ProfileIdentity,
@@ -188,6 +189,7 @@ function AccountSection({
                     </Link>
                 </div>
                 <WhatsNewLink />
+                <LinkSetting />
                 <LogoutButton />
             </ListCard>
         </ProfileSection>

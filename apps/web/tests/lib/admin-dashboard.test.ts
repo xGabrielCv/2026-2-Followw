@@ -157,3 +157,58 @@ test('hash #logs abre diretamente a aba de registros técnicos sem cair em visã
         await browser.happyDOM.close();
     }
 });
+
+test('#recap mostra a situação, as próximas janelas e um único botão de salvar', async () => {
+    const browser = new Window({
+        url: 'http://localhost/api/admin#recap',
+        settings: { disableJavaScriptFileLoading: true }
+    });
+    browser.fetch = async (input) => {
+        if (typeof input !== 'string') throw new Error('URL inesperada');
+        const body = input.endsWith('/api/session')
+            ? {
+                  enabled: true,
+                  setup: false,
+                  user: {
+                      id: '11111111-1111-1111-1111-111111111111',
+                      username: 'owner_local',
+                      role: 'owner',
+                      permissions: ['operations', 'configure', 'owner']
+                  }
+              }
+            : input.endsWith('/api/flags')
+              ? { recap: true, wrapped: false }
+              : input.endsWith('/api/recap')
+                ? {
+                      mode: 'monthly',
+                      start_day: 25,
+                      duration_days: 10,
+                      opens: '',
+                      closes: '',
+                      month: 'auto',
+                      skip_months: [1],
+                      home_card: true,
+                      card_summary: true,
+                      card_rhythm: true,
+                      card_attendance: true,
+                      card_subjects: true,
+                      min_lessons: 8,
+                      title: '',
+                      message: ''
+                  }
+                : {};
+        return new browser.Response(JSON.stringify(body));
+    };
+    try {
+        browser.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ''));
+        browser.eval(script);
+        await browser.happyDOM.waitUntilComplete();
+        const main = browser.document.querySelector('#main');
+        expect(main?.textContent).toContain('Recap mensal');
+        expect(main?.textContent).toContain('Hoje:');
+        expect(main?.querySelectorAll('tbody tr').length).toBe(6);
+        expect(main?.querySelectorAll('button.primary').length).toBe(1);
+    } finally {
+        await browser.happyDOM.close();
+    }
+});
