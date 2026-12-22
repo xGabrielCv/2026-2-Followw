@@ -2,6 +2,7 @@ from .client import SigaaClient, SigaaPublicClient
 from .exceptions import (
     AuthenticationFailed,
     ClassroomNotFound,
+    ClassroomUnavailable,
     DocumentUnavailable,
     InternshipNotFound,
     LinkChoiceRequired,
@@ -103,6 +104,7 @@ __all__ = [
     "ClassroomProgress",
     "ClassroomRole",
     "ClassroomTeachingPlan",
+    "ClassroomUnavailable",
     "CourseShift",
     "Credentials",
     "Curriculum",

@@ -29,6 +29,10 @@ class LinkChoiceRequired(SigaaParseError):
         self.links = links
 
 
+class ClassroomUnavailable(SigaaParseError):
+    """O SIGAA exibiu sua tela de erro interno ao abrir a turma."""
+
+
 class ProfileUnavailable(SigaaError):
     """O SIGAA exibiu uma página de erro no lugar do perfil."""
 
