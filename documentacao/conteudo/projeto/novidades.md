@@ -10,6 +10,10 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Recap do mês:** em certos períodos, a tela **Início** mostra um resumo curto do mês (horas de aula previstas, dia
+  mais cheio e, quando há chamada lançada, a sua presença). É calculado no seu aparelho.
+- **Mais de um vínculo:** quem tem mais de um vínculo na UnB pode escolher qual usar ao entrar, quando a opção está
+  disponível.
 - **Wrapped sempre em dia:** quando sai uma menção nova, a retrospectiva é refeita em segundo plano; se faltar o índice
   de uma turma, só ela é tentada de novo. A sua foto já aparece no primeiro compartilhamento.
 - **Início sem internet:** a tela **Início** volta a abrir sem conexão, e recarregar a página não muda mais de tela.

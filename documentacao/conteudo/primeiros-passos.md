@@ -29,6 +29,12 @@ no seu aparelho, em um cofre cifrado. Saiba mais em [Privacidade](privacidade.md
 !!! tip "Dica"
     Entre sempre pelo endereço oficial do projeto. O Followw nunca pede sua senha por e-mail, mensagem ou chamado.
 
+### Mais de um vínculo
+
+Se a sua conta tem mais de um vínculo na UnB (por exemplo, graduação e mestrado) e a opção estiver disponível, o
+Followw pergunta qual usar. A escolha fica só no seu navegador, e você pode trocar depois em **Perfil → Trocar de
+vínculo**, sem digitar a senha de novo. Por enquanto, apenas vínculos de aluno funcionam.
+
 ## Publicar na comunidade
 
 Para escrever, avaliar ou enviar arquivos é preciso estar com a conta do SIGAA ativa. A conta só confirma que você é
