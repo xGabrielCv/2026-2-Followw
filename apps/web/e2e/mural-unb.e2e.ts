@@ -15,7 +15,7 @@ for (const [width, height, theme] of [
         await page.goto('/mais');
         await ready(page);
         await page.getByRole('link', { name: /Mural UnB/ }).click();
-        await page.getByRole('button', { name: /Portal da Transparência/ }).click();
+        await page.getByRole('button', { name: 'Portal da Transparência', exact: true }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByText(/nova aba/).first()).toBeVisible();
         await dialog.getByText('Portal da Transparência (CGU)').click();
@@ -35,12 +35,12 @@ for (const [width, height, theme] of [
         expect(iconBox!.x + iconBox!.width).toBeLessThan(searchBox!.x);
         await search.fill('integralizacao');
         await expect(
-            page.getByRole('button', { name: /Currículo e integralização/ })
+            page.getByRole('button', { name: /^Currículo e integralização/ })
         ).toBeVisible();
         await expect(page.getByRole('button', { name: /Mapas dos campi/ })).toHaveCount(0);
         await search.fill('institucional conta');
         await expect(
-            page.getByRole('button', { name: /Conta e e-mail institucional/ })
+            page.getByRole('button', { name: /^Conta e e-mail institucional/ })
         ).toBeVisible();
         await search.fill('');
         expect(await overflowingText(page)).toEqual([]);
@@ -92,16 +92,18 @@ for (const [width, height, theme] of [
     });
 }
 
-test('os 72 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
+test('os 81 cartões abrem detalhes e mostram seus destinos sem sair do Mural', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 460 });
     await page.goto('/mural-unb');
     await ready(page);
     const cards = page
         .getByRole('main')
         .getByRole('button')
-        .filter({ has: page.locator('svg') });
-    await expect(cards).toHaveCount(72);
-    await expect(cards.first()).toContainText('Boas-vindas aos calouros');
+        .filter({ has: page.locator('svg') })
+        // só os cartões: ficam de fora os filtros e os botões de fixar
+        .and(page.locator('[aria-describedby^="mural-description-"]'));
+    await expect(cards).toHaveCount(81);
+    await expect(cards.first()).toContainText('Calendário da graduação');
     const colors = await cards
         .locator('span > span:has(> svg)')
         .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));

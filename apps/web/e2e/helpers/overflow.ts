@@ -21,6 +21,8 @@ export async function overflowingText(page: Page, selector = 'main') {
                         style.visibility === 'hidden' ||
                         style.display === 'none' ||
                         element.classList.contains('sr-only') ||
+                        // o letreiro da capa do Wrapped é decorativo e sangra de propósito
+                        element.classList.contains('wrapped-cover-pattern') ||
                         style.textOverflow === 'ellipsis' ||
                         (style.getPropertyValue('-webkit-line-clamp') !== 'none' &&
                             style.getPropertyValue('-webkit-line-clamp') !== '') ||

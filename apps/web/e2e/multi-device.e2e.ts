@@ -75,6 +75,18 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
             const fits = await page.evaluate(
                 () => document.documentElement.scrollWidth <= innerWidth
             );
+            const wide = fits
+                ? []
+                : await page.evaluate(() =>
+                      [...document.querySelectorAll('body *')]
+                          .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+                          .map(
+                              (el) =>
+                                  `${el.tagName}.${el.className} ${el.textContent?.slice(0, 40)}`
+                          )
+                          .slice(0, 12)
+                  );
+            expect(wide, `admin #${section.view} em ${vp.label}`).toEqual([]);
             expect(fits, `admin #${section.view} em ${vp.label}`).toBe(true);
         }
     }
@@ -201,7 +213,7 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
         .evaluate((el) => el.getBoundingClientRect().width);
     expect(forcedFlowMainWidth).toBeLessThanOrEqual(460);
     // Abre os modais de PAS e de Estatísticas do curso em modo celular forçado e confirma centralização + exportação
-    const pasTrigger = page.getByRole('button', { name: /Nota de corte PAS/ });
+    const pasTrigger = page.getByRole('button', { name: /Notas de corte/ });
     await expect(pasTrigger).toBeVisible();
     await pasTrigger.click();
     const pasDialog = page.getByRole('dialog');
