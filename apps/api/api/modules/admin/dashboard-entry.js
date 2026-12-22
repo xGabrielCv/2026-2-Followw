@@ -13,37 +13,8 @@ const SCALE_MODES = [
 
 const clampScale = (value) => Math.max(75, Math.min(120, Math.round(Number(value) || 90)));
 
-const ACCESS = [
-    ['multiple_links', 'Escolha de vínculo no login', 'Ligado: quem tem mais de um vínculo na UnB escolhe qual usar ao entrar. A escolha fica só no navegador da pessoa. Desligado: a entrada dessas contas falha, como antes.'],
-    ['test_account', 'Conta de teste com dois vínculos', 'Ligado: a matrícula 000000000 com a senha teste123 entra numa conta falsa e vazia, sem consultar o SIGAA, para testar a escolha de vínculo. Nunca funciona em produção.'],
-];
-
-function accessPanel(flags, editable) {
-    return el('section', { class: 'panel' },
-        el('h3', {}, 'Vínculos e conta de teste'),
-        ACCESS.map(([key, label, help]) => el('label', { class: 'switch', 'data-help': help },
-            el('span', {}, label),
-            el('input', {
-                type: 'checkbox', role: 'switch', checked: Boolean(flags[key]), disabled: !editable, 'aria-label': label,
-                onchange: async (event) => {
-                    const input = event.currentTarget;
-                    input.disabled = true;
-                    try {
-                        await call(`/flags/${key}`, { method: 'PUT', body: JSON.stringify({ enabled: input.checked }) });
-                        notice(`${label}: ${input.checked ? 'ligado' : 'desligado'}.`);
-                    } catch (error) {
-                        input.checked = !input.checked;
-                        notice(error.message, true);
-                    } finally {
-                        input.disabled = false;
-                    }
-                },
-            }))),
-        el('p', { class: 'muted' }, 'Para testar: ligue as duas opções e entre no app com a matrícula 000000000 e a senha teste123. A conta de teste não tem dados.'));
-}
-
 export async function entryView(render) {
-    const [data, flags] = await Promise.all([call('/app-entry'), call('/flags')]);
+    const data = await call('/app-entry');
     const editable = hasPermission('configure');
     const select = (name, options, value) => el('select', { name, disabled: !editable }, options.map(([path, label]) => el('option', { value: path, selected: path === value }, label)));
     const state = {
@@ -140,6 +111,5 @@ export async function entryView(render) {
         editable ? el('div', { class: 'toolbar' },
             el('button', { type: 'button', class: 'ghost', onclick: () => updaters.forEach((reset) => reset()) }, 'Restaurar padrões (90% / 85% / 100%)'),
             el('button', { type: 'submit', class: 'primary' }, 'Salvar')) : null),
-        accessPanel(flags, editable),
     ];
 }

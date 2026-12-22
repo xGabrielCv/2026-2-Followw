@@ -37,6 +37,7 @@ from api.modules.admin.service import (
     TutorialEdit,
     log,
 )
+from api.modules.admin.vinculos import router as vinculos_router
 from api.schemas import SearchText
 from api.unb_channels import Channels, OfficialChannel
 
@@ -131,6 +132,7 @@ async def dashboard_asset(
         "dashboard-update-popups.js",
         "dashboard-wrapped.js",
         "dashboard-recap.js",
+        "dashboard-vinculos.js",
         "dashboard-search.js",
         "dashboard-links.js",
         "dashboard-deploy.js",
@@ -761,6 +763,7 @@ from api.modules.support.staff import router as tickets_router
 
 api.include_router(tickets_router, prefix="/tickets")
 api.include_router(recap_router, prefix="/recap")
+api.include_router(vinculos_router, prefix="/vinculos")
 api.include_router(statistics_router, prefix="/statistics")
 api.include_router(operations_router, prefix="/operations")
 api.include_router(moderation_router)

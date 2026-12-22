@@ -26,6 +26,16 @@ _JWE_REGISTRY = JWERegistry(algorithms=list(_JWE_HEADER.values()))
 _CLAIMS = jwt.JWTClaimsRegistry(exp={"essential": True})
 
 
+def session_owner(credentials: Credentials) -> str:
+    """De quem são a sessão e o perfil guardados: o login e, se escolhido, o vínculo.
+
+    Assim uma resposta atrasada do vínculo anterior nunca é aproveitada pelo novo.
+    """
+    if credentials.link is None:
+        return credentials.registration
+    return f"{credentials.registration}#{credentials.link}"
+
+
 def set_access_cookie(
     response: Response, session_token: str, registration: str
 ) -> None:
@@ -47,7 +57,11 @@ def read_access_cookie(request: Request, registration: str) -> str | None:
 
 
 def set_refresh_cookie(
-    response: Response, credentials: Credentials, *, expires_at: int | None = None
+    response: Response,
+    credentials: Credentials,
+    *,
+    expires_at: int | None = None,
+    switchable: bool = False,
 ) -> None:
     _set_cookie(
         response,
@@ -57,6 +71,8 @@ def set_refresh_cookie(
             "password": credentials.password.get_secret_value(),
             # vínculo escolhido: só no navegador, para o relogin abrir o mesmo
             "link": credentials.link,
+            # há outro vínculo para trocar: decide se o app mostra o botão
+            "switchable": switchable,
             "session_version": 2,
         },
         settings.refresh_token_expire_minutes,
@@ -85,6 +101,11 @@ def read_refresh_cookie(request: Request) -> Credentials | None:
     ):
         request.state.clear_academic_cookies = True
     return None
+
+
+def link_switchable(request: Request) -> bool:
+    payload = _read_cookie(request, REFRESH_COOKIE_NAME)
+    return bool(payload and payload.get("switchable"))
 
 
 def refresh_deadline(request: Request) -> int | None:

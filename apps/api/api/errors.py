@@ -10,6 +10,7 @@ from sigaa_client import (
     ClassroomNotFound,
     DocumentUnavailable,
     InternshipNotFound,
+    LinkChoiceRequired,
     MaterialNotFound,
     MissingProfilePhoto,
     NewsNotFound,
@@ -65,6 +66,13 @@ async def _authentication_failed(_: Request, __: Exception) -> JSONResponse:
     return response
 
 
+async def _link_gone(_: Request, __: Exception) -> JSONResponse:
+    # o vínculo escolhido deixou de existir: só entrando de novo para escolher outro
+    response = JSONResponse({"detail": "Entre de novo para escolher o vínculo."}, 401)
+    clear_cookies(response)
+    return response
+
+
 # O texto do SIGAA pode trazer dado do aluno: no log vai só o motivo, desta lista fechada.
 _DOCUMENT_REASONS = (
     ("vinculo ativo", "document_enrollment_restriction"),
@@ -116,6 +124,7 @@ EXCEPTION_HANDLERS: dict[type[Exception], Handler] = {
     UnitNotFound: _error(422),
     DocumentUnavailable: _document_unavailable,
     SigaaError: _error(502, "SIGAA is unavailable"),
+    LinkChoiceRequired: _link_gone,
     httpx.HTTPError: _error(502, "SIGAA is unavailable"),
     UnbBrowserError: _error(502, "UnB website is unavailable"),
 }

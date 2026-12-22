@@ -30,7 +30,7 @@ from ..exceptions import (
     SessionRenewed,
     SigaaParseError,
 )
-from ..models import Credentials
+from ..models import AcademicLink, Credentials
 from ..utils.jsf import build_submit
 from ..utils.parsing import clean_text, lookup_key
 from .links import LINKS_MARKER, parse_links
@@ -70,6 +70,8 @@ class Session:
         self._on_session_renewed = on_session_renewed
         self._token: str | None = None
         self._lock = asyncio.Lock()
+        # vínculos vistos no último login; vazio quando o SIGAA não pediu escolha
+        self.links: list[AcademicLink] = []
 
         if session_token is not None:
             self._store_token(session_token)
@@ -237,7 +239,7 @@ class Session:
                         break
 
     async def _choose_link(self, page: httpx.Response) -> httpx.Response:
-        links = parse_links(page.text)
+        links = self.links = parse_links(page.text)
         wanted = self._credentials.link if self._credentials else None
         chosen = (
             links[0]

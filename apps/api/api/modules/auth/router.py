@@ -5,10 +5,12 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sigaa_client import (
+    AcademicLink,
     Credentials,
     LinkChoiceRequired,
     SigaaClient,
     SigaaError,
+    SigaaParseError,
 )
 
 from api import test_account
@@ -16,14 +18,18 @@ from api.account import Account
 from api.anonymous import UsageDep
 from api.cookies import (
     clear_cookies,
+    link_switchable,
     read_access_cookie,
     read_refresh_cookie,
     refresh_deadline,
+    session_owner,
+    set_refresh_cookie,
 )
 from api.db.main import DatabaseDep
 from api.errors import SIGAA_ERRORS
 from api.flags import flags
 from api.http_pool import borrowed_transport
+from api.link_config import LinkConfig, read_link_config
 from api.modules.auth.account import start_account
 from api.modules.community.permissions import router as community_permissions_router
 from api.rate_limit import limit_registration
@@ -63,21 +69,36 @@ class LinkChoice(BaseModel):
 
 
 class LinkState(BaseModel):
-    chosen: bool
+    switchable: bool
 
 
 LINK_RESPONSES = {409: {"model": LinkChoice, "description": "Escolha o vínculo."}}
 
 
-def _choice(error: LinkChoiceRequired) -> JSONResponse:
+def _supported(link: AcademicLink) -> bool:
+    # o app lê as telas de aluno; vínculo de docente ainda não funciona
+    return link.kind.casefold() == "discente"
+
+
+def _offered(links: list[AcademicLink], config: LinkConfig) -> list[AcademicLink]:
+    """Os vínculos mostrados, conforme o painel; sem sobrar nenhum, mostra todos."""
+    shown = [
+        link
+        for link in links
+        if (_supported(link) or not config.hide_unsupported)
+        and (link.active or not config.hide_inactive)
+    ]
+    return shown or links
+
+
+def _usable(links: list[AcademicLink], config: LinkConfig) -> list[AcademicLink]:
+    return [link for link in _offered(links, config) if _supported(link)]
+
+
+def _choice(offered: list[AcademicLink]) -> JSONResponse:
     """Os vínculos vão só ao navegador de quem acabou de entrar; nada é guardado."""
     links = [
-        LinkOption(
-            **link.model_dump(),
-            # o app lê as telas de aluno; vínculo de docente ainda não funciona
-            supported=link.kind.casefold() == "discente",
-        )
-        for link in error.links
+        LinkOption(**link.model_dump(), supported=_supported(link)) for link in offered
     ]
     body = LinkChoice(
         detail=LinkList(message="Escolha o vínculo para entrar.", links=links)
@@ -94,6 +115,8 @@ async def _log_in(
     usage: UsageDep,
     credentials: Credentials,
     deadline: int | None = None,
+    *,
+    auto: bool = True,
 ) -> JSONResponse | None:
     # Login cria uma sessão nova no SIGAA, sem tela aberta a proteger: sem o bloqueio por aluno,
     # ele não segura uma conexão do PostgreSQL enquanto o SIGAA responde.
@@ -112,10 +135,23 @@ async def _log_in(
     except LinkChoiceRequired as error:
         # desligado no painel, segue como antes: o portal parou numa tela desconhecida
         if not (await db.read(flags))["multiple_links"]:
-            raise
-        return _choice(error)
+            raise SigaaParseError(str(error)) from error
+        config = await db.read(read_link_config)
+        usable = _usable(error.links, config)
+        unasked = auto and config.auto_single and credentials.link is None
+        if unasked and len(usable) == 1:
+            chosen = credentials.model_copy(update={"link": usable[0].id})
+            return await _log_in(
+                request, response, db, usage, chosen, deadline, auto=False
+            )
+        return _choice(_offered(error.links, config))
     finally:
         await connection.aclose()
+    if credentials.link is not None:
+        usable = _usable(connection.links, await db.read(read_link_config))
+        set_refresh_cookie(
+            response, credentials, expires_at=deadline, switchable=len(usable) > 1
+        )
     return None
 
 
@@ -140,10 +176,14 @@ async def sigaa_login(
 
 
 @router.get("/sigaa/link")
-async def sigaa_link_state(request: Request) -> LinkState:
-    """Se a sessão foi aberta escolhendo um vínculo, lido do cookie, sem ir ao SIGAA."""
+async def sigaa_link_state(request: Request, db: DatabaseDep) -> LinkState:
+    """Se há outro vínculo para trocar, lido do cookie, sem ir ao SIGAA."""
     current = read_refresh_cookie(request)
-    return LinkState(chosen=current is not None and current.link is not None)
+    if current is None or current.link is None or not link_switchable(request):
+        return LinkState(switchable=False)
+    enabled = (await db.read(flags))["multiple_links"]
+    allowed = (await db.read(read_link_config)).allow_switch
+    return LinkState(switchable=enabled and allowed)
 
 
 @router.post("/sigaa/link", responses={**SIGAA_ERRORS, **LINK_RESPONSES})
@@ -158,13 +198,20 @@ async def sigaa_link(
     current = read_refresh_cookie(request)
     if current is None:
         raise HTTPException(401, "Not authenticated")
-    if not (await db.read(flags))["multiple_links"]:
-        raise HTTPException(404, "Escolha de vínculo desligada.")
+    enabled = (await db.read(flags))["multiple_links"]
+    if not (enabled and (await db.read(read_link_config)).allow_switch):
+        raise HTTPException(404, "Troca de vínculo desligada.")
     await limit_registration(current.registration)
     credentials = current.model_copy(update={"link": body.link})
     # a troca não estende a sessão: vale o mesmo prazo do login original
     choice = await _log_in(
-        request, response, db, usage, credentials, refresh_deadline(request)
+        request,
+        response,
+        db,
+        usage,
+        credentials,
+        refresh_deadline(request),
+        auto=False,
     )
     return choice or {"message": "Link selected"}
 
@@ -191,7 +238,7 @@ async def sigaa_refresh(
 async def sigaa_logout(request: Request, response: Response):
     credentials = read_refresh_cookie(request)
     session_token = credentials and read_access_cookie(
-        request, credentials.registration
+        request, session_owner(credentials)
     )
     if session_token is not None and not getattr(request.state, "rate_limited", False):
         try:

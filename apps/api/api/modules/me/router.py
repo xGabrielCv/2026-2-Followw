@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sigaa_client import RestaurantCredentials, RestaurantStatement
 
 from api import academic_calendar
-from api.account import AccountDep
+from api.account import Account, AccountDep
 from api.cache import CacheControl, NoStore
 from api.db.main import DatabaseDep
 from api.downloads import attachment
@@ -122,9 +122,10 @@ async def get_transcript(client: SigaaClientDep, response: Response) -> Response
     dependencies=[NoStore],
 )
 async def get_completed_subjects(connection: SigaaConnectionDep) -> list[str]:
+    account = Account(connection)
     client = await connection.client()
     return sorted(
-        await client.documents.get_completed_subjects(connection.registration)
+        await client.documents.get_completed_subjects(await account.enrollment())
     )
 
 

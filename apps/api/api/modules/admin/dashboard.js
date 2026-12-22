@@ -14,6 +14,7 @@ import { whatsNewView } from './dashboard-whats-new.js';
 import { updatePopupsView } from './dashboard-update-popups.js';
 import { wrappedView } from './dashboard-wrapped.js';
 import { recapView } from './dashboard-recap.js';
+import { vinculosView } from './dashboard-vinculos.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { seatMonitorView } from './dashboard-seat-monitor.js';
@@ -81,7 +82,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -759,7 +760,7 @@ async function system() {
 
 initializeAuth(() => {
     const requested = location.hash.slice(1);
-    const permissions = { database:'owner', devices:'owner', entry:'operations', wrapped:'configure', recap:'configure', overview: 'operations', usage: 'operations', moderation: 'moderate', community: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', deploy: 'operations', notify: 'operations', seatmonitor: 'operations', demo: 'owner' };
+    const permissions = { database:'owner', devices:'owner', entry:'operations', wrapped:'configure', recap:'configure', vinculos:'configure', overview: 'operations', usage: 'operations', moderation: 'moderate', community: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', deploy: 'operations', notify: 'operations', seatmonitor: 'operations', demo: 'owner' };
     state.view = requested === 'security' || (requested in permissions && hasPermission(permissions[requested])) ? requested : hasPermission('operations') ? 'overview' : 'moderation';
     void render();
 });

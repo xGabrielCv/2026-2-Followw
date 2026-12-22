@@ -12,7 +12,7 @@ from fastapi import Depends, Request, Response
 from sigaa_client import Classroom, ClassroomGrade, SigaaClient, UserProfile
 
 from api.cache import CacheControlDep
-from api.cookies import read_profile_cookie, set_profile_cookie
+from api.cookies import read_profile_cookie, session_owner, set_profile_cookie
 from api.sigaa import OptionalSigaaConnectionDep, SigaaConnection, SigaaConnectionDep
 
 # O SIGAA muda o perfil raramente; o app também o renova ao abrir.
@@ -43,6 +43,16 @@ class Account:
     def registration(self) -> str:
         return self.connection.registration
 
+    @property
+    def _owner(self) -> str:
+        return session_owner(self.connection.credentials)
+
+    async def enrollment(self) -> str:
+        """A matrícula do vínculo aberto; sem escolha, é a do próprio login."""
+        if self.connection.credentials.link is None:
+            return self.registration
+        return (await self.profile()).registration
+
     async def client(self) -> SigaaClient:
         return await self.connection.client()
 
@@ -50,7 +60,7 @@ class Account:
         if self._profile is not None and not refresh:
             return self._profile
         saved = (
-            read_profile_cookie(self._request, self.registration)
+            read_profile_cookie(self._request, self._owner)
             if self._request is not None and not (refresh or self._fresh)
             else None
         )
@@ -61,7 +71,7 @@ class Account:
         self._profile = await client.profile.get_profile()
         if self._response is not None:
             set_profile_cookie(
-                self._response, self._profile, self.registration, datetime.now(UTC)
+                self._response, self._profile, self._owner, datetime.now(UTC)
             )
         return self._profile
 

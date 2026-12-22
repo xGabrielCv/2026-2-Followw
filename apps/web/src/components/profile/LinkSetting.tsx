@@ -7,14 +7,14 @@ import { useOnline } from '#/lib/online';
 import { useAppConfig } from '#/queries/app-config';
 import { linkStateQueryOptions, useSwitchLink } from '#/queries/auth';
 
-/** Só para quem entrou escolhendo um vínculo: volta à mesma tela de escolha. */
+/** Só para quem tem dois ou mais vínculos utilizáveis: volta à mesma tela de escolha. */
 export function LinkSetting() {
     const { config } = useAppConfig();
     const enabled = config?.flags?.multiple_links === true;
     const { data } = useQuery({ ...linkStateQueryOptions, enabled });
     const change = useSwitchLink();
     const online = useOnline();
-    if (!enabled || !data?.chosen) return null;
+    if (!enabled || !data?.switchable) return null;
     const links = linksFrom(change.error);
     return (
         <div className="-mx-3">

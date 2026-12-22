@@ -5,7 +5,7 @@ from typing import Self
 import httpx
 
 from .config import DEFAULT_TIMEOUT, SIGAA_BASE_URL, USER_AGENT
-from .models import Credentials
+from .models import AcademicLink, Credentials
 from .private.classrooms import Classrooms
 from .private.documents import Documents
 from .private.institutional_evaluation import InstitutionalEvaluations
@@ -80,6 +80,11 @@ class SigaaClient(_BaseClient):
     @property
     def session_token(self) -> str | None:
         return self._session.token
+
+    @property
+    def links(self) -> list[AcademicLink]:
+        """Vínculos oferecidos no último login deste client."""
+        return self._session.links
 
     async def authenticate(self) -> str:
         return await self._session.authenticate()

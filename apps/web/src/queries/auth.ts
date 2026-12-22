@@ -101,6 +101,12 @@ export const linkStateQueryOptions = api.queryOptions('get', '/auth/sigaa/link',
 export function useSwitchLink() {
     const queryClient = useQueryClient();
     return api.useMutation('post', '/auth/sigaa/link', {
+        onMutate: async ({ body }) => {
+            if (!body?.link) return;
+            // nada do vínculo anterior pode responder depois da troca
+            cancelRefresh();
+            await queryClient.cancelQueries();
+        },
         onSuccess: async () => {
             await startSession(queryClient);
         }

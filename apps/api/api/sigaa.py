@@ -15,6 +15,7 @@ from api.cookies import (
     read_access_cookie,
     read_refresh_cookie,
     refresh_deadline,
+    session_owner,
     set_access_cookie,
     set_refresh_cookie,
 )
@@ -46,8 +47,12 @@ class SigaaConnection:
         response: Response | None = None,
         credential_deadline: int | None = None,
         lock_session: bool | None = None,
+        keep_credentials: bool = False,
     ) -> None:
         self.credentials = credentials
+        # o refresh_token do navegador já vale: regravá-lo poderia desfazer uma troca de vínculo
+        self._keep_credentials = keep_credentials
+        self.links: list = []
         self._session_token = session_token
         self._response = response
         self._lock_session = (
@@ -91,6 +96,7 @@ class SigaaConnection:
                 await self._close_client(client)
                 raise
             self._client = client
+            self.links = client.links
             self._renew(token)
         return self._client
 
@@ -159,10 +165,13 @@ class SigaaConnection:
         self._session_token = token
         # Se a chamada ao SIGAA falhar, o handler do erro descarta estes cookies.
         if self._response is not None:
-            set_refresh_cookie(
-                self._response, self.credentials, expires_at=self._credential_deadline
-            )
-            set_access_cookie(self._response, token, self.registration)
+            if not self._keep_credentials:
+                set_refresh_cookie(
+                    self._response,
+                    self.credentials,
+                    expires_at=self._credential_deadline,
+                )
+            set_access_cookie(self._response, token, session_owner(self.credentials))
 
 
 async def get_optional_sigaa_connection(
@@ -175,9 +184,10 @@ async def get_optional_sigaa_connection(
 
     connection = SigaaConnection(
         credentials,
-        read_access_cookie(request, credentials.registration),
+        read_access_cookie(request, session_owner(credentials)),
         response=response,
         credential_deadline=refresh_deadline(request),
+        keep_credentials=credentials.link is not None,
     )
     try:
         yield connection

@@ -505,6 +505,7 @@ def stub_sigaa(monkeypatch):
     from sigaa_client import UserLevel, UserProfile
 
     client = SimpleNamespace(
+        links=[],
         authenticate=AsyncMock(return_value="app14~STUB"),
         logout=AsyncMock(),
         aclose=AsyncMock(),

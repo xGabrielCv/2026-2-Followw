@@ -170,7 +170,7 @@ class ClassroomService:
                 try:
                     client = await self._account.client()
                     transcript = await client.documents.get_transcript(
-                        self._account.registration
+                        await self._account.enrollment()
                     )
                     resolved_grades = _resolve_grade_conflicts(
                         transcript, needed_conflicts
