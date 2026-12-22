@@ -160,8 +160,12 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
             has: page.locator('select[aria-label="Aba de destino de Material das matérias"]')
         })
         .last();
-    if ((await community.getAttribute('open')) === null) await community.locator('summary').click();
-    await materialsToggle.check();
+    // o painel redesenha a lista depois de salvar e pode fechar a categoria recém-aberta
+    await expect(async () => {
+        if ((await community.getAttribute('open')) === null)
+            await community.locator('summary').click();
+        await materialsToggle.check({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
     await community.getByRole('button', { name: 'Subir categoria' }).click();
     await page.getByLabel('Aba de destino de Material das matérias').selectOption('Ajuda');
     await saveOrganization.click();
