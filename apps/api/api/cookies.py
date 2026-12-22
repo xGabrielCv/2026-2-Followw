@@ -55,6 +55,8 @@ def set_refresh_cookie(
         {
             "registration": credentials.registration,
             "password": credentials.password.get_secret_value(),
+            # vínculo escolhido: só no navegador, para o relogin abrir o mesmo
+            "link": credentials.link,
             "session_version": 2,
         },
         settings.refresh_token_expire_minutes,

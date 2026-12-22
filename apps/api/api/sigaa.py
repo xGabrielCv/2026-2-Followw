@@ -10,7 +10,7 @@ from fastapi import Depends, HTTPException, Request, Response, status
 from sigaa_client import Credentials, SigaaClient, SigaaError, SigaaPublicClient
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
-from api import session_lock
+from api import session_lock, test_account
 from api.cookies import (
     read_access_cookie,
     read_refresh_cookie,
@@ -75,7 +75,8 @@ class SigaaConnection:
                     credentials=self.credentials,
                     session_token=self._session_token,
                     on_session_renewed=self._renew,
-                    transport=borrowed_transport(),
+                    transport=test_account.transport(self.registration)
+                    or borrowed_transport(),
                 )
             except BaseException:
                 try:

@@ -44,6 +44,7 @@ from api.db.models import (
 )
 from api.flags import (
     COMPATIBLE_MENU_TABS,
+    EXCLUSIVE_FLAGS,
     FLAGS,
     MENU,
     MENU_GROUPS,
@@ -811,12 +812,18 @@ class AdminService:
             raise HTTPException(404, "Opção desconhecida.")
 
         async def write(session: AsyncSession) -> dict[str, bool]:
-            flag = await session.get(SystemFlag, key)
-            if flag is None:
-                session.add(SystemFlag(key=key, enabled=enabled))
-            else:
-                flag.enabled = enabled
-            await self._log(session, "flag.on" if enabled else "flag.off", "flag", key)
+            changes = {key: enabled}
+            if enabled and key in EXCLUSIVE_FLAGS:
+                changes[EXCLUSIVE_FLAGS[key]] = False
+            for name, value in changes.items():
+                flag = await session.get(SystemFlag, name)
+                if flag is None:
+                    session.add(SystemFlag(key=name, enabled=value))
+                else:
+                    flag.enabled = value
+                await self._log(
+                    session, "flag.on" if value else "flag.off", "flag", name
+                )
             await session.flush()
             return await flags(session)
 

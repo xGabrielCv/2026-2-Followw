@@ -23,6 +23,9 @@ FlagKey = Literal[
 ]
 
 # Escritas da comunidade (ligadas por padrão): desligar para conter spam ou manutenção.
+# ligar um desliga o outro
+EXCLUSIVE_FLAGS = {"wrapped": "recap", "recap": "wrapped"}
+
 FLAGS: dict[str, str] = {
     "materials": "Envio de materiais",
     "material_requests": "Pedidos de material (aba Pedidos, novos pedidos e atendimento)",
@@ -65,6 +68,9 @@ FLAGS: dict[str, str] = {
     "unb_contacts": "Diretório de contatos oficiais por unidade no Mural UnB",
     "link_check": "Verificação automática diária dos links do Mural UnB e das ferramentas",
     "semester_lock": "Opção de trancamento geral do semestre no simulador de trancamento",
+    "multiple_links": "Login de quem tem mais de um vínculo na UnB (pergunta qual usar)",
+    "test_account": "Conta de teste com dois vínculos (nunca funciona em produção)",
+    "recap": "Recap mensal (desligado, some tudo)",
 }
 
 UNB_LINKS = {
@@ -1249,6 +1255,9 @@ TEXTS: dict[str, tuple[str, str]] = {
 
 # as cartas extras do Wrapped nascem desligadas: o padrão são só as cartas do projeto original
 _DEFAULT_OFF = {
+    "multiple_links",
+    "test_account",
+    "recap",
     "telemetry",
     "current_plan",
     "absence_hours",
@@ -1271,6 +1280,9 @@ async def menu_and_flags(
         key: saved.get(f"menu.{key}", default) for key, (_, default) in MENU.items()
     }
     resolved_flags = {key: saved.get(key, key not in _DEFAULT_OFF) for key in FLAGS}
+    # nunca os dois juntos, mesmo que o banco tenha sido editado à mão
+    if resolved_flags["wrapped"]:
+        resolved_flags["recap"] = False
     return resolved_menu, resolved_flags
 
 

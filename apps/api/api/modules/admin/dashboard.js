@@ -13,6 +13,7 @@ import { networkView } from './dashboard-network.js';
 import { whatsNewView } from './dashboard-whats-new.js';
 import { updatePopupsView } from './dashboard-update-popups.js';
 import { wrappedView } from './dashboard-wrapped.js';
+import { recapView } from './dashboard-recap.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
 import { seatMonitorView } from './dashboard-seat-monitor.js';
@@ -80,7 +81,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -690,7 +691,7 @@ async function system() {
     hasPermission("configure") ? el("div", { class:"toolbar" },
       el("button", { type:"button", class:"danger", "data-help":"Desliga de uma vez todos os envios de alunos. Útil em um ataque de spam.", onclick:() => void setUploads(false) }, "Pausar todos os envios"),
       el("button", { type:"button", "data-help":"Religa todos os envios de alunos.", onclick:() => void setUploads(true) }, "Retomar todos os envios")) : null,
-    Object.entries(o.flags).filter(([key]) => !key.startsWith("wrapped")).map(([key, enabled]) => {
+    Object.entries(o.flags).filter(([key]) => !key.startsWith("wrapped") && !["recap", "multiple_links", "test_account"].includes(key)).map(([key, enabled]) => {
       const [label, help] = FLAG_INFO[key] || [key, ""];
       return el("label", { class:"switch", "data-help":help }, el("span", {}, label), toggle(key, label, enabled));
     }));
@@ -758,7 +759,7 @@ async function system() {
 
 initializeAuth(() => {
     const requested = location.hash.slice(1);
-    const permissions = { database:'owner', devices:'owner', entry:'operations', overview: 'operations', usage: 'operations', moderation: 'moderate', community: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', deploy: 'operations', notify: 'operations', seatmonitor: 'operations', demo: 'owner' };
+    const permissions = { database:'owner', devices:'owner', entry:'operations', wrapped:'configure', recap:'configure', overview: 'operations', usage: 'operations', moderation: 'moderate', community: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', deploy: 'operations', notify: 'operations', seatmonitor: 'operations', demo: 'owner' };
     state.view = requested === 'security' || (requested in permissions && hasPermission(permissions[requested])) ? requested : hasPermission('operations') ? 'overview' : 'moderation';
     void render();
 });

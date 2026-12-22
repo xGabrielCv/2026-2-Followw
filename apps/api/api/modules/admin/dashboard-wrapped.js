@@ -1,5 +1,5 @@
 // Wrapped: liga e desliga a retrospectiva, define o período e libera as cartas extras.
-import { base, call, el, hasPermission, notice } from './dashboard-core.js';
+import { base, call, confirmation, el, hasPermission, notice } from './dashboard-core.js';
 import { pageHeader } from './dashboard-ui.js';
 
 const MAIN = [
@@ -249,10 +249,15 @@ export async function wrappedView(render) {
             onchange: async (event) => {
                 const input = event.currentTarget;
                 const enabled = input.checked;
+                if (key === 'wrapped' && enabled && flags.recap) {
+                    const accepted = await confirmation('Ligar o Wrapped?', 'O Recap mensal está ligado e será desligado agora. Os dois nunca ficam ligados juntos.', { label: 'Ligar o Wrapped' });
+                    if (!accepted) { input.checked = false; return; }
+                }
                 input.disabled = true;
                 try {
                     await call(`/flags/${key}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
                     notice(`${label}: ${enabled ? 'ligado' : 'desligado'}.`);
+                    if (key === 'wrapped') render();
                 } catch (error) {
                     input.checked = !enabled;
                     notice(error.message, true);

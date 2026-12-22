@@ -34,6 +34,7 @@ from api.flags import (
 )
 from api.metrics import observe_client_event
 from api.rate_limit import publish_quota
+from api.recap_config import RecapConfig, read_recap
 from api.resilience import SingleFlight
 from api.semester_alert import SemesterAlertConfig, read_alert
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
@@ -109,6 +110,7 @@ class AppConfig(BaseModel):
     unb_channels: list[OfficialChannel] = Field(default_factory=list)
     campus_transport: CampusTransport | None = None
     entry: AppEntry = Field(default_factory=AppEntry)
+    recap: RecapConfig = Field(default_factory=RecapConfig)
 
 
 async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
@@ -179,6 +181,7 @@ async def get_config(db: DatabaseDep, response: Response) -> AppConfig:
             else [],
             campus_transport=read_transport(),
             entry=await read_entry(session),
+            recap=await read_recap(session),
         )
 
     response.headers["Cache-Control"] = "no-cache"

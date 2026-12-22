@@ -24,6 +24,7 @@ from api.modules.admin.entry import router as entry_router
 from api.modules.admin.health import pool_status, resilience_status
 from api.modules.admin.notifications import router as notifications_router
 from api.modules.admin.permissions import PERMISSIONS, Role
+from api.modules.admin.recap import router as recap_router
 from api.modules.admin.remote import guard_remote_admin
 from api.modules.admin.remote import router as remote_router
 from api.modules.admin.service import (
@@ -129,6 +130,7 @@ async def dashboard_asset(
         "dashboard-whats-new.js",
         "dashboard-update-popups.js",
         "dashboard-wrapped.js",
+        "dashboard-recap.js",
         "dashboard-search.js",
         "dashboard-links.js",
         "dashboard-deploy.js",
@@ -758,6 +760,7 @@ from api.modules.seat_monitor.admin import router as seat_admin_router
 from api.modules.support.staff import router as tickets_router
 
 api.include_router(tickets_router, prefix="/tickets")
+api.include_router(recap_router, prefix="/recap")
 api.include_router(statistics_router, prefix="/statistics")
 api.include_router(operations_router, prefix="/operations")
 api.include_router(moderation_router)
