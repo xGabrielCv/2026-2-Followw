@@ -177,6 +177,22 @@ NO_DELETE = (
 )
 
 
+# nenhum caminho da aplicação reescreve estas
+NO_UPDATE = ("active_users", "lost_photos", "material_rejections")
+
+
+def role_problems(connection: Connection, role: str) -> list[str]:
+    """Atributos que fariam o PostgreSQL ignorar as políticas ou ampliar o alcance do papel."""
+    row = connection.execute(
+        text(
+            "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication "
+            "FROM pg_roles WHERE rolname = :role"
+        ),
+        {"role": role},
+    ).one()
+    return [name.removeprefix("rol") for name, on in row._mapping.items() if on]
+
+
 def secure(
     connection: Connection, password: str | None = None, *, role: str = APP_ROLE
 ) -> None:
@@ -194,6 +210,11 @@ def secure(
                 f"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT"
             )
         )
+    # um papel que já existia pode ter sido alterado à mão: com isto o RLS não valeria
+    if problems := role_problems(connection, role):
+        raise ValueError(
+            f"Papel de banco com poderes demais ({', '.join(problems)}): {role}"
+        )
     if password:
         literal = connection.execute(
             text("SELECT quote_literal(:p)"), {"p": password}
@@ -204,6 +225,13 @@ def secure(
             "DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO "
             + role
             + "', current_database()); END $$"
+        )
+    )
+    # sem tabelas temporárias: elas poderiam se passar pelas reais dentro de uma função
+    connection.execute(
+        text(
+            "DO $$ BEGIN EXECUTE format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', "
+            "current_database()); END $$"
         )
     )
     connection.execute(text(f"GRANT USAGE ON SCHEMA public TO {role}"))
@@ -222,12 +250,24 @@ def secure(
     )
     for table in NO_DELETE:
         connection.execute(text(f"REVOKE DELETE ON {table} FROM {role}"))
+    for table in NO_UPDATE:
+        connection.execute(text(f"REVOKE UPDATE ON {table} FROM {role}"))
+    # Uma política que saiu da lista continuaria valendo depois de atualizar: recomeça do zero.
+    stale = connection.execute(
+        text(
+            "SELECT tablename, policyname FROM pg_policies "
+            "WHERE schemaname = 'public' AND tablename = ANY(:tables)"
+        ),
+        {"tables": list(GUARDED)},
+    ).all()
+    quote = connection.dialect.identifier_preparer.quote
+    for table, name in stale:
+        connection.execute(text(f"DROP POLICY {quote(name)} ON public.{quote(table)}"))
     for table in GUARDED:
         connection.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
         connection.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
     for table, command, using, check in _POLICIES:
         name = f"{table}_{command.lower()}"
-        connection.execute(text(f"DROP POLICY IF EXISTS {name} ON {table}"))
         clauses = f"FOR {command} TO {role}"
         if using:
             clauses += f" USING ({using})"
@@ -240,7 +280,7 @@ def secure(
         text("""
         CREATE OR REPLACE FUNCTION public.followw_record_public_activity(resource text)
         RETURNS void LANGUAGE sql SECURITY DEFINER
-        SET search_path = pg_catalog, public SET app.scope = 'admin'
+        SET search_path = pg_catalog, public, pg_temp SET app.scope = 'admin'
         AS $$
             INSERT INTO public.system_texts(key, value, created_at, updated_at)
             SELECT 'activity.' || resource, to_char(date_trunc('hour', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"'), now(), now()

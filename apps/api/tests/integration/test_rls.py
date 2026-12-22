@@ -555,3 +555,95 @@ def test_sincronizacao_do_catalogo_roda_sob_o_papel_restrito(postgres, async_dat
             == equivalencias
             > 0
         )
+
+
+def test_toda_permissao_do_papel_tem_uma_politica(postgres):
+    """Permissão sem política vira recusa silenciosa (zero linhas) ou erro só em produção."""
+    with postgres.begin() as connection:
+        orphans = connection.execute(
+            text(
+                "SELECT c.relname, p.priv FROM pg_class c "
+                "CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv) "
+                "WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') "
+                "AND has_table_privilege(:role, c.oid, p.priv) AND NOT EXISTS ("
+                "SELECT 1 FROM pg_policies q WHERE q.schemaname = 'public' "
+                "AND q.tablename = c.relname AND :role = ANY(q.roles) "
+                "AND q.cmd IN (p.priv, 'ALL'))"
+            ),
+            {"role": APP_ROLE},
+        ).all()
+    assert orphans == []
+
+
+def test_politica_que_saiu_da_lista_nao_sobrevive_a_atualizacao(postgres):
+    from api.db.security import secure
+
+    with postgres.begin() as connection:
+        connection.execute(
+            text(f"CREATE POLICY sobra ON tickets FOR ALL TO {APP_ROLE} USING (true)")
+        )
+        secure(connection, role=APP_ROLE)
+        names = connection.execute(
+            text("SELECT policyname FROM pg_policies WHERE tablename = 'tickets'")
+        ).scalars()
+        assert "sobra" not in set(names)
+
+
+@pytest.mark.parametrize(
+    "atributo", ["SUPERUSER", "BYPASSRLS", "CREATEROLE", "CREATEDB"]
+)
+def test_papel_com_poderes_demais_e_recusado(postgres, atributo):
+    from api.db.security import secure
+
+    role = f"followw_e2e_{uuid.uuid4().hex[:12]}"
+    # papéis são transacionais: o erro desfaz a criação
+    with pytest.raises(ValueError, match="poderes demais"), postgres.begin() as conn:
+        conn.execute(text(f"CREATE ROLE {role} NOLOGIN {atributo}"))
+        secure(conn, role=role)
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "CREATE TEMP TABLE tickets (id int)",
+        "CREATE TABLE public.intrusa (id int)",
+        "TRUNCATE tickets",
+        "ALTER TABLE tickets DISABLE ROW LEVEL SECURITY",
+        "CREATE POLICY tudo ON tickets FOR ALL USING (true)",
+        "DROP POLICY tickets_select ON tickets",
+        "SET ROLE postgres",
+        "UPDATE active_users SET day = day",
+        "UPDATE lost_photos SET position = position",
+        "UPDATE material_rejections SET engine = engine",
+    ],
+)
+def test_papel_da_aplicacao_nao_muda_regras_nem_reescreve(postgres, database, comando):
+    with pytest.raises(DBAPIError), postgres.connect() as connection:
+        # sessão de verdade como o papel: SET ROLE partiria do superusuário do teste
+        connection.execute(text(f"SET SESSION AUTHORIZATION {APP_ROLE}"))
+        try:
+            connection.execute(text(comando))
+        finally:
+            connection.invalidate()
+
+
+def test_com_row_security_desligada_o_papel_recebe_erro_e_nao_os_dados(postgres, tickets):
+    with pytest.raises(DBAPIError), postgres.begin() as connection:
+        as_app(connection)
+        connection.execute(text("SET LOCAL row_security = off"))
+        connection.execute(text("SELECT * FROM tickets"))
+
+
+def test_funcoes_privilegiadas_tem_search_path_fechado(postgres):
+    with postgres.begin() as connection:
+        rows = connection.execute(
+            text(
+                "SELECT proname, proconfig, has_function_privilege('public', oid, 'execute') AS aberta "
+                "FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prosecdef"
+            )
+        ).all()
+    assert rows
+    for row in rows:
+        path = next(item for item in row.proconfig if item.startswith("search_path="))
+        assert path.endswith("pg_temp"), row.proname
+        assert not row.aberta, row.proname

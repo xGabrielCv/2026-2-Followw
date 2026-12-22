@@ -15,7 +15,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from api import http_pool, remote_access, session_lock
 from api.cache import NoStore
 from api.core.config import settings
-from api.db.main import SessionmakerDep, engine, maintenance_engine
+from api.db.main import (
+    SessionmakerDep,
+    check_app_role,
+    engine,
+    maintenance_engine,
+)
 from api.deploy_watch import deploy_watch_loop
 from api.errors import EXCEPTION_HANDLERS
 from api.link_health import link_check_loop
@@ -166,6 +171,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         log_events = settings.environment != "testing"
     if log_events:
         await sink.start()
+    if settings.environment == "production":
+        await check_app_role()
     if enabled:
         await scheduler.start(settings.sync_tick_seconds)
     seats = (

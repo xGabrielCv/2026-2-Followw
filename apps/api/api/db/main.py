@@ -146,6 +146,22 @@ def get_database(sessionmaker: SessionmakerDep) -> Database:
 DatabaseDep = Annotated[Database, Depends(get_database)]
 
 
+async def check_app_role() -> None:
+    """Superusuário ou BYPASSRLS ignoram as políticas em silêncio: em produção, avisa no registro."""
+    try:
+        async with engine.connect() as connection:
+            bypasses = await connection.scalar(
+                text(
+                    "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"
+                )
+            )
+    except Exception as error:  # noqa: BLE001 — sem banco na partida, a API sobe do mesmo jeito
+        event("db.role.unchecked", level=30, error_type=type(error).__name__)
+        return
+    if bypasses:
+        event("db.role.bypasses_rls", level=40)
+
+
 def create_schema(conn: Connection) -> None:
     conn.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
     conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")

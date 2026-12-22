@@ -200,7 +200,7 @@ def install_functions(connection: Connection, role: str) -> None:
     connection.execute(
         text("""
         CREATE OR REPLACE FUNCTION public.followw_reply_counter() RETURNS trigger
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+        LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
         BEGIN
           IF TG_OP = 'INSERT' THEN
             UPDATE public.forum_posts
@@ -232,7 +232,7 @@ def install_functions(connection: Connection, role: str) -> None:
     connection.execute(
         text("""
         CREATE OR REPLACE FUNCTION public.followw_pending_tutorials() RETURNS bigint
-        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
+        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
         AS $$ SELECT count(*) FROM public.tutorials WHERE status = 'pending' $$;
     """)
     )
