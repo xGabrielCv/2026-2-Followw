@@ -434,7 +434,7 @@ form h4 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transfo
 /* Moderação: listas mais limpas */
 .list { display: grid; gap: 10px; }
 .list > div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--side); display: grid; gap: 8px; }
-.list .item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.list .item { display: flex; flex-flow: row wrap; align-items: flex-start; gap: 8px 12px; }
 .list .item .pre, .list .item p { flex-basis: 100%; margin: 0; }
 .list .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
