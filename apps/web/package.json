@@ -74,10 +74,10 @@
         "vite-plugin-pwa": "^2.0.0"
     },
     "overrides": {
-        "cross-spawn": "7.1.0",
+        "cross-spawn": "7.1.1",
         "fflate": "0.7.5",
         "glob": "14.0.6",
-        "minimatch": "11.0.1"
+        "minimatch": "11.0.8"
     },
     "patchedDependencies": {
         "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch"
