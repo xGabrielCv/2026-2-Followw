@@ -1,47 +1,168 @@
 import { describe, expect, test } from 'bun:test';
 
+import { listSemesters } from '#/calendar';
 import { buildRecap } from '#/lib/recap/build';
-import { recapWindow, type RecapRules } from '#/lib/recap/window';
+import {
+    historyMonths,
+    openingOf,
+    recapWindow,
+    shiftMonth,
+    upcomingOpenings,
+    type RecapRules
+} from '#/lib/recap/window';
+
+const TERMS = [
+    { semester: '2025.4', start: '2026-01-05', end: '2026-02-14' },
+    { semester: '2026.1', start: '2026-03-16', end: '2026-07-18' },
+    { semester: '2026.2', start: '2026-08-10', end: '2026-12-14' },
+    { semester: '2026.4', start: '2027-01-11', end: '2027-02-17' },
+    { semester: '2027.1', start: '2027-03-15', end: '2027-07-16' },
+    { semester: '2027.2', start: '2027-08-09', end: '2027-12-16' }
+];
 
 const RULES: RecapRules = {
     mode: 'monthly',
-    start_day: 25,
-    duration_days: 10,
+    days_before: 5,
+    days_after: 5,
     month: 'auto',
     skip_months: []
 };
 
-describe('janela do recap', () => {
-    test('abre no dia 25 e continua aberta no começo do mês seguinte, sobre o mesmo mês', () => {
-        expect(recapWindow(RULES, '2026-09-24').open).toBe(false);
-        expect(recapWindow(RULES, '2026-09-25')).toEqual({ open: true, month: '2026-09' });
-        expect(recapWindow(RULES, '2026-10-04')).toEqual({ open: true, month: '2026-09' });
-        expect(recapWindow(RULES, '2026-10-05').open).toBe(false);
+const window = (day: string, rules: Partial<RecapRules> = {}) =>
+    recapWindow({ ...RULES, ...rules }, day, TERMS);
+
+describe('janela automática do recap', () => {
+    test('abre nos últimos 5 dias do mês e vai até o dia 5 do seguinte, sobre o mês que acaba', () => {
+        expect(window('2026-09-25').open).toBe(false);
+        expect(window('2026-09-26')).toEqual({ open: true, month: '2026-09' });
+        expect(window('2026-10-05')).toEqual({ open: true, month: '2026-09' });
+        expect(window('2026-10-06').open).toBe(false);
     });
 
-    test('abrindo no dia 1, resume o mês anterior, inclusive na virada do ano', () => {
-        const rules = { ...RULES, start_day: 1, duration_days: 7 };
-        expect(recapWindow(rules, '2027-01-03')).toEqual({ open: true, month: '2026-12' });
+    test('respeita o tamanho de cada mês e a virada do ano', () => {
+        expect(window('2026-10-26').open).toBe(false);
+        expect(window('2026-10-27').month).toBe('2026-10');
+        expect(window('2027-01-05')).toEqual({ open: true, month: '2026-12' });
+        expect(window('2027-01-06').open).toBe(false);
+    });
+
+    test('férias e verão não abrem, a não ser que o painel inclua o verão', () => {
+        expect(window('2027-01-28').open).toBe(false);
+        expect(window('2027-01-28', { include_summer: true })).toEqual({
+            open: true,
+            month: '2027-01'
+        });
+    });
+
+    test('o primeiro mês de aula já abre, mesmo com o semestre começando no meio dele', () => {
+        expect(window('2027-03-28')).toEqual({ open: true, month: '2027-03' });
+    });
+
+    test('sem seguir o calendário, todo mês abre', () => {
+        expect(window('2027-01-28', { follow_calendar: false }).open).toBe(true);
+    });
+
+    test('no último mês dá para abrir assim que as aulas acabam', () => {
+        const rules = { semester_end: 'after_classes' as const };
+        expect(window('2026-12-14', rules).open).toBe(false);
+        expect(window('2026-12-15', rules)).toEqual({ open: true, month: '2026-12' });
+        expect(window('2026-12-24', rules).open).toBe(true);
+        expect(window('2026-12-28', rules).open).toBe(false);
+    });
+
+    test('no último mês dá para marcar a data; sem data marcada vale o fim do mês', () => {
+        const rules = {
+            semester_end: 'date' as const,
+            semester_ends: [{ semester: '2026.2', opens: '2027-01-15', closes: '2027-01-20' }]
+        };
+        expect(window('2026-12-28', rules).open).toBe(false);
+        expect(window('2027-01-17', rules)).toEqual({ open: true, month: '2026-12' });
+        expect(window('2027-07-28', rules)).toEqual({ open: true, month: '2027-07' });
+    });
+
+    test('bloqueio e mês pulado fecham, e o mês fixo vale sempre', () => {
+        const blocked = [{ starts: '2026-09-27', ends: '2026-09-30' }];
+        expect(window('2026-09-26', { blocked }).open).toBe(true);
+        expect(window('2026-09-28', { blocked }).open).toBe(false);
+        expect(window('2026-09-28', { skip_months: [9] }).open).toBe(false);
+        const fixed = window('2026-10-15', { mode: 'always', month: '2026-08' });
+        expect(fixed).toEqual({ open: true, month: '2026-08' });
+    });
+
+    test('sempre aberto resume o mês mais recente com aulas', () => {
+        expect(window('2027-02-10', { mode: 'always' })).toEqual({ open: true, month: '2026-12' });
     });
 
     test('datas marcadas: vale o período em curso, com o mês de cada um', () => {
         const rules = {
-            ...RULES,
             mode: 'dates' as const,
             periods: [
                 { opens: '2026-10-02', closes: '2026-10-09' },
                 { opens: '2026-11-20', closes: '2026-11-30', month: '2026-08' }
             ]
         };
-        expect(recapWindow(rules, '2026-10-09')).toEqual({ open: true, month: '2026-09' });
-        expect(recapWindow(rules, '2026-10-10').open).toBe(false);
-        expect(recapWindow(rules, '2026-11-25')).toEqual({ open: true, month: '2026-08' });
+        expect(window('2026-10-09', rules)).toEqual({ open: true, month: '2026-09' });
+        expect(window('2026-10-10', rules).open).toBe(false);
+        expect(window('2026-11-25', rules)).toEqual({ open: true, month: '2026-08' });
     });
 
-    test('mês pulado não abre e mês fixo vale sempre', () => {
-        expect(recapWindow({ ...RULES, skip_months: [9] }, '2026-09-26').open).toBe(false);
-        const fixed = { ...RULES, mode: 'always' as const, month: '2026-08' };
-        expect(recapWindow(fixed, '2026-10-15')).toEqual({ open: true, month: '2026-08' });
+    test('todo mês com aula do calendário oficial abre uma vez, e nenhum mês de férias', () => {
+        const terms = listSemesters().map(({ semester, classes }) => ({
+            semester,
+            start: classes.start,
+            end: classes.end
+        }));
+        const last =
+            terms
+                .map((term) => term.end)
+                .toSorted()
+                .at(-1) ?? '';
+        for (let month = '2026-03'; month <= last.slice(0, 7); month = shiftMonth(month, 1)) {
+            const number = Number(month.slice(5));
+            const opening = openingOf(RULES, month, terms);
+            const teaching = number >= 3 && number <= 12;
+            expect([month, opening !== null]).toEqual([month, teaching]);
+            if (opening) {
+                expect(recapWindow(RULES, opening.opens, terms)).toEqual({ open: true, month });
+                expect(recapWindow(RULES, opening.closes, terms)).toEqual({ open: true, month });
+            }
+        }
+    });
+
+    test('a lista de próximas janelas vem em ordem e sem as férias', () => {
+        const months = upcomingOpenings(RULES, '2026-12-20', TERMS, 4).map((item) => item.month);
+        expect(months).toEqual(['2026-12', '2027-03', '2027-04', '2027-05']);
+    });
+});
+
+describe('meses para rever', () => {
+    const history = (day: string, rules: Partial<RecapRules> = {}) =>
+        historyMonths({ ...RULES, ...rules }, day, TERMS);
+
+    test('traz os meses com aula dos últimos 12, do mais recente ao mais antigo', () => {
+        expect(history('2026-12-21')).toEqual([
+            '2026-11',
+            '2026-10',
+            '2026-09',
+            '2026-08',
+            '2026-07',
+            '2026-06',
+            '2026-05',
+            '2026-04',
+            '2026-03'
+        ]);
+        expect(history('2026-12-21', { include_summer: true })).toContain('2026-01');
+    });
+
+    test('o mês em curso só entra depois que o recap dele abre', () => {
+        expect(history('2026-12-26')).not.toContain('2026-12');
+        expect(history('2026-12-27')[0]).toBe('2026-12');
+    });
+
+    test('o painel limita, pula meses e desliga', () => {
+        expect(history('2026-12-21', { history_months: 3 })).toEqual(['2026-11', '2026-10']);
+        expect(history('2026-12-21', { skip_months: [11] })[0]).toBe('2026-10');
+        expect(history('2026-12-21', { history: false })).toEqual([]);
     });
 });
 

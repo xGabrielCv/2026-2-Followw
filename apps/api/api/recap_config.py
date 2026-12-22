@@ -18,6 +18,11 @@ Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 Month = Annotated[str, Field(pattern=r"^(auto|\d{4}-(0[1-9]|1[0-2]))$")]
 
 
+def _ordered(start: str, end: str, message: str) -> None:
+    if date.fromisoformat(end) < date.fromisoformat(start):
+        raise ValueError(message)
+
+
 class RecapPeriod(BaseModel):
     """Uma abertura marcada: do primeiro ao último dia, com o mês que ela resume."""
 
@@ -30,24 +35,63 @@ class RecapPeriod(BaseModel):
 
     @model_validator(mode="after")
     def _order(self):
-        if date.fromisoformat(self.closes) < date.fromisoformat(self.opens):
-            raise ValueError("O fechamento não pode ser anterior à abertura.")
+        _ordered(self.opens, self.closes, "O fechamento não pode vir antes.")
+        return self
+
+
+class RecapBlock(BaseModel):
+    """Intervalo em que o recap nunca abre, como as férias."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    starts: Day
+    ends: Day
+
+    @model_validator(mode="after")
+    def _order(self):
+        _ordered(self.starts, self.ends, "O fim do bloqueio não pode vir antes.")
+        return self
+
+
+class RecapSemesterEnd(BaseModel):
+    """Data marcada para o recap do último mês de um semestre."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    semester: str = Field(pattern=r"^\d{4}\.[1-4]$")
+    opens: Day
+    closes: Day
+
+    @model_validator(mode="after")
+    def _order(self):
+        _ordered(self.opens, self.closes, "O fechamento não pode vir antes.")
         return self
 
 
 class RecapConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # todo mês a partir de um dia; em datas marcadas; ou sempre aberto (teste)
+    # perto do fim de cada mês; em datas marcadas; ou sempre aberto (teste)
     mode: Literal["monthly", "dates", "always"] = "monthly"
-    start_day: int = Field(default=25, ge=1, le=28)
-    duration_days: int = Field(default=10, ge=1, le=31)
+    # últimos dias do mês em que já abre e dias do mês seguinte em que segue aberto
+    days_before: int = Field(default=5, ge=1, le=15)
+    days_after: int = Field(default=5, ge=0, le=15)
     periods: list[RecapPeriod] = Field(default_factory=list, max_length=24)
-    # nos modos todo mês e sempre aberto: fixa o mês resumido
+    blocked: list[RecapBlock] = Field(default_factory=list, max_length=24)
+    # nos modos automático e sempre aberto: fixa o mês resumido
     month: Month = "auto"
     skip_months: list[Annotated[int, Field(ge=1, le=12)]] = Field(
         default_factory=list, max_length=12
     )
+    # só abre em mês com aula; os cursos de verão contam apenas se pedidos
+    follow_calendar: bool = True
+    include_summer: bool = False
+    # no último mês do semestre: fim do mês, fim das aulas ou data marcada
+    semester_end: Literal["month", "after_classes", "date"] = "month"
+    semester_ends: list[RecapSemesterEnd] = Field(default_factory=list, max_length=12)
+    # meses anteriores que dá para rever no Perfil
+    history: bool = True
+    history_months: int = Field(default=12, ge=1, le=24)
     home_card: bool = True
     card_hours: bool = True
     card_subjects: bool = True
@@ -55,7 +99,8 @@ class RecapConfig(BaseModel):
     card_attendance: bool = True
     card_summary: bool = True
     allow_share: bool = True
-    subjects_limit: int = Field(default=5, ge=3, le=8)
+    # 0 lista todas as matérias do mês
+    subjects_limit: int = Field(default=0, ge=0, le=12)
     # com menos dias de aula que isto no mês, o recap não aparece
     min_days: int = Field(default=1, ge=1, le=20)
     # aulas com chamada lançada no mês para a presença aparecer

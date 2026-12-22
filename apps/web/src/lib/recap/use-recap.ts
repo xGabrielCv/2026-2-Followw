@@ -1,32 +1,67 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 
-import { getSemester } from '#/calendar';
+import type { Classroom } from '#/queries/classrooms';
+
+import { getSemester, listSemesters } from '#/calendar';
 import { titleCase } from '#/lib/profile';
 import { buildRecap } from '#/lib/recap/build';
-import { recapWindow, shiftMonth } from '#/lib/recap/window';
+import { historyMonths, recapWindow, shiftMonth, type Term } from '#/lib/recap/window';
 import { nowInBrasilia } from '#/lib/schedule';
 import { countsInWrapped } from '#/lib/wrapped/use-wrapped';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomFrequencyQueryOptions } from '#/queries/classrooms';
 
-/** O resumo do mês aberto, com as turmas que o aparelho já consulta. */
-export function useRecap(enabled: boolean) {
+const terms = (): Term[] =>
+    listSemesters().map(({ semester, classes }) => ({
+        semester,
+        start: classes.start,
+        end: classes.end
+    }));
+
+const inMonth = (classroom: Classroom, month: string) => {
+    const classes = getSemester(classroom.semester)?.classes;
+    return (
+        countsInWrapped(classroom) &&
+        classes !== undefined &&
+        classes.start < `${shiftMonth(month, 1)}-01` &&
+        classes.end >= `${month}-01`
+    );
+};
+
+/** Os meses que o Perfil oferece: os liberados pelo painel em que a pessoa teve turma. */
+export function useRecapHistory(enabled: boolean) {
+    const { recap: on, recapConfig } = useAppConfig();
+    const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: enabled && on });
+    const released =
+        on && recapConfig ? historyMonths(recapConfig, nowInBrasilia().date, terms()) : [];
+    const months = released.filter((month) =>
+        (classrooms.data ?? []).some((classroom) => inMonth(classroom, month))
+    );
+    return {
+        available: released.length > 0,
+        months,
+        loading: classrooms.isLoading,
+        failed: classrooms.isError
+    };
+}
+
+/**
+ * O resumo de um mês, com as turmas que o aparelho já consulta. Sem `requested`, é o da janela
+ * aberta; com ele, um mês do histórico.
+ */
+export function useRecap(enabled: boolean, requested?: string) {
     const { recap: on, recapConfig } = useAppConfig();
     const today = nowInBrasilia().date;
-    const window = on && recapConfig ? recapWindow(recapConfig, today) : null;
+    const rules = on ? recapConfig : null;
+    let window = rules ? recapWindow(rules, today, terms()) : null;
+    if (rules && requested && historyMonths(rules, today, terms()).includes(requested)) {
+        window = { open: true, month: requested };
+    }
     const active = enabled && Boolean(window?.open);
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: active });
     const month = window?.month ?? '';
     const own = active
-        ? (classrooms.data ?? []).filter((classroom) => {
-              const classes = getSemester(classroom.semester)?.classes;
-              return (
-                  countsInWrapped(classroom) &&
-                  classes &&
-                  classes.start < `${shiftMonth(month, 1)}-01` &&
-                  classes.end >= `${month}-01`
-              );
-          })
+        ? (classrooms.data ?? []).filter((classroom) => inMonth(classroom, month))
         : [];
     const frequencies = useQueries({
         queries: own.map((classroom) => ({

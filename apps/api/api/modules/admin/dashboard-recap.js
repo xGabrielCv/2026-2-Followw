@@ -9,42 +9,61 @@ const dayLabel = (iso) => iso.split('-').reverse().join('/');
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const monthLabel = (month) => `${MONTHS[Number(month.slice(5, 7)) - 1]} de ${month.slice(0, 4)}`;
 const shiftMonth = (month, delta) => isoDay(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + delta, 1)).slice(0, 7);
-// a mesma conta do aplicativo: abrindo na primeira quinzena, o resumo é do mês que acabou
-const monthOfOpening = (opens) => (Number(opens.slice(8, 10)) >= 15 ? opens.slice(0, 7) : shiftMonth(opens.slice(0, 7), -1));
+// a mesma conta do aplicativo (lib/recap/window.ts)
+const addDays = (day, days) => isoDay(Date.parse(day) + days * DAY);
+const lastDay = (month) => addDays(`${shiftMonth(month, 1)}-01`, -1);
+const monthOfPeriod = (opens, fixed = 'auto') => (fixed !== 'auto' ? fixed : Number(opens.slice(8, 10)) >= 15 ? opens.slice(0, 7) : shiftMonth(opens.slice(0, 7), -1));
+const isSkipped = (config, month) => config.skip_months.includes(Number(month.slice(5, 7)));
+const isBlocked = (config, day) => config.blocked.some((item) => day >= item.starts && day <= item.ends);
 
-/** As próximas janelas que a configuração produz (a atual, se houver, vem primeiro). */
-export function upcomingWindows(config, now, count = 6) {
-    const resolve = (opens, closes, fixed) => {
-        const month = fixed === 'auto' ? monthOfOpening(opens) : fixed;
-        const skipped = config.skip_months.includes(Number(month.slice(5, 7)));
-        return { opens, closes, month, skipped, open: !skipped && now >= opens && now <= closes };
-    };
-    if (config.mode === 'dates') {
-        return config.periods
-            .filter((item) => item.opens && item.closes && item.closes >= now)
-            .sort((a, b) => a.opens.localeCompare(b.opens))
-            .map((item) => resolve(item.opens, item.closes, item.month));
+function openingOf(config, month, terms) {
+    const valid = terms.filter((term) => config.include_summer || !term.semester.endsWith('.4'));
+    if (config.follow_calendar && !valid.some((term) => term.start <= lastDay(month) && term.end >= `${month}-01`)) return null;
+    const length = config.days_before + config.days_after;
+    const ending = config.follow_calendar ? valid.find((term) => term.end.startsWith(month)) : undefined;
+    if (ending && config.semester_end === 'after_classes') {
+        const opens = addDays(ending.end, 1);
+        return { month, opens, closes: addDays(opens, length - 1) };
     }
-    if (config.mode !== 'monthly') return [];
-    const windows = [];
-    for (let delta = -1; windows.length < count && delta < count + 2; delta += 1) {
-        const opens = `${shiftMonth(now.slice(0, 7), delta)}-${String(config.start_day).padStart(2, '0')}`;
-        const closes = isoDay(Date.parse(opens) + (config.duration_days - 1) * DAY);
-        if (closes >= now) windows.push(resolve(opens, closes, config.month));
+    if (ending && config.semester_end === 'date') {
+        const marked = config.semester_ends.find((item) => item.semester === ending.semester);
+        if (marked) return { month, opens: marked.opens, closes: marked.closes };
     }
-    return windows;
+    const last = lastDay(month);
+    return { month, opens: addDays(last, 1 - config.days_before), closes: addDays(last, config.days_after) };
 }
 
-function statusText(config, enabled, now) {
+/** As próximas janelas que a configuração produz (a atual, se houver, vem primeiro). */
+export function upcomingWindows(config, now, terms = [], count = 8) {
+    let windows = [];
+    if (config.mode === 'dates') {
+        windows = config.periods
+            .filter((item) => item.opens && item.closes && item.closes >= now)
+            .map((item) => ({ opens: item.opens, closes: item.closes, month: monthOfPeriod(item.opens, item.month) }));
+    } else if (config.mode === 'monthly') {
+        for (let delta = -6; delta <= 30 && windows.length < count; delta += 1) {
+            const opening = openingOf(config, shiftMonth(now.slice(0, 7), delta), terms);
+            if (opening && opening.closes >= now) windows.push({ ...opening, month: config.month === 'auto' ? opening.month : config.month });
+        }
+    }
+    return windows.sort((a, b) => a.opens.localeCompare(b.opens)).slice(0, count).map((item) => {
+        const skipped = isSkipped(config, item.month);
+        const blocked = isBlocked(config, item.opens <= now ? now : item.opens);
+        return { ...item, skipped, blocked, open: !skipped && !blocked && now >= item.opens && now <= item.closes };
+    });
+}
+
+function statusText(config, enabled, now, terms) {
     if (!enabled) return 'Desligado: ninguém vê o recap.';
     if (config.mode === 'always') {
-        const month = config.month === 'auto' ? now.slice(0, 7) : config.month;
-        const skipped = config.skip_months.includes(Number(month.slice(5, 7)));
-        return skipped ? `Hoje: fechado, ${monthLabel(month)} está nos meses pulados.` : `Hoje: aberto o tempo todo, resumindo ${monthLabel(month)}.`;
+        if (isBlocked(config, now)) return 'Hoje: fechado por um bloqueio.';
+        return config.month === 'auto' ? 'Hoje: aberto o tempo todo, resumindo o mês mais recente com aulas.' : `Hoje: aberto o tempo todo, resumindo ${monthLabel(config.month)}.`;
     }
-    const current = upcomingWindows(config, now).find((item) => item.open);
+    const windows = upcomingWindows(config, now, terms);
+    const current = windows.find((item) => item.open);
     if (current) return `Hoje: aberto, resumindo ${monthLabel(current.month)}. Fecha depois de ${dayLabel(current.closes)}.`;
-    const next = upcomingWindows(config, now).find((item) => !item.skipped && item.opens > now);
+    if (isBlocked(config, now)) return 'Hoje: fechado por um bloqueio.';
+    const next = windows.find((item) => !item.skipped && !item.blocked && item.opens > now);
     return next ? `Hoje: fechado. Abre em ${dayLabel(next.opens)}, resumindo ${monthLabel(next.month)}.` : 'Hoje: fechado, sem próxima janela.';
 }
 
@@ -64,9 +83,9 @@ const EXPLAIN = [
 ];
 
 export async function recapView(render) {
-    const [flags, config] = await Promise.all([call('/flags'), call('/recap')]);
+    const [flags, config, terms] = await Promise.all([call('/flags'), call('/recap'), call('/recap/semesters')]);
     const editable = hasPermission('configure');
-    const draft = { ...config, skip_months: [...config.skip_months], periods: config.periods.map((item) => ({ ...item })) };
+    const draft = { ...config, skip_months: [...config.skip_months], periods: config.periods.map((item) => ({ ...item })), blocked: config.blocked.map((item) => ({ ...item })), semester_ends: config.semester_ends.map((item) => ({ ...item })) };
     const now = today();
 
     const main = el('input', {
@@ -95,57 +114,82 @@ export async function recapView(render) {
     const slot = el('div', {});
     const upcoming = el('div', {});
     const refresh = () => {
-        status.textContent = statusText(draft, Boolean(flags.recap), now);
-        const windows = upcomingWindows(draft, now);
+        status.textContent = statusText(draft, Boolean(flags.recap), now, terms);
+        const windows = upcomingWindows(draft, now, terms);
         upcoming.replaceChildren(windows.length
             ? el('div', { class: 'table-wrap' }, el('table', {},
                 el('thead', {}, el('tr', {}, ['Abre', 'Fecha', 'Resume', 'Situação'].map((title) => el('th', {}, title)))),
                 el('tbody', {}, windows.map((item) => el('tr', {},
                     el('td', {}, dayLabel(item.opens)), el('td', {}, dayLabel(item.closes)), el('td', {}, monthLabel(item.month)),
-                    el('td', {}, item.skipped ? 'Mês pulado' : item.open ? 'Aberto agora' : item.opens > now ? 'Agendado' : 'Encerrado'))))))
+                    el('td', {}, item.skipped ? 'Mês pulado' : item.blocked ? 'Bloqueada' : item.open ? 'Aberto agora' : item.opens > now ? 'Agendado' : 'Encerrado'))))))
             : el('p', { class: 'muted' }, draft.mode === 'always' ? 'Sempre aberto: não há janelas.' : 'Nenhum período em curso ou futuro.'));
     };
 
     const field = (label, control, help) => el('label', { class: 'form-field', 'data-help': help }, label, control);
     const number = (key, min, max, label, help) => field(label, el('input', {
         type: 'number', min, max, step: 1, value: draft[key], disabled: !editable,
-        oninput: (event) => { draft[key] = Math.max(min, Math.min(max, Math.round(Number(event.target.value) || min))); refresh(); },
+        oninput: (event) => { draft[key] = Math.max(min, Math.min(max, Math.round(Number(event.target.value || min)))); refresh(); },
         onchange: (event) => { event.target.value = draft[key]; },
     }), help);
-    const periods = () => {
+    // lista editável de intervalos: períodos, bloqueios e fins de semestre
+    const intervals = ({ key, title, empty, add, addHelp, fields, create }) => {
         const list = el('div', {});
         const paint = () => {
-            list.replaceChildren(...draft.periods.map((period, index) => {
-                const input = (key, type, label, help) => field(label, el('input', {
-                    type, disabled: !editable, value: key === 'month' && period[key] === 'auto' ? '' : period[key],
-                    'aria-label': `Período ${index + 1}: ${label}`,
-                    onchange: (event) => { period[key] = event.target.value || (key === 'month' ? 'auto' : ''); refresh(); },
-                }), help);
-                return el('div', { class: 'panel wrapped-rule' },
-                    el('h4', {}, `Período ${index + 1}`),
-                    el('div', { class: 'grid g2' },
-                        input('opens', 'date', 'Abre em', 'Primeiro dia em que o recap aparece.'),
-                        input('closes', 'date', 'Fecha depois de', 'Último dia em que o recap aparece.')),
-                    input('month', 'month', 'Mês resumido neste período (vazio: automático)', 'Vazio, o mês é calculado pela abertura.'),
-                    editable ? el('div', { class: 'toolbar' }, el('button', { type: 'button', class: 'danger', 'data-help': 'Tira este período da lista. Só vale depois de salvar.', onclick: () => { draft.periods.splice(index, 1); paint(); refresh(); } }, 'Remover período')) : null);
-            }));
-            if (!draft.periods.length) list.replaceChildren(el('p', { class: 'muted' }, 'Nenhum período marcado.'));
+            list.replaceChildren(...draft[key].map((item, index) => el('div', { class: 'panel wrapped-rule' },
+                el('h4', {}, `${title} ${index + 1}`),
+                el('div', { class: 'grid g2' }, fields.map(([name, type, label, help, options]) => {
+                    const id = `${title} ${index + 1}: ${label}`;
+                    const onchange = (event) => { item[name] = event.target.value || (name === 'month' ? 'auto' : ''); refresh(); };
+                    const control = options
+                        ? el('select', { disabled: !editable, 'aria-label': id, onchange }, options.map((value) => el('option', { value, selected: item[name] === value }, value)))
+                        : el('input', { type, disabled: !editable, 'aria-label': id, value: name === 'month' && item[name] === 'auto' ? '' : item[name], onchange });
+                    return field(label, control, help);
+                })),
+                editable ? el('div', { class: 'toolbar' }, el('button', { type: 'button', class: 'danger', 'data-help': 'Tira este item da lista. Só vale depois de salvar.', onclick: () => { draft[key].splice(index, 1); paint(); refresh(); } }, `Remover ${title.toLowerCase()}`)) : null)));
+            if (!draft[key].length) list.replaceChildren(el('p', { class: 'muted' }, empty));
         };
         paint();
-        const add = () => {
-            if (draft.periods.length >= 24) return notice('São no máximo 24 períodos.', true);
-            draft.periods.push({ opens: now, closes: isoDay(Date.parse(now) + 9 * DAY), month: 'auto' });
+        const append = () => {
+            if (draft[key].length >= (key === 'semester_ends' ? 12 : 24)) return notice('A lista chegou ao limite.', true);
+            draft[key].push(create());
             paint();
             refresh();
         };
-        return el('div', {}, list, editable ? el('div', { class: 'toolbar' }, el('button', { type: 'button', 'data-help': 'Marca outra data de abertura e fechamento. Começa de hoje, por dez dias.', onclick: add }, 'Adicionar período')) : null);
+        return el('div', {}, list, editable ? el('div', { class: 'toolbar' }, el('button', { type: 'button', 'data-help': addHelp, onclick: append }, add)) : null);
     };
+    const tenDays = () => ({ opens: now, closes: addDays(now, 9) });
+    const openClose = [
+        ['opens', 'date', 'Abre em', 'Primeiro dia em que o recap aparece.'],
+        ['closes', 'date', 'Fecha depois de', 'Último dia em que o recap aparece.'],
+    ];
+    const periods = () => intervals({
+        key: 'periods', title: 'Período', empty: 'Nenhum período marcado.', add: 'Adicionar período',
+        addHelp: 'Marca outra data de abertura e fechamento. Começa de hoje, por dez dias.',
+        fields: [...openClose, ['month', 'month', 'Mês resumido neste período (vazio: automático)', 'Vazio, o mês é calculado pela abertura.']],
+        create: () => ({ ...tenDays(), month: 'auto' }),
+    });
+    const blocked = intervals({
+        key: 'blocked', title: 'Bloqueio', empty: 'Nenhum bloqueio.', add: 'Adicionar bloqueio',
+        addHelp: 'Marca um intervalo em que o recap nunca abre, como as férias.',
+        fields: [['starts', 'date', 'Fechado de', 'Primeiro dia do bloqueio.'], ['ends', 'date', 'Fechado até', 'Último dia do bloqueio.']],
+        create: () => ({ starts: now, ends: addDays(now, 9) }),
+    });
+    const semesterCodes = terms.map((term) => term.semester).filter((code) => !code.endsWith('.4'));
+    const semesterDates = () => intervals({
+        key: 'semester_ends', title: 'Fim de semestre', empty: 'Nenhuma data marcada: vale o fim do mês.', add: 'Marcar fim de semestre',
+        addHelp: 'Escolhe quando abre o recap do último mês de um semestre.',
+        fields: [['semester', 'text', 'Semestre', 'Semestre do calendário.', semesterCodes], ...openClose],
+        create: () => {
+            const next = terms.find((term) => term.end >= now && !term.semester.endsWith('.4')) ?? terms.at(-1);
+            return { semester: next?.semester ?? '2027.1', opens: addDays(next?.end ?? now, 1), closes: addDays(next?.end ?? now, 10) };
+        },
+    });
 
     const modeFields = () => {
         if (draft.mode === 'monthly') {
             return el('div', { class: 'grid g2' },
-                number('start_day', 1, 28, 'Abre no dia do mês', 'Dia em que o recap abre, todo mês. Do dia 15 em diante resume o próprio mês; antes disso, o mês anterior.'),
-                number('duration_days', 1, 31, 'Fica aberto por (dias)', 'Quantos dias o recap fica disponível a partir da abertura.'));
+                number('days_before', 1, 15, 'Abre nos últimos dias do mês (quantos)', 'Cinco abre no dia 27 de um mês de 31 dias. O recap é sempre do mês que está terminando.'),
+                number('days_after', 0, 15, 'Segue aberto no mês seguinte (dias)', 'Quantos dias do mês seguinte o recap do mês anterior continua disponível.'));
         }
         if (draft.mode === 'dates') return periods();
         return el('p', { class: 'muted' }, 'O recap fica disponível o tempo todo. Útil para testar.');
@@ -154,11 +198,12 @@ export async function recapView(render) {
     const month = el('input', { type: 'month', disabled: !editable, onchange: (event) => { draft.month = event.target.value || 'auto'; refresh(); } });
     const monthField = field('Mês resumido (vazio: automático)', month, 'Vazio, o mês é calculado pela abertura. Preenchido, resume sempre esse mês.');
     const redraw = () => {
-        mode.replaceChildren(...[['monthly', 'Todo mês, por alguns dias'], ['dates', 'Em datas marcadas'], ['always', 'Sempre aberto']]
+        mode.replaceChildren(...[['monthly', 'Automático, no fim de cada mês'], ['dates', 'Em datas marcadas'], ['always', 'Sempre aberto']]
             .map(([value, label]) => el('option', { value, selected: draft.mode === value }, label)));
         month.value = draft.month === 'auto' ? '' : draft.month;
         slot.replaceChildren(modeFields());
         monthField.hidden = draft.mode === 'dates';
+        calendar.hidden = draft.mode !== 'monthly';
         refresh();
     };
     const preset = (label, help, values) => el('button', { type: 'button', disabled: !editable, 'data-help': help, onclick: () => { Object.assign(draft, values()); redraw(); } }, label);
@@ -183,13 +228,29 @@ export async function recapView(render) {
         type: 'text', maxlength: max, value: draft[key], placeholder, disabled: !editable, oninput: (event) => { draft[key] = event.target.value; },
     }), help);
 
+    const semesterSlot = el('div', {});
+    const semesterEnd = el('select', { disabled: !editable, onchange: (event) => { draft.semester_end = event.target.value; paintSemester(); refresh(); } },
+        [['month', 'Como nos outros meses, no fim do mês'], ['after_classes', 'Assim que as aulas acabarem'], ['date', 'Em uma data que eu marcar']]
+            .map(([value, label]) => el('option', { value, selected: draft.semester_end === value }, label)));
+    const paintSemester = () => semesterSlot.replaceChildren(...(draft.semester_end === 'date' ? [semesterDates()] : []));
+    const calendarSwitch = ([key, label, help]) => el('label', { class: 'switch', 'data-help': help },
+        el('span', {}, label),
+        el('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft[key]), disabled: !editable, 'aria-label': label, onchange: (event) => { draft[key] = event.target.checked; refresh(); } }));
+    const calendar = el('div', {},
+        el('h4', {}, 'Calendário acadêmico'),
+        calendarSwitch(['follow_calendar', 'Abrir só em mês com aula', 'Segue o calendário: meses de férias não abrem, e o primeiro e o último mês contam apenas os dias letivos.']),
+        calendarSwitch(['include_summer', 'Incluir os cursos de verão', 'Ligado: janeiro e fevereiro de verão também têm recap.']),
+        field('No último mês do semestre', semesterEnd, 'Quando abre o recap do mês em que as aulas terminam.'),
+        semesterSlot);
+    paintSemester();
     redraw();
 
     const form = el('form', { onsubmit: async (event) => {
         event.preventDefault();
         if (draft.mode === 'dates' && !draft.periods.length) return notice('Cadastre ao menos um período.', true);
-        if (draft.periods.some((item) => !item.opens || !item.closes)) return notice('Preencha a abertura e o fechamento de cada período.', true);
-        if (draft.periods.some((item) => item.closes < item.opens)) return notice('Em cada período, o fechamento precisa ser depois da abertura.', true);
+        const ranges = [...draft.periods, ...draft.semester_ends, ...draft.blocked.map((item) => ({ opens: item.starts, closes: item.ends }))];
+        if (ranges.some((item) => !item.opens || !item.closes)) return notice('Preencha as duas datas de cada item.', true);
+        if (ranges.some((item) => item.closes < item.opens)) return notice('A data final precisa ser depois da inicial.', true);
         const submit = event.submitter;
         if (submit) submit.disabled = true;
         try {
@@ -205,13 +266,17 @@ export async function recapView(render) {
     el('section', { class: 'panel' },
         el('h3', {}, 'Quando abre e quando fecha'),
         editable ? el('div', { class: 'toolbar' },
-            preset('Fim do mês (10 dias)', 'Abre no dia 25 e fica 10 dias, resumindo o mês que termina.', () => ({ mode: 'monthly', start_day: 25, duration_days: 10, month: 'auto' })),
-            preset('Começo do mês (7 dias)', 'Abre no dia 1 e fica 7 dias, resumindo o mês que acabou.', () => ({ mode: 'monthly', start_day: 1, duration_days: 7, month: 'auto' })),
-            preset('10 dias a partir de hoje', 'Marca um único período, de hoje até daqui a nove dias.', () => ({ mode: 'dates', periods: [{ opens: now, closes: isoDay(Date.parse(now) + 9 * DAY), month: 'auto' }] })),
+            preset('Padrão: 5 + 5 dias', 'Abre nos últimos 5 dias do mês e segue até o dia 5 do seguinte, só em meses com aula.', () => ({ mode: 'monthly', days_before: 5, days_after: 5, month: 'auto', follow_calendar: true })),
+            preset('Só o fim do mês (7 dias)', 'Abre nos últimos 7 dias do mês e fecha quando ele acaba.', () => ({ mode: 'monthly', days_before: 7, days_after: 0, month: 'auto' })),
+            preset('10 dias a partir de hoje', 'Marca um único período, de hoje até daqui a nove dias.', () => ({ mode: 'dates', periods: [{ ...tenDays(), month: 'auto' }] })),
             preset('Sempre aberto (teste)', 'Sem datas, para ver o recap agora.', () => ({ mode: 'always' }))) : null,
         field('Como a janela funciona', mode, 'Repetir todo mês, usar um intervalo único de datas ou deixar sempre aberto.'),
         slot,
         monthField,
+        calendar,
+        el('h4', {}, 'Bloqueios'),
+        el('p', { class: 'muted' }, 'Intervalos em que o recap não abre de jeito nenhum.'),
+        blocked,
         el('h4', {}, 'Meses sem recap'),
         el('p', { class: 'muted' }, 'Meses marcados não abrem, por exemplo os de férias.'),
         months,
@@ -222,9 +287,13 @@ export async function recapView(render) {
         check(['home_card', 'Cartão do recap na Início', 'Ligado: dentro da janela, o cartão aparece na Início, no lugar do Wrapped.']),
         CARDS.map(check),
         check(['allow_share', 'Botão de compartilhar nas cartas', 'Ligado: cada carta pode virar imagem no aparelho do aluno.']),
-        number('subjects_limit', 3, 8, 'Matérias listadas na carta 2', 'Quantas matérias aparecem na lista.'),
+        number('subjects_limit', 0, 12, 'Matérias listadas na carta 2 (0: todas)', 'Zero mostra todas as matérias do mês.'),
         number('min_days', 1, 20, 'Mínimo de dias de aula para o recap aparecer', 'Com menos dias de aula que isso no mês, por exemplo no começo das aulas, o recap não é oferecido.'),
         number('min_lessons', 1, 200, 'Mínimo de aulas lançadas para mostrar presença', 'Abaixo desse número de chamadas lançadas no mês, o cartão de presença não aparece.')),
+    el('section', { class: 'panel' },
+        el('h3', {}, 'Meses anteriores'),
+        check(['history', 'Rever recaps no Perfil', 'Ligado: em Perfil, o aluno revê os meses anteriores em que teve aula.']),
+        number('history_months', 1, 24, 'Quantos meses dá para rever', 'Contados a partir do mês atual.')),
     el('section', { class: 'panel' },
         el('h3', {}, 'Textos do cartão da Início'),
         text('title', 60, 'Título (opcional)', 'Seu recap de Outubro de 2026', 'Vazio usa o título padrão, com o nome do mês.'),

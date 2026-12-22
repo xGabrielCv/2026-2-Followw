@@ -4743,6 +4743,28 @@ export interface components {
             /** Switchable */
             switchable: boolean;
         };
+        /**
+         * RecapBlock
+         * @description Intervalo em que o recap nunca abre, como as férias.
+         */
+        RecapBlock: {
+            /** Starts */
+            starts: string;
+            /** Ends */
+            ends: string;
+        };
+        /**
+         * RecapSemesterEnd
+         * @description Data marcada para o recap do último mês de um semestre.
+         */
+        RecapSemesterEnd: {
+            /** Semester */
+            semester: string;
+            /** Opens */
+            opens: string;
+            /** Closes */
+            closes: string;
+        };
         /** RecapConfig */
         RecapConfig: {
             /**
@@ -4752,17 +4774,19 @@ export interface components {
              */
             mode: 'monthly' | 'dates' | 'always';
             /**
-             * Start Day
-             * @default 25
+             * Days Before
+             * @default 5
              */
-            start_day: number;
+            days_before: number;
             /**
-             * Duration Days
-             * @default 10
+             * Days After
+             * @default 5
              */
-            duration_days: number;
+            days_after: number;
             /** Periods */
             periods?: components['schemas']['RecapPeriod'][];
+            /** Blocked */
+            blocked?: components['schemas']['RecapBlock'][];
             /**
              * Month
              * @default auto
@@ -4770,6 +4794,34 @@ export interface components {
             month: string;
             /** Skip Months */
             skip_months?: number[];
+            /**
+             * Follow Calendar
+             * @default true
+             */
+            follow_calendar: boolean;
+            /**
+             * Include Summer
+             * @default false
+             */
+            include_summer: boolean;
+            /**
+             * Semester End
+             * @default month
+             * @enum {string}
+             */
+            semester_end: 'month' | 'after_classes' | 'date';
+            /** Semester Ends */
+            semester_ends?: components['schemas']['RecapSemesterEnd'][];
+            /**
+             * History
+             * @default true
+             */
+            history: boolean;
+            /**
+             * History Months
+             * @default 12
+             */
+            history_months: number;
             /**
              * Home Card
              * @default true
@@ -4807,7 +4859,7 @@ export interface components {
             allow_share: boolean;
             /**
              * Subjects Limit
-             * @default 5
+             * @default 0
              */
             subjects_limit: number;
             /**

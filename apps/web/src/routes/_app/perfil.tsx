@@ -20,6 +20,7 @@ import {
     ProfileSection,
     ProgressSection
 } from '#/components/profile/ProfileOverview';
+import { RecapSetting } from '#/components/profile/RecapSetting';
 import { ScaleSetting } from '#/components/profile/ScaleSetting';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { StatisticsSourceSetting } from '#/components/profile/StatisticsSourceSetting';
@@ -163,6 +164,7 @@ function AccountSection({
                 )}
                 <DocumentDownloads />
                 <WrappedSetting />
+                <RecapSetting />
                 <DpoPreliminarySetting />
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />
