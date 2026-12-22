@@ -81,7 +81,12 @@ async def enrollment(
     shift = profile.shift.value if profile.shift else None
     course_id = (
         await course_ids(
-            session, [pair], shift, profile.degree, create_missing=create_missing
+            session,
+            [pair],
+            shift,
+            profile.degree,
+            modality=profile.modality,
+            create_missing=create_missing,
         )
     ).get(pair)
     if course_id is None:

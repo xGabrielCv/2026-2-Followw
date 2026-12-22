@@ -230,3 +230,28 @@ def test_perfil_noturno_liga_o_curso_noturno(client, sigaa, database):
     with database() as session:
         noturno = session.scalar(select(Course).where(Course.sigaa_id == 2))
     assert perfil["course"]["id"] == noturno.id
+
+
+@pytest.mark.parametrize("modalidade", ["Presencial", "A Distância"])
+async def test_modalidade_do_perfil_escolhe_entre_cursos_de_mesmo_nome(
+    async_database, modalidade
+):
+    async with async_database.begin() as session:
+        cursos = [
+            Course(
+                id=identificador,
+                sigaa_id=identificador,
+                name="ADMINISTRAÇÃO",
+                unit_id=673,
+                shift="DIURNO",
+                degree="Bacharelado",
+                modality=nome,
+            )
+            for identificador, nome in ((1, "Presencial"), (2, "A Distância"))
+        ]
+        session.add_all(cursos)
+        await session.flush()
+        pair = ("ADMINISTRAÇÃO", "FCTE")
+        ids = await course_ids(session, [pair], modality=modalidade)
+
+    assert ids[pair] == {"Presencial": 1, "A Distância": 2}[modalidade]

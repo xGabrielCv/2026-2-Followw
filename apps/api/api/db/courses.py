@@ -19,6 +19,7 @@ async def course_ids(
     shift: str | None = None,
     degree: str | None = None,
     *,
+    modality: str | None = None,
     create_missing: bool = True,
 ) -> dict[tuple[str, str], int]:
     """Os ids dos cursos por (nome, código da unidade); com `create_missing`, cria os ausentes."""
@@ -49,7 +50,7 @@ async def course_ids(
                     unit_id=unit_id,
                     shift=shift or DEFAULT_SHIFT,
                     degree=degree or DEFAULT_DEGREE,
-                    modality=DEFAULT_MODALITY,
+                    modality=modality or DEFAULT_MODALITY,
                 )
                 session.add(course)
                 found[key].append(course)
@@ -58,18 +59,28 @@ async def course_ids(
             await session.flush()
 
     return {
-        pair: _pick(found[key], shift, degree).id
+        pair: _pick(found[key], shift, degree, modality).id
         for key, pair in keys.items()
         if found[key]
     }
 
 
-def _pick(courses: list[Course], shift: str | None, degree: str | None) -> Course:
-    for wanted in (shift, DEFAULT_SHIFT):
-        matching = [course for course in courses if course.shift == wanted]
-        for course in matching:
-            if course.degree == degree:
-                return course
-        if matching:
-            return matching[0]
-    return courses[0]
+def _pick(
+    courses: list[Course],
+    shift: str | None,
+    degree: str | None,
+    modality: str | None = None,
+) -> Course:
+    """Entre cursos homônimos na unidade, o que mais combina com o que o perfil diz."""
+
+    def priority(course: Course) -> tuple[bool, ...]:
+        return (
+            modality is not None and course.modality == modality,
+            shift is not None and course.shift == shift,
+            course.shift == DEFAULT_SHIFT,
+            degree is not None and course.degree == degree,
+            course.modality == DEFAULT_MODALITY,
+        )
+
+    # em empate vale o primeiro, na ordem do id
+    return max(courses, key=priority)
