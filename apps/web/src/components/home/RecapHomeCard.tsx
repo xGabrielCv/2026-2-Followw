@@ -5,13 +5,14 @@ import { useCardTransition } from '#/components/wrapped/card-transition';
 import { WrappedCoverPattern } from '#/components/wrapped/WrappedCoverPattern';
 import { popupSlot } from '#/lib/popup-slot';
 import { monthLabel } from '#/lib/recap/build';
-import { useRecap } from '#/lib/recap/use-recap';
+import { useRecap, useWarmAttendance } from '#/lib/recap/use-recap';
 import { useAppConfig } from '#/queries/app-config';
 
 /** Cartão da Início, no lugar do Wrapped: só dentro da janela do painel e com aula no mês. */
 export function RecapHomeCard() {
     const { recapConfig } = useAppConfig();
-    const { recap } = useRecap(recapConfig?.home_card !== false);
+    const { recap, classroomIds } = useRecap(recapConfig?.home_card !== false);
+    useWarmAttendance(recap ? classroomIds : []);
     const transition = useCardTransition('open');
     if (!recap) return null;
     const [month = ''] = monthLabel(recap.month).split(' ');

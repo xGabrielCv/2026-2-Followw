@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 
 import type { Recap } from '#/lib/recap/build';
 
@@ -50,14 +51,36 @@ const DEFAULTS = {
     subjects_limit: 0
 };
 
+// só oferece pular a presença quando a espera já passou do normal
+const SKIP_AFTER_MS = 2500;
+
+function SkipAttendance({ onSkip }: { onSkip: () => void }) {
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setVisible(true), SKIP_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, []);
+    if (!visible) return null;
+    return (
+        <button
+            type="button"
+            onClick={onSkip}
+            className="focus-visible:focus-ring rounded-full border border-white/60 px-5 py-2 font-bold"
+        >
+            Ver agora, sem a presença
+        </button>
+    );
+}
+
 function RecapPage() {
     const { exemplo, mes } = Route.useSearch();
     const profile = useQuery(meQueryOptions);
     const { config, recapConfig } = useAppConfig();
-    const { window, recap, loading, failed } = useRecap(
+    const [skipped, setSkipped] = useState(false);
+    const { window, recap, loading, failed, progress } = useRecap(
         !exemplo && Boolean(profile.data),
         mes,
-        true
+        !skipped
     );
     const transition = useCardTransition('open');
     if (!exemplo && !profile.isPending && !profile.data) return <Navigate to="/login" replace />;
@@ -75,7 +98,10 @@ function RecapPage() {
             </WrappedMotion>
         );
 
-    let message = 'Montando o seu recap...';
+    const checking = loading && progress.total > 0;
+    let message = checking
+        ? `Conferindo a sua frequência: ${progress.answered} de ${progress.total} turmas...`
+        : 'Montando o seu recap...';
     if (failed) message = 'Não foi possível carregar as suas turmas. Tente de novo.';
     else if (config && !loading && !profile.isPending) {
         message = window?.open
@@ -85,6 +111,7 @@ function RecapPage() {
     return (
         <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-wrapped-purple px-8 text-center text-white">
             <output className="text-2xl font-black tracking-tight text-balance">{message}</output>
+            {checking && <SkipAttendance onSkip={() => setSkipped(true)} />}
             <Link
                 to="/"
                 className="focus-visible:focus-ring rounded-full bg-white px-5 py-2 font-bold text-wrapped-ink"
