@@ -89,9 +89,9 @@ def test_rls_esta_ativa_e_forcada_em_todas_as_tabelas_protegidas(postgres):
     with postgres.begin() as connection:
         rows = connection.execute(
             text(
-                "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = ANY(:t)"
+                "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+                "WHERE relnamespace='public'::regnamespace AND relkind IN ('r', 'p')"
             ),
-            {"t": list(GUARDED)},
         ).all()
     assert {row.relname for row in rows} == set(GUARDED)
     assert all(row.relrowsecurity and row.relforcerowsecurity for row in rows)
@@ -427,13 +427,16 @@ def test_api_nao_apaga_catalogo_institucional(postgres, database, tabela):
 
 def test_cotas_compartilhadas_sao_so_da_api_sem_dado_pessoal(postgres, database):
     with postgres.begin() as connection:
-        as_app(connection)
+        as_app(connection, scope="rate_limit")
         connection.execute(
             text(
                 "INSERT INTO rate_windows (bucket, window_start, count) VALUES ('g:hmac', 1, 1)"
             )
         )
         assert scalar(connection, "SELECT count FROM rate_windows") == 1
+    with postgres.begin() as connection:
+        as_app(connection)
+        assert scalar(connection, "SELECT count(*) FROM rate_windows") == 0
 
 
 def test_conferencias_da_moderacao_e_estado_de_notificacoes_respeitam_rls(

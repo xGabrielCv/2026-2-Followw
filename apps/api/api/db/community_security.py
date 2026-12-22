@@ -122,6 +122,27 @@ def policies() -> list[tuple[str, str, str | None, str | None]]:
         ("reports", "UPDATE", ADMIN, ADMIN),
         ("reports", "DELETE", ADMIN, None),
     ]
+    material_subject = "subject_code = current_setting('app.material_subject', true)"
+    request_insert = f"({operation('material_requests_post')} AND {material_subject} AND requester_key = current_setting('app.author_key', true) AND status = 'open')"
+    request_fulfill = f"({operation('materials_post')} AND {material_subject})"
+    request_close = f"({operation('material_requests_delete')} AND {material_subject} AND {own('requester_key')})"
+    request_expired = "(status = 'open' AND created_at < now() - interval '180 days') OR (status = 'fulfilled' AND fulfilled_at < now() - interval '60 days')"
+    result += [
+        ("material_requests", "SELECT", "true", None),
+        ("material_requests", "INSERT", None, f"{ADMIN} OR {request_insert}"),
+        (
+            "material_requests",
+            "UPDATE",
+            f"{ADMIN} OR ({request_fulfill} AND status = 'open')",
+            f"{ADMIN} OR ({request_fulfill} AND status = 'fulfilled')",
+        ),
+        (
+            "material_requests",
+            "DELETE",
+            f"{ADMIN} OR {request_close} OR ({operation('material_requests_post')} AND ({request_expired}))",
+            None,
+        ),
+    ]
     shares = "sharer_key = ANY(string_to_array(current_setting('app.share_keys', true), ','))"
     share_write = f"{ADMIN} OR (current_setting('app.scope', true) IN ('statistics_share', 'community_migrate') AND {shares})"
     result += [

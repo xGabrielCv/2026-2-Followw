@@ -7,8 +7,8 @@ injetado ainda poderia chamar `set_config`, por isso o esquema também limita os
 de inserção) e todo SQL do projeto é parametrizado.
 
 Classificação das tabelas:
-  catálogo público ........ só privilégios (leitura/escrita da aplicação, nada de DDL)
-  comunidade pseudônima ... só privilégios; a autoria é checada no serviço (chave por escopo)
+  catálogo público ........ leitura e sincronização, sem DDL nem exclusão do catálogo base
+  comunidade pseudônima ... escrita por escopo e autoria, conforme a operação
   chamados e mensagens .... RLS: posse da chave verificada pelo banco, notas internas ocultas
   contas e sessões admin .. RLS: só no escopo `/admin`
   log de auditoria ........ RLS e sem UPDATE/DELETE: só se acrescenta
@@ -30,6 +30,17 @@ _SYNC = "current_setting('app.scope', true) IN ('admin', 'sync')"
 _NETWORK = "current_setting('app.scope', true) IN ('admin', 'network_guard')"
 _LOGS = "current_setting('app.scope', true) IN ('admin', 'logs')"
 _SEAT = "current_setting('app.scope', true) IN ('admin', 'seat_monitor')"
+_RATE = "current_setting('app.scope', true) IN ('admin', 'rate_limit')"
+_CATALOG = (
+    "units",
+    "courses",
+    "curricula",
+    "curriculum_components",
+    "curriculum_equivalences",
+    "professors",
+    "subjects",
+    "restaurant_menus",
+)
 _NOTIFY_TEXTS = (
     "current_setting('app.scope', true) = 'notify'"
     " AND key IN ('notify_config', 'notify_state')"
@@ -42,6 +53,19 @@ _TICKET_EXISTS = "EXISTS (SELECT 1 FROM tickets t WHERE t.id = {table}.ticket_id
 
 # (tabela, comando, USING, WITH CHECK)
 _POLICIES: list[tuple[str, str, str | None, str | None]] = [
+    *(
+        (table, command, using, check)
+        for table in _CATALOG
+        for command, using, check in (
+            ("SELECT", "true", None),
+            ("INSERT", None, "true"),
+            ("UPDATE", "true", "true"),
+        )
+    ),
+    ("classroom_professors", "ALL", "true", "true"),
+    ("lessons", "ALL", "true", "true"),
+    ("schema_updates", "SELECT", _ADMIN, None),
+    ("rate_windows", "ALL", _RATE, _RATE),
     (
         "demo_records",
         "ALL",
@@ -145,7 +169,9 @@ NO_DELETE = (
     "courses",
     "curricula",
     "curriculum_components",
+    "curriculum_equivalences",
     "professors",
+    "restaurant_menus",
     "subjects",
 )
 

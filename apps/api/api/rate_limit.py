@@ -169,12 +169,15 @@ async def _postgres_limit(
     """Contagem atômica compartilhada: dois workers (ou duas réplicas) nunca somam cotas separadas."""
     from sqlalchemy import text
 
+    from api.db.context import apply_context, use_context
     from api.db.main import async_session
 
     now = int(time())
     start = now // window * window
     prefix = f"{group}:{window}:"
     async with async_session.begin() as session:
+        with use_context(scope="rate_limit"):
+            await apply_context(session)
         count = await session.scalar(
             text(
                 "INSERT INTO rate_windows (bucket, window_start, count) VALUES (:b, :w, 1) "
