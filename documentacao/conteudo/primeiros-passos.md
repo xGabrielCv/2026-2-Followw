@@ -35,6 +35,9 @@ Se a sua conta tem mais de um vínculo na UnB (por exemplo, graduação e mestra
 Followw pergunta qual usar. A escolha fica só no seu navegador, e você pode trocar depois em **Perfil → Trocar de
 vínculo**, sem digitar a senha de novo. Por enquanto, apenas vínculos de aluno funcionam.
 
+O aparelho pode lembrar a escolha, cifrada, para não perguntar de novo quando a sessão expirar. Ao sair da conta, ela é
+apagada.
+
 ## Publicar na comunidade
 
 Para escrever, avaliar ou enviar arquivos é preciso estar com a conta do SIGAA ativa. A conta só confirma que você é
