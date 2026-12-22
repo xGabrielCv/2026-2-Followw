@@ -15,6 +15,11 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Conta → Recap do mês**.
   É calculado no seu aparelho. Se um mês do histórico estiver indisponível, o app informa e
   mantém o mês solicitado. A presença considera chamadas lançadas até o dia da consulta. A presença é buscada enquanto você está no Início; se demorar, dá para abrir sem ela.
+- **Segurança reforçada:** o banco ganhou regras mais restritas para a conta que a API usa, e bibliotecas com
+  falhas conhecidas foram atualizadas.
+- **Cursos com o mesmo nome:** a modalidade (presencial ou a distância) passa a valer na escolha do curso, e alunos
+  de mestrado e doutorado sem curso no SIGAA conseguem abrir o perfil. O Wrapped avisa quando a lista de colegas veio
+  incompleta.
 - **Mais de um vínculo:** quem tem mais de um vínculo na UnB pode escolher qual usar ao entrar, quando a opção está
   disponível. Se o vínculo selecionado deixar de aparecer no SIGAA, escolha entre os vínculos disponíveis.
 - **Wrapped sempre em dia:** quando sai uma menção nova, a retrospectiva é refeita em segundo plano; se faltar o índice
