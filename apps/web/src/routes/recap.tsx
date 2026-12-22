@@ -15,7 +15,7 @@ export const Route = createFileRoute('/recap')({
     ssr: false,
     validateSearch: (search: Record<string, unknown>): { exemplo?: boolean; mes?: string } => ({
         ...(search.exemplo ? { exemplo: true } : {}),
-        ...(typeof search.mes === 'string' && /^\d{4}-\d{2}$/.test(search.mes)
+        ...(typeof search.mes === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.mes)
             ? { mes: search.mes }
             : {})
     }),
@@ -54,7 +54,11 @@ function RecapPage() {
     const { exemplo, mes } = Route.useSearch();
     const profile = useQuery(meQueryOptions);
     const { config, recapConfig } = useAppConfig();
-    const { window, recap, loading, failed } = useRecap(!exemplo && Boolean(profile.data), mes);
+    const { window, recap, loading, failed } = useRecap(
+        !exemplo && Boolean(profile.data),
+        mes,
+        true
+    );
     const transition = useCardTransition('open');
     if (!exemplo && !profile.isPending && !profile.data) return <Navigate to="/login" replace />;
     const shown = exemplo ? SAMPLE : recap;

@@ -136,6 +136,17 @@ describe('janela automática do recap', () => {
 });
 
 describe('meses para rever', () => {
+    test('pedido histórico indisponível não é substituído pelo mês da abertura atual', () => {
+        expect(recapWindow(RULES, '2026-10-01', TERMS, '2026-02')).toEqual({
+            open: false,
+            month: '2026-02'
+        });
+        expect(recapWindow(RULES, '2026-10-01', TERMS, '2026-08')).toEqual({
+            open: true,
+            month: '2026-08'
+        });
+    });
+
     const history = (day: string, rules: Partial<RecapRules> = {}) =>
         historyMonths({ ...RULES, ...rules }, day, TERMS);
 
@@ -197,6 +208,17 @@ describe('resumo do mês', () => {
         expect(buildRecap({ ...input, lessons })?.attendance).toBeNull();
         lessons.push(lesson('2026-09-03', 2));
         expect(buildRecap({ ...input, lessons })?.attendance?.percentage).toBe(50);
+    });
+
+    test('não conta chamadas futuras na presença do mês em andamento', () => {
+        const recap = buildRecap({
+            classrooms,
+            lessons: [lesson('2026-09-01', 0), lesson('2026-09-25', 2)],
+            month: '2026-09',
+            today: '2026-09-24',
+            minLessons: 1
+        });
+        expect(recap?.attendance).toEqual({ percentage: 100, presences: 2, absences: 0 });
     });
 
     test('mês sem aula não gera recap', () => {

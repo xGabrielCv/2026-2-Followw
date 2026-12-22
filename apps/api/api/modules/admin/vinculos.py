@@ -22,7 +22,7 @@ async def change(body: LinkConfig, request: Request, db: DatabaseDep) -> LinkCon
         await log(
             session,
             "links.change",
-            detail=body.model_dump_json(),
+            detail=body.model_dump_json(exclude={"message"}),
             actor=request.state.admin,
         )
 

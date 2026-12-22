@@ -9,7 +9,7 @@ const SWITCHES = [
 
 const OPTIONS = [
     ['allow_switch', 'Permitir trocar de vínculo no Perfil', 'O botão aparece só para quem tem dois ou mais vínculos que o app consegue usar. A troca não pede a senha nem estende a sessão.'],
-    ['auto_single', 'Entrar direto quando só um vínculo puder ser usado', 'Ligado: se só um dos vínculos funciona no app, ele é aberto sem perguntar.'],
+    ['auto_single', 'Entrar direto quando só um vínculo ativo puder ser usado', 'Ligado: se apenas um vínculo ativo funciona no app, ele é aberto sem perguntar.'],
     ['hide_unsupported', 'Esconder vínculos ainda não suportados', 'Desligado: docente e servidor aparecem na lista, sem poder ser escolhidos.'],
     ['hide_inactive', 'Esconder vínculos inativos', 'Ligado: vínculos encerrados não aparecem na lista.'],
 ];

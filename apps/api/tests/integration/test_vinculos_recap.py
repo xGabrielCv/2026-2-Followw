@@ -110,6 +110,21 @@ def preparar(client):
     ligar(client, "multiple_links")
 
 
+def test_auditoria_nao_repete_o_texto_livre_da_janela(owner, client, database):
+    from sqlalchemy import select
+
+    from api.db.models import AdminLog
+
+    mensagem = "Texto sintético que não pertence à auditoria"
+    configurar(client, message=mensagem)
+    with database.begin() as session:
+        entry = session.scalar(
+            select(AdminLog).where(AdminLog.action == "links.change")
+        )
+    assert entry is not None
+    assert mensagem not in (entry.detail or "")
+
+
 def entrar(client, link=None):
     response = client.post("/auth/sigaa", json={**CONTA, "link": link})
     assert response.status_code == 200, response.text
@@ -125,6 +140,19 @@ def test_um_vinculo_so_entra_direto_e_sem_botao_de_troca(owner, client, monkeypa
     entrar(client)
     assert matricula(client) == "000000001"
     assert client.get("/auth/sigaa/link").json() == {"switchable": False}
+
+
+def test_vinculo_solicitado_que_sumiu_nao_abre_outro_automaticamente(
+    owner, client, monkeypatch
+):
+    monkeypatch.setattr(test_account, "_LINKS", {"1": test_account._LINKS["1"]})
+    preparar(client)
+    response = client.post("/auth/sigaa", json={**CONTA, "link": "000000002"})
+    assert response.status_code == 409
+    assert [option["id"] for option in response.json()["detail"]["links"]] == [
+        "000000001"
+    ]
+    assert client.get("/me").status_code == 401
 
 
 def _com_docente() -> str:
@@ -212,6 +240,8 @@ def test_recap_salva_valida_e_publica(owner, client):
     )
     assert salvo.status_code == 200, salvo.text
     assert client.get("/public/config").json()["recap"]["days_before"] == 3
+    sem_cartas = {**config, **{key: False for key in config if key.startswith("card_")}}
+    assert client.put(base, json=sem_cartas, headers=admin.HEADERS).status_code == 422
     periodo = {"opens": "2026-10-10", "closes": "2026-10-20", "month": "auto"}
     for periodos in (
         [],

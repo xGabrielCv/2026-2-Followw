@@ -95,7 +95,11 @@ def _offered(links: list[AcademicLink], config: LinkConfig) -> list[AcademicLink
 
 
 def _usable(links: list[AcademicLink], config: LinkConfig) -> list[AcademicLink]:
-    return [link for link in _offered(links, config) if _supported(link)]
+    return [
+        link
+        for link in links
+        if _supported(link) and (link.active or not config.hide_inactive)
+    ]
 
 
 def _choice(offered: list[AcademicLink], message: str = "") -> JSONResponse:
@@ -142,7 +146,7 @@ async def _log_in(
         if not (await db.read(flags))["multiple_links"]:
             raise SigaaParseError(str(error)) from error
         config = await db.read(read_link_config)
-        usable = _usable(error.links, config)
+        usable = [link for link in _usable(error.links, config) if link.active]
         if auto and credentials.link is None:
             # o vínculo lembrado neste aparelho ou o único que dá para usar
             link = None

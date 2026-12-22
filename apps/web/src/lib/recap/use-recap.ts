@@ -18,10 +18,11 @@ const terms = (): Term[] =>
         end: classes.end
     }));
 
-const inMonth = (classroom: Classroom, month: string) => {
+const inMonth = (classroom: Classroom, month: string, includeSummer = false) => {
     const classes = getSemester(classroom.semester)?.classes;
     return (
         countsInWrapped(classroom) &&
+        (includeSummer || !classroom.semester.endsWith('.4')) &&
         classes !== undefined &&
         classes.start < `${shiftMonth(month, 1)}-01` &&
         classes.end >= `${month}-01`
@@ -35,7 +36,9 @@ export function useRecapHistory(enabled: boolean) {
     const released =
         on && recapConfig ? historyMonths(recapConfig, nowInBrasilia().date, terms()) : [];
     const months = released.filter((month) =>
-        (classrooms.data ?? []).some((classroom) => inMonth(classroom, month))
+        (classrooms.data ?? []).some((classroom) =>
+            inMonth(classroom, month, recapConfig?.include_summer)
+        )
     );
     return {
         available: released.length > 0,
@@ -49,25 +52,24 @@ export function useRecapHistory(enabled: boolean) {
  * O resumo de um mês, com as turmas que o aparelho já consulta. Sem `requested`, é o da janela
  * aberta; com ele, um mês do histórico.
  */
-export function useRecap(enabled: boolean, requested?: string) {
+export function useRecap(enabled: boolean, requested?: string, attendance = false) {
     const { recap: on, recapConfig } = useAppConfig();
     const today = nowInBrasilia().date;
     const rules = on ? recapConfig : null;
-    let window = rules ? recapWindow(rules, today, terms()) : null;
-    if (rules && requested && historyMonths(rules, today, terms()).includes(requested)) {
-        window = { open: true, month: requested };
-    }
+    const window = rules ? recapWindow(rules, today, terms(), requested) : null;
     const active = enabled && Boolean(window?.open);
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: active });
     const month = window?.month ?? '';
     const own = active
-        ? (classrooms.data ?? []).filter((classroom) => inMonth(classroom, month))
+        ? (classrooms.data ?? []).filter((classroom) =>
+              inMonth(classroom, month, recapConfig?.include_summer)
+          )
         : [];
     const frequencies = useQueries({
-        queries: own.map((classroom) => ({
-            ...classroomFrequencyQueryOptions(classroom.id),
-            enabled: recapConfig?.card_attendance !== false
-        }))
+        queries:
+            attendance && recapConfig?.card_attendance !== false
+                ? own.map((classroom) => classroomFrequencyQueryOptions(classroom.id))
+                : []
     });
     const loading = active && (classrooms.isLoading || frequencies.some((item) => item.isLoading));
     const recap =

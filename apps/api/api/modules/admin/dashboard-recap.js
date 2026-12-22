@@ -113,9 +113,10 @@ export async function recapView(render) {
     const status = el('p', { class: 'alert-status', role: 'status' });
     const slot = el('div', {});
     const upcoming = el('div', {});
+    let previewCount = 8;
     const refresh = () => {
         status.textContent = statusText(draft, Boolean(flags.recap), now, terms);
-        const windows = upcomingWindows(draft, now, terms);
+        const windows = upcomingWindows(draft, now, terms, previewCount);
         upcoming.replaceChildren(windows.length
             ? el('div', { class: 'table-wrap' }, el('table', {},
                 el('thead', {}, el('tr', {}, ['Abre', 'Fecha', 'Resume', 'Situação'].map((title) => el('th', {}, title)))),
@@ -181,7 +182,7 @@ export async function recapView(render) {
         fields: [['semester', 'text', 'Semestre', 'Semestre do calendário.', semesterCodes], ...openClose],
         create: () => {
             const next = terms.find((term) => term.end >= now && !term.semester.endsWith('.4')) ?? terms.at(-1);
-            return { semester: next?.semester ?? '2027.1', opens: addDays(next?.end ?? now, 1), closes: addDays(next?.end ?? now, 10) };
+            return { semester: next?.semester ?? `${now.slice(0, 4)}.${now.slice(5, 7) < '07' ? 1 : 2}`, opens: addDays(next?.end ?? now, 1), closes: addDays(next?.end ?? now, 10) };
         },
     });
 
@@ -281,6 +282,10 @@ export async function recapView(render) {
         el('p', { class: 'muted' }, 'Meses marcados não abrem, por exemplo os de férias.'),
         months,
         el('h4', {}, 'Próximas janelas'),
+        field('Quantidade de janelas na prévia', el('select', {
+            onchange: (event) => { previewCount = Number(event.target.value); refresh(); },
+        }, [8, 12, 24].map((size) => el('option', { value: size }, String(size)))),
+        'Altera somente a tabela de prévia, sem mudar a configuração publicada.'),
         upcoming),
     el('section', { class: 'panel' },
         el('h3', {}, 'O que aparece'),

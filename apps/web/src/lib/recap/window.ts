@@ -128,7 +128,18 @@ export function upcomingOpenings(
     return openings.toSorted((a, b) => a.opens.localeCompare(b.opens));
 }
 
-export function recapWindow(rules: RecapRules, today: string, terms: readonly Term[]): RecapWindow {
+export function recapWindow(
+    rules: RecapRules,
+    today: string,
+    terms: readonly Term[],
+    requested?: string
+): RecapWindow {
+    if (requested !== undefined) {
+        return {
+            month: requested,
+            open: !isBlocked(rules, today) && historyMonths(rules, today, terms).includes(requested)
+        };
+    }
     const current = today.slice(0, 7);
     let open = false;
     let month = current;

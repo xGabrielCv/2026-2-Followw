@@ -112,6 +112,16 @@ class RecapConfig(BaseModel):
     def _window(self):
         if self.mode == "dates" and not self.periods:
             raise ValueError("Cadastre ao menos um período.")
+        if not any(
+            (
+                self.card_hours,
+                self.card_subjects,
+                self.card_rhythm,
+                self.card_attendance,
+                self.card_summary,
+            )
+        ):
+            raise ValueError("Mantenha ao menos uma carta do recap ativada.")
         return self
 
 

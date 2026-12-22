@@ -89,7 +89,10 @@ export function buildRecap({
     }
     if (!total || attended.size < minDays) return null;
     const summary = attendanceOf(
-        lessons.filter((lesson) => lesson.occurred_on.startsWith(month))
+        lessons.filter(
+            (lesson) =>
+                lesson.occurred_on.startsWith(month) && lesson.occurred_on.slice(0, 10) <= today
+        )
     )?.summary;
     return {
         month,
