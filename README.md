@@ -145,14 +145,17 @@ A lista completa de quem contribuiu, com o número de commits, está em [Contrib
 <tr>
 <td align="center"><a href="https://github.com/SamukaToned"><img src="https://github.com/SamukaToned.png?size=96" width="72" height="72" alt="Avatar de SamukaToned"><br><strong>@SamukaToned</strong></a></td>
 <td align="center"><a href="https://github.com/eliabexp"><img src="https://github.com/eliabexp.png?size=96" width="72" height="72" alt="Avatar de eliabexp"><br><strong>@eliabexp</strong></a></td>
-<td align="center"><a href="https://github.com/diegolxxz"><img src="https://github.com/diegolxxz.png?size=96" width="72" height="72" alt="Avatar de diegolxxz"><br><strong>@diegolxxz</strong></a></td>
-<td align="center"><a href="https://github.com/ed9gaspar"><img src="https://github.com/ed9gaspar.png?size=96" width="72" height="72" alt="Avatar de ed9gaspar"><br><strong>@ed9gaspar</strong></a></td>
+<td align="center"><a href="https://github.com/diegolxxz"><img src="https://avatars.githubusercontent.com/u/53051266?v=4&s=96" width="72" height="72" alt="Avatar de diegolxxz"><br><strong>@diegolxxz</strong></a></td>
+<td align="center"><a href="https://github.com/ed9gaspar"><img src="https://avatars.githubusercontent.com/u/316572409?v=4&s=96" width="72" height="72" alt="Avatar de ed9gaspar"><br><strong>@ed9gaspar</strong></a></td>
 </tr>
 <tr>
 <td align="center"><a href="https://github.com/Mendezalv"><img src="https://github.com/Mendezalv.png?size=96" width="72" height="72" alt="Avatar de Mendezalv"><br><strong>@Mendezalv</strong></a></td>
-<td align="center"><a href="https://github.com/ratatta-na-nite"><img src="https://github.com/ratatta-na-nite.png?size=96" width="72" height="72" alt="Avatar de ratatta-na-nite"><br><strong>@ratatta-na-nite</strong></a></td>
+<td align="center"><a href="https://github.com/ratatta-na-nite"><img src="https://avatars.githubusercontent.com/u/210179065?v=4&s=96" width="72" height="72" alt="Avatar de ratatta-na-nite"><br><strong>@ratatta-na-nite</strong></a></td>
 <td align="center"><a href="https://github.com/gabrielcrzojo"><img src="https://github.com/gabrielcrzojo.png?size=96" width="72" height="72" alt="Avatar de gabrielcrzojo"><br><strong>@gabrielcrzojo</strong></a></td>
 <td align="center"><a href="https://github.com/RochaCarla"><img src="https://github.com/RochaCarla.png?size=96" width="72" height="72" alt="Avatar de RochaCarla"><br><strong>@RochaCarla</strong></a></td>
+</tr>
+<tr>
+<td align="center"><a href="https://github.com/Rafatan"><img src="https://avatars.githubusercontent.com/u/68134190?v=4&s=96" width="72" height="72" alt="Avatar de Rafatan"><br><strong>@Rafatan</strong></a></td>
 </tr>
 </table>
 
@@ -163,7 +166,7 @@ A lista completa de quem contribuiu, com o número de commits, está em [Contrib
 <td align="center"><a href="https://github.com/bcaueLPS"><img src="https://github.com/bcaueLPS.png?size=96" width="72" height="72" alt="Avatar de bcaueLPS"><br><strong>@bcaueLPS</strong></a></td>
 <td align="center"><a href="https://github.com/diangellis"><img src="https://github.com/diangellis.png?size=96" width="72" height="72" alt="Avatar de diangellis"><br><strong>@diangellis</strong></a></td>
 <td align="center"><a href="https://github.com/LuisGuilherme67"><img src="https://github.com/LuisGuilherme67.png?size=96" width="72" height="72" alt="Avatar de LuisGuilherme67"><br><strong>@LuisGuilherme67</strong></a></td>
-<td align="center"><a href="https://github.com/lucasssmira"><img src="https://github.com/lucasssmira.png?size=96" width="72" height="72" alt="Avatar de lucasssmira"><br><strong>@lucasssmira</strong></a></td>
+<td align="center"><a href="https://github.com/lucasssmira"><img src="https://avatars.githubusercontent.com/u/77651476?v=4&s=96" width="72" height="72" alt="Avatar de lucasssmira"><br><strong>@lucasssmira</strong></a></td>
 </tr>
 <tr>
 <td align="center"><a href="https://github.com/LuizaCarvalho691"><img src="https://github.com/LuizaCarvalho691.png?size=96" width="72" height="72" alt="Avatar de LuizaCarvalho691"><br><strong>@LuizaCarvalho691</strong></a></td>

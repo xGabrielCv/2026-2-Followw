@@ -13,9 +13,10 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Recap do mês:** em certos períodos, um cartão na tela **Início** abre algumas cartas sobre o seu mês (horas de aula
   previstas, matérias, dia mais puxado e, quando há chamada lançada, a sua presença), no estilo do Wrapped. No fim dá
   para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Conta → Recap do mês**.
-  É calculado no seu aparelho.
+  É calculado no seu aparelho. Se um mês do histórico estiver indisponível, o app informa e
+  mantém o mês solicitado. A presença considera chamadas lançadas até o dia da consulta.
 - **Mais de um vínculo:** quem tem mais de um vínculo na UnB pode escolher qual usar ao entrar, quando a opção está
-  disponível.
+  disponível. Se o vínculo selecionado deixar de aparecer no SIGAA, escolha entre os vínculos disponíveis.
 - **Wrapped sempre em dia:** quando sai uma menção nova, a retrospectiva é refeita em segundo plano; se faltar o índice
   de uma turma, só ela é tentada de novo. A sua foto já aparece no primeiro compartilhamento.
 - **Início sem internet:** a tela **Início** volta a abrir sem conexão, e recarregar a página não muda mais de tela.
