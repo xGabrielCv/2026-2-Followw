@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useHydrated } from '@tanstack/react-router';
 import {
     Download,
     Eye,
@@ -48,8 +49,10 @@ export function SubjectMaterialsPanel({ code, classroom }: SubjectMaterialsPanel
     const query = useQuery(subjectMaterialsQueryOptions(code));
     const { data: user } = useQuery(meQueryOptions);
     const [uploading, setUploading] = useState(false);
+    // o cache pode chegar antes de a página hidratar; o SSR não o tem
+    const hydrated = useHydrated();
 
-    if (query.isPending) return <LoadingText>Carregando materiais...</LoadingText>;
+    if (!hydrated || query.isPending) return <LoadingText>Carregando materiais...</LoadingText>;
     if (query.isLoadingError)
         return (
             <div className="flex items-center justify-between gap-2 rounded-2xl bg-card p-4 text-sm">

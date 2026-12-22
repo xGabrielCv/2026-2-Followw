@@ -184,9 +184,11 @@ function BuscarSemesterSelect() {
         calendar,
         useSearchDate()
     );
+    const hydrated = useHydrated();
     const labels = { next: 'Próximo', current: 'Atual', vacation: 'Férias' };
 
-    if (!choices.some((choice) => choice.available) || !selected) return null;
+    // a oferta pode chegar antes de a página hidratar; o SSR não a tem
+    if (!hydrated || !choices.some((choice) => choice.available) || !selected) return null;
 
     return (
         <select
