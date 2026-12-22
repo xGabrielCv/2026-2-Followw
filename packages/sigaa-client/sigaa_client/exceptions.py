@@ -21,6 +21,14 @@ class SigaaParseError(SigaaError):
     """O HTML não tem a estrutura esperada — provável mudança de layout."""
 
 
+class LinkChoiceRequired(SigaaParseError):
+    """A conta tem mais de um vínculo e falta escolher qual usar."""
+
+    def __init__(self, links: list) -> None:
+        super().__init__("A conta tem mais de um vínculo e nenhum foi escolhido.")
+        self.links = links
+
+
 class ProfileUnavailable(SigaaError):
     """O SIGAA exibiu uma página de erro no lugar do perfil."""
 
