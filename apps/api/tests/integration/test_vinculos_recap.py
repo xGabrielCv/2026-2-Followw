@@ -142,6 +142,7 @@ def test_so_um_utilizavel_entra_direto_e_o_painel_muda_isso(owner, client, monke
     assert client.get("/auth/sigaa/link").json() == {"switchable": False}
 
     configurar(client, auto_single=False)
+    client.cookies.delete("link_choice")
     recusa = client.post("/auth/sigaa", json=CONTA)
     assert recusa.status_code == 409
     assert [x["supported"] for x in recusa.json()["detail"]["links"]] == [True, False]
@@ -206,11 +207,11 @@ def test_recap_salva_valida_e_publica(owner, client):
     assert config["mode"] == "monthly"
     salvo = client.put(
         base,
-        json={**config, "start_day": 1, "title": "Seu mês"},
+        json={**config, "days_before": 3, "title": "Seu mês"},
         headers=admin.HEADERS,
     )
     assert salvo.status_code == 200, salvo.text
-    assert client.get("/public/config").json()["recap"]["start_day"] == 1
+    assert client.get("/public/config").json()["recap"]["days_before"] == 3
     periodo = {"opens": "2026-10-10", "closes": "2026-10-20", "month": "auto"}
     for periodos in (
         [],
@@ -225,8 +226,96 @@ def test_recap_salva_valida_e_publica(owner, client):
     assert client.get("/public/config").json()["recap"]["periods"] == [periodo]
 
 
+def test_recap_valida_bloqueios_e_fim_de_semestre(owner, client):
+    base = "/admin/api/recap"
+    config = client.get(base, headers=admin.HEADERS).json()
+    assert (config["days_before"], config["days_after"]) == (5, 5)
+    assert config["history"] is True and config["subjects_limit"] == 0
+    data = {"opens": "2026-12-20", "closes": "2026-12-30"}
+    valido = {
+        **config,
+        "blocked": [{"starts": "2027-01-10", "ends": "2027-02-20"}],
+        "semester_end": "date",
+        "semester_ends": [{"semester": "2026.2", **data}],
+    }
+    resposta = client.put(base, json=valido, headers=admin.HEADERS)
+    assert resposta.status_code == 200, resposta.text
+    publico = client.get("/public/config").json()["recap"]
+    assert publico["blocked"] == valido["blocked"]
+    assert publico["semester_ends"] == valido["semester_ends"]
+    for campos in (
+        {"blocked": [{"starts": "2027-02-20", "ends": "2027-01-10"}]},
+        {"semester_ends": [{"semester": "2026", **data}]},
+        {"semester_end": "nunca"},
+        {"days_before": 0},
+        {"days_after": 16},
+        {"history_months": 25},
+        {"subjects_limit": 13},
+    ):
+        resposta = client.put(base, json={**config, **campos}, headers=admin.HEADERS)
+        assert resposta.status_code == 422, campos
+
+
+def test_painel_recebe_os_periodos_de_aula(owner, client):
+    resposta = client.get("/admin/api/recap/semesters", headers=admin.HEADERS)
+    assert resposta.status_code == 200, resposta.text
+    codigos = [item["semester"] for item in resposta.json()]
+    assert codigos == sorted(codigos) and "2026.2" in codigos
+    assert all(item["start"] < item["end"] for item in resposta.json())
+
+
+def expirar_sessao(client):
+    for nome in ("access_token", "refresh_token", "profile"):
+        client.cookies.delete(nome)
+
+
+def test_lembra_o_vinculo_quando_a_sessao_expira_e_esquece_ao_sair(owner, client):
+    preparar(client)
+    entrar(client, "000000002")
+    assert client.cookies.get("link_choice")
+    expirar_sessao(client)
+    entrar(client)
+    assert matricula(client) == "000000002"
+    # a troca passa a ser a lembrada
+    client.post("/auth/sigaa/link", json={"link": "000000001"})
+    expirar_sessao(client)
+    entrar(client)
+    assert matricula(client) == "000000001"
+    assert client.delete("/auth/sigaa").status_code == 200
+    assert client.post("/auth/sigaa", json=CONTA).status_code == 409
+
+
+def test_com_a_lembranca_desligada_sempre_pergunta(owner, client):
+    preparar(client)
+    configurar(client, remember_days=0, message="Qual curso?")
+    entrar(client, "000000002")
+    assert not client.cookies.get("link_choice")
+    expirar_sessao(client)
+    recusa = client.post("/auth/sigaa", json=CONTA)
+    assert recusa.status_code == 409
+    assert recusa.json()["detail"]["message"] == "Qual curso?"
+
+
+def test_lembranca_de_outro_login_ou_adulterada_e_ignorada(owner, client):
+    from api.cookies import encrypt_cookie
+
+    preparar(client)
+    futuro = 4_000_000_000
+    for valor in (
+        encrypt_cookie(
+            "link_choice",
+            {"registration": "111111111", "link": "000000002", "exp": futuro},
+        ),
+        "lixo",
+    ):
+        client.cookies.set("link_choice", valor)
+        assert client.post("/auth/sigaa", json=CONTA).status_code == 409
+        client.cookies.delete("link_choice")
+
+
 def test_recap_exige_sessao_administrativa(client):
     assert client.put("/admin/api/recap", json={}).status_code in (401, 403)
+    assert client.get("/admin/api/recap/semesters").status_code in (401, 403)
 
 
 def test_historico_confere_a_matricula_do_vinculo_aberto(owner, client, monkeypatch):

@@ -17,6 +17,8 @@ ACCESS_COOKIE_NAME = "access_token"
 REFRESH_COOKIE_NAME = "refresh_token"
 # O perfil do SIGAA fica no navegador, cifrado: o servidor não o guarda.
 PROFILE_COOKIE_NAME = "profile"
+# Qual vínculo abrir na próxima entrada deste aparelho; não autentica ninguém.
+LINK_COOKIE_NAME = "link_choice"
 # Navegadores descartam cookies acima de ~4 KB.
 _COOKIE_LIMIT = 3800
 
@@ -106,6 +108,23 @@ def read_refresh_cookie(request: Request) -> Credentials | None:
 def link_switchable(request: Request) -> bool:
     payload = _read_cookie(request, REFRESH_COOKIE_NAME)
     return bool(payload and payload.get("switchable"))
+
+
+def set_link_cookie(response: Response, login: str, link: str, days: int) -> None:
+    _set_cookie(
+        response,
+        LINK_COOKIE_NAME,
+        {"registration": login, "link": link},
+        days * 24 * 60,
+    )
+
+
+def read_link_cookie(request: Request, login: str) -> str | None:
+    """O vínculo lembrado neste aparelho, só se for do mesmo login."""
+    payload = _read_cookie(request, LINK_COOKIE_NAME)
+    if not payload or payload.get("registration") != login:
+        return None
+    return payload.get("link")
 
 
 def refresh_deadline(request: Request) -> int | None:

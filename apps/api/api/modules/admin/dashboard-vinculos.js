@@ -16,7 +16,8 @@ const OPTIONS = [
 
 const BEHAVIOR = [
     ['Quem tem um vínculo só', 'Entra como sempre. Não vê janela de escolha nem botão de troca.'],
-    ['Quem tem dois ou mais', 'Escolhe no login. A escolha fica só no cookie cifrado do navegador, pelo tempo da sessão.'],
+    ['Quem tem dois ou mais', 'Escolhe no login. A escolha fica só em cookies cifrados do navegador.'],
+    ['Próxima entrada', 'Com a lembrança ligada, o mesmo vínculo abre sozinho neste aparelho. Sair pelo botão do app esquece a escolha.'],
     ['Dados de cada vínculo', 'Cada um tem a sua matrícula. Planos, marcações e cache no aparelho ficam separados por ela.'],
     ['Vínculo que deixou de existir', 'A sessão é encerrada e a pessoa entra de novo.'],
     ['No servidor', 'Nada da escolha é gravado no banco nem nos registros.'],
@@ -47,6 +48,12 @@ export async function vinculosView(render) {
     const option = ([key, label, help]) => el('label', { class: 'switch', 'data-help': help },
         el('span', {}, label),
         el('input', { type: 'checkbox', role: 'switch', checked: Boolean(draft[key]), disabled: !editable, 'aria-label': label, onchange: (event) => { draft[key] = event.target.checked; } }));
+    const remember = el('input', { type: 'number', min: 0, max: 365, step: 1, value: draft.remember_days, disabled: !editable,
+        oninput: (event) => { draft.remember_days = Math.max(0, Math.min(365, Math.round(Number(event.target.value) || 0))); },
+        onchange: (event) => { event.target.value = draft.remember_days; } });
+    const message = el('input', { type: 'text', maxlength: 200, value: draft.message, placeholder: 'Escolha o vínculo para entrar.', disabled: !editable,
+        oninput: (event) => { draft.message = event.target.value; } });
+    const field = (label, control, help) => el('label', { class: 'form-field', 'data-help': help }, label, control);
     return [
         pageHeader('Vínculos', 'Para quem tem mais de um vínculo na UnB, por exemplo graduação e mestrado.'),
         el('section', { class: 'panel' },
@@ -71,6 +78,8 @@ export async function vinculosView(render) {
         } },
         el('h3', {}, 'Como a escolha funciona'),
         OPTIONS.map(option),
+        field('Lembrar o vínculo neste aparelho por (dias)', remember, 'Na próxima entrada, o último vínculo usado abre sozinho. Zero pergunta sempre.'),
+        field('Texto da janela de escolha (opcional)', message, 'Aparece acima da lista de vínculos. Não escreva dados de pessoas.'),
         editable ? el('div', { class: 'toolbar' }, el('button', { type: 'submit', class: 'primary' }, 'Salvar configuração')) : null),
         el('section', { class: 'panel' },
             el('h3', {}, 'O que acontece em cada caso'),

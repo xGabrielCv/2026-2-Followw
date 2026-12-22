@@ -178,28 +178,37 @@ test('#recap mostra a situação, as próximas janelas e um único botão de sal
               }
             : input.endsWith('/api/flags')
               ? { recap: true, wrapped: false }
-              : input.endsWith('/api/recap')
-                ? {
-                      mode: 'monthly',
-                      start_day: 25,
-                      duration_days: 10,
-                      periods: [],
-                      month: 'auto',
-                      skip_months: [1],
-                      home_card: true,
-                      card_hours: true,
-                      card_subjects: true,
-                      card_rhythm: true,
-                      card_attendance: true,
-                      card_summary: true,
-                      allow_share: true,
-                      subjects_limit: 5,
-                      min_days: 1,
-                      min_lessons: 8,
-                      title: '',
-                      message: ''
-                  }
-                : {};
+              : input.endsWith('/api/recap/semesters')
+                ? [{ semester: '2099.1', start: '2000-01-01', end: '2099-12-15' }]
+                : input.endsWith('/api/recap')
+                  ? {
+                        mode: 'monthly',
+                        days_before: 5,
+                        days_after: 5,
+                        periods: [],
+                        blocked: [],
+                        month: 'auto',
+                        skip_months: [1],
+                        follow_calendar: true,
+                        include_summer: false,
+                        semester_end: 'month',
+                        semester_ends: [],
+                        history: true,
+                        history_months: 12,
+                        home_card: true,
+                        card_hours: true,
+                        card_subjects: true,
+                        card_rhythm: true,
+                        card_attendance: true,
+                        card_summary: true,
+                        allow_share: true,
+                        subjects_limit: 0,
+                        min_days: 1,
+                        min_lessons: 8,
+                        title: '',
+                        message: ''
+                    }
+                  : {};
         return new browser.Response(JSON.stringify(body));
     };
     try {
@@ -209,10 +218,22 @@ test('#recap mostra a situação, as próximas janelas e um único botão de sal
         const main = browser.document.querySelector('#main');
         expect(main?.textContent).toContain('Recap mensal');
         expect(main?.textContent).toContain('Hoje:');
-        expect(main?.querySelectorAll('tbody tr').length).toBe(6);
+        expect(main?.querySelectorAll('tbody tr').length).toBe(8);
         expect(main?.querySelectorAll('button.primary').length).toBe(1);
         const button = (text: string) =>
             [...(main?.querySelectorAll('button') ?? [])].find((item) => item.textContent === text);
+        button('Adicionar bloqueio')?.click();
+        expect(main?.querySelectorAll('.wrapped-rule').length).toBe(1);
+        button('Remover bloqueio')?.click();
+        const semesterEnd = [...(main?.querySelectorAll('select') ?? [])].find((item) =>
+            item.textContent?.includes('Em uma data que eu marcar')
+        );
+        if (!semesterEnd) throw new Error('Falta a escolha do fim do semestre');
+        semesterEnd.value = 'date';
+        semesterEnd.dispatchEvent(new browser.Event('change'));
+        button('Marcar fim de semestre')?.click();
+        expect(main?.querySelectorAll('.wrapped-rule').length).toBe(1);
+        button('Remover fim de semestre')?.click();
         button('10 dias a partir de hoje')?.click();
         button('Adicionar período')?.click();
         expect(main?.querySelectorAll('.wrapped-rule').length).toBe(2);
@@ -249,7 +270,9 @@ test('#vinculos tem as opções, a conta de teste explicada e um botão de salva
                       allow_switch: true,
                       auto_single: true,
                       hide_unsupported: false,
-                      hide_inactive: false
+                      hide_inactive: false,
+                      remember_days: 90,
+                      message: ''
                   }
                 : {};
         return new browser.Response(JSON.stringify(body));

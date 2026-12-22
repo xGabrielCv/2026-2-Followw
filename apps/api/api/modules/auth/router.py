@@ -17,12 +17,15 @@ from api import test_account
 from api.account import Account
 from api.anonymous import UsageDep
 from api.cookies import (
+    LINK_COOKIE_NAME,
     clear_cookies,
     link_switchable,
     read_access_cookie,
+    read_link_cookie,
     read_refresh_cookie,
     refresh_deadline,
     session_owner,
+    set_link_cookie,
     set_refresh_cookie,
 )
 from api.db.main import DatabaseDep
@@ -95,13 +98,15 @@ def _usable(links: list[AcademicLink], config: LinkConfig) -> list[AcademicLink]
     return [link for link in _offered(links, config) if _supported(link)]
 
 
-def _choice(offered: list[AcademicLink]) -> JSONResponse:
+def _choice(offered: list[AcademicLink], message: str = "") -> JSONResponse:
     """Os vínculos vão só ao navegador de quem acabou de entrar; nada é guardado."""
     links = [
         LinkOption(**link.model_dump(), supported=_supported(link)) for link in offered
     ]
     body = LinkChoice(
-        detail=LinkList(message="Escolha o vínculo para entrar.", links=links)
+        detail=LinkList(
+            message=message or "Escolha o vínculo para entrar.", links=links
+        )
     )
     return JSONResponse(
         body.model_dump(), status_code=409, headers={"Cache-Control": "no-store"}
@@ -138,20 +143,35 @@ async def _log_in(
             raise SigaaParseError(str(error)) from error
         config = await db.read(read_link_config)
         usable = _usable(error.links, config)
-        unasked = auto and config.auto_single and credentials.link is None
-        if unasked and len(usable) == 1:
-            chosen = credentials.model_copy(update={"link": usable[0].id})
-            return await _log_in(
-                request, response, db, usage, chosen, deadline, auto=False
-            )
-        return _choice(_offered(error.links, config))
+        if auto and credentials.link is None:
+            # o vínculo lembrado neste aparelho ou o único que dá para usar
+            link = None
+            if config.remember_days:
+                remembered = read_link_cookie(request, credentials.registration)
+                link = next((i.id for i in usable if i.id == remembered), None)
+            if link is None and config.auto_single and len(usable) == 1:
+                link = usable[0].id
+            if link is not None:
+                chosen = credentials.model_copy(update={"link": link})
+                return await _log_in(
+                    request, response, db, usage, chosen, deadline, auto=False
+                )
+        return _choice(_offered(error.links, config), config.message)
     finally:
         await connection.aclose()
     if credentials.link is not None:
-        usable = _usable(connection.links, await db.read(read_link_config))
+        config = await db.read(read_link_config)
+        usable = _usable(connection.links, config)
         set_refresh_cookie(
             response, credentials, expires_at=deadline, switchable=len(usable) > 1
         )
+        if config.remember_days:
+            set_link_cookie(
+                response,
+                credentials.registration,
+                credentials.link,
+                config.remember_days,
+            )
     return None
 
 
@@ -255,5 +275,8 @@ async def sigaa_logout(request: Request, response: Response):
             pass
 
     clear_cookies(response)
+    # sair de propósito também esquece o vínculo lembrado
+    if LINK_COOKIE_NAME in request.cookies:
+        response.delete_cookie(LINK_COOKIE_NAME)
 
     return {"message": "Logout successful"}
