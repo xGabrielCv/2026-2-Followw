@@ -263,6 +263,7 @@ const Slide = memo(function Slide({
 }) {
     const content = useRef<HTMLDivElement>(null);
     const [shareAllowed, setShareAllowed] = useState(true);
+    const hint = (index === 0 || Boolean(story.scrollHint)) && index < count - 1;
     return (
         <article
             aria-posinset={index + 1}
@@ -299,10 +300,12 @@ const Slide = memo(function Slide({
                         light={!!story.light}
                         filename={`${story.file}.png`}
                         title={`Meu Followw ${product}`}
+                        address={`followw.app/${product.toLowerCase()}`}
+                        raised={hint}
                         capture={() => content.current ?? undefined}
                     />
                 )}
-            {mounted && current && (index === 0 || story.scrollHint) && index < count - 1 && (
+            {mounted && current && hint && (
                 <ScrollHint key={`hint-${visit}`} light={!!story.light} />
             )}
         </article>
@@ -355,12 +358,17 @@ function ShareStory({
     light,
     filename,
     title,
+    address,
+    raised,
     capture
 }: {
     delay: number;
     light: boolean;
     filename: string;
     title: string;
+    address: string;
+    /** Com o convite para rolar na tela, o botão sobe para não ficar por cima. */
+    raised: boolean;
     capture: () => HTMLElement | undefined;
 }) {
     const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -374,9 +382,9 @@ function ShareStory({
         activeCapture.current = controller;
         setState('busy');
         try {
-            const image = await createStoryPng(node, light);
+            const image = await createStoryPng(node, light, address);
             if (controller.signal.aborted) return;
-            await shareImage(image, filename, title);
+            await shareImage(image, filename, title, address);
             setState('idle');
         } catch {
             if (!controller.signal.aborted) setState('failed');
@@ -387,7 +395,10 @@ function ShareStory({
     const busy = state === 'busy';
     return (
         <m.div
-            className="absolute inset-x-0 bottom-8 z-20 flex justify-center"
+            className={cn(
+                'absolute inset-x-0 z-20 flex justify-center',
+                raised ? 'bottom-24' : 'bottom-8'
+            )}
             initial={{ y: 120 }}
             animate={{ y: 0 }}
             transition={{ ...spring, delay }}

@@ -4,6 +4,7 @@ import { m } from 'motion/react';
 import type { Story } from '#/components/wrapped/WrappedPlayer';
 import type { Recap } from '#/lib/recap/build';
 
+import { RecapActions } from '#/components/recap/RecapActions';
 import {
     CalendarGrid,
     Confetti,
@@ -70,7 +71,11 @@ export function buildRecapStories(recap: Recap, options: RecapStoryOptions): Sto
     const [name = '', , year = ''] = monthLabel(recap.month).split(' ');
     const share = options.allow_share ? { shareAfter: 2.2 } : {};
     const file = (card: string) => `followw-recap-${recap.month}-${card}`;
-    const subjects = recap.subjects.slice(0, options.subjects_limit);
+    // 0 no painel: todas as matérias do mês
+    const subjects = options.subjects_limit
+        ? recap.subjects.slice(0, options.subjects_limit)
+        : recap.subjects;
+    const many = subjects.length > 5;
     const stories: Story[] = [];
 
     if (options.card_hours)
@@ -124,12 +129,17 @@ export function buildRecapStories(recap: Recap, options: RecapStoryOptions): Sto
             label: 'Matérias do mês',
             file: file('materias'),
             light: true,
-            scrollHint: true,
             className: 'bg-wrapped-ipe text-wrapped-ink',
             render: () => (
                 <Page>
                     <Title text="Onde você passou o mês" />
-                    <Paper delay={0.6} paperClassName="flex flex-col gap-4 px-6 py-8">
+                    <Paper
+                        delay={0.6}
+                        paperClassName={cn(
+                            'flex flex-col px-6',
+                            many ? 'gap-2 py-5' : 'gap-4 py-8'
+                        )}
+                    >
                         {subjects.map((subject, index) => (
                             <Rise
                                 key={subject.name}
@@ -139,7 +149,12 @@ export function buildRecapStories(recap: Recap, options: RecapStoryOptions): Sto
                                 <span className="text-3xl font-black tracking-tighter">
                                     {index + 1}
                                 </span>
-                                <span className="min-w-0 flex-1 text-lg leading-tight font-bold">
+                                <span
+                                    className={cn(
+                                        'min-w-0 flex-1 leading-tight font-bold',
+                                        many ? 'text-sm' : 'text-lg'
+                                    )}
+                                >
                                     {subject.name}
                                 </span>
                                 <span className="font-black">{subject.hours}h</span>
@@ -259,33 +274,39 @@ export function buildRecapStories(recap: Recap, options: RecapStoryOptions): Sto
                 : [])
         ];
         stories.push({
-            ...share,
             id: 'resumo',
             label: 'Resumo do mês',
             file: file('resumo'),
             className: 'bg-wrapped-chalkboard text-white',
-            render: () => (
-                <Page className="items-stretch">
+            render: ({ restart }) => (
+                <Page className="items-stretch gap-4 pt-16 pb-6">
                     <Title text={`${name} ${year}, resumido`} />
-                    <Paper delay={0.6} rotate={2} paperClassName="flex flex-col px-6 py-8">
+                    <Paper delay={0.6} rotate={2} paperClassName="flex flex-col px-6 py-4">
                         {rows.map(([label, value], index) => (
                             <Rise
                                 key={label}
                                 delay={0.9 + index * 0.15}
-                                className="flex items-baseline justify-between gap-3 border-b border-wrapped-ink/15 py-3 last:border-0"
+                                className="flex items-baseline justify-between gap-3 border-b border-wrapped-ink/15 py-2 last:border-0"
                             >
                                 <span className="font-bold">{label}</span>
-                                <span className="text-3xl font-black tracking-tighter">
+                                <span className="text-2xl font-black tracking-tighter">
                                     {value}
                                 </span>
                             </Rise>
                         ))}
-                        {subjects[0] && (
-                            <Rise delay={1.8} className="pt-4 text-center text-sm font-bold">
-                                Matéria do mês: {subjects[0].name}
+                        {recap.subjects[0] && (
+                            <Rise delay={1.8} className="pt-3 text-center text-sm font-bold">
+                                Matéria do mês: {recap.subjects[0].name}
                             </Rise>
                         )}
                     </Paper>
+                    <Rise delay={0.6}>
+                        <RecapActions
+                            filename={`${file('resumo')}.png`}
+                            restart={restart}
+                            share={options.allow_share}
+                        />
+                    </Rise>
                 </Page>
             )
         });

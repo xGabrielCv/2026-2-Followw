@@ -13,8 +13,12 @@ import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/recap')({
     ssr: false,
-    validateSearch: (search: Record<string, unknown>): { exemplo?: boolean } =>
-        search.exemplo ? { exemplo: true } : {},
+    validateSearch: (search: Record<string, unknown>): { exemplo?: boolean; mes?: string } => ({
+        ...(search.exemplo ? { exemplo: true } : {}),
+        ...(typeof search.mes === 'string' && /^\d{4}-\d{2}$/.test(search.mes)
+            ? { mes: search.mes }
+            : {})
+    }),
     head: () => ({ meta: [{ title: 'Recap do mês | Followw' }] }),
     component: RecapPage
 });
@@ -43,14 +47,14 @@ const DEFAULTS = {
     card_attendance: true,
     card_summary: true,
     allow_share: true,
-    subjects_limit: 5
+    subjects_limit: 0
 };
 
 function RecapPage() {
-    const { exemplo } = Route.useSearch();
+    const { exemplo, mes } = Route.useSearch();
     const profile = useQuery(meQueryOptions);
     const { config, recapConfig } = useAppConfig();
-    const { window, recap, loading, failed } = useRecap(!exemplo && Boolean(profile.data));
+    const { window, recap, loading, failed } = useRecap(!exemplo && Boolean(profile.data), mes);
     const transition = useCardTransition('open');
     if (!exemplo && !profile.isPending && !profile.data) return <Navigate to="/login" replace />;
     const shown = exemplo ? SAMPLE : recap;
