@@ -59,10 +59,13 @@ interface Position {
  */
 export function WrappedPlayer({
     stories,
-    startDelay = 0
+    startDelay = 0,
+    product = 'Wrapped'
 }: {
     stories: Story[];
     startDelay?: number;
+    /** Nome no endereço do topo, no leitor de tela e ao compartilhar. */
+    product?: 'Wrapped' | 'Recap';
 }) {
     const navigate = useNavigate();
     const closeTransition = useCardTransition('close');
@@ -189,6 +192,7 @@ export function WrappedPlayer({
     return (
         <WrappedFrame
             tone={tone}
+            address={`followw.app/${product.toLowerCase()}`}
             background={story.className}
             controls={
                 <>
@@ -212,7 +216,7 @@ export function WrappedPlayer({
             <section
                 ref={feed}
                 role="feed"
-                aria-label="Followw Wrapped"
+                aria-label={`Followw ${product}`}
                 onWheel={cancelTarget}
                 onTouchStart={cancelTarget}
                 onScroll={onScroll}
@@ -228,6 +232,7 @@ export function WrappedPlayer({
                         mounted={started && (index === activeIndex || index === previous)}
                         visit={visits[item.id] ?? 0}
                         restart={restart}
+                        product={product}
                     />
                 ))}
             </section>
@@ -244,7 +249,8 @@ const Slide = memo(function Slide({
     current,
     mounted,
     visit,
-    restart
+    restart,
+    product
 }: {
     story: Story;
     index: number;
@@ -253,6 +259,7 @@ const Slide = memo(function Slide({
     mounted: boolean;
     visit: number;
     restart: () => void;
+    product: string;
 }) {
     const content = useRef<HTMLDivElement>(null);
     const [shareAllowed, setShareAllowed] = useState(true);
@@ -291,6 +298,7 @@ const Slide = memo(function Slide({
                         delay={story.shareAfter + SHARE_DELAY}
                         light={!!story.light}
                         filename={`${story.file}.png`}
+                        title={`Meu Followw ${product}`}
                         capture={() => content.current ?? undefined}
                     />
                 )}
@@ -346,11 +354,13 @@ function ShareStory({
     delay,
     light,
     filename,
+    title,
     capture
 }: {
     delay: number;
     light: boolean;
     filename: string;
+    title: string;
     capture: () => HTMLElement | undefined;
 }) {
     const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -366,7 +376,7 @@ function ShareStory({
         try {
             const image = await createStoryPng(node, light);
             if (controller.signal.aborted) return;
-            await shareImage(image, filename, 'Meu Followw Wrapped');
+            await shareImage(image, filename, title);
             setState('idle');
         } catch {
             if (!controller.signal.aborted) setState('failed');

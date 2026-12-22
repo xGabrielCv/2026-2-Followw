@@ -13,6 +13,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as RecapRouteImport } from './routes/recap'
 import { Route as WrappedRouteImport } from './routes/wrapped'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAchadosEPerdidosRouteImport } from './routes/_app/achados-e-perdidos'
@@ -33,7 +34,6 @@ import { Route as AppMateriaisRouteImport } from './routes/_app/materiais'
 import { Route as AppMonitorDeVagasRouteImport } from './routes/_app/monitor-de-vagas'
 import { Route as AppMuralUnbRouteImport } from './routes/_app/mural-unb'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
-import { Route as AppRecapRouteImport } from './routes/_app/recap'
 import { Route as AppRuRouteImport } from './routes/_app/ru'
 import { Route as AppSimuladorRouteImport } from './routes/_app/simulador'
 import { Route as AppSimuladorPasRouteImport } from './routes/_app/simulador-pas'
@@ -73,6 +73,11 @@ const LoginRoute = LoginRouteImport.update({
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecapRoute = RecapRouteImport.update({
+  id: '/recap',
+  path: '/recap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WrappedRoute = WrappedRouteImport.update({
@@ -173,11 +178,6 @@ const AppMuralUnbRoute = AppMuralUnbRouteImport.update({
 const AppPerfilRoute = AppPerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppRecapRoute = AppRecapRouteImport.update({
-  id: '/recap',
-  path: '/recap',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRuRoute = AppRuRouteImport.update({
@@ -291,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/recap': typeof RecapRoute
   '/wrapped': typeof WrappedRoute
   '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
@@ -310,7 +311,6 @@ export interface FileRoutesByFullPath {
   '/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
-  '/recap': typeof AppRecapRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/simulador-pas': typeof AppSimuladorPasRoute
@@ -337,6 +337,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/recap': typeof RecapRoute
   '/wrapped': typeof WrappedRoute
   '/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/avaliacoes': typeof AppAvaliacoesRoute
@@ -356,7 +357,6 @@ export interface FileRoutesByTo {
   '/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/mural-unb': typeof AppMuralUnbRoute
   '/perfil': typeof AppPerfilRoute
-  '/recap': typeof AppRecapRoute
   '/ru': typeof AppRuRoute
   '/simulador': typeof AppSimuladorRoute
   '/simulador-pas': typeof AppSimuladorPasRoute
@@ -386,6 +386,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/recap': typeof RecapRoute
   '/wrapped': typeof WrappedRoute
   '/_app/achados-e-perdidos': typeof AppAchadosEPerdidosRoute
   '/_app/avaliacoes': typeof AppAvaliacoesRoute
@@ -405,7 +406,6 @@ export interface FileRoutesById {
   '/_app/monitor-de-vagas': typeof AppMonitorDeVagasRoute
   '/_app/mural-unb': typeof AppMuralUnbRoute
   '/_app/perfil': typeof AppPerfilRoute
-  '/_app/recap': typeof AppRecapRoute
   '/_app/ru': typeof AppRuRoute
   '/_app/simulador': typeof AppSimuladorRoute
   '/_app/simulador-pas': typeof AppSimuladorPasRoute
@@ -436,6 +436,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/privacidade'
+    | '/recap'
     | '/wrapped'
     | '/achados-e-perdidos'
     | '/avaliacoes'
@@ -455,7 +456,6 @@ export interface FileRouteTypes {
     | '/monitor-de-vagas'
     | '/mural-unb'
     | '/perfil'
-    | '/recap'
     | '/ru'
     | '/simulador'
     | '/simulador-pas'
@@ -482,6 +482,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/login'
     | '/privacidade'
+    | '/recap'
     | '/wrapped'
     | '/achados-e-perdidos'
     | '/avaliacoes'
@@ -501,7 +502,6 @@ export interface FileRouteTypes {
     | '/monitor-de-vagas'
     | '/mural-unb'
     | '/perfil'
-    | '/recap'
     | '/ru'
     | '/simulador'
     | '/simulador-pas'
@@ -530,6 +530,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/login'
     | '/privacidade'
+    | '/recap'
     | '/wrapped'
     | '/_app/achados-e-perdidos'
     | '/_app/avaliacoes'
@@ -549,7 +550,6 @@ export interface FileRouteTypes {
     | '/_app/monitor-de-vagas'
     | '/_app/mural-unb'
     | '/_app/perfil'
-    | '/_app/recap'
     | '/_app/ru'
     | '/_app/simulador'
     | '/_app/simulador-pas'
@@ -579,6 +579,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  RecapRoute: typeof RecapRoute
   WrappedRoute: typeof WrappedRoute
   ShareRuDotpngRoute: typeof ShareRuDotpngRoute
   TurmasIdPlanoDeEnsinoRoute: typeof TurmasIdPlanoDeEnsinoRoute
@@ -612,6 +613,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recap': {
+      id: '/recap'
+      path: '/recap'
+      fullPath: '/recap'
+      preLoaderRoute: typeof RecapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wrapped': {
@@ -752,13 +760,6 @@ declare module '@tanstack/react-router' {
       path: '/perfil'
       fullPath: '/perfil'
       preLoaderRoute: typeof AppPerfilRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/recap': {
-      id: '/_app/recap'
-      path: '/recap'
-      fullPath: '/recap'
-      preLoaderRoute: typeof AppRecapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/ru': {
@@ -930,7 +931,6 @@ interface AppRouteChildren {
   AppMonitorDeVagasRoute: typeof AppMonitorDeVagasRoute
   AppMuralUnbRoute: typeof AppMuralUnbRoute
   AppPerfilRoute: typeof AppPerfilRoute
-  AppRecapRoute: typeof AppRecapRoute
   AppRuRoute: typeof AppRuRoute
   AppSimuladorRoute: typeof AppSimuladorRoute
   AppSimuladorPasRoute: typeof AppSimuladorPasRoute
@@ -972,7 +972,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppMonitorDeVagasRoute: AppMonitorDeVagasRoute,
   AppMuralUnbRoute: AppMuralUnbRoute,
   AppPerfilRoute: AppPerfilRoute,
-  AppRecapRoute: AppRecapRoute,
   AppRuRoute: AppRuRoute,
   AppSimuladorRoute: AppSimuladorRoute,
   AppSimuladorPasRoute: AppSimuladorPasRoute,
@@ -1002,6 +1001,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  RecapRoute: RecapRoute,
   WrappedRoute: WrappedRoute,
   ShareRuDotpngRoute: ShareRuDotpngRoute,
   TurmasIdPlanoDeEnsinoRoute: TurmasIdPlanoDeEnsinoRoute,

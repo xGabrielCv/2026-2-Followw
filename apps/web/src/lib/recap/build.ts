@@ -44,13 +44,15 @@ export function buildRecap({
     lessons,
     month,
     today,
-    minLessons
+    minLessons,
+    minDays = 1
 }: {
     classrooms: readonly RecapClassroom[];
     lessons: readonly LessonInput[];
     month: string;
     today: string;
     minLessons: number;
+    minDays?: number;
 }): Recap | null {
     const monthDays = daysOf(month, today);
     const perSubject = new Map<string, number>();
@@ -85,7 +87,7 @@ export function buildRecap({
             }
         }
     }
-    if (!total) return null;
+    if (!total || attended.size < minDays) return null;
     const summary = attendanceOf(
         lessons.filter((lesson) => lesson.occurred_on.startsWith(month))
     )?.summary;

@@ -46,7 +46,8 @@ export function useRecap(enabled: boolean) {
                   lessons: frequencies.flatMap((item) => item.data?.lessons ?? []),
                   month,
                   today,
-                  minLessons: recapConfig?.min_lessons ?? 8
+                  minLessons: recapConfig?.min_lessons ?? 8,
+                  minDays: recapConfig?.min_days ?? 1
               })
             : null;
     return { window, recap, loading, failed: classrooms.isError };

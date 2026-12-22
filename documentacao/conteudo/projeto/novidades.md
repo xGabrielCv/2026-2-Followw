@@ -10,8 +10,9 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
-- **Recap do mês:** em certos períodos, a tela **Início** mostra um resumo curto do mês (horas de aula previstas, dia
-  mais cheio e, quando há chamada lançada, a sua presença). É calculado no seu aparelho.
+- **Recap do mês:** em certos períodos, um cartão na tela **Início** abre algumas cartas sobre o seu mês (horas de aula
+  previstas, matérias, dia mais puxado e, quando há chamada lançada, a sua presença), no estilo do Wrapped. É calculado
+  no seu aparelho.
 - **Mais de um vínculo:** quem tem mais de um vínculo na UnB pode escolher qual usar ao entrar, quando a opção está
   disponível.
 - **Wrapped sempre em dia:** quando sai uma menção nova, a retrospectiva é refeita em segundo plano; se faltar o índice

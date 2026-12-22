@@ -183,15 +183,18 @@ test('#recap mostra a situação, as próximas janelas e um único botão de sal
                       mode: 'monthly',
                       start_day: 25,
                       duration_days: 10,
-                      opens: '',
-                      closes: '',
+                      periods: [],
                       month: 'auto',
                       skip_months: [1],
                       home_card: true,
-                      card_summary: true,
+                      card_hours: true,
+                      card_subjects: true,
                       card_rhythm: true,
                       card_attendance: true,
-                      card_subjects: true,
+                      card_summary: true,
+                      allow_share: true,
+                      subjects_limit: 5,
+                      min_days: 1,
                       min_lessons: 8,
                       title: '',
                       message: ''
@@ -207,6 +210,57 @@ test('#recap mostra a situação, as próximas janelas e um único botão de sal
         expect(main?.textContent).toContain('Recap mensal');
         expect(main?.textContent).toContain('Hoje:');
         expect(main?.querySelectorAll('tbody tr').length).toBe(6);
+        expect(main?.querySelectorAll('button.primary').length).toBe(1);
+        const button = (text: string) =>
+            [...(main?.querySelectorAll('button') ?? [])].find((item) => item.textContent === text);
+        button('10 dias a partir de hoje')?.click();
+        button('Adicionar período')?.click();
+        expect(main?.querySelectorAll('.wrapped-rule').length).toBe(2);
+        button('Remover período')?.click();
+        expect(main?.querySelectorAll('.wrapped-rule').length).toBe(1);
+        expect(main?.querySelectorAll('tbody tr').length).toBe(1);
+    } finally {
+        await browser.happyDOM.close();
+    }
+});
+
+test('#vinculos tem as opções, a conta de teste explicada e um botão de salvar', async () => {
+    const browser = new Window({
+        url: 'http://localhost/api/admin#vinculos',
+        settings: { disableJavaScriptFileLoading: true }
+    });
+    browser.fetch = async (input) => {
+        if (typeof input !== 'string') throw new Error('URL inesperada');
+        const body = input.endsWith('/api/session')
+            ? {
+                  enabled: true,
+                  setup: false,
+                  user: {
+                      id: '11111111-1111-1111-1111-111111111111',
+                      username: 'owner_local',
+                      role: 'owner',
+                      permissions: ['operations', 'configure', 'owner']
+                  }
+              }
+            : input.endsWith('/api/flags')
+              ? { multiple_links: true, test_account: false }
+              : input.endsWith('/api/vinculos')
+                ? {
+                      allow_switch: true,
+                      auto_single: true,
+                      hide_unsupported: false,
+                      hide_inactive: false
+                  }
+                : {};
+        return new browser.Response(JSON.stringify(body));
+    };
+    try {
+        browser.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ''));
+        browser.eval(script);
+        await browser.happyDOM.waitUntilComplete();
+        const main = browser.document.querySelector('#main');
+        expect(main?.textContent).toContain('teste123');
+        expect(main?.querySelectorAll('input[role="switch"]').length).toBe(6);
         expect(main?.querySelectorAll('button.primary').length).toBe(1);
     } finally {
         await browser.happyDOM.close();

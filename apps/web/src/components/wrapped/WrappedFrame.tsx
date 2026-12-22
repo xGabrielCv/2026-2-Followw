@@ -10,11 +10,13 @@ export function WrappedFrame({
     tone,
     background,
     controls,
+    address = 'followw.app/wrapped',
     children
 }: {
     tone: string;
     background: string;
     controls?: ReactNode;
+    address?: string;
     children: ReactNode;
 }) {
     const transition = useCardTransition('close');
@@ -45,7 +47,7 @@ export function WrappedFrame({
                         <ChevronLeft className="size-6" />
                     </Link>
                     <span className="absolute left-1/2 -translate-x-1/2 text-sm font-bold tracking-wide whitespace-nowrap">
-                        followw.app/wrapped
+                        {address}
                     </span>
                 </header>
             </div>

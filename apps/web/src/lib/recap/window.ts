@@ -4,8 +4,7 @@ export interface RecapRules {
     mode: 'monthly' | 'dates' | 'always';
     start_day: number;
     duration_days: number;
-    opens: string;
-    closes: string;
+    periods?: { opens: string; closes: string; month?: string }[];
     /** `auto` ou `AAAA-MM` fixo. */
     month: string;
     skip_months?: number[];
@@ -35,8 +34,12 @@ export function recapWindow(rules: RecapRules, today: string): RecapWindow {
     let month = current;
     if (rules.mode === 'always') open = true;
     else if (rules.mode === 'dates') {
-        open = Boolean(rules.opens) && today >= rules.opens && today <= rules.closes;
-        if (rules.opens) month = monthOfOpening(rules.opens);
+        const period = rules.periods?.find((item) => today >= item.opens && today <= item.closes);
+        if (period) {
+            open = true;
+            const fixed = period.month ?? 'auto';
+            month = fixed === 'auto' ? monthOfOpening(period.opens) : fixed;
+        }
     } else {
         // a janela que começou no mês passado pode ainda estar aberta
         for (const start of [current, shiftMonth(current, -1)]) {
@@ -50,7 +53,8 @@ export function recapWindow(rules: RecapRules, today: string): RecapWindow {
             break;
         }
     }
-    if (rules.month !== 'auto') month = rules.month;
+    // nas datas marcadas o mês é o de cada período
+    if (rules.mode !== 'dates' && rules.month !== 'auto') month = rules.month;
     if (rules.skip_months?.includes(Number(month.slice(5)))) open = false;
     return { open, month };
 }

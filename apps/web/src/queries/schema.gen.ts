@@ -4740,8 +4740,8 @@ export interface components {
         };
         /** LinkState */
         LinkState: {
-            /** Chosen */
-            chosen: boolean;
+            /** Switchable */
+            switchable: boolean;
         };
         /** RecapConfig */
         RecapConfig: {
@@ -4750,7 +4750,7 @@ export interface components {
              * @default monthly
              * @enum {string}
              */
-            mode: "monthly" | "dates" | "always";
+            mode: 'monthly' | 'dates' | 'always';
             /**
              * Start Day
              * @default 25
@@ -4761,16 +4761,8 @@ export interface components {
              * @default 10
              */
             duration_days: number;
-            /**
-             * Opens
-             * @default
-             */
-            opens: string;
-            /**
-             * Closes
-             * @default
-             */
-            closes: string;
+            /** Periods */
+            periods?: components['schemas']['RecapPeriod'][];
             /**
              * Month
              * @default auto
@@ -4784,10 +4776,15 @@ export interface components {
              */
             home_card: boolean;
             /**
-             * Card Summary
+             * Card Hours
              * @default true
              */
-            card_summary: boolean;
+            card_hours: boolean;
+            /**
+             * Card Subjects
+             * @default true
+             */
+            card_subjects: boolean;
             /**
              * Card Rhythm
              * @default true
@@ -4799,10 +4796,25 @@ export interface components {
              */
             card_attendance: boolean;
             /**
-             * Card Subjects
+             * Card Summary
              * @default true
              */
-            card_subjects: boolean;
+            card_summary: boolean;
+            /**
+             * Allow Share
+             * @default true
+             */
+            allow_share: boolean;
+            /**
+             * Subjects Limit
+             * @default 5
+             */
+            subjects_limit: number;
+            /**
+             * Min Days
+             * @default 1
+             */
+            min_days: number;
             /**
              * Min Lessons
              * @default 8
@@ -4818,6 +4830,21 @@ export interface components {
              * @default
              */
             message: string;
+        };
+        /**
+         * RecapPeriod
+         * @description Uma abertura marcada: do primeiro ao último dia, com o mês que ela resume.
+         */
+        RecapPeriod: {
+            /** Opens */
+            opens: string;
+            /** Closes */
+            closes: string;
+            /**
+             * Month
+             * @default auto
+             */
+            month: string;
         };
     };
     responses: never;
@@ -8980,7 +9007,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LinkState"];
+                    'application/json': components['schemas']['LinkState'];
                 };
             };
         };

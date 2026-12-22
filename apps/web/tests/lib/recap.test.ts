@@ -7,8 +7,6 @@ const RULES: RecapRules = {
     mode: 'monthly',
     start_day: 25,
     duration_days: 10,
-    opens: '',
-    closes: '',
     month: 'auto',
     skip_months: []
 };
@@ -26,15 +24,18 @@ describe('janela do recap', () => {
         expect(recapWindow(rules, '2027-01-03')).toEqual({ open: true, month: '2026-12' });
     });
 
-    test('entre duas datas vale o primeiro e o último dia', () => {
+    test('datas marcadas: vale o período em curso, com o mês de cada um', () => {
         const rules = {
             ...RULES,
             mode: 'dates' as const,
-            opens: '2026-10-02',
-            closes: '2026-10-09'
+            periods: [
+                { opens: '2026-10-02', closes: '2026-10-09' },
+                { opens: '2026-11-20', closes: '2026-11-30', month: '2026-08' }
+            ]
         };
         expect(recapWindow(rules, '2026-10-09')).toEqual({ open: true, month: '2026-09' });
         expect(recapWindow(rules, '2026-10-10').open).toBe(false);
+        expect(recapWindow(rules, '2026-11-25')).toEqual({ open: true, month: '2026-08' });
     });
 
     test('mês pulado não abre e mês fixo vale sempre', () => {

@@ -14,25 +14,50 @@ from api.db.models import SystemText
 KEY = "recap_config"
 
 
+Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+Month = Annotated[str, Field(pattern=r"^(auto|\d{4}-(0[1-9]|1[0-2]))$")]
+
+
+class RecapPeriod(BaseModel):
+    """Uma abertura marcada: do primeiro ao último dia, com o mês que ela resume."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    opens: Day
+    closes: Day
+    # `auto`: o mês da abertura (ou o anterior, se abrir antes do dia 15)
+    month: Month = "auto"
+
+    @model_validator(mode="after")
+    def _order(self):
+        if date.fromisoformat(self.closes) < date.fromisoformat(self.opens):
+            raise ValueError("O fechamento não pode ser anterior à abertura.")
+        return self
+
+
 class RecapConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # todo mês a partir de um dia; entre duas datas; ou sempre aberto (teste)
+    # todo mês a partir de um dia; em datas marcadas; ou sempre aberto (teste)
     mode: Literal["monthly", "dates", "always"] = "monthly"
     start_day: int = Field(default=25, ge=1, le=28)
     duration_days: int = Field(default=10, ge=1, le=31)
-    opens: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
-    closes: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
-    # `auto`: o mês da abertura (ou o anterior, se abrir antes do dia 15)
-    month: str = Field(default="auto", pattern=r"^(auto|\d{4}-(0[1-9]|1[0-2]))$")
+    periods: list[RecapPeriod] = Field(default_factory=list, max_length=24)
+    # nos modos todo mês e sempre aberto: fixa o mês resumido
+    month: Month = "auto"
     skip_months: list[Annotated[int, Field(ge=1, le=12)]] = Field(
         default_factory=list, max_length=12
     )
     home_card: bool = True
-    card_summary: bool = True
+    card_hours: bool = True
+    card_subjects: bool = True
     card_rhythm: bool = True
     card_attendance: bool = True
-    card_subjects: bool = True
+    card_summary: bool = True
+    allow_share: bool = True
+    subjects_limit: int = Field(default=5, ge=3, le=8)
+    # com menos dias de aula que isto no mês, o recap não aparece
+    min_days: int = Field(default=1, ge=1, le=20)
     # aulas com chamada lançada no mês para a presença aparecer
     min_lessons: int = Field(default=8, ge=1, le=60)
     title: str = Field(default="", max_length=60)
@@ -40,15 +65,8 @@ class RecapConfig(BaseModel):
 
     @model_validator(mode="after")
     def _window(self):
-        opens, closes = (
-            date.fromisoformat(value) if value else None
-            for value in (self.opens, self.closes)
-        )
-        if self.mode == "dates":
-            if opens is None or closes is None:
-                raise ValueError("Informe a abertura e o fechamento.")
-            if closes < opens:
-                raise ValueError("O fechamento não pode ser anterior à abertura.")
+        if self.mode == "dates" and not self.periods:
+            raise ValueError("Cadastre ao menos um período.")
         return self
 
 

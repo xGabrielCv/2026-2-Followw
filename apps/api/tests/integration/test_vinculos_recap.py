@@ -68,7 +68,7 @@ def test_escolhe_o_vinculo_e_troca_sem_a_senha(owner, client):
     entrada = client.post("/auth/sigaa", json={**CONTA, "link": "000000001"})
     assert entrada.status_code == 200, entrada.text
     assert client.get("/me").json()["registration"] == "000000001"
-    assert client.get("/auth/sigaa/link").json() == {"chosen": True}
+    assert client.get("/auth/sigaa/link").json() == {"switchable": True}
 
     lista = client.post("/auth/sigaa/link", json={})
     assert lista.status_code == 409, lista.text
@@ -77,7 +77,7 @@ def test_escolhe_o_vinculo_e_troca_sem_a_senha(owner, client):
     assert client.get("/me").json()["registration"] == "000000002"
 
     assert client.delete("/auth/sigaa").status_code == 200
-    assert client.get("/auth/sigaa/link").json() == {"chosen": False}
+    assert client.get("/auth/sigaa/link").json() == {"switchable": False}
 
 
 def test_o_vinculo_escolhido_nao_vai_para_o_banco(owner, client, database):
@@ -98,6 +98,104 @@ def test_o_vinculo_escolhido_nao_vai_para_o_banco(owner, client, database):
         assert dado not in dump
 
 
+def configurar(client, **campos):
+    base = "/admin/api/vinculos"
+    config = client.get(base, headers=admin.HEADERS).json()
+    response = client.put(base, json={**config, **campos}, headers=admin.HEADERS)
+    assert response.status_code == 200, response.text
+
+
+def preparar(client):
+    ligar(client, "test_account")
+    ligar(client, "multiple_links")
+
+
+def entrar(client, link=None):
+    response = client.post("/auth/sigaa", json={**CONTA, "link": link})
+    assert response.status_code == 200, response.text
+
+
+def matricula(client):
+    return client.get("/me").json()["registration"]
+
+
+def test_um_vinculo_so_entra_direto_e_sem_botao_de_troca(owner, client, monkeypatch):
+    monkeypatch.setattr(test_account, "_LINKS", {"1": test_account._LINKS["1"]})
+    preparar(client)
+    entrar(client)
+    assert matricula(client) == "000000001"
+    assert client.get("/auth/sigaa/link").json() == {"switchable": False}
+
+
+def _com_docente() -> str:
+    pagina = test_account._links_page()
+    primeira, separador, resto = pagina.partition("</tr>")
+    return primeira + separador + resto.replace("<td>Discente</td>", "<td>Docente</td>")
+
+
+def test_so_um_utilizavel_entra_direto_e_o_painel_muda_isso(owner, client, monkeypatch):
+    pagina = _com_docente()
+    monkeypatch.setattr(test_account, "_links_page", lambda: pagina)
+    preparar(client)
+    entrar(client)
+    assert matricula(client) == "000000001"
+    assert client.get("/auth/sigaa/link").json() == {"switchable": False}
+
+    configurar(client, auto_single=False)
+    recusa = client.post("/auth/sigaa", json=CONTA)
+    assert recusa.status_code == 409
+    assert [x["supported"] for x in recusa.json()["detail"]["links"]] == [True, False]
+
+    configurar(client, auto_single=False, hide_unsupported=True)
+    recusa = client.post("/auth/sigaa", json=CONTA)
+    assert [x["id"] for x in recusa.json()["detail"]["links"]] == ["000000001"]
+
+
+def test_troca_desligada_no_painel_some_e_e_recusada(owner, client):
+    preparar(client)
+    entrar(client, "000000001")
+    configurar(client, allow_switch=False)
+    assert client.get("/auth/sigaa/link").json() == {"switchable": False}
+    assert client.post("/auth/sigaa/link", json={}).status_code == 404
+
+
+def test_resposta_atrasada_do_vinculo_anterior_nao_e_aproveitada(owner, client):
+    preparar(client)
+    entrar(client, "000000001")
+    antigos = {nome: client.cookies.get(nome) for nome in ("access_token", "profile")}
+    trocar = client.post("/auth/sigaa/link", json={"link": "000000002"})
+    assert trocar.status_code == 200, trocar.text
+    # como se uma resposta antiga chegasse depois e regravasse sessão e perfil
+    for nome, valor in antigos.items():
+        client.cookies.delete(nome)
+        client.cookies.set(nome, valor)
+    assert matricula(client) == "000000002"
+
+
+def test_requisicao_comum_nao_regrava_a_escolha(owner, client):
+    preparar(client)
+    entrar(client, "000000002")
+    resposta = client.get("/classrooms")
+    assert resposta.status_code == 200, resposta.text
+    assert "refresh_token=" not in resposta.headers.get("set-cookie", "")
+
+
+def test_vinculo_que_deixou_de_existir_pede_login_de_novo(owner, client, monkeypatch):
+    preparar(client)
+    entrar(client, "000000002")
+    monkeypatch.setattr(
+        test_account,
+        "_LINKS",
+        {
+            "1": test_account._LINKS["1"],
+            "3": ("000000003", *test_account._LINKS["1"][1:]),
+        },
+    )
+    client.cookies.delete("access_token")
+    resposta = client.get("/classrooms")
+    assert resposta.status_code == 401, resposta.text
+
+
 def test_trocar_exige_sessao(client):
     assert client.post("/auth/sigaa/link", json={}).status_code == 401
 
@@ -113,9 +211,36 @@ def test_recap_salva_valida_e_publica(owner, client):
     )
     assert salvo.status_code == 200, salvo.text
     assert client.get("/public/config").json()["recap"]["start_day"] == 1
-    invalido = {**config, "mode": "dates", "opens": "2026-10-10", "closes": ""}
-    assert client.put(base, json=invalido, headers=admin.HEADERS).status_code == 422
+    periodo = {"opens": "2026-10-10", "closes": "2026-10-20", "month": "auto"}
+    for periodos in (
+        [],
+        [{**periodo, "closes": "2026-10-01"}],
+        [{**periodo, "opens": "2026-02-31"}],
+    ):
+        invalido = {**config, "mode": "dates", "periods": periodos}
+        resposta = client.put(base, json=invalido, headers=admin.HEADERS)
+        assert resposta.status_code == 422, resposta.text
+    marcado = {**config, "mode": "dates", "periods": [periodo]}
+    assert client.put(base, json=marcado, headers=admin.HEADERS).status_code == 200
+    assert client.get("/public/config").json()["recap"]["periods"] == [periodo]
 
 
 def test_recap_exige_sessao_administrativa(client):
     assert client.put("/admin/api/recap", json={}).status_code in (401, 403)
+
+
+def test_historico_confere_a_matricula_do_vinculo_aberto(owner, client, monkeypatch):
+    from sigaa_client.private.documents import Documents
+
+    pedidas = []
+
+    async def componentes(_, registration):
+        pedidas.append(registration)
+        return set()
+
+    monkeypatch.setattr(Documents, "get_completed_subjects", componentes)
+    preparar(client)
+    entrar(client, "000000002")
+    resposta = client.post("/me/transcript/completed-subjects")
+    assert resposta.status_code == 200, resposta.text
+    assert pedidas == ["000000002"]
