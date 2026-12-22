@@ -411,8 +411,8 @@ def test_filtros_do_atendimento_sao_listas_fechadas(client, query):
         "units",
         "courses",
         "curricula",
-        "curriculum_components",
         "professors",
+        "restaurant_menus",
         "subjects",
     ],
 )
@@ -423,6 +423,39 @@ def test_api_nao_apaga_catalogo_institucional(postgres, database, tabela):
     with postgres.begin() as connection:
         as_app(connection)  # ler continua valendo
         scalar(connection, f"SELECT count(*) FROM {tabela}")
+
+
+def test_so_a_coleta_apaga_componentes_e_equivalencias(postgres, database):
+    from api.db.models import Course, Curriculum, CurriculumEquivalence, Subject
+
+    with database.begin() as session:
+        session.add(Course(id=1, name="Curso sintético", unit_id=673))
+        session.add(Subject(code="TST0001", name="Disciplina sintética"))
+        curriculum = Curriculum(
+            sigaa_id=1,
+            course_id=1,
+            code="1/1",
+            valid_from="2020.1",
+            created_year=2020,
+            matrix="1/1",
+            active=True,
+        )
+        session.add(curriculum)
+        session.flush()
+        session.add(
+            CurriculumEquivalence(
+                curriculum_id=curriculum.id,
+                subject_code="TST0001",
+                equivalences=[["TST0002"]],
+            )
+        )
+    delete = "DELETE FROM curriculum_equivalences"
+    with postgres.begin() as connection:
+        as_app(connection)
+        assert connection.execute(text(delete)).rowcount == 0
+    with postgres.begin() as connection:
+        as_app(connection, scope="sync")
+        assert connection.execute(text(delete)).rowcount == 1
 
 
 def test_cotas_compartilhadas_sao_so_da_api_sem_dado_pessoal(postgres, database):
@@ -474,4 +507,51 @@ def test_conferencias_da_moderacao_e_estado_de_notificacoes_respeitam_rls(
         as_app(connection, scope="notify")
         connection.execute(
             text("INSERT INTO system_texts (key, value) VALUES ('outra_chave', 'x')")
+        )
+
+
+def test_sincronizacao_do_catalogo_roda_sob_o_papel_restrito(postgres, async_database):
+    """A coleta do painel usa o papel da aplicação e troca componentes e equivalências."""
+    import asyncio
+
+    from api.db.context import apply_context, use_context
+    from api.db.seed.run import seed_database
+
+    async def sincronizar():
+        with use_context(scope="sync"):
+            async with async_database.begin() as session:
+                await apply_context(session)
+                await seed_database(session)
+
+    async def rodada():
+        await sincronizar()
+        # um componente que a matriz não tem mais precisa sair na coleta seguinte
+        with postgres.begin() as connection:
+            sobra = scalar(
+                connection,
+                "INSERT INTO curriculum_components (id, curriculum_id, subject_code, period, kind) "
+                "SELECT gen_random_uuid(), curriculum_id, subject_code, 99, kind "
+                "FROM curriculum_components WHERE kind = 'required' LIMIT 1 RETURNING id",
+            )
+            equivalencias = scalar(
+                connection, "SELECT count(*) FROM curriculum_equivalences"
+            )
+        await sincronizar()
+        return sobra, equivalencias
+
+    sobra, equivalencias = asyncio.run(rodada())
+
+    with postgres.begin() as connection:
+        assert (
+            scalar(
+                connection,
+                "SELECT count(*) FROM curriculum_components WHERE id=:id",
+                id=sobra,
+            )
+            == 0
+        )
+        assert (
+            scalar(connection, "SELECT count(*) FROM curriculum_equivalences")
+            == equivalencias
+            > 0
         )

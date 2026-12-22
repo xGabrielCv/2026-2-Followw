@@ -64,6 +64,9 @@ _POLICIES: list[tuple[str, str, str | None, str | None]] = [
     ),
     ("classroom_professors", "ALL", "true", "true"),
     ("lessons", "ALL", "true", "true"),
+    # a coleta troca estas duas por inteiro; fora dela ninguém apaga
+    ("curriculum_components", "DELETE", _SYNC, None),
+    ("curriculum_equivalences", "DELETE", _SYNC, None),
     ("schema_updates", "SELECT", _ADMIN, None),
     ("rate_windows", "ALL", _RATE, _RATE),
     (
@@ -168,8 +171,6 @@ NO_DELETE = (
     "units",
     "courses",
     "curricula",
-    "curriculum_components",
-    "curriculum_equivalences",
     "professors",
     "restaurant_menus",
     "subjects",
