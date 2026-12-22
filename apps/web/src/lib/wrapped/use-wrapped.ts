@@ -224,13 +224,16 @@ async function loadClassroom(
     withClassmates: boolean,
     statistics: Map<string, Shares> | null,
     signal?: AbortSignal
-): Promise<YearClassroom & { incomplete: boolean }> {
+): Promise<YearClassroom & { incomplete: boolean; missingMembers: boolean }> {
     const frequency = await queryClient
         .query(classroomFrequencyQueryOptions(classroom.id))
         .catch(() => null);
     signal?.throwIfAborted();
     const members = withClassmates
-        ? await queryClient.query(classroomMembersQueryOptions(classroom.id)).catch(() => null)
+        ? await queryClient
+              // uma nova tentativa só: a tela de erro do SIGAA não passa insistindo
+              .query({ ...classroomMembersQueryOptions(classroom.id), retry: 1 })
+              .catch(() => null)
         : null;
     // gráfico público de situação: só existe com a turma encerrada e fica salvo para sempre
     const shares = classroom.current
@@ -243,6 +246,7 @@ async function loadClassroom(
     return {
         cohortApproval: cohortApprovalRate(shares),
         incomplete: frequency === null || (withClassmates && members === null),
+        missingMembers: withClassmates && members === null,
         id: classroom.id,
         semester: classroom.semester,
         code: classroom.subject.code,
@@ -378,6 +382,7 @@ export async function loadWrapped(
     return {
         ...wrapped,
         incomplete: classrooms.some((item) => item.incomplete),
+        partialMembers: classrooms.some((item) => item.missingMembers),
         signature: classroomsSignature(own),
         audit: buildAudit({ today, listed: own, loaded: classrooms, metrics })
     };

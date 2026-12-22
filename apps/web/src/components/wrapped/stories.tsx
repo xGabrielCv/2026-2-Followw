@@ -1418,7 +1418,16 @@ export function buildStories(
             shareDisabled: true,
             label: `Seu ${wrapped.year} na UnB`,
             className: 'bg-wrapped-cover text-white',
-            render: () => <WrappedOpening year={wrapped.year} firstName={wrapped.firstName} />
+            render: () => (
+                <WrappedOpening year={wrapped.year} firstName={wrapped.firstName}>
+                    {wrapped.partialMembers && (
+                        <p className="text-sm text-balance">
+                            O SIGAA não carregou todos os participantes. As estatísticas de colegas
+                            podem estar incompletas.
+                        </p>
+                    )}
+                </WrappedOpening>
+            )
         },
         wrapped.campusYear != null && {
             id: 'campus-year',

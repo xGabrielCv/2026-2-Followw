@@ -67,6 +67,8 @@ export interface Wrapped {
     // resumo das turmas e menções usadas; muda quando um professor lança nota nova
     signature?: string;
     incomplete?: boolean;
+    /** Alguma lista de participantes não veio: colegas podem estar faltando. */
+    partialMembers?: boolean;
     year: number;
     // identifica o período (ano inteiro ou um semestre) da retrospectiva
     periodKey: string;
