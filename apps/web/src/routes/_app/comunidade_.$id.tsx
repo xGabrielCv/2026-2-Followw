@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useHydrated } from '@tanstack/react-router';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -40,7 +40,9 @@ function PostPage() {
     const { id } = Route.useParams();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const post = useQuery(forumPostQueryOptions(id));
-    if (post.isPending) return <LoadingText>Carregando conversa...</LoadingText>;
+    // o cache pode chegar antes de a página hidratar; o SSR não o tem
+    const hydrated = useHydrated();
+    if (!hydrated || post.isPending) return <LoadingText>Carregando conversa...</LoadingText>;
     if (post.isLoadingError)
         return (
             <ErrorCard

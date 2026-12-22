@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
 import { BookOpen, ChevronRight, FolderOpen, Plus, Search } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuqs/server';
@@ -55,9 +55,11 @@ function Materials() {
     const text = useDebounced(q.trim());
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: Boolean(user) });
+    // o cache pode chegar antes de a página hidratar; o SSR não o tem
+    const hydrated = useHydrated();
     const mine = [
         ...new Map(
-            (classrooms.data ?? [])
+            ((hydrated && classrooms.data) || [])
                 .filter((item) => item.current)
                 .map((item) => [item.subject.code, item.subject])
         ).values()

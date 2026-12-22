@@ -69,7 +69,9 @@ export function CurriculumView({
         () => (matrix.data ? normalizeCurriculum(matrix.data) : null),
         [matrix.data]
     );
+    // o histórico e as marcações só existem no aparelho: antes de hidratar, o SSR não os tem
     const showTransferHint = Boolean(
+        hydrated &&
         model &&
         manual &&
         transcriptSubjects === undefined &&
