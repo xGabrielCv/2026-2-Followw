@@ -10,6 +10,9 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Turmas sem aula ministrada:** a frequência agora aparece como 0% de andamento em vez de falhar quando o SIGAA
+  ainda deixa a barra vazia.
+- **Matrizes e disciplinas atualizadas:** o catálogo público acompanha a versão mais recente do projeto original.
 - **Recap do mês:** em certos períodos, um cartão na tela **Início** abre algumas cartas sobre o seu mês (horas de aula
   previstas, matérias, dia mais puxado e, quando há chamada lançada, a sua presença), no estilo do Wrapped. No fim dá
   para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Conta → Recap do mês**.
