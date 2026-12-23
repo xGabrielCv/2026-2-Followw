@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { ready } from './helpers/student';
+import { muteReminders, ready } from './helpers/student';
 
 test('ativação, desativação e campanhas sucessivas chegam à aba aberta e não publicam nada sozinhas', async ({
     page
@@ -21,6 +21,7 @@ test('ativação, desativação e campanhas sucessivas chegam à aba aberta e n�
         };
         await route.fulfill({ response, json });
     });
+    await muteReminders(page);
     await page.goto('/login');
     await ready(page);
     await page.getByRole('textbox', { name: 'Matrícula', exact: true }).fill('251000000');

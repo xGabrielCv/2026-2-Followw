@@ -4,21 +4,24 @@ export async function ready(page: Page) {
     await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true');
 }
 
+// lembretes sorteados atrapalhariam as jornadas: começam silenciados, salvo quando a jornada os testa
+export async function muteReminders(page: Page) {
+    await page.addInitScript(() => {
+        try {
+            if (localStorage.getItem('followw:update-popups') !== null) return;
+            const kinds = ['review', 'group', 'material', 'backup', 'share'];
+            const muted = Object.fromEntries(kinds.map((kind) => [`remind_${kind}`, true]));
+            localStorage.setItem('followw:update-popups', JSON.stringify({ seen: {}, muted }));
+        } catch {}
+    });
+}
+
 export async function login(
     page: Page,
     registration = '251000000',
     options: { reminders?: boolean } = {}
 ) {
-    // lembretes sorteados atrapalhariam as jornadas: começam silenciados, salvo quando a jornada os testa
-    if (!options.reminders)
-        await page.addInitScript(() => {
-            try {
-                if (localStorage.getItem('followw:update-popups') !== null) return;
-                const kinds = ['review', 'group', 'material', 'backup', 'share'];
-                const muted = Object.fromEntries(kinds.map((kind) => [`remind_${kind}`, true]));
-                localStorage.setItem('followw:update-popups', JSON.stringify({ seen: {}, muted }));
-            } catch {}
-        });
+    if (!options.reminders) await muteReminders(page);
     await page.goto('/login');
     await ready(page);
     await page.getByRole('textbox', { name: 'Matrícula', exact: true }).fill(registration);
