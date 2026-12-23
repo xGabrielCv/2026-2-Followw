@@ -17,6 +17,7 @@ import { useBrasiliaClock } from '#/lib/clock';
 import { resolveEntryRedirect } from '#/lib/entry';
 import { dayOverview, nowInBrasilia } from '#/lib/schedule';
 import { publicPageHead } from '#/lib/seo';
+import { useSummerCountdown } from '#/lib/use-summer-countdown';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { useCalendarEntries } from '#/queries/events';
 import { loadPersonal, loadQuery } from '#/queries/load';
@@ -141,6 +142,7 @@ function HomePage() {
     const menu = useMenuPreview({ campus: campusOf(user?.unit?.code), date, now });
     const entries = useCalendarEntries().data ?? [];
 
+    const countSummer = useSummerCountdown(now.date, Boolean(user));
     const agendaOf = useAgenda(classrooms);
     const noClassReason = getNoClassReason(date);
     const { classes, preview, colorOf } = agendaOf(date, isToday ? now.time : undefined);
@@ -158,7 +160,12 @@ function HomePage() {
                 isLoading={menu.isLoading}
                 day={label}
             />
-            <HomeInsights date={now.date} user={user} classrooms={saved} />
+            <HomeInsights
+                date={now.date}
+                user={user}
+                classrooms={saved}
+                countSummer={countSummer}
+            />
         </>
     );
 

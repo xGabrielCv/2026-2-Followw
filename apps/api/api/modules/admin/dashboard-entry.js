@@ -4,6 +4,7 @@ import { pageHeader } from './dashboard-ui.js';
 const PAGES = [['/mais', 'Mais (todas as opções)'], ['/', 'Início'], ['/buscar', 'Buscar'], ['/ru', 'Restaurante Universitário'], ['/comunidade', 'Comunidade'], ['/calendario', 'Calendário'], ['/mural-unb', 'Mural UnB'], ['/guias', 'Guias'], ['/monitor-de-vagas', 'Monitor de vagas'], ['/comparar-cursos', 'Comparar cursos'], ['/simulador-pas', 'Simulador de nota do PAS']];
 const MEMBER = [['/turmas', 'Turmas'], ['/perfil', 'Meu perfil']];
 const DPO_MODES = [['incluir', 'Incluir edição preliminar no destaque (com selo de prévia)'], ['fechados', 'Mostrar apenas anos fechados por padrão']];
+const SUMMER_MODES = [['desligado', 'Não contar (mostra só as datas)'], ['todos', 'Contar para todos'], ['turmas', 'Contar só para quem tem turma no verão']];
 const SCALE_PRESETS = [80, 85, 90, 95, 100, 110];
 const SCALE_MODES = [
     { name: 'ui_scale_auto', label: 'Automático', fallback: 90, hint: 'Segue a largura da tela (padrão 90%).' },
@@ -87,6 +88,7 @@ export async function entryView(render) {
                     ui_scale_mobile: Number(values.get('ui_scale_mobile')),
                     ui_scale_desktop: Number(values.get('ui_scale_desktop')),
                     dpo_preliminar_padrao: values.get('dpo_preliminar_padrao'),
+                    home_summer_countdown: values.get('home_summer_countdown'),
                     wrapped_period: data.wrapped_period || 'auto',
                     wrapped_opens: data.wrapped_opens || 'auto',
                     wrapped_closes: data.wrapped_closes || 'auto',
@@ -105,6 +107,9 @@ export async function entryView(render) {
         el('h3', {}, 'Dados preliminares do DPO por padrão'),
         el('p', { class: 'muted' }, 'Define o padrão inicial para quem ainda não personalizou em Perfil › Conta (respeita a bandeira "Exibir edição preliminar do Anuário DPO" em Sistema).'),
         el('label', { class: 'form-field' }, 'Edição preliminar no destaque do DPO', select('dpo_preliminar_padrao', DPO_MODES, data.dpo_preliminar_padrao || 'incluir')),
+        el('h3', {}, 'Verão na tela Início'),
+        el('p', { class: 'muted' }, 'Antes de as aulas de verão começarem, o cartão do semestre pode mostrar quantos dias faltam. As datas vêm do calendário (ajustáveis em Calendário).'),
+        el('label', { class: 'form-field' }, 'Contagem até as aulas de verão', select('home_summer_countdown', SUMMER_MODES, data.home_summer_countdown || 'desligado')),
         el('h3', {}, 'Tamanho padrão por visualização'),
         el('p', { class: 'muted' }, 'Proporção inicial do app em cada modo (75% a 120%). Cada pessoa pode ajustar a sua no aparelho.'),
         ...SCALE_MODES.map(scaleRow),

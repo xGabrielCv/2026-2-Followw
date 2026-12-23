@@ -44,6 +44,8 @@ class AppEntry(BaseModel):
     ui_scale_mobile: int = Field(default=85, ge=75, le=120)
     ui_scale_desktop: int = Field(default=100, ge=75, le=120)
     dpo_preliminar_padrao: Literal["incluir", "fechados"] = "incluir"
+    # contagem até as aulas de verão no cartão da Início: ninguém, todos ou só quem tem turma
+    home_summer_countdown: Literal["desligado", "todos", "turmas"] = "desligado"
     # período do Wrapped: `auto` segue o calendário; ou um ano (`2026`) ou semestre (`2026.2`)
     wrapped_period: str = Field(default="auto", pattern=r"^(auto|\d{4}(\.[123])?)$")
     # quando o Wrapped abre e fecha: `auto` (sem restrição), uma data (`2026-12-20`) ou um

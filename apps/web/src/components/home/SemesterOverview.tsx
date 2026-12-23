@@ -3,10 +3,11 @@ import { CalendarClock, CalendarDays } from 'lucide-react';
 
 import type { Classroom } from '#/queries/classrooms';
 
-import { eventDate, semesterProgress, upcomingEvents } from '#/calendar';
+import { eventDate, listSemesters, semesterProgress, upcomingEvents } from '#/calendar';
 import { ListCard, Meter } from '#/components/ListCard';
 import { buttonVariants } from '#/components/ui/button';
 import { formatDuration, weeklyMinutes } from '#/lib/schedule';
+import { countdownText, upcomingClasses } from '#/lib/semester-countdown';
 
 const dayMonth = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit',
@@ -20,16 +21,32 @@ interface SemesterOverviewProps {
     // turmas do semestre atual; ausentes sem login
     classrooms?: Classroom[];
     action?: React.ReactNode;
+    // conta os dias até as aulas de verão (opção do painel)
+    countSummer?: boolean;
 }
 
 /** Andamento do semestre, carga semanal e o que vem pela frente no calendário. */
-export function SemesterOverview({ date, classrooms, action }: SemesterOverviewProps) {
+export function SemesterOverview({
+    date,
+    classrooms,
+    action,
+    countSummer = false
+}: SemesterOverviewProps) {
     const progress = semesterProgress(date);
+    const next = upcomingClasses(date, listSemesters());
+    const countdown = next && (countSummer || !next.summer) ? next : undefined;
     const events = upcomingEvents(date);
     const load = classrooms && weeklyMinutes(classrooms);
     return (
         <ListCard className="min-w-0 px-4">
-            {progress && (
+            {countdown && (
+                <Meter
+                    label={`Semestre ${countdown.semester}`}
+                    value={0}
+                    detail={`${countdownText(countdown)} · ${formatDay(countdown.start)} a ${formatDay(countdown.end)}`}
+                />
+            )}
+            {!countdown && progress && (
                 <Meter
                     label={`Semestre ${progress.semester}`}
                     value={progress.percent}

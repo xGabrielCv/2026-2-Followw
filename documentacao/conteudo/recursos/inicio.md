@@ -14,6 +14,13 @@ fica na parte de baixo da tela.
     O avanço do semestre é calculado pelas datas oficiais de início e fim das aulas. Não é frequência: ele não conta
     quantas aulas você assistiu.
 
+## Dias até o início das aulas
+
+Fora do período de aulas, o cartão do semestre mostra quantos dias faltam para as aulas começarem. A contagem das
+aulas **de verão** é uma opção de quem administra a instalação, em **Painel → Entrada e aparência**, e vem desligada:
+pode valer para todos ou só para quem tem turma no verão (conferido no próprio aparelho). As datas seguem o
+calendário, inclusive os ajustes feitos no painel.
+
 ## Sem entrar na conta
 
 Visitantes veem o cardápio e os avisos públicos. Para ver as suas turmas do dia é preciso [entrar com o SIGAA](../primeiros-passos.md).

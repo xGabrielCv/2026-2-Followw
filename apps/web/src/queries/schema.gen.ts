@@ -1641,6 +1641,11 @@ export interface components {
              * @default incluir
              */
             dpo_preliminar_padrao?: "incluir" | "fechados";
+            /**
+             * Home Summer Countdown
+             * @default desligado
+             */
+            home_summer_countdown?: "desligado" | "todos" | "turmas";
             /** Wrapped Period */
             wrapped_period?: string;
             /** Wrapped Opens */

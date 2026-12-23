@@ -12,10 +12,11 @@ interface HomeInsightsProps {
     date: string;
     user: UserProfile | null;
     classrooms?: Classroom[];
+    countSummer?: boolean;
 }
 
 /** Estatísticas do semestre e do curso: na lateral do computador ou no fim da página no celular. */
-export function HomeInsights({ date, user, classrooms }: HomeInsightsProps) {
+export function HomeInsights({ date, user, classrooms, countSummer }: HomeInsightsProps) {
     const performance = user && (academicIndexes(user).length > 0 || user.integralization != null);
     return (
         <>
@@ -26,6 +27,7 @@ export function HomeInsights({ date, user, classrooms }: HomeInsightsProps) {
                         date={date}
                         classrooms={user ? classrooms : undefined}
                         action={user && <InstitutionalEvaluation compact />}
+                        countSummer={countSummer}
                     />
                 </div>
             </section>
