@@ -380,12 +380,20 @@ def _entry(description, amount="0.00", *, day=25):
     )
 
 
+_PDF = b"%PDF-1.7\n%teste\n%%EOF"
+
+
 @pytest.fixture
 def documents(stub_sigaa):
-    pdf = b"%PDF-1.7\n%teste\n%%EOF"
+    # cada chamada entrega um buffer novo: a rota zera o que recebeu
+    def pdf(*_):
+        return bytes(bytearray(_PDF))
+
     stub_sigaa.documents = SimpleNamespace(
-        get_student_card_pdf=AsyncMock(return_value=pdf),
-        get_transcript_pdf=AsyncMock(return_value=pdf),
+        get_student_card_pdf=AsyncMock(side_effect=pdf),
+        get_transcript_pdf=AsyncMock(side_effect=pdf),
+        get_enrollment_certificate_html=AsyncMock(return_value="<html>atestado</html>"),
+        get_grades_html=AsyncMock(return_value="<html>notas</html>"),
     )
     return stub_sigaa.documents
 
@@ -416,18 +424,26 @@ def restaurant(stub_sigaa):
 DOCUMENT_DOWNLOADS = [
     ("student-card", "get_student_card_pdf"),
     ("transcript", "get_transcript_pdf"),
+    ("enrollment-certificate", "get_enrollment_certificate_html"),
+    ("grades", "get_grades_html"),
 ]
 
 
 @pytest.mark.parametrize(
-    "path,method,filename",
+    "path,method,expected",
     [
-        ("student-card", "get_student_card_pdf", "carteirinha.pdf"),
-        ("transcript", "get_transcript_pdf", "historico.pdf"),
+        ("student-card", "get_student_card_pdf", _PDF),
+        ("transcript", "get_transcript_pdf", _PDF),
+        (
+            "enrollment-certificate",
+            "get_enrollment_certificate_html",
+            b"<html>atestado</html>",
+        ),
+        ("grades", "get_grades_html", b"<html>notas</html>"),
     ],
 )
-def test_download_documento_preserva_conteudo_cookies_e_nao_usa_cache(
-    client, cookies, documents, qstash, path, method, filename
+def test_documento_sai_cifrado_com_cookies_sem_cache_e_sem_banco(
+    client, cookies, documents, qstash, path, method, expected, browser
 ):
     def banco_proibido():
         pytest.fail("Download de documento não deve usar banco")
@@ -435,16 +451,13 @@ def test_download_documento_preserva_conteudo_cookies_e_nao_usa_cache(
     client.app.dependency_overrides[get_sessionmaker] = banco_proibido
     client.cookies.update(cookies(refresh=CREDENCIAIS))
     for _ in range(2):
-        response = client.post(f"/me/{path}")
+        navegador = browser()
+        response = client.post(f"/me/{path}", headers=navegador.headers)
         assert response.status_code == 200
-        assert response.content == getattr(documents, method).return_value
-        assert response.headers["content-type"] == "application/pdf"
-        assert (
-            response.headers["content-disposition"]
-            == f"attachment; filename*=UTF-8''{filename}"
-        )
-        assert response.headers["cache-control"] == "no-store"
-        assert int(response.headers["content-length"]) == len(response.content)
+        assert navegador.open(response.content, path) == expected
+        assert expected not in response.content
+        assert response.headers["content-type"] == "application/octet-stream"
+        assert response.headers["cache-control"] == "no-store, no-transform"
         assert ACCESS_COOKIE_NAME in response.cookies
         assert REFRESH_COOKIE_NAME in response.cookies
     assert getattr(documents, method).await_count == 2
@@ -452,8 +465,19 @@ def test_download_documento_preserva_conteudo_cookies_e_nao_usa_cache(
 
 
 @pytest.mark.parametrize("path,method", DOCUMENT_DOWNLOADS)
-def test_download_documento_exige_login(client, stub_sigaa, documents, path, method):
-    assert client.post(f"/me/{path}").status_code == 401
+def test_documento_sem_chave_do_navegador_nao_e_buscado(
+    client, cookies, documents, path, method
+):
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    assert client.post(f"/me/{path}").status_code == 400
+    getattr(documents, method).assert_not_awaited()
+
+
+@pytest.mark.parametrize("path,method", DOCUMENT_DOWNLOADS)
+def test_download_documento_exige_login(
+    client, stub_sigaa, documents, path, method, browser
+):
+    assert client.post(f"/me/{path}", headers=browser().headers).status_code == 401
     getattr(documents, method).assert_not_awaited()
     stub_sigaa.created.assert_not_called()
 
@@ -469,11 +493,11 @@ def test_download_documento_exige_login(client, stub_sigaa, documents, path, met
 )
 @pytest.mark.parametrize("path,method", DOCUMENT_DOWNLOADS)
 def test_download_documento_traduz_erros(
-    client, cookies, documents, error, status, path, method
+    client, cookies, documents, error, status, path, method, browser
 ):
     client.cookies.update(cookies(refresh=CREDENCIAIS))
     getattr(documents, method).side_effect = error
-    assert client.post(f"/me/{path}").status_code == status
+    assert client.post(f"/me/{path}", headers=browser().headers).status_code == status
 
 
 _SEM_FOTO = "Não foi possível emitir a carteirinha pois você não possui foto de perfil."
@@ -481,28 +505,35 @@ _SEM_FOTO = "Não foi possível emitir a carteirinha pois você não possui foto
 
 @pytest.mark.parametrize("path,method", DOCUMENT_DOWNLOADS)
 def test_download_recusado_pelo_sigaa_retorna_422_com_motivo(
-    client, cookies, documents, path, method
+    client, cookies, documents, path, method, browser
 ):
     client.cookies.update(cookies(refresh=CREDENCIAIS))
     getattr(documents, method).side_effect = DocumentUnavailable("Motivo do SIGAA")
-    response = client.post(f"/me/{path}")
+    response = client.post(f"/me/{path}", headers=browser().headers)
     assert response.status_code == 422
     assert response.json() == {
         "detail": "Não foi possível emitir o documento: Motivo do SIGAA"
     }
 
 
-def test_carteirinha_sem_foto_explica_o_motivo(client, cookies, documents, restaurant):
+def test_carteirinha_sem_foto_explica_o_motivo(
+    client, cookies, documents, restaurant, browser
+):
     client.cookies.update(cookies(refresh=CREDENCIAIS))
     error = MissingProfilePhoto("Discente não possui foto")
     documents.get_student_card_pdf.side_effect = error
     restaurant.get_restaurant_credentials.side_effect = error
-    for response in (client.post("/me/student-card"), client.get("/me/ru-token")):
+    for response in (
+        client.post("/me/student-card", headers=browser().headers),
+        client.get("/me/ru-token"),
+    ):
         assert response.status_code == 422
         assert response.json() == {"detail": _SEM_FOTO}
 
 
-@pytest.mark.parametrize("path", ["student-card", "transcript"])
+@pytest.mark.parametrize(
+    "path", ["student-card", "transcript", "enrollment-certificate", "grades"]
+)
 def test_openapi_documenta_download_documento(client, path):
     methods = client.get("/openapi.json").json()["paths"][f"/me/{path}"]
     assert "get" not in methods
@@ -510,7 +541,7 @@ def test_openapi_documenta_download_documento(client, path):
     assert route["tags"] == ["Me"]
     assert {"401", "422", "502"} <= route["responses"].keys()
     assert route["responses"]["200"]["content"] == {
-        "application/pdf": {"schema": {"type": "string", "format": "binary"}}
+        "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
     }
 
 

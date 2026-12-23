@@ -49,7 +49,69 @@ def _dashboard(number: str) -> str:
     registration, course, level, _ = _LINKS[number]
     return f"""<div id="perfil-docente"><div class="info-docente"><p class="nome">CONTA DE TESTE</p></div>
     <table><tr><td>Matrícula:</td><td>{registration}</td></tr><tr><td>Curso:</td><td>{course}</td></tr>
-    <tr><td>Nível:</td><td>{level}</td></tr><tr><td>Entrada:</td><td>2026.1</td></tr></table></div>"""
+    <tr><td>Nível:</td><td>{level}</td></tr><tr><td>Entrada:</td><td>2026.1</td></tr></table></div>
+    {_MENU}"""
+
+
+_MENU = (
+    '<form id="menu:form_menu_discente" name="menu:form_menu_discente" action="/sigaa/teste/menu">'
+    '<input type="hidden" name="menu:form_menu_discente" value="menu:form_menu_discente"/>'
+    '<input type="hidden" name="id" value="0"/>'
+    '<input type="hidden" name="jscook_action" value=""/>'
+    '<input type="hidden" name="javax.faces.ViewState" value="teste"/></form>'
+)
+
+
+def _pdf(title: str) -> bytes:
+    """Um PDF mínimo de uma página, montado na hora para a conta de teste."""
+    text = f"BT /F1 18 Tf 60 760 Td ({title} - CONTA DE TESTE) Tj ET".encode("latin-1")
+    objects = [
+        b"<</Type/Catalog/Pages 2 0 R>>",
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        (
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R"
+            b"/Resources<</Font<</F1 5 0 R>>>>>>"
+        ),
+        b"<</Length %d>>stream\n%s\nendstream" % (len(text), text),
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ]
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj%s endobj\n" % (number, body)
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (
+        len(objects) + 1,
+        start,
+    )
+    return bytes(out)
+
+
+def _report(title: str, registration: str) -> str:
+    return (
+        f'<html><body><div id="relatorio-container"><h3>{title}</h3>'
+        f"<p>Matrícula: {registration}</p><table><tr><th>Componente</th><th>Situação</th></tr>"
+        "<tr><td>TEST0001 - DISCIPLINA DE TESTE</td><td>MATRICULADO</td></tr></table>"
+        "<p>Documento fictício da conta de teste.</p></div></body></html>"
+    )
+
+
+def _menu_item(request: httpx.Request, number: str) -> httpx.Response:
+    action = dict(httpx.QueryParams(request.content.decode())).get("jscook_action", "")
+    registration = _LINKS[number][0]
+    if "atestadoMatricula" in action:
+        return httpx.Response(200, text=_report("Atestado de Matrícula", registration))
+    if "relatorioNotasAluno" in action or "Notas" in action:
+        return httpx.Response(
+            200, text=_report("Relatório de Notas do(a) Aluno(a)", registration)
+        )
+    if "Carteira" in action:
+        return httpx.Response(200, content=_pdf("Carteirinha estudantil"))
+    if "historico" in action:
+        return httpx.Response(200, content=_pdf("Historico academico"))
+    return httpx.Response(503, text="Tela sem dados na conta de teste.")
 
 
 def _go(url: str, token: str | None = None) -> httpx.Response:
@@ -92,6 +154,8 @@ def _fake_sigaa(request: httpx.Request) -> httpx.Response:
         return _go(DASHBOARD_PATH)
     if path == DASHBOARD_PATH and request.method == "GET":
         return httpx.Response(200, text=_dashboard(number))
+    if path == "/sigaa/teste/menu" and request.method == "POST":
+        return _menu_item(request, number)
     if path == CLASSROOMS_PATH:
         return httpx.Response(200, text='<table class="listagem"></table>')
     return httpx.Response(503, text="Tela sem dados na conta de teste.")

@@ -1,3 +1,4 @@
+import base64
 import logging
 import os
 from http.cookies import SimpleCookie
@@ -5,6 +6,10 @@ from http.cookies import SimpleCookie
 import httpx
 import pytest
 import respx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sigaa_client import Credentials
@@ -574,3 +579,40 @@ def estado_de_resiliencia_limpo():
     yield
     resilience.reset_all()
     rate_limit.reset_memory()
+
+
+# O lado do navegador dos documentos cifrados (ver `api/sealed.py`).
+_SEALED_CONTEXT = b"followw-document-v1"
+
+
+def _sealed_point(key: ec.EllipticCurvePublicKey) -> bytes:
+    return key.public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+
+
+class SealedBrowser:
+    def __init__(self) -> None:
+        self._private = ec.generate_private_key(ec.SECP256R1())
+        self.point = _sealed_point(self._private.public_key())
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"X-Document-Key": base64.b64encode(self.point).decode()}
+
+    def open(self, sealed: bytes, kind: str) -> bytes:
+        server, nonce, body = sealed[:65], sealed[65:77], sealed[77:]
+        peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), server)
+        secret = HKDF(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=None,
+            info=_SEALED_CONTEXT + self.point + server,
+        ).derive(self._private.exchange(ec.ECDH(), peer))
+        return AESGCM(secret).decrypt(nonce, body, _SEALED_CONTEXT + kind.encode())
+
+
+@pytest.fixture
+def browser():
+    """Cria um navegador com par de chaves próprio a cada chamada."""
+    return SealedBrowser

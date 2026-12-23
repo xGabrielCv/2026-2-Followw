@@ -6,10 +6,10 @@ from api import academic_calendar
 from api.account import Account, AccountDep
 from api.cache import CacheControl, NoStore
 from api.db.main import DatabaseDep
-from api.downloads import attachment
 from api.errors import SIGAA_ERRORS
 from api.modules.me.profile import ProfileServiceDep, UserProfile
 from api.modules.me.sharing import SharingInput, SharingStatus, set_sharing
+from api.sealed import ClientKeyDep, seal
 from api.sigaa import SigaaClientDep, SigaaConnection, SigaaConnectionDep
 
 router = APIRouter()
@@ -17,14 +17,21 @@ _DOCUMENT_ERRORS = {
     **SIGAA_ERRORS,
     422: {"description": "O SIGAA recusou emitir o documento (ex.: perfil sem foto)."},
 }
-_PDF_RESPONSES = {
+_SEALED_RESPONSES = {
     **_DOCUMENT_ERRORS,
+    400: {"description": "Falta a chave pública do navegador."},
     200: {
         "content": {
-            "application/pdf": {"schema": {"type": "string", "format": "binary"}}
+            "application/octet-stream": {
+                "schema": {"type": "string", "format": "binary"}
+            }
         }
     },
 }
+_SEALED = (
+    "Exige o cabeçalho X-Document-Key (chave pública ECDH P-256 em base64). "
+    "O documento volta cifrado em AES-256-GCM e nada é guardado no servidor."
+)
 
 
 @router.get(
@@ -95,24 +102,66 @@ async def get_token(client: SigaaClientDep) -> RestaurantCredentials:
     "/student-card",
     response_class=Response,
     summary="Baixar a carteirinha estudantil em PDF",
-    responses=_PDF_RESPONSES,
+    description=_SEALED,
+    responses=_SEALED_RESPONSES,
     dependencies=[NoStore],
 )
-async def get_student_card(client: SigaaClientDep, response: Response) -> Response:
+async def get_student_card(
+    key: ClientKeyDep, client: SigaaClientDep, response: Response
+) -> Response:
     pdf = await client.documents.get_student_card_pdf()
-    return attachment(pdf, "carteirinha.pdf", "application/pdf", response)
+    return seal(pdf, "student-card", key, response)
 
 
 @router.post(
     "/transcript",
     response_class=Response,
     summary="Baixar o histórico acadêmico em PDF",
-    responses=_PDF_RESPONSES,
+    description=_SEALED,
+    responses=_SEALED_RESPONSES,
     dependencies=[NoStore],
 )
-async def get_transcript(client: SigaaClientDep, response: Response) -> Response:
+async def get_transcript(
+    key: ClientKeyDep, client: SigaaClientDep, response: Response
+) -> Response:
     pdf = await client.documents.get_transcript_pdf()
-    return attachment(pdf, "historico.pdf", "application/pdf", response)
+    return seal(pdf, "transcript", key, response)
+
+
+@router.post(
+    "/enrollment-certificate",
+    response_class=Response,
+    summary="Emitir o atestado de matrícula para impressão",
+    description=_SEALED,
+    responses=_SEALED_RESPONSES,
+    dependencies=[NoStore],
+)
+async def get_enrollment_certificate(
+    key: ClientKeyDep, connection: SigaaConnectionDep, response: Response
+) -> Response:
+    client = await connection.client()
+    html = await client.documents.get_enrollment_certificate_html(
+        await Account(connection).enrollment()
+    )
+    return seal(bytearray(html, "utf-8"), "enrollment-certificate", key, response)
+
+
+@router.post(
+    "/grades",
+    response_class=Response,
+    summary="Emitir o relatório de notas para impressão",
+    description=_SEALED,
+    responses=_SEALED_RESPONSES,
+    dependencies=[NoStore],
+)
+async def get_grades_report(
+    key: ClientKeyDep, connection: SigaaConnectionDep, response: Response
+) -> Response:
+    client = await connection.client()
+    html = await client.documents.get_grades_html(
+        await Account(connection).enrollment()
+    )
+    return seal(bytearray(html, "utf-8"), "grades", key, response)
 
 
 @router.post(
