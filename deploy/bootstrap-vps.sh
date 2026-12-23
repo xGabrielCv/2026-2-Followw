@@ -37,6 +37,16 @@ net.ipv4.tcp_max_syn_backlog = 8192
 SYSCTL
 sysctl --system >/dev/null
 
+# Kernel travado: nem o root lê a memória do kernel, carrega módulo sem assinatura ou troca o
+# kernel em execução. Vale a partir do próximo reinício.
+if command -v update-grub >/dev/null; then
+  mkdir -p /etc/default/grub.d
+  echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT lockdown=confidentiality"' \
+    >/etc/default/grub.d/99-followw-lockdown.cfg
+  update-grub >/dev/null
+  echo "Reinicie a máquina uma vez para travar o kernel (confira: cat /sys/kernel/security/lockdown)."
+fi
+
 mkdir -p "$APP_DIR"
 echo "Pronto. Próximos passos:"
 echo "  1) git clone <seu fork> $APP_DIR   (ou copie o repositório)"

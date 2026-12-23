@@ -29,6 +29,12 @@ def test_api_aceita_pico_de_milhares_de_conexoes() -> None:
     assert "--backlog 8192" in imagem
 
 
+def test_vps_sobe_com_o_kernel_travado() -> None:
+    preparo = (RAIZ / "deploy/bootstrap-vps.sh").read_text(encoding="utf-8")
+    assert "lockdown=confidentiality" in preparo
+    assert "update-grub" in preparo
+
+
 def test_vps_nao_permite_ler_a_memoria_de_outro_processo() -> None:
     script = (RAIZ / "deploy/bootstrap-vps.sh").read_text(encoding="utf-8")
     assert "kernel.yama.ptrace_scope = 3" in script

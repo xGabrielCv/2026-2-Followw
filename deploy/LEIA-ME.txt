@@ -145,7 +145,7 @@ Se mudar o NTFY_TOPIC_PREFIX depois, o ntfy refaz as permissões na próxima sub
 Proteção de memória (feita pelo bootstrap-vps.sh; ainda não testada numa VPS):
 - ninguém anexa depurador a um processo, nem como root (só muda reiniciando a máquina);
 - os contêineres que tratam dados do aluno não usam swap nem geram core dump.
-Opcional e mais forte: acrescentar lockdown=confidentiality em GRUB_CMDLINE_LINUX_DEFAULT
-(/etc/default/grub), rodar update-grub e reiniciar. Isso também fecha /proc/kcore para o root.
+- o kernel sobe travado (lockdown=confidentiality) depois do primeiro reinício: confira com
+  cat /sys/kernel/security/lockdown. Ferramentas de depuração do kernel deixam de funcionar.
 
 Acesso só do Brasil: vem ligado na produção (BRAZIL_ONLY). Endereços internos não são afetados.
