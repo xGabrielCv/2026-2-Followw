@@ -196,7 +196,7 @@ trap 'exit 0' INT TERM
 
 step 'Subindo a API e o front'
 if [[ "$MODE" == producao ]]; then
-    api_args=(--workers "$API_WORKERS" --proxy-headers --timeout-graceful-shutdown 20 --no-server-header)
+    api_args=(--workers "$API_WORKERS" --proxy-headers --timeout-graceful-shutdown 20 --no-server-header --backlog 8192)
 else
     api_args=(--reload --reload-dir api --reload-dir ../../packages)
 fi

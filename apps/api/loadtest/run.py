@@ -162,13 +162,15 @@ def _popen_server(env: dict, workers: int) -> subprocess.Popen:
             "--workers",
             str(workers),
             "--no-access-log",
+            "--backlog",
+            env.get("LOAD_BACKLOG", "8192"),
             "--log-level",
             "warning",
         ],
         cwd=ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=open(os.environ.get("LOAD_STDERR", os.devnull), "ab"),
     )
 
 

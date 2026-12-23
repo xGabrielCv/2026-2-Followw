@@ -127,6 +127,9 @@ services:
       migrate: { condition: service_completed_successfully }
     mem_limit: 1g
     memswap_limit: 1g # igual ao limite: a memória nunca vai para o disco
+    # fila de conexões e arquivos abertos para aguentar picos de milhares de pedidos
+    sysctls: { net.core.somaxconn: 8192 }
+    ulimits: { core: 0, nofile: 65536 }
     cpus: 1.5
     stop_grace_period: 30s
 
