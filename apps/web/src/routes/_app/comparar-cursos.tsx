@@ -39,7 +39,7 @@ import {
     type DiffOutcome,
     type DiffTone
 } from '#/lib/course-compare';
-import { courseCampusLabel } from '#/lib/course-search';
+import { courseCampusAndUnit, courseCampusLabel } from '#/lib/course-search';
 import { resolveEffectiveDpoPreliminary, useDpoPreliminaryMode } from '#/lib/dpo-preliminary';
 import { COMPARATOR_HELP_TOPICS, type HelpTopic } from '#/lib/help-topics';
 import { downloadOpenData } from '#/lib/open-data';
@@ -709,16 +709,8 @@ function CompareCoursesContent() {
                                 <CompareRow
                                     label="Campus / Unidade acadêmica"
                                     helpTopic={COMPARATOR_HELP_TOPICS.campus_unidade}
-                                    valueA={
-                                        courseA
-                                            ? `${courseCampusLabel(courseA)} (${courseA.unit.code})`
-                                            : '—'
-                                    }
-                                    valueB={
-                                        courseB
-                                            ? `${courseCampusLabel(courseB)} (${courseB.unit.code})`
-                                            : '—'
-                                    }
+                                    valueA={courseA ? courseCampusAndUnit(courseA) : '—'}
+                                    valueB={courseB ? courseCampusAndUnit(courseB) : '—'}
                                 />
                                 <CompareRow
                                     label="Ingresso conjunto / ABI"

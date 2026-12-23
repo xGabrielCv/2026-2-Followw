@@ -87,6 +87,13 @@ export function courseCampusLabel(course: PublicCourse): string {
     return 'Darcy Ribeiro';
 }
 
+/** Campus com a sigla da unidade, sem repetir quando o nome do campus já a traz. */
+export function courseCampusAndUnit(course: PublicCourse): string {
+    const campus = courseCampusLabel(course);
+    const code = course.unit.code;
+    return !code || campus.includes(`(${code})`) ? campus : `${campus} (${code})`;
+}
+
 export function courseSearchableText(course: PublicCourse): string {
     return normalizeSearchText(
         `${course.name} ${course.degree} ${course.shift ?? ''} ${course.unit.code ?? ''} ${course.unit.name ?? ''} ${courseCampusLabel(course)}`
