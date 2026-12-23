@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from api import network_guard as guard
+from api.db.context import apply_context, use_context
 from api.modules.admin import network
 
 from . import test_admin_security as admin
@@ -252,3 +253,29 @@ def test_isencoes_exatas_mescla_de_faixas_e_dobra_progressiva(rede):
     atualizado = rede.get(BASE, headers=admin.HEADERS).json()["settings"]
     assert atualizado["flood"]["progressive"] is True
     assert atualizado["passwords"]["progressive"] is True
+
+
+def test_implantacao_so_do_brasil_barra_antes_e_depois_da_lista(rede, monkeypatch):
+    monkeypatch.setattr(guard.app_settings, "brazil_only", True)
+
+    # sem lista nenhuma: ninguém de fora da rede interna entra, a rede interna sim
+    guard.reset()
+    assert rede.como(ESTRANGEIRO).status_code == 403
+    assert rede.como(BRASILEIRO).status_code == 403
+    assert rede.como("127.0.0.1").status_code == 200
+
+    async def gravar():
+        async with guard.async_session.begin() as session:
+            await apply_context(session)
+            await network.save(session, guard.BRAZIL_KEY, f"{BRASILEIRO}/32")
+
+    with use_context(scope="admin"):
+        rede.portal.call(gravar)
+    guard.reset()
+
+    assert rede.como(BRASILEIRO).status_code == 200
+    assert rede.como(ESTRANGEIRO).status_code == 403
+    # quem administra não desliga pelo painel o que a implantação exige
+    assert salvar(rede, brazil_only=False).status_code == 200
+    guard.reset()
+    assert rede.como(ESTRANGEIRO).status_code == 403
