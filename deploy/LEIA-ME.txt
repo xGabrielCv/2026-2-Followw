@@ -141,3 +141,11 @@ Para não virar enxurrada: o problema precisa durar alguns minutos para virar av
 se repete dentro do prazo, avisos comuns respeitam o silêncio e um limite por hora (os urgentes
 sempre passam) e o que ficou guardado entra no resumo do dia. As mensagens nunca têm dados de aluno.
 Se mudar o NTFY_TOPIC_PREFIX depois, o ntfy refaz as permissões na próxima subida.
+
+Proteção de memória (feita pelo bootstrap-vps.sh; ainda não testada numa VPS):
+- ninguém anexa depurador a um processo, nem como root (só muda reiniciando a máquina);
+- os contêineres que tratam dados do aluno não usam swap nem geram core dump.
+Opcional e mais forte: acrescentar lockdown=confidentiality em GRUB_CMDLINE_LINUX_DEFAULT
+(/etc/default/grub), rodar update-grub e reiniciar. Isso também fecha /proc/kcore para o root.
+
+Acesso só do Brasil: vem ligado na produção (BRAZIL_ONLY). Endereços internos não são afetados.

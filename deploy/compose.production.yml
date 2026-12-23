@@ -13,6 +13,8 @@ x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   cap_drop: ["ALL"]
   read_only: true
+  # sem despejo de memória em disco: o processo que caiu não deixa cópia do que tratava
+  ulimits: { core: 0 }
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "5" }
@@ -80,7 +82,7 @@ services:
       FOLLOWW_RUNTIME_DIR: /data/runtime
       CAMPUS_TRANSPORT_DATA_DIR: /data/campus-transport
       CLAMAV_HOST: ${CLAMAV_HOST:-}
-      BRAZIL_ONLY: ${BRAZIL_ONLY:-false}
+      BRAZIL_ONLY: ${BRAZIL_ONLY:-true}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       SEAT_COURIER_URL: http://courier:8010
       SEAT_COURIER_TOKEN: ${SEAT_COURIER_TOKEN:?defina SEAT_COURIER_TOKEN}
@@ -124,6 +126,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
     mem_limit: 1g
+    memswap_limit: 1g # igual ao limite: a memória nunca vai para o disco
     cpus: 1.5
     stop_grace_period: 30s
 
@@ -213,6 +216,7 @@ services:
       api: { condition: service_healthy }
     tmpfs: ["/tmp"]
     mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
 
   proxy:
@@ -235,6 +239,7 @@ services:
       edge: {}
     depends_on: [web, api]
     mem_limit: 256m
+    memswap_limit: 256m
     cpus: 0.5
 
   # Antivírus opcional (profiles: antivirus). Ative com `--profile antivirus` e `CLAMAV_HOST=clamav`.

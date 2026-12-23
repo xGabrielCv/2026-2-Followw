@@ -1,0 +1,31 @@
+"""A implantação de produção sai com a memória fechada e o acesso de fora do Brasil barrado."""
+
+from pathlib import Path
+
+import yaml
+
+RAIZ = Path(__file__).resolve().parents[4]
+
+
+def _compose() -> dict:
+    texto = (RAIZ / "deploy/compose.production.yml").read_text(encoding="utf-8")
+    return yaml.safe_load(texto)
+
+
+def test_quem_trata_dado_do_aluno_nao_leva_memoria_para_o_disco() -> None:
+    servicos = _compose()["services"]
+    for nome in ("api", "web", "proxy"):
+        servico = servicos[nome]
+        assert servico["memswap_limit"] == servico["mem_limit"], nome
+        assert servico["ulimits"] == {"core": 0}, nome
+        assert servico["cap_drop"] == ["ALL"], nome
+
+
+def test_vps_nao_permite_ler_a_memoria_de_outro_processo() -> None:
+    script = (RAIZ / "deploy/bootstrap-vps.sh").read_text(encoding="utf-8")
+    assert "kernel.yama.ptrace_scope = 3" in script
+
+
+def test_producao_barra_fora_do_brasil_por_padrao() -> None:
+    ambiente = _compose()["services"]["api"]["environment"]
+    assert ambiente["BRAZIL_ONLY"] == "${BRAZIL_ONLY:-true}"
