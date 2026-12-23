@@ -27,6 +27,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from api.cookies import derive_key
+from api.core.config import settings as app_settings
 from api.db.context import apply_context, use_context
 from api.db.main import async_session
 from api.db.models import NetworkBan, SystemText
@@ -281,6 +282,9 @@ async def _load() -> State:
         async with async_session() as session:
             row = await session.get(SystemText, SETTINGS_KEY)
             settings = read_settings_value(row.value if row else None)
+            if app_settings.brazil_only:
+                # exigido pela implantação: o painel não desliga
+                settings = settings.model_copy(update={"brazil_only": True})
             brazil = (
                 await _stored_ranges(session, BRAZIL_KEY)
                 if settings.brazil_only

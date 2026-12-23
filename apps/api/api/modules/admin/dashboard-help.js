@@ -33,7 +33,7 @@ export const HELP = {
     'Seu acesso agora': 'Como o servidor enxerga o seu endereço, para você não se bloquear.',
     'Pedidos barrados': 'Quantos pedidos foram recusados pelas regras de rede.',
     'Bloqueios temporários': 'Endereços bloqueados pelas armadilhas, que se liberam sozinhos.',
-    'Só aceitar endereços do Brasil': 'Recusa quem vem de fora do país, incluindo VPNs estrangeiras.',
+    'Só aceitar endereços do Brasil': 'Recusa quem vem de fora do país, incluindo VPNs estrangeiras. Se a implantação definir BRAZIL_ONLY, fica sempre ligado e a lista se renova sozinha.',
     'Armadilhas contra invasores (honeypot)': 'Bloqueia por um tempo quem procura arquivos que não existem aqui, sinal de ataque automático.',
     'Barrar ferramentas de varredura': 'Recusa programas conhecidos de teste de invasão. É fácil de disfarçar, então é só um filtro a mais.',
     'Tentativas até bloquear': 'Quantas armadilhas precisam ser tocadas dentro da janela.',

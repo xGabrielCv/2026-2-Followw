@@ -287,7 +287,7 @@ async def _view(request: Request, session: AsyncSession) -> NetworkView:
     )
 
 
-async def _save(session: AsyncSession, key: str, value: str) -> None:
+async def save(session: AsyncSession, key: str, value: str) -> None:
     row = await session.get(SystemText, key)
     if row is None:
         session.add(SystemText(key=key, value=value))
@@ -333,7 +333,7 @@ async def put_network(
                 409,
                 "Estas regras bloqueariam o seu próprio acesso ao aplicativo. Libere o seu endereço antes.",
             )
-        await _save(session, guard.SETTINGS_KEY, body.model_dump_json())
+        await save(session, guard.SETTINGS_KEY, body.model_dump_json())
         # Sem endereços na auditoria: só o que está ligado e quantas regras existem.
         await log(
             session,
@@ -364,7 +364,7 @@ async def _store_ranges(
     action: str = "network.brazil",
 ) -> NetworkView:
     async def write(session: AsyncSession) -> NetworkView:
-        await _save(session, key, "\n".join(ranges))
+        await save(session, key, "\n".join(ranges))
         await log(
             session,
             action,
@@ -379,7 +379,7 @@ async def _store_ranges(
     return result
 
 
-def _complete(ranges: list[str], minimum: int) -> None:
+def complete(ranges: list[str], minimum: int) -> None:
     if len(ranges) < minimum:
         raise HTTPException(
             502, "A lista baixada veio incompleta; a anterior foi mantida."
@@ -389,7 +389,7 @@ def _complete(ranges: list[str], minimum: int) -> None:
 @router.post("/brazil")
 async def update_brazil(request: Request, db: DatabaseDep) -> NetworkView:
     ranges = await asyncio.to_thread(parse_brazil, await download_registry())
-    _complete(ranges, MIN_RANGES)
+    complete(ranges, MIN_RANGES)
     return await _store_ranges(
         request, db, guard.BRAZIL_KEY, ranges, "Brasil", "network.brazil"
     )
@@ -402,7 +402,7 @@ async def update_list(
     ranges: list[str] = []
     for url in LIST_SOURCES[name]:
         ranges += await asyncio.to_thread(parse_list, await download(url))
-    _complete(ranges, MIN_LIST[name])
+    complete(ranges, MIN_LIST[name])
     return await _store_ranges(
         request,
         db,

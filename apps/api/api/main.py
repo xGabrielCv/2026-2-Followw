@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from api import http_pool, remote_access, session_lock
+from api import http_pool, network_refresh, remote_access, session_lock
 from api.cache import NoStore
 from api.core.config import settings
 from api.db.main import (
@@ -202,6 +202,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
         else None
     )
+    lists = (
+        asyncio.create_task(network_refresh.refresh_loop())
+        if settings.environment != "testing"
+        else None
+    )
     deploy_watch = (
         asyncio.create_task(deploy_watch_loop())
         if (
@@ -225,6 +230,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     finally:
         if notify:
             notify.cancel()
+        if lists:
+            lists.cancel()
         if deploy_watch:
             deploy_watch.cancel()
         if links:

@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     log_events_enabled: bool | None = None
     log_retention_days: int = Field(default=14, ge=1, le=90)
 
+    # BRAZIL_ONLY=true: só endereços do Brasil, com a lista baixada e renovada sozinha.
+    brazil_only: bool = False
     cors_origins: list[str] = ["https://followw.app"]
 
     database_url: str = Field(
