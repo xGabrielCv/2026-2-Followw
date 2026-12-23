@@ -627,7 +627,9 @@ def test_papel_da_aplicacao_nao_muda_regras_nem_reescreve(postgres, database, co
             connection.invalidate()
 
 
-def test_com_row_security_desligada_o_papel_recebe_erro_e_nao_os_dados(postgres, tickets):
+def test_com_row_security_desligada_o_papel_recebe_erro_e_nao_os_dados(
+    postgres, tickets
+):
     with pytest.raises(DBAPIError), postgres.begin() as connection:
         as_app(connection)
         connection.execute(text("SET LOCAL row_security = off"))
