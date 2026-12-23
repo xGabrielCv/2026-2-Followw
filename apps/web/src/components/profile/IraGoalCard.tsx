@@ -218,7 +218,7 @@ function GoalOutcome({
                           : 'Só com o semestre atual não alcança: os semestres futuros fazem diferença.'}
                 </p>
             )}
-            {result.status !== 'sem-disciplinas' && (
+            {result.freeWeight > 0 && (
                 <div>
                     <p className="mb-1 text-xs font-medium text-muted-foreground">
                         IRA final se tirar a mesma menção em tudo que falta

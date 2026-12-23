@@ -183,7 +183,7 @@ function Compare({ courseId }: { courseId?: number }) {
                         <Tile
                             label="Média nas mesmas matérias"
                             value={pct(result.sameSubjectsRate)}
-                            hint={`${result.covered} matérias suas com dados`}
+                            hint={`${result.covered} ${result.covered === 1 ? 'matéria sua' : 'matérias suas'} com dados`}
                         />
                         <Tile
                             label={`Reprovação média ${label}`}

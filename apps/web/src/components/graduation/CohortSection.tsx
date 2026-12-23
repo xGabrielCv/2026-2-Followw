@@ -187,7 +187,7 @@ export function CohortSection({ data }: { data: Ready }) {
                             <Stat
                                 label="Média da galera nas mesmas matérias"
                                 value={pct(result.sameSubjectsRate)}
-                                hint={`${result.covered} matérias com dados`}
+                                hint={`${result.covered} ${result.covered === 1 ? 'matéria' : 'matérias'} com dados`}
                             />
                         </div>
                         {versus && <p className="text-sm">Você está {versus}.</p>}
