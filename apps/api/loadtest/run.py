@@ -80,6 +80,7 @@ def server_env(name: str, log: Path, args) -> dict:
     password = secrets.token_hex(24)
     env.update(
         ENVIRONMENT="testing",
+        PUBLIC_CACHE_SECONDS="3",
         DATABASE_MAINTENANCE_URL=f"postgresql+asyncpg://postgres@127.0.0.1:5432/{name}",
         DATABASE_URL=f"postgresql+asyncpg://{name}:{password}@127.0.0.1:5432/{name}",
         APP_DB_ROLE=name,
@@ -137,6 +138,17 @@ asyncio.run(prepare())
 
 
 def start_server(env: dict, workers: int) -> subprocess.Popen:
+    """Com `LOAD_CPUS=2`, a API fica presa a 2 núcleos para imitar uma máquina pequena."""
+    server = _popen_server(env, workers)
+    if cpus := int(os.environ.get("LOAD_CPUS", "0")):
+        parent = psutil.Process(server.pid)
+        # os filhos herdam a afinidade; o gerador de carga e o banco usam os outros núcleos
+        for process in [parent, *parent.children(recursive=True)]:
+            process.cpu_affinity(list(range(cpus)))
+    return server
+
+
+def _popen_server(env: dict, workers: int) -> subprocess.Popen:
     return subprocess.Popen(
         [
             sys.executable,

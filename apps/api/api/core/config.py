@@ -56,6 +56,8 @@ class Settings(BaseSettings):
 
     # BRAZIL_ONLY=true: só endereços do Brasil, com a lista baixada e renovada sozinha.
     brazil_only: bool = False
+    # Segundos que a configuração pública fica pronta em cada processo (padrão: 3).
+    public_cache_seconds: float | None = Field(default=None, ge=0, le=60)
     cors_origins: list[str] = ["https://followw.app"]
 
     database_url: str = Field(
