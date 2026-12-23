@@ -38,6 +38,12 @@ vínculo**, sem digitar a senha de novo. Por enquanto, apenas vínculos de aluno
 O aparelho pode lembrar a escolha, cifrada, para não perguntar de novo quando a sessão expirar. Ao sair da conta, ela é
 apagada.
 
+## Seus documentos
+
+Em **Perfil**, dá para abrir e salvar a carteirinha, o histórico, o **atestado de matrícula** e as **suas notas**. O
+atestado e as notas abrem numa prévia, com o botão **Imprimir ou salvar PDF**. É preciso estar conectado: o app não
+guarda esses documentos.
+
 ## Publicar na comunidade
 
 Para escrever, avaliar ou enviar arquivos é preciso estar com a conta do SIGAA ativa. A conta só confirma que você é

@@ -7,6 +7,7 @@ O Followw foi pensado para **não guardar dados pessoais de estudantes no servid
 | Sua matrícula e senha do SIGAA | Só usadas para entrar; a sessão fica cifrada **no seu navegador** |
 | Perfil, índices, turmas, notas, frequência, plano de ensino e carteirinha | **No seu aparelho**, em um cofre cifrado. O servidor busca no SIGAA e esquece |
 | Configurações, agenda, grades e simulações | No seu aparelho |
+| Histórico, atestado de matrícula, notas e carteirinha em documento | **Não são guardados.** Passam pelo servidor só enquanto são gerados |
 | Avaliações, guias, materiais, grupos, dúvidas e chamados | No servidor, **cifrados e sem nome nem matrícula** |
 | Índices de aprovação das turmas | No servidor, **apenas se você liberar** e só como percentuais agregados |
 

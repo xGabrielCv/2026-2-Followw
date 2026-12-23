@@ -10,6 +10,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Atestado de matrícula e notas:** agora ficam no **Perfil**, junto da carteirinha e do histórico, com prévia e
+  opção de imprimir ou salvar em PDF. O app não guarda esses documentos.
 - **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão (opção do painel,
   desligada por padrão). Nas férias, a contagem até o semestre regular aparece sempre.
 - **Turmas sem aula ministrada:** a frequência agora aparece como 0% de andamento em vez de falhar quando o SIGAA
