@@ -23,6 +23,7 @@ from api.db.main import (
 )
 from api.deploy_watch import deploy_watch_loop
 from api.errors import EXCEPTION_HANDLERS
+from api.hardening import harden_process
 from api.link_health import link_check_loop
 from api.logger import RequestLoggingMiddleware
 from api.maintenance import MaintenanceMiddleware
@@ -172,6 +173,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if log_events:
         await sink.start()
     if settings.environment == "production":
+        harden_process()
         await check_app_role()
     if enabled:
         await scheduler.start(settings.sync_tick_seconds)
