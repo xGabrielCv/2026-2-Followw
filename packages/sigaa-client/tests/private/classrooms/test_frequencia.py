@@ -281,3 +281,19 @@ async def test_frequencia_abre_pelo_postback_do_menu():
         "formMenu:j_id_jsp_97": "formMenu:j_id_jsp_97",
         "javax.faces.ViewState": "j_id6",
     }
+
+
+def test_barra_vazia_sem_aulas_ministradas_indica_zero_por_cento():
+    pagina = NOT_LAUNCHED.replace("10 / 32", "0 / 112").replace(
+        'width: 31.2%;">31%', 'width: 0.0%;">'
+    )
+    frequencia = _parse_frequency(BeautifulSoup(pagina, "lxml"))
+
+    assert frequencia.progress == ClassroomProgress(taught=0, total=112, percentage=0)
+    assert frequencia.frequency is None
+
+
+def test_barra_vazia_com_aulas_ministradas_continua_invalida():
+    pagina = NOT_LAUNCHED.replace(">31%<", "><")
+    with pytest.raises(SigaaParseError, match="Andamento das Aulas"):
+        _parse_frequency(BeautifulSoup(pagina, "lxml"))
