@@ -275,7 +275,23 @@ def test_implantacao_so_do_brasil_barra_antes_e_depois_da_lista(rede, monkeypatc
 
     assert rede.como(BRASILEIRO).status_code == 200
     assert rede.como(ESTRANGEIRO).status_code == 403
-    # quem administra não desliga pelo painel o que a implantação exige
+    # quem administra desliga pelo painel (ex.: o bloqueio fica no Cloudflare) e religa
     assert salvar(rede, brazil_only=False).status_code == 200
     guard.reset()
+    assert rede.como(ESTRANGEIRO).status_code == 200
+    estado = rede.get(BASE, headers=admin.HEADERS).json()
+    assert estado["settings"]["brazil_only"] is False
+    assert salvar(rede, brazil_only=True, allow=[EU]).status_code == 200
+    guard.reset()
     assert rede.como(ESTRANGEIRO).status_code == 403
+
+
+def test_painel_decide_o_que_fazer_sem_a_lista(rede, monkeypatch):
+    monkeypatch.setattr(guard.app_settings, "brazil_only", True)
+    guard.reset()
+    assert rede.como(ESTRANGEIRO).status_code == 403
+    regras = guard.read_settings_value(None).model_dump()
+    regras |= {"brazil_only": False, "block_without_list": False}
+    assert salvar(rede, **regras).status_code == 200
+    guard.reset()
+    assert rede.como(ESTRANGEIRO).status_code == 200

@@ -58,10 +58,10 @@ def _swap(read) -> bool | None:
     return any(line.split()[:2] == ["SwapTotal:", "0"] for line in memory.splitlines())
 
 
-def _brazil(ranges: int, updated: datetime | None) -> dict:
-    label = "Só endereços do Brasil (exigido pela implantação)"
-    if not settings.brazil_only:
-        return _item(label, False, "Desligado. Ligue com BRAZIL_ONLY na implantação.")
+def _brazil(enabled: bool, ranges: int, updated: datetime | None) -> dict:
+    label = "Só endereços do Brasil"
+    if not enabled:
+        return _item(label, False, "Desligado. Ligue em Rede > Origem do acesso.")
     if not ranges:
         detail = (
             "A lista ainda não chegou: até chegar, só a rede interna e a lista de "
@@ -72,7 +72,9 @@ def _brazil(ranges: int, updated: datetime | None) -> dict:
     return _item(label, True, f"Ligado, com {ranges} faixas{when}.")
 
 
-def report(ranges: int, updated: datetime | None, read=_read) -> list[dict]:
+def report(
+    brazil_only: bool, ranges: int, updated: datetime | None, read=_read
+) -> list[dict]:
     """Cada linha é `ok`, `warn` ou `unknown` (não dá para saber deste sistema)."""
     return [
         _item(
@@ -100,7 +102,7 @@ def report(ranges: int, updated: datetime | None, read=_read) -> list[dict]:
             _swap(read),
             "A memória com dados do aluno não vai para o disco.",
         ),
-        _brazil(ranges, updated),
+        _brazil(brazil_only, ranges, updated),
         _item(
             "Chave própria para o conteúdo",
             bool(settings.data_encryption_key),

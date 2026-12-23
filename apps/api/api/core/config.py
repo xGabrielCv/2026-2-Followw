@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     log_events_enabled: bool | None = None
     log_retention_days: int = Field(default=14, ge=1, le=90)
 
-    # BRAZIL_ONLY=true: só endereços do Brasil, com a lista baixada e renovada sozinha.
+    # BRAZIL_ONLY=true: começa barrando quem é de fora do Brasil; o painel pode desligar e religar.
     brazil_only: bool = False
     # Segundos que a configuração pública fica pronta em cada processo (padrão: 3).
     public_cache_seconds: float | None = Field(default=None, ge=0, le=60)

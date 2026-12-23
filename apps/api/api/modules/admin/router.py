@@ -13,6 +13,7 @@ from api import deploy_watch, link_health, metrics, network_guard
 from api.cache import NoStore
 from api.db.context import set_context
 from api.db.main import DatabaseDep
+from api.db.models import SystemText
 from api.flags import MENU_GROUPS
 from api.flags import flags as read_all_flags
 from api.modules.admin import auth, network, protections
@@ -715,8 +716,14 @@ async def health(accounts: AdminAccountsDep) -> dict:
     ranges, updated = await accounts.db.read(
         lambda session: network._saved_ranges(session, network_guard.BRAZIL_KEY)
     )
+    rules = await accounts.db.read(
+        lambda session: session.get(SystemText, network_guard.SETTINGS_KEY)
+    )
+    brazil_only = network_guard.read_settings_value(
+        rules.value if rules else None
+    ).brazil_only
     return {
-        "protections": protections.report(ranges.size, updated),
+        "protections": protections.report(brazil_only, ranges.size, updated),
         "postgresql": {
             "state": "healthy",
             "latency_ms": round((perf_counter() - started) * 1000, 2),

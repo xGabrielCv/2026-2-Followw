@@ -603,6 +603,10 @@ function officialChannelsPanel(channels) {
 }
 
 const FLAG_INFO = {
+  doc_student_card:["Baixar a carteirinha estudantil", "Desligado: a carteirinha não é buscada no SIGAA nem passa pelo servidor."],
+  doc_transcript:["Baixar o histórico acadêmico", "Desligado: o histórico em PDF não é buscado no SIGAA nem passa pelo servidor."],
+  doc_enrollment:["Emitir o atestado de matrícula", "Desligado: o atestado não é buscado no SIGAA nem passa pelo servidor."],
+  doc_grades:["Emitir o relatório de notas", "Desligado: o relatório de notas não é buscado no SIGAA nem passa pelo servidor."],
   materials:["Envio de materiais", "Desligado: ninguém consegue enviar arquivos novos."],
   material_requests:["Pedidos de material (aba Pedidos, novos pedidos e atendimento)", "Desligado: a aba Pedidos some do Material das matérias, ninguém faz pedido novo nem atende os abertos. Os pedidos já feitos ficam guardados e voltam quando ligar de novo."],
   forum:["Novas dúvidas, posts e respostas", "Desligado: o mural de dúvidas fica só para leitura."],

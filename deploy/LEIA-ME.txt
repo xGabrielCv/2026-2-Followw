@@ -148,4 +148,5 @@ Proteção de memória (feita pelo bootstrap-vps.sh; ainda não testada numa VPS
 - o kernel sobe travado (lockdown=confidentiality) depois do primeiro reinício: confira com
   cat /sys/kernel/security/lockdown. Ferramentas de depuração do kernel deixam de funcionar.
 
-Acesso só do Brasil: vem ligado na produção (BRAZIL_ONLY). Endereços internos não são afetados.
+Acesso só do Brasil: começa ligado na produção. Para desligar (por exemplo, se o bloqueio ficar no
+Cloudflare) ou religar: painel > Rede > Origem do acesso. Endereços internos não são afetados.

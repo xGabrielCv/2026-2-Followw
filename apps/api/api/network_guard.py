@@ -8,6 +8,7 @@ e a verificação de saúde ficam de fora para o administrador não se trancar d
 
 import asyncio
 import hmac
+import json
 import logging
 import re
 import time
@@ -18,7 +19,7 @@ from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from typing import Literal
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from starlette._utils import get_route_path
@@ -136,6 +137,7 @@ class NetworkSettings(BaseModel):
     allow: list[str] = Field(default_factory=list, max_length=200)
     block: list[str] = Field(default_factory=list, max_length=500)
     brazil_only: bool = False
+    block_without_list: bool = False
     # "observar" só registra o que seria barrado, para testar regras sem afetar ninguém.
     mode: Literal["bloquear", "observar"] = "bloquear"
     lists: dict[ListId, bool] = Field(default_factory=dict)
@@ -254,12 +256,21 @@ def parse_address(host: str) -> Address | None:
 
 
 def read_settings_value(value: str | None) -> NetworkSettings:
+    # A implantação só define o ponto de partida: o que o painel salvar vale mais.
+    default = NetworkSettings(
+        brazil_only=app_settings.brazil_only,
+        block_without_list=app_settings.brazil_only,
+    )
+    if not value:
+        return default
     try:
-        return (
-            NetworkSettings.model_validate_json(value) if value else NetworkSettings()
-        )
-    except ValidationError:
-        return NetworkSettings()
+        data = json.loads(value)
+        if isinstance(data, dict):
+            data.setdefault("brazil_only", app_settings.brazil_only)
+            data.setdefault("block_without_list", app_settings.brazil_only)
+        return NetworkSettings.model_validate(data)
+    except ValueError:
+        return default
 
 
 async def _stored_ranges(session, key: str) -> Ranges:
@@ -282,9 +293,6 @@ async def _load() -> State:
         async with async_session() as session:
             row = await session.get(SystemText, SETTINGS_KEY)
             settings = read_settings_value(row.value if row else None)
-            if app_settings.brazil_only:
-                # exigido pela implantação: o painel não desliga
-                settings = settings.model_copy(update={"brazil_only": True})
             brazil = (
                 await _stored_ranges(session, BRAZIL_KEY)
                 if settings.brazil_only
@@ -347,10 +355,9 @@ def verdict(state: State, address: Address) -> str | None:
         return "lista"
     if state.bans.get(digest(address), 0) > time.time():
         return "banido"
-    # Exigido pela implantação: sem lista ainda baixada, ninguém de fora da rede interna passa.
     if (
         state.settings.brazil_only
-        and (state.brazil.size or app_settings.brazil_only)
+        and (state.brazil.size or state.settings.block_without_list)
         and address not in state.brazil
     ):
         return "pais"

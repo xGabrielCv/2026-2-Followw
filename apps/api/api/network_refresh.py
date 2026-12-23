@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
 from api import network_guard as guard
-from api.core.config import settings
 from api.db.context import apply_context, use_context
 from api.db.main import async_session
 from api.db.models import SystemText
@@ -44,7 +43,7 @@ async def _wanted() -> list[tuple[str, str]]:
         used = [
             (name, guard.LIST_PREFIX + name) for name, on in rules.lists.items() if on
         ]
-        if rules.brazil_only or settings.brazil_only:
+        if rules.brazil_only:
             used.append(("brazil", guard.BRAZIL_KEY))
         limit = datetime.now(UTC) - MAX_AGE
         stale = []

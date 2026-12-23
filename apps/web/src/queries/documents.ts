@@ -30,7 +30,10 @@ export type DocumentFile = { blob: Blob; title: string; filename?: string };
 
 /** Mensagem da API quando o SIGAA recusa emitir um documento (ex.: perfil sem foto). */
 export function documentRefusal(error: unknown): string | null {
-    return error instanceof ApiError && error.status === 422 && typeof error.detail === 'string'
+    // 422: o SIGAA recusou emitir; 503: a administração desligou o documento
+    return error instanceof ApiError &&
+        (error.status === 422 || error.status === 503) &&
+        typeof error.detail === 'string'
         ? error.detail
         : null;
 }

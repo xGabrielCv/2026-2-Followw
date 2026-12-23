@@ -9,7 +9,7 @@ const GROUPS = [
     ['Origem do acesso', 'network'], ['Dados pessoais', 'approvals'], ['Dúvidas e posts', 'support'],
     ['Alunos ativos hoje', 'overview'], ['Métrica', 'usage'], ['Notas das avaliações', 'breakdown'],
     ['Semestre e período', 'seatmonitor'], ['Endereço e prazo', 'devices'], ['Testar notificações', 'devices'], ['Aparelhos na sua rede', 'devices'], ['Página inicial', 'entry'], ['Tamanho padrão', 'entry'],
-    ['Saúde e latência', 'system'], ['Proteções do servidor', 'system'], ['Aviso "O que há de novo"', 'whatsnew'], ['Avisos de atualização e lembretes', 'updatepopups'],
+    ['Saúde e latência', 'system'], ['Proteções do servidor', 'system'], ['Barrar enquanto a lista do Brasil não chegar', 'network'], ['Atestado, notas, histórico e carteirinha (ligar e desligar)', 'system'], ['Aviso "O que há de novo"', 'whatsnew'], ['Avisos de atualização e lembretes', 'updatepopups'],
     ['Buscar no painel', 'search'], ['Ativar lembretes', 'system'],
     ['Pedidos agora (em andamento)', 'operations'], ['Fonte', 'sync'], ['Denúncias e pedidos de exclusão', 'moderation'],
     ['Pseudônimo', 'accounts'], ['Conta administrativa', 'audit'], ['Fotos de achados e perdidos', 'limits'],

@@ -7,6 +7,7 @@ from api.account import Account, AccountDep
 from api.cache import CacheControl, NoStore
 from api.db.main import DatabaseDep
 from api.errors import SIGAA_ERRORS
+from api.flags import require_enabled
 from api.modules.me.profile import ProfileServiceDep, UserProfile
 from api.modules.me.sharing import SharingInput, SharingStatus, set_sharing
 from api.sealed import ClientKeyDep, seal
@@ -104,7 +105,7 @@ async def get_token(client: SigaaClientDep) -> RestaurantCredentials:
     summary="Baixar a carteirinha estudantil em PDF",
     description=_SEALED,
     responses=_SEALED_RESPONSES,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("doc_student_card")],
 )
 async def get_student_card(
     key: ClientKeyDep, client: SigaaClientDep, response: Response
@@ -119,7 +120,7 @@ async def get_student_card(
     summary="Baixar o histórico acadêmico em PDF",
     description=_SEALED,
     responses=_SEALED_RESPONSES,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("doc_transcript")],
 )
 async def get_transcript(
     key: ClientKeyDep, client: SigaaClientDep, response: Response
@@ -134,7 +135,7 @@ async def get_transcript(
     summary="Emitir o atestado de matrícula para impressão",
     description=_SEALED,
     responses=_SEALED_RESPONSES,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("doc_enrollment")],
 )
 async def get_enrollment_certificate(
     key: ClientKeyDep, connection: SigaaConnectionDep, response: Response
@@ -152,7 +153,7 @@ async def get_enrollment_certificate(
     summary="Emitir o relatório de notas para impressão",
     description=_SEALED,
     responses=_SEALED_RESPONSES,
-    dependencies=[NoStore],
+    dependencies=[NoStore, require_enabled("doc_grades")],
 )
 async def get_grades_report(
     key: ClientKeyDep, connection: SigaaConnectionDep, response: Response

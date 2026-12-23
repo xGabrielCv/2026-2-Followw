@@ -154,6 +154,7 @@ export const HELP = {
 
     // Sistema
     'Saúde e latência': 'Se o banco responde e quanto tempo o app demora para atender.',
+    'Barrar enquanto a lista do Brasil não chegar': 'Ligado: sem a lista baixada, só a rede interna e os liberados entram. Desligado: todos entram até ela chegar.',
     'Proteções do servidor': 'Mostra se as proteções da implantação estão valendo nesta máquina.',
     'Funções do app': 'Liga e desliga partes do app para todos os alunos. Use em caso de spam ou problema.',
     'Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app': 'Ligado: permite mostrar edições preliminares do Anuário com selo de prévia e alternância no app. Desligado: oculta edições preliminares.',

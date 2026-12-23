@@ -272,7 +272,7 @@ def test_admin_configura_e_dispara_politica_de_compartilhamento_e_reflete_no_con
     assert "yara-x" in health["materials_security"]["engines"]
     assert health["materials_security"]["clamav"]["state"] == "disabled"
     protecoes = {p["label"]: p["state"] for p in health["protections"]}
-    assert protecoes["Só endereços do Brasil (exigido pela implantação)"] == "warn"
+    assert protecoes["Só endereços do Brasil"] == "warn"
     assert set(protecoes.values()) <= {"ok", "warn", "unknown"}
 
     acoes = [

@@ -12,10 +12,10 @@ def _estados(linhas: list[dict]) -> dict[str, str]:
 
 
 def test_servidor_preparado_aparece_protegido(monkeypatch) -> None:
-    monkeypatch.setattr(protections.settings, "brazil_only", True)
     monkeypatch.setattr(protections.settings, "environment", "production")
     monkeypatch.setattr(protections.settings, "rate_limit_backend", "postgres")
     linhas = protections.report(
+        True,
         1200,
         datetime(2026, 12, 23, tzinfo=UTC),
         read=_sistema(
@@ -31,14 +31,14 @@ def test_servidor_preparado_aparece_protegido(monkeypatch) -> None:
     assert estados["Depurador bloqueado no sistema"] == "ok"
     assert estados["Kernel travado"] == "ok"
     assert estados["Sem swap"] == "ok"
-    assert estados["Só endereços do Brasil (exigido pela implantação)"] == "ok"
+    assert estados["Só endereços do Brasil"] == "ok"
     assert "1200 faixas" in str(linhas)
 
 
 def test_o_que_esta_aberto_vira_aviso(monkeypatch) -> None:
-    monkeypatch.setattr(protections.settings, "brazil_only", True)
     estados = _estados(
         protections.report(
+            True,
             0,
             None,
             read=_sistema(
@@ -54,11 +54,11 @@ def test_o_que_esta_aberto_vira_aviso(monkeypatch) -> None:
     assert estados["Depurador bloqueado no sistema"] == "warn"
     assert estados["Kernel travado"] == "warn"
     assert estados["Sem swap"] == "warn"
-    assert estados["Só endereços do Brasil (exigido pela implantação)"] == "warn"
+    assert estados["Só endereços do Brasil"] == "warn"
 
 
 def test_fora_do_linux_nao_afirma_nada() -> None:
-    estados = _estados(protections.report(0, None, read=_sistema({})))
+    estados = _estados(protections.report(True, 0, None, read=_sistema({})))
 
     assert estados["Depurador bloqueado no sistema"] == "unknown"
     assert estados["Kernel travado"] == "unknown"

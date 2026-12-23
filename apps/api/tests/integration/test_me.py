@@ -21,7 +21,8 @@ from sigaa_client import (
 )
 from sigaa_client import UserLevel as SigaaUserLevel
 from sigaa_client.config import SIGAA_BASE_URL
-from sqlalchemy import select
+from sqlalchemy import event, select
+from sqlalchemy.engine import Engine
 
 from api.cookies import (
     ACCESS_COOKIE_NAME,
@@ -443,12 +444,15 @@ DOCUMENT_DOWNLOADS = [
     ],
 )
 def test_documento_sai_cifrado_com_cookies_sem_cache_e_sem_banco(
-    client, cookies, documents, qstash, path, method, expected, browser
+    client, cookies, documents, qstash, path, method, expected, browser, request
 ):
-    def banco_proibido():
-        pytest.fail("Download de documento não deve usar banco")
+    consultas: list[str] = []
 
-    client.app.dependency_overrides[get_sessionmaker] = banco_proibido
+    def anotar(_conn, _cursor, statement, *_):
+        consultas.append(" ".join(statement.split()))
+
+    event.listen(Engine, "before_cursor_execute", anotar)
+    request.addfinalizer(lambda: event.remove(Engine, "before_cursor_execute", anotar))
     client.cookies.update(cookies(refresh=CREDENCIAIS))
     for _ in range(2):
         navegador = browser()
@@ -462,6 +466,13 @@ def test_documento_sai_cifrado_com_cookies_sem_cache_e_sem_banco(
         assert REFRESH_COOKIE_NAME in response.cookies
     assert getattr(documents, method).await_count == 2
     assert qstash.published == []
+    # do banco, só a leitura dos interruptores do painel: nada é gravado
+    assert any("system_flags" in sql for sql in consultas)
+    assert all(
+        sql.startswith("SELECT")
+        and ("system_flags" in sql or "system_texts" in sql or "set_config" in sql)
+        for sql in consultas
+    ), consultas
 
 
 @pytest.mark.parametrize("path,method", DOCUMENT_DOWNLOADS)
@@ -890,3 +901,30 @@ def test_aproveitamentos_vem_do_historico_da_conta_sem_persistencia(
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == ["FGA0001", "FGA0002"]
     documents.get_completed_subjects.assert_awaited_once_with(CREDENCIAIS.registration)
+
+
+@pytest.mark.parametrize(
+    "path,flag",
+    [
+        ("student-card", "doc_student_card"),
+        ("transcript", "doc_transcript"),
+        ("enrollment-certificate", "doc_enrollment"),
+        ("grades", "doc_grades"),
+    ],
+)
+def test_documento_desligado_nao_e_buscado_no_sigaa(
+    client, cookies, documents, browser, monkeypatch, path, flag
+):
+    from api.flags import FLAGS
+
+    async def desligado(_db):
+        return {key: key != flag for key in FLAGS}
+
+    monkeypatch.setattr("api.flags._read", desligado)
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+
+    response = client.post(f"/me/{path}", headers=browser().headers)
+
+    assert response.status_code == 503
+    for name in vars(documents).values():
+        name.assert_not_awaited()

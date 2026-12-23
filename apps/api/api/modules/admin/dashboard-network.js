@@ -66,6 +66,7 @@ export async function networkView(render) {
     const brazil = source('Só aceitar endereços do Brasil', s.brazil_only, data.brazil, 'Fonte: registro público LACNIC (cerca de 2 MB).', '/network/brazil');
     const publicLists = data.lists.map((item) => source(item.label, Boolean(s.lists[item.id]), item, `Fonte: ${item.credit}.`, `/network/lists/${item.id}`, { 'data-list': item.id }));
 
+    const [strict, strictRow] = toggle('Barrar enquanto a lista do Brasil não chegar', s.block_without_list);
     const [trap, trapRow] = toggle('Armadilhas contra invasores (honeypot)', s.honeypot.enabled);
     const [unknown, unknownRow] = toggle('Contar qualquer endereço da API que não existe', s.honeypot.unknown_paths);
     const [progressive, progressiveRow] = toggle('Dobrar o tempo de quem reincidir', s.honeypot.progressive);
@@ -99,6 +100,7 @@ export async function networkView(render) {
         const body = {
             mode: mode.value,
             allow: lines(allow), block: lines(block), brazil_only: brazil.input.checked,
+            block_without_list: strict.checked,
             lists: Object.fromEntries(publicLists.map((item) => [item.input.dataset.list, item.input.checked])),
             block_scanners: scanners.checked, block_empty_agent: emptyAgent.checked, blocked_agents: lines(agents),
             honeypot: { enabled: trap.checked, hits: Number(hits.value), window_minutes: Number(windowMinutes.value), ban_hours: Number(hours.value), unknown_paths: unknown.checked, custom_paths: lines(paths), progressive: progressive.checked },
@@ -134,7 +136,7 @@ export async function networkView(render) {
         card('Proteções',
             el('label', { class: 'form-field' }, 'Modo das regras', mode),
             hint('Comece em "Só observar" para ver em "Ocorrências recentes" quem seria barrado antes de barrar de verdade.')),
-        card('Origem do acesso', brazil.node,
+        card('Origem do acesso', brazil.node, strictRow,
             hint('Quem usa VPN estrangeira ou viaja fica de fora. As listas abaixo barram também quem se esconde atrás de um endereço brasileiro. Nenhuma lista pega todas as VPNs.'),
             el('div', { class: 'switch-grid' }, publicLists.map((item) => item.node))),
         card('Armadilhas', trapRow,
