@@ -347,7 +347,12 @@ def verdict(state: State, address: Address) -> str | None:
         return "lista"
     if state.bans.get(digest(address), 0) > time.time():
         return "banido"
-    if state.settings.brazil_only and state.brazil.size and address not in state.brazil:
+    # Exigido pela implantação: sem lista ainda baixada, ninguém de fora da rede interna passa.
+    if (
+        state.settings.brazil_only
+        and (state.brazil.size or app_settings.brazil_only)
+        and address not in state.brazil
+    ):
         return "pais"
     for name, ranges in state.lists.items():
         if address in ranges:

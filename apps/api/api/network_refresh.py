@@ -17,6 +17,7 @@ from api.modules.admin import network
 
 MAX_AGE = timedelta(days=7)
 _EVERY = 6 * 3600
+_RETRY_MISSING = 60
 
 
 async def _download(name: str) -> list[str]:
@@ -77,14 +78,26 @@ async def refresh_once() -> int:
     return updated
 
 
+async def _next_wait() -> int:
+    """Lista exigida que ainda não existe é buscada de novo logo; a velha pode esperar."""
+    wanted = await _wanted()
+    async with async_session() as session:
+        for _, key in wanted:
+            if await session.get(SystemText, key) is None:
+                return _RETRY_MISSING
+    return _EVERY
+
+
 async def refresh_loop() -> None:
     while True:
+        wait = _RETRY_MISSING
         try:
             await refresh_once()
+            wait = await _next_wait()
         except (SQLAlchemyError, OSError, TimeoutError) as error:
             event(
                 "network.refresh_failed",
                 level=logging.WARNING,
                 error_type=type(error).__name__,
             )
-        await asyncio.sleep(_EVERY)
+        await asyncio.sleep(wait)

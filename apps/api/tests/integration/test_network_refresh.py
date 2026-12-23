@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
 
 import pytest
 from fastapi import HTTPException
@@ -88,3 +89,27 @@ async def test_sem_nada_ligado_nao_baixa(monkeypatch, saved):
     monkeypatch.setattr(network_refresh, "async_session", _sessions({}))
     monkeypatch.setattr(network_refresh.settings, "brazil_only", False)
     assert await network_refresh.refresh_once() == 0
+
+
+async def test_lista_que_nunca_chegou_e_buscada_logo(monkeypatch, saved):
+    monkeypatch.setattr(network_refresh.settings, "brazil_only", True)
+    monkeypatch.setattr(network_refresh, "async_session", _sessions({}))
+    assert await network_refresh._next_wait() == network_refresh._RETRY_MISSING
+
+    velha = {network_guard.BRAZIL_KEY: _Row("200.0.0.0/24", timedelta(days=30))}
+    monkeypatch.setattr(network_refresh, "async_session", _sessions(velha))
+    assert await network_refresh._next_wait() == network_refresh._EVERY
+
+
+@pytest.mark.parametrize(("exigido", "motivo"), [(True, "pais"), (False, None)])
+def test_sem_lista_so_a_implantacao_barra_quem_vem_de_fora(
+    monkeypatch, exigido, motivo
+):
+    monkeypatch.setattr(network_guard.app_settings, "brazil_only", exigido)
+    regras = network_guard.read_settings_value(None).model_copy(
+        update={"brazil_only": True}
+    )
+    estado = network_guard.State(regras, network_guard.Ranges(), {}, {})
+
+    assert network_guard.verdict(estado, ip_address("8.8.8.8")) == motivo
+    assert network_guard.verdict(estado, ip_address("127.0.0.1")) is None
