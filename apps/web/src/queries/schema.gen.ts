@@ -961,6 +961,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/enrollment-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emitir o atestado de matrícula para impressão */
+        post: operations["get_enrollment_certificate_me_enrollment_certificate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emitir o relatório de notas para impressão */
+        post: operations["get_grades_report_me_grades_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/transcript/completed-subjects": {
         parameters: {
             query?: never;
@@ -7021,7 +7055,9 @@ export interface operations {
     get_student_card_me_student_card_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Document-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7033,8 +7069,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/pdf": string;
+                    "application/octet-stream": string;
                 };
+            };
+            /** @description Falta a chave pública do navegador. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Credenciais ausentes ou inválidas. */
             401: {
@@ -7062,7 +7105,9 @@ export interface operations {
     get_transcript_me_transcript_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Document-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7074,8 +7119,115 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/pdf": string;
+                    "application/octet-stream": string;
                 };
+            };
+            /** @description Falta a chave pública do navegador. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O SIGAA recusou emitir o documento (ex.: perfil sem foto). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_enrollment_certificate_me_enrollment_certificate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Document-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Falta a chave pública do navegador. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description O SIGAA recusou emitir o documento (ex.: perfil sem foto). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_grades_report_me_grades_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Document-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Falta a chave pública do navegador. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Credenciais ausentes ou inválidas. */
             401: {

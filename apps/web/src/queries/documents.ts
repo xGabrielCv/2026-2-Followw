@@ -2,17 +2,31 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { saveFile } from '#/lib/download';
 import { flushLocalStorage } from '#/lib/local-storage';
+import { createDocumentKey, DOCUMENT_KEY_HEADER } from '#/lib/sealed-document';
 import { apiClient } from '#/queries/client';
 import { ApiError } from '#/queries/errors';
 import { meQueryOptions } from '#/queries/me';
 import { settingsStore } from '#/queries/settings';
 
 export const studentDocuments = {
-    'student-card': { label: 'Carteirinha estudantil', filename: 'carteirinha.pdf' },
-    transcript: { label: 'Histórico acadêmico', filename: 'historico.pdf' }
+    'student-card': {
+        label: 'Carteirinha estudantil',
+        filename: 'carteirinha.pdf',
+        type: 'application/pdf'
+    },
+    transcript: {
+        label: 'Histórico acadêmico',
+        filename: 'historico.pdf',
+        type: 'application/pdf'
+    },
+    // sem arquivo pronto: abrem na prévia e o navegador imprime ou salva em PDF
+    'enrollment-certificate': { label: 'Atestado de matrícula', type: 'text/html' },
+    grades: { label: 'Minhas notas', type: 'text/html' }
 } as const;
 
 export type StudentDocument = keyof typeof studentDocuments;
+
+export type DocumentFile = { blob: Blob; title: string; filename?: string };
 
 /** Mensagem da API quando o SIGAA recusa emitir um documento (ex.: perfil sem foto). */
 export function documentRefusal(error: unknown): string | null {
@@ -21,10 +35,21 @@ export function documentRefusal(error: unknown): string | null {
         : null;
 }
 
-export async function getDocumentDownload(document: StudentDocument) {
-    const { data } = await apiClient.POST(`/me/${document}`, { parseAs: 'blob' });
-    if (!data || data.size === 0) throw new Error('O documento recebido está vazio.');
-    return { blob: data, filename: studentDocuments[document].filename };
+export async function getDocumentDownload(document: StudentDocument): Promise<DocumentFile> {
+    const key = await createDocumentKey(document);
+    const { data } = await apiClient.POST(`/me/${document}`, {
+        parseAs: 'arrayBuffer',
+        headers: { [DOCUMENT_KEY_HEADER]: key.header }
+    });
+    if (!data) throw new Error('O documento recebido está vazio.');
+    const content = await key.open(data);
+    if (content.byteLength === 0) throw new Error('O documento recebido está vazio.');
+    const info = studentDocuments[document];
+    return {
+        blob: new Blob([content], { type: info.type }),
+        title: info.label,
+        filename: 'filename' in info ? info.filename : undefined
+    };
 }
 
 export function useDownloadDocument() {
@@ -34,7 +59,7 @@ export function useDownloadDocument() {
         retry: false,
         mutationFn: async (document: StudentDocument) => {
             const { blob, filename } = await getDocumentDownload(document);
-            saveFile(blob, filename);
+            if (filename) saveFile(blob, filename);
         }
     });
 }

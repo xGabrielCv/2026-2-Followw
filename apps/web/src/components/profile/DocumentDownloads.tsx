@@ -1,6 +1,7 @@
-import { Download, GraduationCap, IdCard } from 'lucide-react';
+import { ClipboardList, Download, Eye, FileCheck, GraduationCap, IdCard } from 'lucide-react';
 import { useState } from 'react';
 
+import { PrintPreview } from '#/components/PrintPreview';
 import { Button } from '#/components/ui/button';
 import { Spinner } from '#/components/ui/spinner';
 import { saveFile } from '#/lib/download';
@@ -10,12 +11,15 @@ import {
     documentRefusal,
     getDocumentDownload,
     studentDocuments,
+    type DocumentFile,
     type StudentDocument
 } from '#/queries/documents';
 
 const documents = [
     { document: 'student-card', icon: IdCard },
-    { document: 'transcript', icon: GraduationCap }
+    { document: 'transcript', icon: GraduationCap },
+    { document: 'enrollment-certificate', icon: FileCheck },
+    { document: 'grades', icon: ClipboardList }
 ] satisfies { document: StudentDocument; icon: typeof IdCard }[];
 
 export function DocumentDownloads() {
@@ -23,20 +27,22 @@ export function DocumentDownloads() {
     const [failure, setFailure] = useState<{ document: StudentDocument; message: string } | null>(
         null
     );
+    // o documento aberto vive só na memória desta tela e some ao fechar
+    const [preview, setPreview] = useState<DocumentFile | null>(null);
     const online = useOnline();
 
     async function handleDownload(document: StudentDocument) {
         setPending(document);
         setFailure(null);
         try {
-            const { blob, filename } = await getDocumentDownload(document);
-            saveFile(blob, filename);
+            const file = await getDocumentDownload(document);
+            if (file.filename) saveFile(file.blob, file.filename);
+            else setPreview(file);
         } catch (error) {
             setFailure({
                 document,
                 message:
-                    documentRefusal(error) ??
-                    'Não foi possível baixar o documento. Tente novamente.'
+                    documentRefusal(error) ?? 'Não foi possível obter o documento. Tente novamente.'
             });
         } finally {
             setPending(null);
@@ -46,7 +52,10 @@ export function DocumentDownloads() {
     return (
         <>
             {documents.map(({ document, icon: Icon }) => {
-                const { label } = studentDocuments[document];
+                const info = studentDocuments[document];
+                const { label } = info;
+                const downloads = 'filename' in info;
+                const Action = downloads ? Download : Eye;
                 const isPending = pending === document;
                 const message = failure?.document === document ? failure.message : null;
                 return (
@@ -75,22 +84,29 @@ export function DocumentDownloads() {
                             size="icon-sm"
                             variant="ghost"
                             disabled={!online || pending !== null}
-                            aria-label={`Baixar ${label.toLowerCase()}`}
+                            aria-label={`${downloads ? 'Baixar' : 'Abrir'} ${label.toLowerCase()}`}
                             aria-busy={isPending}
                             onClick={() => handleDownload(document)}
                         >
                             {isPending ? (
-                                <Spinner aria-label="Preparando download" />
+                                <Spinner aria-label="Preparando documento" />
                             ) : (
-                                <Download aria-hidden="true" className="text-muted-foreground" />
+                                <Action aria-hidden="true" className="text-muted-foreground" />
                             )}
                         </Button>
                     </div>
                 );
             })}
+            {preview && (
+                <PrintPreview
+                    file={preview.blob}
+                    title={preview.title}
+                    onClose={() => setPreview(null)}
+                />
+            )}
             {!online && (
                 <output className="block py-2 text-xs text-muted-foreground">
-                    Conecte-se à internet para baixar os documentos.
+                    Conecte-se à internet para obter os documentos.
                 </output>
             )}
         </>

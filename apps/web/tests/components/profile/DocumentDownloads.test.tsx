@@ -5,16 +5,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { DocumentDownloads } from '#/components/profile/DocumentDownloads';
 
 describe('DocumentDownloads', () => {
-    test('oferece os dois downloads na ordem solicitada', () => {
+    test('oferece os quatro documentos na ordem', () => {
         const queryClient = new QueryClient();
         const markup = renderToStaticMarkup(
             <QueryClientProvider client={queryClient}>
                 <DocumentDownloads />
             </QueryClientProvider>
         );
-        expect(markup.match(/<button\b/g)).toHaveLength(2);
+        expect(markup.match(/<button\b/g)).toHaveLength(4);
         expect(markup).toContain('aria-label="Baixar carteirinha estudantil"');
         expect(markup).toContain('aria-label="Baixar histórico acadêmico"');
+        expect(markup).toContain('aria-label="Abrir atestado de matrícula"');
+        expect(markup).toContain('aria-label="Abrir minhas notas"');
         expect(markup).not.toMatch(/compartilhar/i);
         expect(markup.indexOf('Carteirinha estudantil')).toBeLessThan(
             markup.indexOf('Histórico acadêmico')

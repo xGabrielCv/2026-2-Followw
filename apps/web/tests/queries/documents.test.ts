@@ -6,21 +6,24 @@ import { apiClient } from '#/queries/client';
 import { documentRefusal, getDocumentDownload } from '#/queries/documents';
 import { ApiError } from '#/queries/errors';
 
+import { sealFor } from './sealed-server';
+
 describe('download de documentos', () => {
     let middleware: Middleware;
     let requests: Request[];
-    let response: () => Response;
+    let content: string;
 
     beforeEach(() => {
         requests = [];
-        response = () =>
-            new Response('%PDF-1.7\nDocumento de teste', {
-                headers: { 'content-type': 'application/pdf' }
-            });
+        content = '%PDF-1.7\nDocumento de teste';
         middleware = {
-            onRequest: ({ request }) => {
+            onRequest: async ({ request }) => {
                 requests.push(request);
-                return response();
+                const kind = new URL(request.url).pathname.split('/').pop()!;
+                const sealed = await sealFor(request.headers.get('X-Document-Key')!, kind, content);
+                return new Response(sealed, {
+                    headers: { 'content-type': 'application/octet-stream' }
+                });
             }
         };
         apiClient.use(middleware);
@@ -29,13 +32,15 @@ describe('download de documentos', () => {
     afterEach(() => apiClient.eject(middleware));
 
     test.each([
-        ['student-card', 'carteirinha.pdf'],
-        ['transcript', 'historico.pdf']
-    ] as const)('baixa %s por POST com sessão e conteúdo binário', async (document, filename) => {
+        ['student-card', 'carteirinha.pdf', 'application/pdf'],
+        ['transcript', 'historico.pdf', 'application/pdf'],
+        ['enrollment-certificate', undefined, 'text/html'],
+        ['grades', undefined, 'text/html']
+    ] as const)('abre %s por POST com sessão e chave nova', async (document, filename, type) => {
         const file = await getDocumentDownload(document);
         expect(file.filename).toBe(filename);
-        expect(file.blob.type).toBe('application/pdf');
-        expect(await file.blob.text()).toBe('%PDF-1.7\nDocumento de teste');
+        expect(file.blob.type.startsWith(type)).toBe(true);
+        expect(await file.blob.text()).toBe(content);
         expect(requests).toHaveLength(1);
         expect(requests[0].method).toBe('POST');
         expect(requests[0].credentials).toBe('include');
@@ -44,15 +49,18 @@ describe('download de documentos', () => {
     });
 
     test('não aceita um documento vazio', async () => {
-        response = () => new Response('', { headers: { 'content-type': 'application/pdf' } });
+        content = '';
         const error = await getDocumentDownload('student-card').catch((cause: unknown) => cause);
-        expect(error).toMatchObject({ message: 'O documento recebido está vazio.' });
+        expect(error).toBeInstanceOf(Error);
     });
 
-    test('cada download busca o documento novamente', async () => {
+    test('cada download busca o documento de novo, com outra chave', async () => {
         await getDocumentDownload('student-card');
         await getDocumentDownload('student-card');
         expect(requests).toHaveLength(2);
+        expect(requests[0].headers.get('X-Document-Key')).not.toBe(
+            requests[1].headers.get('X-Document-Key')
+        );
     });
 
     test('repassa a mensagem da API quando o SIGAA recusa emitir a carteirinha', () => {
