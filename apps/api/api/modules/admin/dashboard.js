@@ -696,6 +696,13 @@ async function system() {
       const [label, help] = FLAG_INFO[key] || [key, ""];
       return el("label", { class:"switch", "data-help":help }, el("span", {}, label), toggle(key, label, enabled));
     }));
+  const protectionBadges = { ok: ['ok', 'Ligada'], warn: ['warn', 'Atenção'], unknown: ['', 'Sem como saber aqui'] };
+  const protectionsPanel = el('section', { class: 'panel' }, el('h2', {}, 'Proteções do servidor'),
+    el('p', { class: 'muted' }, 'Conferidas agora, por dentro do servidor. Quem tem a senha de administrador da máquina ainda pode mudar o sistema.'),
+    el('div', { class: 'facts' }, (health.protections || []).map((item) => {
+      const [tone, word] = protectionBadges[item.state] || protectionBadges.unknown;
+      return el('p', {}, el('span', { class: `badge ${tone}` }, word), ` ${item.label}. `, el('span', { class: 'muted' }, item.detail));
+    })));
   const resources = el("section", { class:"panel" }, el("h3", {}, "Recursos da instância"),
     meter("CPU da máquina", sys.cpu_percent, 100, `${sys.cpus} núcleos · carga ${sys.load_1m.toFixed(2)}`),
     meter("Memória", sys.memory_used_bytes, sys.memory_total_bytes, `${bytes(sys.memory_used_bytes)} de ${bytes(sys.memory_total_bytes)}`),
@@ -748,6 +755,7 @@ async function system() {
     pageHeader("Sistema e armazenamento", "Saúde do servidor e as opções do app.", el("button", { onclick:render }, "Atualizar")),
     sectionNav([["Saúde", healthPanel], ["Funções", flags], ["Cartões", cards], ["Links", links], ["Canais", channelPanel], ["Lembretes", reminders], ["Compartilhamento", sharing], ["Armazenamento", storage], ["Limpeza", maintenance], ["Estatísticas", statistics]]),
     healthPanel,
+    protectionsPanel,
     el("div", { class:"grid g2" }, flags, resources),
     el("div", { class:"grid g2 top" }, cards, links),
     channelPanel,

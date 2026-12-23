@@ -9,13 +9,13 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import text
 
-from api import deploy_watch, link_health, metrics
+from api import deploy_watch, link_health, metrics, network_guard
 from api.cache import NoStore
 from api.db.context import set_context
 from api.db.main import DatabaseDep
 from api.flags import MENU_GROUPS
 from api.flags import flags as read_all_flags
-from api.modules.admin import auth
+from api.modules.admin import auth, network, protections
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
 from api.modules.admin.auth import AdminDep
@@ -712,7 +712,11 @@ async def health(accounts: AdminAccountsDep) -> dict:
 
     started = perf_counter()
     await accounts.db.read(lambda session: session.scalar(text("SELECT 1")))
+    ranges, updated = await accounts.db.read(
+        lambda session: network._saved_ranges(session, network_guard.BRAZIL_KEY)
+    )
     return {
+        "protections": protections.report(ranges.size, updated),
         "postgresql": {
             "state": "healthy",
             "latency_ms": round((perf_counter() - started) * 1000, 2),

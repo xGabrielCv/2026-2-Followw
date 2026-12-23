@@ -154,6 +154,7 @@ export const HELP = {
 
     // Sistema
     'Saúde e latência': 'Se o banco responde e quanto tempo o app demora para atender.',
+    'Proteções do servidor': 'Mostra se as proteções da implantação estão valendo nesta máquina.',
     'Funções do app': 'Liga e desliga partes do app para todos os alunos. Use em caso de spam ou problema.',
     'Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app': 'Ligado: permite mostrar edições preliminares do Anuário com selo de prévia e alternância no app. Desligado: oculta edições preliminares.',
     'Radar DPO por campus em Estatísticas comparadas': 'Liga o painel por campus (Darcy Ribeiro, FCTE, FCE e FUP) com ingressantes, concluintes, evasão, PcD e bolsas.',
