@@ -4,5 +4,9 @@
 import /etc/caddy/snippets/followw.caddy
 
 {$PUBLIC_HOST} {
+	# Só TLS 1.3. A troca de chaves híbrida pós-quântica (X25519MLKEM768) já vem ligada no Caddy atual.
+	tls {
+		protocols tls1.3
+	}
 	import followw {scheme}
 }

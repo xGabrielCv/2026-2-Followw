@@ -24,7 +24,8 @@ _HEADERS = {
     b"referrer-policy": b"no-referrer",
     b"x-frame-options": b"DENY",
     b"cross-origin-resource-policy": b"same-site",
-    b"permissions-policy": b"camera=(), microphone=(), geolocation=(), payment=()",
+    b"cross-origin-opener-policy": b"same-origin",
+    b"permissions-policy": b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=()",
 }
 _HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
 
