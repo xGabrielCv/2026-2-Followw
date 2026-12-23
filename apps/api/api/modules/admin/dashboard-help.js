@@ -494,6 +494,8 @@ export const HELP = {
     'Página inicial': 'Para onde o app abre diretamente (no servidor e na primeira abertura), sem piscar o Início antes.',
     'Quem abre sem login (visitantes)': 'Primeira tela de quem abre o app sem estar logado (padrão: Mais).',
     'Quem já entrou (logados)': 'Primeira tela de quem já está autenticado ao abrir o app (padrão: Início).',
+    'Verão na tela Início': 'Contagem de dias até as aulas de verão no cartão do semestre. As datas vêm do Calendário.',
+    'Contagem até as aulas de verão': 'Desligada: o cartão mostra só as datas. Para todos, ou só para quem tem turma no verão (conferido no aparelho).',
     'Tamanho padrão por visualização': 'Proporção inicial do app para Automático (90%), Celular (85%) e Computador (100%); aceita barra ou valor personalizado entre 75% e 120%.',
     'Pop-up obrigatório de aviso ao abrir o Planejamento de formatura': 'Ligado: exibe sempre o aviso de estimativa ao entrar no Planejamento de formatura. Desligado: oculta o pop-up inicial e mantém apenas o aviso amarelo nas telas.',
     'Dados preliminares do DPO por padrão': 'Controla se a prévia mais recente do Anuário DPO entra no destaque para quem ainda não escolheu no próprio aparelho.',

@@ -17,9 +17,8 @@ fica na parte de baixo da tela.
 ## Dias até o início das aulas
 
 Fora do período de aulas, o cartão do semestre mostra quantos dias faltam para as aulas começarem. A contagem das
-aulas **de verão** é uma opção de quem administra a instalação, em **Painel → Entrada e aparência**, e vem desligada:
-pode valer para todos ou só para quem tem turma no verão (conferido no próprio aparelho). As datas seguem o
-calendário, inclusive os ajustes feitos no painel.
+aulas **de verão** é uma opção de quem administra a instalação e vem desligada: pode valer para todos ou só para quem
+tem turma no verão (conferido no próprio aparelho). As datas seguem o calendário acadêmico da instalação.
 
 ## Sem entrar na conta
 
