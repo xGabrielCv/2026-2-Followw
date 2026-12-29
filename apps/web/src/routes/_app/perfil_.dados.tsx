@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { BackHeader } from '#/components/HeaderBar';
 import { BackupSetting } from '#/components/profile/BackupSetting';
+import { DataExportSetting } from '#/components/profile/DataExportSetting';
 import { AnalyticsSetting, StorageSetting } from '#/components/profile/StorageSetting';
 import {
     AlertDialog,
@@ -32,6 +33,7 @@ import { Card } from '#/components/ui/card';
 import { clearOfflineData } from '#/integrations/offline/storage';
 import { clearRegistrationData } from '#/lib/local-storage';
 import { cn } from '#/lib/shadcn';
+import { useAppConfig } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
 
 export const Route = createFileRoute('/_app/perfil_/dados')({
@@ -110,6 +112,7 @@ const CLOUD: Item[] = [
 
 function DataUsagePage() {
     const { data: user } = useSuspenseQuery(meQueryOptions);
+    const { dataExport } = useAppConfig();
 
     return (
         <div className="flex flex-col gap-5 pb-10">
@@ -187,6 +190,7 @@ function DataUsagePage() {
                 </Card>
                 {user && (
                     <Card className="gap-1 px-3 py-1">
+                        {dataExport && <DataExportSetting registration={user.registration} />}
                         <BackupSetting registration={user.registration} />
                         <ClearDevice registration={user.registration} />
                     </Card>
