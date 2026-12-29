@@ -18,6 +18,7 @@ suficiente para você editar ou apagar o que publicou, e **não uma ligação co
 
 ## Controle sobre seus dados
 
+- **Exportação:** baixe uma cópia dos seus dados, montada no próprio aparelho ([como funciona](uso-de-dados.md)).
 - **Backup e limpeza:** no Perfil você exporta e apaga o que está guardado no aparelho.
 - **Retenção configurável:** escolha por quanto tempo os dados ficam no aparelho.
 - **Apagar o que publicou:** use a chave guardada no navegador.

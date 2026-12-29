@@ -5,6 +5,7 @@
 O fluxo mostra as disciplinas do curso por semestre, ligadas por **pré-requisitos e correquisitos**. Com a conta
 do SIGAA, ele também mostra o que você já cursou, o que está disponível agora e o que falta, além de estatísticas
 do seu avanço no curso. Visitantes podem ver o fluxo de qualquer curso.
+No seu curso vale a matriz do seu ingresso; nos outros, a matriz ativa mais recente, mesmo que comece a valer depois.
 
 Você pode marcar disciplinas como concluídas manualmente para testar cenários. Essas marcações ficam só no seu
 aparelho.

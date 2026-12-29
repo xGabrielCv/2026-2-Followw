@@ -19,6 +19,14 @@ A conta é a do SIGAA. O Followw usa o acesso da própria UnB para entrar e mant
 8 horas. **Senha, matrícula, notas, frequência e histórico acadêmico não ficam no banco de dados nem nos registros do
 Followw.** O servidor consulta o SIGAA para responder ao seu pedido e esquece.
 
+## Por que pedimos a senha do SIGAA
+
+O SIGAA e o login único da UnB não oferecem uma forma oficial de um aplicativo de estudantes entrar em seu nome. Por
+isso, consultar suas turmas e documentos exige matrícula e senha. A senha não é gravada no banco nem nos registros: fica
+num cookie cifrado no seu navegador, que o código da página não lê, por até 8 horas, e o servidor a abre só na memória
+para falar com o SIGAA. Quem opera o servidor conseguiria alterar o código para capturá-la, como em qualquer serviço que
+receba senha; o código é aberto para que qualquer pessoa confira.
+
 ## O que fica no seu aparelho
 
 Preferências, calendário, grades, simulações e a cópia dos seus dados acadêmicos ficam **cifrados no navegador**, por 30
@@ -60,6 +68,7 @@ abuso.
 ## Seus direitos na prática
 
 - **Ver e apagar** o que está no seu aparelho: Perfil → Uso de dados.
+- **Exportar** uma cópia dos seus dados: Perfil → Uso de dados → [Exportar meus dados](uso-de-dados.md).
 - **Editar ou apagar** o que você publicou: use a chave guardada no aparelho onde publicou.
 - **Perdeu a chave?** Use a denúncia ou abra um chamado em Suporte e ajuda para pedir revisão ou remoção, descrevendo a
   situação **sem dados pessoais**.

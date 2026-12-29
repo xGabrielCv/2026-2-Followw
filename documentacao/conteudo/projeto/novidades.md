@@ -10,6 +10,10 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Exportar meus dados:** em **Perfil → Uso de dados**, baixe uma cópia legível do que o Followw tem sobre você. O
+  arquivo é montado no seu aparelho.
+- **Por que pedimos a senha:** a tela de entrada e a política de privacidade explicam o motivo e como ela é protegida.
+- **Fluxo de outros cursos:** passa a mostrar a matriz ativa mais recente. O do seu curso continua o do seu ingresso.
 - **Atestado de matrícula e notas:** agora ficam no **Perfil**, junto da carteirinha e do histórico, com prévia e
   opção de imprimir ou salvar em PDF. O app não guarda esses documentos.
 - **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão (opção do painel,

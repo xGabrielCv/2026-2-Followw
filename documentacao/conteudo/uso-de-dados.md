@@ -9,6 +9,8 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 - **Tempo de guarda:** escolha entre 7, 30, 90 ou 400 dias. O padrão é 30. Passado o prazo, os dados locais são
   apagados.
 - **Limpeza:** apague os dados do aparelho a qualquer momento.
+- **Exportar meus dados:** com a conta aberta, baixe uma cópia legível (JSON) do que o Followw tem sobre você neste
+  aparelho. Veja [abaixo](#exportar-os-seus-dados).
 - **Backup:** exporte e importe suas marcações e planos para levar de um aparelho a outro.
 - **Compartilhamento de índices:** ligue ou desligue o envio de estatísticas agregadas das turmas encerradas.
 - **Métricas opcionais:** autorize ou não, a qualquer hora (começam desligadas).
@@ -26,6 +28,16 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 | Chaves das suas publicações | Aparelho | Até você limpar o navegador | Limpar o navegador (ou pedir remoção por chamado) |
 | Publicações da comunidade | Servidor, cifradas | Até serem apagadas ou removidas | Com a chave da publicação |
 | Índices agregados de turmas | Servidor | Enquanto você autorizar | Desligar o compartilhamento |
+
+## Exportar os seus dados
+
+O arquivo traz o perfil, configurações, calendário, presenças, grades, simulações, emblemas e o que foi consultado no
+SIGAA e continua neste aparelho. Ele é **montado no próprio navegador**: o servidor não guarda dados da sua conta e nada
+é enviado a ele.
+
+Ficam de fora senha, sessão, chaves de publicações e de chamados, carteirinha, foto, bio e dados de outras pessoas. O
+arquivo tem dados pessoais em texto aberto: guarde-o com cuidado. Ele é para você ler; para levar planos e marcações a
+outro aparelho, use o **Backup**. A opção pode não estar disponível em todos os momentos.
 
 ## Antes de limpar o navegador
 
