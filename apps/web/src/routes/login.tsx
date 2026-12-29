@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { LinkChooser, linksFrom } from '#/components/auth/LinkChooser';
 import { LoginPrivacyInfo } from '#/components/auth/LoginPrivacyInfo';
 import { LoginSubmitButton } from '#/components/auth/LoginSubmitButton';
+import { PasswordExplainer } from '#/components/auth/PasswordExplainer';
 import { CookiesBlockedPage } from '#/components/CookiesBlockedPage';
 import { ErrorState } from '#/components/ErrorState';
 import { FollowwLogo } from '#/components/FollowwLogo';
@@ -15,6 +16,7 @@ import { Label } from '#/components/ui/label';
 import { isStorageBlocked } from '#/lib/local-storage';
 import { OFFLINE_MESSAGE, useOnline } from '#/lib/online';
 import { cn } from '#/lib/shadcn';
+import { useAppConfig } from '#/queries/app-config';
 import { SessionNotStoredError, useLogin } from '#/queries/auth';
 import { ApiError } from '#/queries/errors';
 import { loadQuery } from '#/queries/load';
@@ -42,6 +44,7 @@ function LoginPage() {
     const navigate = useNavigate();
     const login = useLogin();
     const online = useOnline();
+    const { passwordExplainer } = useAppConfig();
     const [registration, setRegistration] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -77,11 +80,11 @@ function LoginPage() {
                     <h1 className="mt-2 text-3xl leading-tight font-extrabold tracking-tight">
                         Followw
                     </h1>
-                    <p className="text-xs text-muted-foreground">Universidade de Brasília</p>
+                    <p className="text-sm text-muted-foreground">Universidade de Brasília</p>
                 </header>
 
                 <form
-                    className="mt-11 w-full max-w-90"
+                    className="mt-12 w-full max-w-90"
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (login.isPending || !online) return;
@@ -157,13 +160,14 @@ function LoginPage() {
                     to="/"
                     className={cn(
                         buttonVariants({ variant: 'link' }),
-                        'mt-5 text-xs font-semibold'
+                        'mt-4 text-xs font-semibold'
                     )}
                 >
                     Continuar sem entrar
                 </Link>
 
                 <LoginPrivacyInfo />
+                {passwordExplainer && <PasswordExplainer />}
 
                 <LinkChooser
                     links={links}
@@ -172,7 +176,7 @@ function LoginPage() {
                     onClose={() => login.reset()}
                 />
             </div>
-            <footer className="mt-auto flex max-w-sm gap-4 px-6 pt-8 pb-6 text-center text-xs text-muted-foreground">
+            <footer className="mt-auto flex max-w-sm gap-6 px-6 pt-8 pb-6 text-center text-sm text-muted-foreground">
                 <Link
                     to="/privacidade"
                     hash="politica-de-privacidade"

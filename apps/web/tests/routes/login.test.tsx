@@ -112,7 +112,12 @@ describe('página de login', () => {
         await submit(page);
 
         await dom.testing.waitFor(() => expect(router.state.location.pathname).toBe('/perfil'));
-        expect(await requests[0].clone().json()).toEqual({
+        expect(
+            await requests
+                .find((request) => request.method === 'POST')!
+                .clone()
+                .json()
+        ).toEqual({
             registration: '251000000',
             password: 'senha123'
         });

@@ -6,6 +6,7 @@ import {
     Cookie,
     Database,
     ExternalLink,
+    FileDown,
     FileText,
     HardDrive,
     KeyRound,
@@ -13,6 +14,7 @@ import {
     Users
 } from 'lucide-react';
 
+import { PasswordReasons } from '#/components/auth/PasswordExplainer';
 import { FollowwLogo } from '#/components/FollowwLogo';
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
 
@@ -38,7 +40,7 @@ function PrivacyPage() {
                         <h1 className="text-2xl font-bold tracking-tight">Privacidade e termos</h1>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Atualizado em <time dateTime="2026-12-11">11 de dezembro de 2026</time>
+                        Atualizado em <time dateTime="2026-12-29">29 de dezembro de 2026</time>
                     </p>
                     <nav
                         aria-label="Nesta página"
@@ -75,6 +77,9 @@ function PrivacyPage() {
                             compartilhamento de índices, o Followw salva estatísticas agregadas de
                             turmas encerradas, sem a sua menção individual.
                         </p>
+                    </PolicyCard>
+                    <PolicyCard icon={KeyRound} title="Por que pedimos a senha do SIGAA">
+                        <PasswordReasons />
                     </PolicyCard>
                     <PolicyCard icon={HardDrive} title="O que fica neste aparelho">
                         <p>
@@ -117,6 +122,16 @@ function PrivacyPage() {
                             duração, para diagnosticar falhas. Métricas opcionais são desligadas por
                             padrão. Quando autorizadas, usam contagens agregadas e chaves aleatórias
                             limitadas no tempo, sem identificação acadêmica nem gravação de sessão.
+                        </p>
+                    </PolicyCard>
+                    <PolicyCard icon={FileDown} title="Como exportar seus dados">
+                        <p>
+                            Com a conta aberta, Perfil → Uso de dados → Exportar meus dados baixa um
+                            arquivo JSON com o perfil, configurações, calendário, presenças, grades,
+                            simulações e o que foi consultado no SIGAA e continua neste aparelho. O
+                            arquivo é montado no próprio navegador: o servidor não guarda dados da
+                            sua conta e nada é enviado a ele. Senha, sessão, chaves de publicações e
+                            chamados, carteirinha, foto e bio ficam de fora.
                         </p>
                     </PolicyCard>
                     <PolicyCard icon={Cookie} title="Como controlar e remover dados">
