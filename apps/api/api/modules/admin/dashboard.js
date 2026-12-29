@@ -603,6 +603,8 @@ function officialChannelsPanel(channels) {
 }
 
 const FLAG_INFO = {
+  data_export:["Botão Exportar meus dados (Uso de dados)", "Desligado: o botão some. O arquivo é montado no aparelho do aluno; nada passa pelo servidor."],
+  password_explainer:["Explicação 'Por que pedimos a senha do SIGAA?' no login", "Desligado: o link some da tela de login. A política de privacidade continua explicando."],
   doc_student_card:["Baixar a carteirinha estudantil", "Desligado: a carteirinha não é buscada no SIGAA nem passa pelo servidor."],
   doc_transcript:["Baixar o histórico acadêmico", "Desligado: o histórico em PDF não é buscado no SIGAA nem passa pelo servidor."],
   doc_enrollment:["Emitir o atestado de matrícula", "Desligado: o atestado não é buscado no SIGAA nem passa pelo servidor."],
