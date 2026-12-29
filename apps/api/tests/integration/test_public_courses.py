@@ -829,3 +829,10 @@ def test_catalogo_completo_e_parametros_pas_respondem_sem_dados_pessoais(
     params_res = catalog.get("/public/courses/pas-parameters")
     assert params_res.status_code == 200
     assert params_res.json()["pas_parameters"][0]["ciclo"] == "2023–2025"
+
+
+def test_catalogo_prioriza_a_ativa_mais_recente_so_quando_pedido(catalog):
+    assert _get(catalog).json()["sigaa_id"] == 201
+    assert _get(catalog, latest_active=True).json()["sigaa_id"] == 301
+    escolhida = _get(catalog, latest_active=True, curriculum_sigaa_id=101)
+    assert escolhida.json()["sigaa_id"] == 101

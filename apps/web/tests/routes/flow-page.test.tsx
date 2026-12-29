@@ -591,7 +591,7 @@ describe('fluxograma integrado', () => {
     });
     test('abre a matriz do outro curso clicado sem aplicar estados do curso do aluno', async () => {
         const semester = getCurrentSemester()!.semester;
-        client.setQueryData(curriculumQueryOptions(99, semester).queryKey, {
+        client.setQueryData(curriculumQueryOptions(99, semester, undefined, null, true).queryKey, {
             ...matrix,
             course_id: 99
         });
@@ -608,7 +608,8 @@ describe('fluxograma integrado', () => {
         beforeEach(() => {
             width = 1024;
             client.setQueryData(
-                curriculumQueryOptions(99, getCurrentSemester()!.semester).queryKey,
+                curriculumQueryOptions(99, getCurrentSemester()!.semester, undefined, null, true)
+                    .queryKey,
                 {
                     ...matrix,
                     course_id: 99
@@ -632,6 +633,11 @@ describe('fluxograma integrado', () => {
     });
     test('visitante abre o curso do catálogo sem exigir login', async () => {
         client.setQueryData(meQueryOptions.queryKey, null);
+        const semester = getCurrentSemester()!.semester;
+        client.setQueryData(
+            curriculumQueryOptions(42, semester, undefined, null, true).queryKey,
+            matrix
+        );
         const page = await renderPage('/cursos/42');
         await page.findByRole('heading', { name: 'CURSO TESTE' });
         await page.findByRole('button', { name: 'A, Base. Ver requisitos' });

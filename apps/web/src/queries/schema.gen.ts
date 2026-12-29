@@ -6257,6 +6257,8 @@ export interface operations {
                 curriculum_sigaa_id?: number | null;
                 /** @description Carga horária total exigida do aluno: prefere a matriz que fecha com ela. */
                 total_workload?: number | null;
+                /** @description Sem ID explícito, prioriza a matriz ativa mais recente do turno, mesmo com vigência futura. */
+                latest_active?: boolean;
             };
             header?: never;
             path: {

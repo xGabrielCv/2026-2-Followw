@@ -253,7 +253,13 @@ async def get_curriculum(
             description="Carga horária total exigida do aluno: prefere a matriz que fecha com ela.",
         ),
     ] = None,
+    latest_active: Annotated[
+        bool,
+        Query(
+            description="Sem ID explícito, prioriza a matriz ativa mais recente do turno, mesmo com vigência futura."
+        ),
+    ] = False,
 ) -> CourseCurriculum:
     return await service.get_curriculum(
-        course_id, entry_semester, curriculum_sigaa_id, total_workload
+        course_id, entry_semester, curriculum_sigaa_id, total_workload, latest_active
     )

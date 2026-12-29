@@ -194,10 +194,16 @@ class PublicCourseService:
         entry_semester: str,
         curriculum_sigaa_id: int | None = None,
         total_workload: int | None = None,
+        latest_active: bool = False,
     ) -> CourseCurriculum:
         return await self._db.read(
             lambda session: _load(
-                session, course_id, entry_semester, curriculum_sigaa_id, total_workload
+                session,
+                course_id,
+                entry_semester,
+                curriculum_sigaa_id,
+                total_workload,
+                latest_active,
             )
         )
 
@@ -321,13 +327,17 @@ async def _load(
     entry_semester: str,
     curriculum_sigaa_id: int | None,
     total_workload: int | None = None,
+    latest_active: bool = False,
 ) -> CourseCurriculum:
     repository = PublicCourseRepository(session)
     course = await repository.get_course(course_id)
     if course is None:
         raise HTTPException(404, "Curso não encontrado.")
     curricula = await repository.list_curricula(course_id)
-    options = curriculum_options(curricula, entry_semester, course.shift)
+    reference = entry_semester
+    if latest_active and curriculum_sigaa_id is None:
+        reference = latest_active_term(curricula, entry_semester, course.shift)
+    options = curriculum_options(curricula, reference, course.shift)
     # Quem segue em outra matriz que não a do ingresso: a carga total dele diz qual é.
     if total_workload and all(c.total_workload != total_workload for c in options):
         same = [c for c in curricula if c.total_workload == total_workload]
@@ -398,6 +408,21 @@ async def _load(
         min_semesters=selected.min_semesters,
         max_semesters=selected.max_semesters,
     )
+
+
+def latest_active_term[T: Versioned](
+    curricula: Iterable[T], entry_semester: str, shift: str | None
+) -> str:
+    """No catálogo vale a matriz ativa mais recente do turno, mesmo de vigência futura."""
+    terms = [
+        (term, curriculum.valid_from)
+        for curriculum in by_shift(curricula, shift)
+        if curriculum.active and (term := parse_semester(curriculum.valid_from))
+    ]
+    entry = parse_semester(entry_semester)
+    if not terms or (entry and max(terms)[0] <= entry):
+        return entry_semester
+    return max(terms)[1]
 
 
 def _select(

@@ -49,7 +49,7 @@ export function CurriculumView({
     estimate?: boolean;
 }) {
     const matrix = useQuery(
-        curriculumQueryOptions(courseId, entrySemester, matrixId, totalWorkload)
+        curriculumQueryOptions(courseId, entrySemester, matrixId, totalWorkload, !ownCourse)
     );
     const history = useQuery({ ...allClassroomsQueryOptions, enabled: loggedIn });
     const completion = useCompletedSubjects();
@@ -114,6 +114,7 @@ export function CurriculumView({
                                     courseId={courseId}
                                     entrySemester={entrySemester}
                                     totalWorkload={totalWorkload}
+                                    latestActive={!ownCourse}
                                     matrixId={matrixId}
                                     onChange={onMatrixChange}
                                 />

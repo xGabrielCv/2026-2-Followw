@@ -43,7 +43,10 @@ export const Route = createFileRoute('/_app/cursos/$id')({
                 ? user?.course
                 : loadQuery(queryClient, courseQueryOptions(courseId)).catch(noop),
             entrySemester &&
-                loadQuery(queryClient, curriculumQueryOptions(courseId, entrySemester)).catch(noop),
+                loadQuery(
+                    queryClient,
+                    curriculumQueryOptions(courseId, entrySemester, undefined, null, !ownCourse)
+                ).catch(noop),
             loggedIn && entrySemester && loadPersonal(queryClient, allClassroomsQueryOptions)
         ]);
         return { courseName: course?.name };
@@ -128,6 +131,7 @@ function FlowPage() {
                         totalWorkload={totalWorkload}
                         unit={ownCourse ? user?.unit : undefined}
                         fetchCourse={!ownCourse}
+                        latestActive={!ownCourse}
                         shortcut={
                             ownCourse && loggedIn && entrySemester && !matrixId ? (
                                 <StatisticsShortcut courseId={courseId} />

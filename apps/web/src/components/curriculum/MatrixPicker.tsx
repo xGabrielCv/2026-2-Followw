@@ -10,17 +10,19 @@ export function MatrixPicker({
     courseId,
     entrySemester,
     totalWorkload,
+    latestActive,
     matrixId,
     onChange
 }: {
     courseId: number;
     entrySemester: string;
     totalWorkload?: number | null;
+    latestActive?: boolean;
     matrixId?: number;
     onChange: (id?: number) => void;
 }) {
     const automatic = useQuery(
-        curriculumQueryOptions(courseId, entrySemester, undefined, totalWorkload)
+        curriculumQueryOptions(courseId, entrySemester, undefined, totalWorkload, latestActive)
     ).data;
     const others = automatic?.alternatives ?? [];
     if (!automatic || others.length === 0) return null;

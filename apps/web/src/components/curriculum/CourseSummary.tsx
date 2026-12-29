@@ -16,6 +16,8 @@ import { useCompletedSubjects } from '#/queries/settings';
 
 export interface CourseSummaryProps {
     totalWorkload?: number | null;
+    // curso que não é o do aluno: vale a matriz ativa mais recente
+    latestActive?: boolean;
     course: Pick<PublicCourse, 'id' | 'name' | 'shift'>;
     entrySemester?: string | null;
     unit?: { code?: string | null; name: string } | null;
@@ -33,6 +35,7 @@ export function CourseSummary({
     totalWorkload,
     unit: providedUnit,
     fetchCourse = true,
+    latestActive,
     matrixId,
     shortcut,
     estimate = false
@@ -42,12 +45,24 @@ export function CourseSummary({
         enabled: fetchCourse && providedUnit === undefined
     });
     const matrix = useQuery({
-        ...curriculumQueryOptions(course.id, entrySemester ?? '', undefined, totalWorkload),
+        ...curriculumQueryOptions(
+            course.id,
+            entrySemester ?? '',
+            undefined,
+            totalWorkload,
+            latestActive
+        ),
         enabled: Boolean(entrySemester)
     });
     const unit = providedUnit !== undefined ? providedUnit : listed.data?.unit;
     const alternate = useQuery({
-        ...curriculumQueryOptions(course.id, entrySemester ?? '', matrixId, totalWorkload),
+        ...curriculumQueryOptions(
+            course.id,
+            entrySemester ?? '',
+            matrixId,
+            totalWorkload,
+            latestActive
+        ),
         enabled: Boolean(entrySemester && matrixId)
     });
     const curriculum = matrixId ? alternate.data : matrix.data;

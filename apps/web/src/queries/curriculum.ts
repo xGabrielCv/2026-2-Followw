@@ -13,7 +13,9 @@ export const curriculumQueryOptions = (
     courseId: number,
     entrySemester: string,
     matrixId?: number,
-    totalWorkload?: number | null
+    totalWorkload?: number | null,
+    // curso que não é o do aluno: vale a matriz ativa mais recente
+    latestActive?: boolean
 ) =>
     api.queryOptions('get', '/public/courses/{course_id}/curriculum', {
         params: {
@@ -21,7 +23,8 @@ export const curriculumQueryOptions = (
             query: {
                 entry_semester: entrySemester,
                 ...(matrixId ? { curriculum_sigaa_id: matrixId } : {}),
-                ...(totalWorkload ? { total_workload: totalWorkload } : {})
+                ...(totalWorkload ? { total_workload: totalWorkload } : {}),
+                ...(latestActive && !matrixId ? { latest_active: true } : {})
             }
         }
     });

@@ -289,12 +289,12 @@ function CompareCoursesContent() {
         enabled: Boolean(cursoB && cursoB > 0)
     });
     const curriculumA = useQuery({
-        ...curriculumQueryOptions(cursoA ?? 0, currentSem),
+        ...curriculumQueryOptions(cursoA ?? 0, currentSem, undefined, null, true),
         enabled: Boolean(cursoA && cursoA > 0),
         retry: false
     });
     const curriculumB = useQuery({
-        ...curriculumQueryOptions(cursoB ?? 0, currentSem),
+        ...curriculumQueryOptions(cursoB ?? 0, currentSem, undefined, null, true),
         enabled: Boolean(cursoB && cursoB > 0),
         retry: false
     });
