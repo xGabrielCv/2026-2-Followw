@@ -39,9 +39,9 @@ Na VPS, como root:
     sudo bash deploy/bootstrap-vps.sh        # Docker, firewall fechado, atualizações de segurança
     bash deploy/gen-secrets.sh               # cria deploy/production.env com segredos novos
     nano deploy/production.env               # PUBLIC_HOST, ADMIN_ALLOWED_IPS, TUNNEL_TOKEN
+    bash deploy/update.sh                    # constrói, importa o catálogo público e sobe tudo
     docker compose -f deploy/compose.production.yml --env-file deploy/production.env \
-        run --rm migrate admin-password      # gera o hash da senha do admin (cole em ADMIN_PASSWORD_HASH)
-    bash deploy/update.sh                    # sobe tudo
+        run --rm migrate admin-password      # cria a conta do admin direto no banco (pede nome e senha)
 Na Cloudflare: aponte o nome público do túnel para  http://proxy:8080
 Depois: entre em /api/admin, configure o 2FA e faça um backup de teste (item 6).
 
@@ -70,7 +70,7 @@ mandar atualizar. Há três maneiras, da mais manual à mais automática:
      roda o update.sh. Exige uma chave SSH só para isso, guardada nos Secrets do GitHub.
 
 O que o update.sh faz, nesta ordem:
-  1. Confere que não há atualização em andamento (trava) e que a VPS não foi alterada à mão.
+  1. Confere que a VPS não foi alterada à mão e que não há atualização em andamento (trava).
   2. Baixa o GitHub e só avança em linha reta; se a VPS divergiu, para e avisa.
   3. Se BACKUP_PASSPHRASE_FILE existir, faz um backup cifrado antes. Backup falhou: não atualiza.
   4. Reconstrói as imagens e sobe. As migrações do banco rodam sozinhas, antes da API.
@@ -80,8 +80,8 @@ Um commit que falhou não é repetido pelo agendamento (para não derrubar o sit
 
 Se algo der errado depois de "sucesso":
         bash deploy/rollback.sh          # volta ao commit anterior (pede a palavra VOLTAR)
-Migrações de banco NÃO são desfeitas automaticamente. Se uma atualização trouxe uma migração e
-precisa voltar, restaure o backup feito antes dela (deploy/restore.sh).
+Mudanças no esquema do banco NÃO são desfeitas numa volta. O --check e o painel avisam quando uma
+atualização mexe nele; se precisar voltar, restaure o backup feito antes dela (deploy/restore.sh).
 
 
 5. CONFIGURAÇÃO DO ADMIN NA PRODUÇÃO
@@ -96,7 +96,12 @@ Atenção a "Links das ferramentas": se um link já foi salvo no painel, ele ven
 6. BACKUP E RESTAURAÇÃO
 -----------------------
     BACKUP_PASSPHRASE_FILE=/caminho/fora/do/repo/frase.txt bash deploy/backup.sh
-    BACKUP_PASSPHRASE_FILE=... bash deploy/restore.sh deploy/backups/followw-AAAA.dump.gpg
+    BACKUP_PASSPHRASE_FILE=... bash deploy/restore.sh deploy/backups/followw-AAAA.dump.gpg \
+        deploy/backups/materials-AAAA.tar.gpg
+O backup só é guardado depois de abrir de novo com a frase. A restauração carrega tudo num banco à
+parte e só então troca: frase errada, arquivo errado ou cópia estragada param sem mexer no banco atual.
+Se a subida falhar depois da troca, o banco de antes fica guardado (followw_anterior) até uma
+restauração dar certo. Serve também para uma VPS nova: suba o Followw uma vez e restaure por cima.
 Agende o backup (cron ou systemd) e COPIE os arquivos para fora da VPS. Teste uma restauração
 antes de precisar dela.
 
@@ -104,8 +109,9 @@ antes de precisar dela.
 7. LIMITES CONHECIDOS
 ---------------------
 - O caminho com Docker nunca foi executado neste computador (não há Docker aqui). Os scripts de
-  atualização foram testados com um Docker simulado (sucesso, falha com volta automática,
-  divergência e rollback). O primeiro deploy real pode pedir um ajuste; conte com isso.
+  atualização, volta, backup, restauração e agendamento rodaram num Linux com um Docker simulado; o
+  backup e a restauração, contra um PostgreSQL 18 de verdade. O primeiro deploy real pode pedir um
+  ajuste; conte com isso.
 - Painel de admin que dispara deploy: de propósito não existe. Para isso o site precisaria de
   acesso ao Docker do servidor, o que daria a quem invadisse o painel o controle total da máquina.
 
