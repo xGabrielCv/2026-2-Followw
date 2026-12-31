@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin } from './helpers/admin';
+import { isEngineNoise, onPageError } from './helpers/engine';
 import { ready } from './helpers/student';
 
 const password = 'senha-sintetica-apenas-para-e2e';
@@ -29,9 +30,13 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     page
 }) => {
     const failures: string[] = [];
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     page.on('console', (entry) => {
-        if (entry.type() === 'error' && /content security|refused to|uncaught/i.test(entry.text()))
+        if (
+            entry.type() === 'error' &&
+            !isEngineNoise(entry.text()) &&
+            /content security|refused to|uncaught/i.test(entry.text())
+        )
             failures.push(entry.text());
     });
     await page.setViewportSize({ width: 1440, height: 1000 });

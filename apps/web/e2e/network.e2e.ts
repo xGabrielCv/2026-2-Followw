@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -14,7 +15,7 @@ test('proteções de rede e de dados pessoais são ligadas pelo painel', async (
         await browser.newContext({ viewport: { width: 1280, height: 900 } })
     ).newPage();
     const failures: string[] = [];
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
 
     await admin.goto('/api/admin#network');
@@ -70,13 +71,13 @@ test('envio com dado pessoal abre o aviso e o chamado leva o vínculo ao painel'
     const admin = await (
         await browser.newContext({ viewport: { width: 1280, height: 900 } })
     ).newPage();
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
 
     const student = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    student.on('pageerror', (error) => failures.push(error.message));
+    onPageError(student, (message) => failures.push(message));
     await login(student);
     await student.goto('/guias/novo');
     await ready(student);

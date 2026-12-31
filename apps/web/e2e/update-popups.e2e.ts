@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -16,7 +17,7 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     const admin = await (
         await browser.newContext({ viewport: { width: 1280, height: 900 } })
     ).newPage();
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
     await admin.goto('/api/admin');
     await admin.getByRole('button', { name: /^Avisos de atualização/ }).click();
@@ -43,7 +44,7 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     const student = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    student.on('pageerror', (error) => failures.push(error.message));
+    onPageError(student, (message) => failures.push(message));
     await login(student);
     const popup = student.getByRole('dialog', { name: 'Novo grupo de turma' });
     await expect(popup).toBeVisible({ timeout: 20000 });
@@ -77,7 +78,7 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     const sharer = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    sharer.on('pageerror', (error) => failures.push(error.message));
+    onPageError(sharer, (message) => failures.push(message));
     await login(sharer, '251000000', { reminders: true });
     const share = sharer.getByRole('dialog', { name: 'Compartilhar índices das minhas turmas' });
     await expect(share).toBeVisible({ timeout: 20000 });

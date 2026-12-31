@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { isEngineNoise, onPageError } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
 
@@ -35,9 +36,13 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
 }) => {
     test.setTimeout(240_000);
     const failures: string[] = [];
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     page.on('console', (entry) => {
-        if (entry.type() === 'error' && /content security|refused to|uncaught/i.test(entry.text()))
+        if (
+            entry.type() === 'error' &&
+            !isEngineNoise(entry.text()) &&
+            /content security|refused to|uncaught/i.test(entry.text())
+        )
             failures.push(entry.text());
     });
 

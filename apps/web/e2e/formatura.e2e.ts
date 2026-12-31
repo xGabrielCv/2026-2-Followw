@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
+import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
 
 const artifacts =
@@ -14,7 +15,7 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     const documents = page.getByText('Histórico acadêmico', { exact: true });
     const preference = page.getByRole('button', { name: /Prévia preliminar do Anuário DPO/ });
@@ -227,7 +228,7 @@ test('simulador de faltas e trancamento: mostra o impacto no IRA e na formatura'
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/faltas');
     await page.getByRole('button', { name: 'Trancamento', exact: true }).click();
@@ -250,7 +251,7 @@ test('estatísticas comparadas: aba "Quem entrou comigo" compara com o fluxo e o
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/estatisticas');
     await page.getByRole('button', { name: 'Quem entrou comigo' }).click();
@@ -266,7 +267,7 @@ test('mapa de equivalências: cruza o histórico com o cadastro público no apar
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/mais');
     await page.getByRole('link', { name: /Mapa de equivalências/ }).click();

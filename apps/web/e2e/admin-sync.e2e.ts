@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -16,7 +17,7 @@ test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', 
     const admin = await (
         await browser.newContext({ viewport: { width: 1440, height: 900 } })
     ).newPage();
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
     await admin.goto('/api/admin#sync');
     await admin.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();

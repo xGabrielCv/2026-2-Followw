@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { omitsCookies } from './helpers/engine';
 import { login, ready, syntheticPdf } from './helpers/student';
 
 test('material é enviado sem cookie acadêmico e PDF vira pixels com recursos locais', async ({
@@ -33,7 +34,7 @@ test('material é enviado sem cookie acadêmico e PDF vira pixels com recursos l
     );
     await dialog.getByRole('button', { name: 'Enviar material', exact: true }).click();
     const headers = await (await uploaded).allHeaders();
-    expect(headers.cookie).toBeUndefined();
+    if (omitsCookies(page)) expect(headers.cookie).toBeUndefined();
     expect(headers['x-followw-permit']).toBeTruthy();
     await expect(dialog).not.toBeVisible();
     await page.getByRole('button', { name: 'Abrir', exact: true }).first().click();

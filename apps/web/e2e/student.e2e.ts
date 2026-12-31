@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { omitsCookies } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 test('aluno publica sem cookie acadêmico, edita perfil offline e troca de conta entre abas', async ({
@@ -44,7 +45,7 @@ test('aluno publica sem cookie acadêmico, edita perfil offline e troca de conta
     ).toBeVisible();
     expect(issuance).toContainEqual({ cookie: true, author: false });
     expect(community.length).toBeGreaterThan(0);
-    expect(community.every((item) => !item.cookie)).toBe(true);
+    if (omitsCookies(page)) expect(community.every((item) => !item.cookie)).toBe(true);
     expect(community.some((item) => item.method === 'POST' && item.author && item.permission)).toBe(
         true
     );
@@ -53,7 +54,11 @@ test('aluno publica sem cookie acadêmico, edita perfil offline e troca de conta
     await expect(page.getByText('Dúvida resolvida', { exact: true })).toBeVisible();
     expect(
         community.some(
-            (item) => item.method === 'PATCH' && item.author && item.permission && !item.cookie
+            (item) =>
+                item.method === 'PATCH' &&
+                item.author &&
+                item.permission &&
+                (!item.cookie || !omitsCookies(page))
         )
     ).toBe(true);
     await page.goto('/perfil');

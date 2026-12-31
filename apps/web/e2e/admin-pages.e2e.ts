@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { isEngineNoise, onPageError } from './helpers/engine';
 
 test.beforeAll(resetAdmin);
 test.afterAll(resetAdmin);
@@ -11,9 +12,10 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
     test.setTimeout(240_000);
     const problems: string[] = [];
     let view = '';
-    page.on('pageerror', (error) => problems.push(`${view}: ${error.message}`));
+    onPageError(page, (message) => problems.push(`${view}: ${message}`));
     page.on('console', (entry) => {
-        if (entry.type() === 'error') problems.push(`${view}: ${entry.text().slice(0, 300)}`);
+        if (entry.type() === 'error' && !isEngineNoise(entry.text()))
+            problems.push(`${view}: ${entry.text().slice(0, 300)}`);
     });
     await page.goto('/api/admin');
     await setupOwner(page);

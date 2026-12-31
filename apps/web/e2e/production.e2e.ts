@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { onPageError } from './helpers/engine';
+
 test.skip(process.env.FOLLOWW_E2E_PRODUCTION !== '1', 'Validação do servidor de produção');
 
 test('produção hidrata com nonce único e rejeita scripts inline sem autorização', async ({
@@ -7,7 +9,7 @@ test('produção hidrata com nonce único e rejeita scripts inline sem autoriza�
     request
 }) => {
     const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    onPageError(page, (message) => errors.push(message));
     page.on('console', (message) => {
         if (message.type() === 'error' && /Content Security Policy|hydration/i.test(message.text()))
             errors.push(message.text());

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 test.beforeAll(resetAdmin);
@@ -16,8 +17,7 @@ test('envios pausados no painel avisam o aluno antes de escrever e deixam apagar
     const student = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    for (const page of [admin, student])
-        page.on('pageerror', (error) => failures.push(error.message));
+    for (const page of [admin, student]) onPageError(page, (message) => failures.push(message));
     const dialog = student.getByRole('dialog').filter({ hasText: 'Avaliar professor' });
     const openReview = async () => {
         await student.goto('/professores/1000001');

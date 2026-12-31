@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { onPageError } from './helpers/engine';
 import { ready } from './helpers/student';
 
 // boletins inventados; médias e desvios são os publicados para o Subprograma 2023–2025
@@ -16,7 +17,7 @@ test('simulador do PAS: soma as três etapas pelo edital, guarda no aparelho e r
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await page.goto('/simulador-pas');
     await ready(page);
     const main = page.locator('main');

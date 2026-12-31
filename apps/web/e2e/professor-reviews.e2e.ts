@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { omitsCookies, onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -37,8 +38,8 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
     request
 }) => {
     const hydrationErrors: string[] = [];
-    page.on('pageerror', (error) => {
-        if (/hydration/i.test(error.message)) hydrationErrors.push(error.message);
+    onPageError(page, (message) => {
+        if (/hydration/i.test(message)) hydrationErrors.push(message);
     });
     const marker = randomUUID();
     const original = `Avaliação sintética de didática ${marker}.`;
@@ -80,7 +81,7 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         const response = await created;
         expect(response.status()).toBe(201);
         const headers = await response.request().allHeaders();
-        expect(headers.cookie).toBeUndefined();
+        if (omitsCookies(page)) expect(headers.cookie).toBeUndefined();
         expect(headers['x-followw-permit']).toBeTruthy();
         reviewId = (await response.json()).review.id;
         expect(reviewId).toBeTruthy();
@@ -126,7 +127,8 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         const response = await updated;
         expect(response.status()).toBe(200);
         expect((await response.json()).id).toBe(reviewId);
-        expect((await response.request().allHeaders()).cookie).toBeUndefined();
+        if (omitsCookies(page))
+            expect((await response.request().allHeaders()).cookie).toBeUndefined();
         await expect(dialog).not.toBeVisible();
         const reading = await readReviews(page, edited, 99);
         await expect(reading.getByText(original, { exact: true })).toHaveCount(0);

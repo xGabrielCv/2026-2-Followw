@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
+import { onPageError } from './helpers/engine';
 import { clippedText, overflowingText } from './helpers/overflow';
 import { ready } from './helpers/student';
 
@@ -54,7 +55,7 @@ for (const width of [320, 360, 390, 768, 1440]) {
         }) => {
             test.setTimeout(120_000);
             const errors: string[] = [];
-            page.on('pageerror', (error) => errors.push(error.message));
+            onPageError(page, (message) => errors.push(message));
             await context.route('**/*', (route) => {
                 const url = new URL(route.request().url());
                 return url.protocol.startsWith('http') &&

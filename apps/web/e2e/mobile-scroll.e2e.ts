@@ -1,9 +1,10 @@
 /* oxlint-disable no-await-in-loop -- os eventos de um gesto precisam chegar em sequência */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { canSwipe, isMobile } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
-test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 280 } });
+test.use({ isMobile, hasTouch: true, viewport: { width: 320, height: 280 } });
 
 test.beforeEach(({ page }) => {
     page.setDefaultTimeout(7000);
@@ -36,19 +37,24 @@ async function verificarRolagem(page: Page, painel?: Locator) {
         const altura = Math.min(element.clientHeight, visualViewport?.height ?? innerHeight);
         return { x: rect.left + 10, y: topo + altura * 0.7, distancia: altura * 0.5 };
     });
-    // Um evento sintético do DOM não aciona a rolagem nativa do Chromium.
-    const session = await page.context().newCDPSession(page);
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 8; i++) {
+    if (canSwipe(page)) {
+        // Um evento sintético do DOM não aciona a rolagem nativa do Chromium.
+        const session = await page.context().newCDPSession(page);
         await session.send('Input.dispatchTouchEvent', {
-            type: 'touchMove',
-            touchPoints: [{ x, y: y - (distancia * i) / 8 }]
+            type: 'touchStart',
+            touchPoints: [{ x, y }]
         });
-    }
-    // Solta o dedo depois de parar o movimento, para não disparar a inércia do Chromium.
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await session.detach();
+        for (let i = 1; i <= 8; i++) {
+            await session.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: y - (distancia * i) / 8 }]
+            });
+        }
+        // Solta o dedo depois de parar o movimento, para não disparar a inércia do Chromium.
+        await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 150)));
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await session.detach();
+    } else await area.evaluate((element, passo) => element.scrollBy(0, passo), distancia);
     await expect.poll(() => area.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
     await area.evaluate(async (element) => {

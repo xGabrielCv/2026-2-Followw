@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -16,7 +17,7 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
     const admin = await (
         await browser.newContext({ viewport: { width: 1280, height: 900 } })
     ).newPage();
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
 
     await admin.goto('/api/admin');
@@ -29,7 +30,7 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
 
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const visitor = await context.newPage();
-    visitor.on('pageerror', (error) => failures.push(error.message));
+    onPageError(visitor, (message) => failures.push(message));
     await visitor.goto('/');
     await ready(visitor);
     const dialog = visitor.getByRole('dialog');
@@ -66,7 +67,7 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
     const other = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    other.on('pageerror', (error) => failures.push(error.message));
+    onPageError(other, (message) => failures.push(message));
     await other.goto('/');
     await ready(other);
     const forced = other.getByRole('dialog');

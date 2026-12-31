@@ -1,11 +1,12 @@
 import { devices, expect, test } from '@playwright/test';
 
+import { isMobile } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
 
 for (const device of ['iPhone SE', 'iPhone 13', 'Pixel 7', 'Galaxy S9+', 'iPad Mini']) {
     test.describe(device, () => {
-        const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices[device];
+        const { viewport, userAgent, deviceScaleFactor, hasTouch } = devices[device];
         test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
         test('janela da grade fica na área visível, rola e mantém ações acessíveis', async ({
             page

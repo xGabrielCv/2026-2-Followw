@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -24,6 +24,9 @@ function executable(name: string) {
 if (!process.env.FOLLOWW_E2E_DATABASE) process.env.FOLLOWW_E2E_OWNS_DATABASE = '1';
 const database =
     (process.env.FOLLOWW_E2E_DATABASE ??= `followw_e2e_${randomUUID().replaceAll('-', '').slice(0, 12)}`);
+// `webkit` usa também a tela e o toque do iPhone; o caminho só é preciso para um navegador já instalado
+const engine = process.env.FOLLOWW_E2E_BROWSER;
+const enginePath = process.env.FOLLOWW_E2E_BROWSER_PATH;
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
 export default defineConfig({
@@ -37,6 +40,17 @@ export default defineConfig({
     outputDir: `${root}/.local/e2e-results`,
     reporter: [['list']],
     use: {
+        ...(engine === 'webkit' && {
+            ...devices['iPhone 15'],
+            // o WebKit recusa print de página inteira na densidade do aparelho
+            deviceScaleFactor: 1
+        }),
+        ...(engine === 'firefox' && { browserName: 'firefox' as const }),
+        // fora do Chromium, o que passa pelo service worker foge das respostas simuladas
+        ...(engine && {
+            serviceWorkers: 'block' as const,
+            launchOptions: enginePath ? { executablePath: enginePath } : {}
+        }),
         baseURL: 'http://127.0.0.1:3011',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure'

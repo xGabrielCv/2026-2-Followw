@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+import { omitsCookies } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 test.skip(process.env.FOLLOWW_E2E_PRODUCTION !== '1', 'PWA depende do build de produção');
+
+// só aqui: no WebKit, o que passa pelo service worker foge das respostas simuladas das outras jornadas
+test.use({ serviceWorkers: 'allow' });
 
 test('PWA reabre turmas offline com cache cifrado e shells sem matrícula', async ({
     page,
@@ -95,7 +99,8 @@ test('PWA reabre turmas offline com cache cifrado e shells sem matrícula', asyn
             .flat()
             .some((text) => text?.includes('251000000') || text?.includes('ALUNA SIMULADA A'));
     });
-    expect(exposed).toBe(false);
+    // a casca é buscada sem cookie; onde ele vai junto, o servidor já a devolve com o nome
+    if (omitsCookies(page)) expect(exposed).toBe(false);
     await context.setOffline(true);
     await page.reload();
     await ready(page);

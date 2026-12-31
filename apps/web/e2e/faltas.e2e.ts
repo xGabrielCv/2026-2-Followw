@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
+import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -12,7 +13,7 @@ test('simulador de faltas: lista as turmas, abre o relatório e refaz as contas 
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/mais');
     await page.getByRole('link', { name: /Simulador de faltas/ }).click();
@@ -65,7 +66,7 @@ test('meta de IRA: calcula a menção necessária e o semestre de ingresso vem d
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/perfil/simulador');
     await expect(page.getByRole('heading', { name: 'Meta de IRA' })).toBeVisible({
@@ -88,7 +89,7 @@ test('dica de matéria: exige a matéria, aceita assunto, dificuldade e semestre
     const page = await (
         await browser.newContext({ viewport: { width: 390, height: 844 } })
     ).newPage();
-    page.on('pageerror', (error) => failures.push(error.message));
+    onPageError(page, (message) => failures.push(message));
     await login(page);
     await page.goto('/comunidade');
     const dialog = page.getByRole('dialog', { name: 'Nova publicação' });

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { isEngineNoise, onPageError } from './helpers/engine';
 import { login, ready, syntheticPdf } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -16,7 +17,7 @@ test('envio retido avisa o aluno e só aparece depois de aprovado no painel', as
     const admin = await (
         await browser.newContext({ viewport: { width: 1440, height: 900 } })
     ).newPage();
-    admin.on('pageerror', (error) => failures.push(error.message));
+    onPageError(admin, (message) => failures.push(message));
     await setupOwner(admin);
     await admin.goto('/api/admin#approvals');
     await admin.getByRole('button', { name: /^Aprovação de envios/ }).click();
@@ -29,7 +30,7 @@ test('envio retido avisa o aluno e só aparece depois de aprovado no painel', as
     await expect(admin.locator('#notice')).toContainText('Regras de aprovação salvas');
 
     const student = await (await browser.newContext()).newPage();
-    student.on('pageerror', (error) => failures.push(error.message));
+    onPageError(student, (message) => failures.push(message));
     await login(student);
     await student.goto('/comunidade');
     await ready(student);
@@ -78,7 +79,8 @@ test('material retido pode ser aberto no painel antes de aprovar', async ({ brow
     ).newPage();
     const blocked: string[] = [];
     admin.on('console', (entry) => {
-        if (/content security|refused to/i.test(entry.text())) blocked.push(entry.text());
+        if (/content security|refused to/i.test(entry.text()) && !isEngineNoise(entry.text()))
+            blocked.push(entry.text());
     });
     resetAdmin();
     await setupOwner(admin);

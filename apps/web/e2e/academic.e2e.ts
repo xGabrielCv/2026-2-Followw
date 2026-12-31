@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
+import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -13,8 +14,8 @@ for (const [width, theme] of [
         page
     }) => {
         const hydrationErrors: string[] = [];
-        page.on('pageerror', (error) => {
-            if (/hydration/i.test(error.message)) hydrationErrors.push(error.message);
+        onPageError(page, (message) => {
+            if (/hydration/i.test(message)) hydrationErrors.push(message);
         });
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: theme });

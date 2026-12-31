@@ -32,15 +32,16 @@ for (const [width, theme] of [
             json.alert.enabled = false;
             await route.fulfill({ response, json });
         });
-        await page.goto('/buscar?q=historia&category=classrooms');
-        await ready(page);
-        const select = page.getByLabel('Semestre da oferta', { exact: true });
-        await expect(select).toHaveValue('2034.1');
+        // desde a abertura: conforme a ordem das respostas, a busca do semestre atual sai antes da troca
         const currentRequest = page.waitForRequest(
             (request) =>
                 request.url().includes('/api/public/search?') &&
                 new URL(request.url()).searchParams.get('semester') === '2033.2'
         );
+        await page.goto('/buscar?q=historia&category=classrooms');
+        await ready(page);
+        const select = page.getByLabel('Semestre da oferta', { exact: true });
+        await expect(select).toHaveValue('2034.1');
         await select.selectOption('2033.2');
         await currentRequest;
         await expect(

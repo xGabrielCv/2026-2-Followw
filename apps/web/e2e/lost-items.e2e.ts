@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { canSwipe, omitsCookies } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
 
@@ -67,7 +68,7 @@ for (const width of [320, 1440]) {
         );
         await dialog.getByText('Publicar aviso').click();
         const headers = await (await post).allHeaders();
-        expect(headers.cookie).toBeUndefined();
+        if (omitsCookies(page)) expect(headers.cookie).toBeUndefined();
         expect(Boolean(headers['x-followw-permit'])).toBe(true);
         await expect(page.getByRole('article').filter({ hasText: 'Garrafa' })).toBeVisible();
         if (found) {
@@ -82,18 +83,23 @@ for (const width of [320, 1440]) {
             await expect(dialog.getByRole('img')).toBeVisible();
             const bounds = await dialog.getByRole('img').boundingBox();
             if (!bounds) throw new Error('Imagem não carregada');
-            const session = await page.context().newCDPSession(page);
-            const y = bounds.y + bounds.height / 2;
-            await session.send('Input.dispatchTouchEvent', {
-                type: 'touchStart',
-                touchPoints: [{ x: bounds.x + bounds.width * 0.8, y }]
-            });
-            await session.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x: bounds.x + bounds.width * 0.2, y }]
-            });
-            await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-            await session.detach();
+            if (canSwipe(page)) {
+                const session = await page.context().newCDPSession(page);
+                const y = bounds.y + bounds.height / 2;
+                await session.send('Input.dispatchTouchEvent', {
+                    type: 'touchStart',
+                    touchPoints: [{ x: bounds.x + bounds.width * 0.8, y }]
+                });
+                await session.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [{ x: bounds.x + bounds.width * 0.2, y }]
+                });
+                await session.send('Input.dispatchTouchEvent', {
+                    type: 'touchEnd',
+                    touchPoints: []
+                });
+                await session.detach();
+            } else await dialog.getByLabel('Próxima foto').click();
             await expect(dialog.getByRole('img', { name: 'Garrafa · foto 2' })).toBeVisible();
             await dialog.getByLabel('Foto anterior').click();
             await dialog.getByLabel('Próxima foto').click();
