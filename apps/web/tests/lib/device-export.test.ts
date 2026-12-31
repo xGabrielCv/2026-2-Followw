@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { buildDeviceExport, deviceExportFilename } from '#/lib/device-export';
 import { meQueryOptions } from '#/queries/me';
+import { settingsStore } from '#/queries/settings';
 
 const agora = new Date('2026-12-29T15:00:00Z');
 
@@ -25,6 +26,24 @@ describe('exportação dos dados do aparelho', () => {
         expect(texto).toContain('"grade":"SS"');
         for (const proibido of ['foto.jpg', 'texto da bio', 'segredo-da-carteirinha', 'Colega'])
             expect(texto).not.toContain(proibido);
+    });
+
+    test('leva o histórico importado e a matriz, e diz o que mais ficou de fora', () => {
+        settingsStore('251000000').set({
+            transcriptSubjects: ['FGA0030'],
+            curriculumMatrixId: 42,
+            profile: { bio: 'texto da bio' }
+        });
+        const copia = buildDeviceExport(client, '251000000', agora);
+        settingsStore('251000000').set({});
+        expect(copia.configuracoes).toMatchObject({
+            transcriptSubjects: ['FGA0030'],
+            curriculumMatrixId: 42
+        });
+        expect(copia.checklist_de_formatura).toEqual([]);
+        expect(JSON.stringify(copia)).not.toContain('texto da bio');
+        for (const fora of ['planejador', 'PAS', 'postagens lidas'])
+            expect(copia.fora_desta_copia).toContain(fora);
     });
 
     test('não mistura o perfil de outra conta', () => {

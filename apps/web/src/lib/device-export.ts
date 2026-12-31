@@ -2,8 +2,9 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { simulatedGrades } from '#/lib/academic-simulation';
 import { exportBackup } from '#/lib/backup';
-import { localStorageRepository, STORAGE_KEYS } from '#/lib/local-storage';
+import { accountStore, localStorageRepository, STORAGE_KEYS } from '#/lib/local-storage';
 import { meQueryOptions } from '#/queries/me';
+import { settingsStore } from '#/queries/settings';
 
 /**
  * Cópia legível dos dados do aluno, montada no próprio aparelho: o servidor não guarda nada da
@@ -43,6 +44,8 @@ function cachedAcademicData(client: QueryClient) {
 
 export function buildDeviceExport(client: QueryClient, registration: string, now = new Date()) {
     const backup = exportBackup(registration, now);
+    // campos escolhidos um a um: um campo novo só entra no arquivo se alguém decidir isso
+    const { transcriptSubjects, curriculumMatrixId } = settingsStore(registration).getSnapshot();
     return {
         app: 'followw',
         tipo: 'copia-dos-seus-dados',
@@ -50,15 +53,19 @@ export function buildDeviceExport(client: QueryClient, registration: string, now
         no_servidor:
             'O Followw não guarda no servidor dados da sua conta: nem perfil, notas, frequência ou turmas. Tudo abaixo veio deste aparelho.',
         fora_desta_copia:
-            'Senha, sessão, chaves de publicações e de chamados, carteirinha, foto, bio e dados de outras pessoas. Publicações da comunidade não entram, para o arquivo não ligar seu nome a elas.',
+            'Senha, sessão, chaves de publicações e de chamados, carteirinha, foto, bio e dados de outras pessoas. Também ficam as preferências do planejador do fluxo, o rascunho do simulador do PAS e a marca das postagens lidas. Publicações da comunidade não entram, para o arquivo não ligar seu nome a elas.',
         perfil: profileOf(client, registration),
-        configuracoes: backup.settings,
+        configuracoes: { ...backup.settings, transcriptSubjects, curriculumMatrixId },
         tema: localStorageRepository.get(STORAGE_KEYS.THEME),
         calendario: backup.events,
         marcacoes_de_presenca: backup.marks,
         grades: backup.plans,
         simulacao_de_notas: simulatedGrades.getSnapshot(),
         mural_favoritos: localStorageRepository.get(STORAGE_KEYS.MURAL_FAVORITES) ?? [],
+        checklist_de_formatura: accountStore<string[]>(
+            `graduation-checklist:${registration}`,
+            []
+        ).getSnapshot(),
         emblemas: backup.wrappedBadges ?? {},
         academico: cachedAcademicData(client)
     };
