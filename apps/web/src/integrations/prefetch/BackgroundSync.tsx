@@ -37,7 +37,8 @@ export function BackgroundSync() {
     const restoring = useIsRestoring();
     const online = useOnline();
     const { data: user } = useQuery(meQueryOptions);
-    const { config, wrapped, wrappedPreload, wrappedClassmates, wrappedPeriod } = useAppConfig();
+    const { config, backgroundSync, wrapped, wrappedPreload, wrappedClassmates, wrappedPeriod } =
+        useAppConfig();
     const inWrappedWindow = useWrappedOpen();
     const registration = user?.registration;
     const internships = menuVisible(config, 'estagios');
@@ -80,7 +81,9 @@ export function BackgroundSync() {
     }, [restoring, online, wrappedTarget, leader, router]);
 
     useEffect(() => {
-        if (restoring || !online || !registration || !leader || !config) return undefined;
+        // desligado no painel: o app só busca no SIGAA o que o aluno abre
+        if (restoring || !online || !registration || !leader || !config || !backgroundSync)
+            return undefined;
         const runKey = `${registration}:${wrappedTarget?.period.key ?? 'no-wrapped'}:${wrappedTarget?.withClassmates ? 1 : 0}`;
         const controller = new AbortController();
         let running: typeof lastRun;
@@ -107,7 +110,17 @@ export function BackgroundSync() {
             // interrompida no meio (ex.: a internet caiu): a próxima não espera os 30 minutos
             if (running && lastRun === running) lastRun = undefined;
         };
-    }, [queryClient, restoring, online, registration, internships, leader, config, wrappedTarget]);
+    }, [
+        queryClient,
+        restoring,
+        online,
+        registration,
+        internships,
+        leader,
+        config,
+        backgroundSync,
+        wrappedTarget
+    ]);
 
     return null;
 }

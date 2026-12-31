@@ -28,6 +28,7 @@ FlagKey = Literal[
     "password_explainer",
     "classroom_scores",
     "calendar_file",
+    "background_sync",
 ]
 
 # Escritas da comunidade (ligadas por padrão): desligar para conter spam ou manutenção.
@@ -50,6 +51,7 @@ FLAGS: dict[str, str] = {
     "data_export": "Botão Exportar meus dados (Uso de dados)",
     "classroom_scores": "Calculadora de notas na página da turma (conta no aparelho)",
     "calendar_file": "Calendário: baixar arquivo para outra agenda (.ics)",
+    "background_sync": "Carregamento em segundo plano (turmas, frequência e postagens antes de abrir)",
     "password_explainer": "Explicação 'Por que pedimos a senha do SIGAA?' no login",
     "telemetry": "Contagem de uso com consentimento",
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
