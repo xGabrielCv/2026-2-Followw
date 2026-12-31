@@ -126,6 +126,8 @@ export function PrintPreview({
                         <iframe
                             ref={frame}
                             title={title}
+                            // fora da ordem do teclado: com o foco dentro do documento, Esc não fecha a janela
+                            tabIndex={-1}
                             sandbox="allow-same-origin allow-modals"
                             onLoad={measure}
                             className="block origin-top-left"

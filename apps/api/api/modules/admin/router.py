@@ -57,12 +57,13 @@ router = APIRouter(
 public = APIRouter(dependencies=[NoStore], include_in_schema=False)
 api = APIRouter(dependencies=[AdminDep, NoStore], include_in_schema=False)
 _PAGE = Path(__file__).with_name("dashboard.html")
+# frame-ancestors 'self', e não 'none': no Safari o PDF aberto em `blob:` herda a política da página.
 _SECURITY_HEADERS = {
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src blob:; object-src blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src blob:; object-src blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
 }
 
 

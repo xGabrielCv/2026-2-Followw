@@ -52,6 +52,14 @@ def test_respostas_trazem_cabecalhos_de_seguranca(client):
     assert "strict-transport-security" not in response.headers
 
 
+def test_painel_nao_abre_dentro_de_outro_site_mas_mostra_o_proprio_pdf(client):
+    """O PDF retido abre num `blob:`, que no Safari herda a política: com 'none', ficava em branco."""
+    politica = client.get("/admin").headers["content-security-policy"].split("; ")
+    assert "frame-ancestors 'self'" in politica
+    assert "frame-src blob:" in politica
+    assert "default-src 'none'" in politica
+
+
 @pytest.mark.parametrize("origin", ["https://site-malicioso.com", "null"])
 def test_escrita_vinda_de_outro_site_e_recusada(client, origin):
     response = client.post(

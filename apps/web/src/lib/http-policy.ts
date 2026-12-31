@@ -31,6 +31,7 @@ export function contentSecurityPolicy(nonce: string) {
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'self'",
-        "frame-ancestors 'none'"
+        // 'none' também barra a própria página no Safari: o documento em `blob:` herda esta política
+        "frame-ancestors 'self'"
     ].join('; ');
 }

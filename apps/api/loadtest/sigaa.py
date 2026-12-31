@@ -112,6 +112,40 @@ GRADES = """<h3>Relatório de Notas do(a) Aluno(a)</h3><table class="tabelaRelat
 <caption>2025.2</caption><thead><tr><th>Código</th><th>Disciplina</th><th>Resultado</th></tr></thead>
 <tbody><tr class="linhaPar linha"><td>FGA0158</td><td>ORIENTAÇÃO A OBJETOS</td><td>MS</td></tr></tbody></table>"""
 
+CERTIFICATE = """<h3>Atestado de Matrícula</h3><p>Matrícula: {registration}</p>
+<table id="matriculas" width="700"><thead><tr><th>Código</th><th>Componente</th><th>Turma</th></tr></thead>
+<tbody><tr><td>FGA0146</td><td>ESTRUTURAS DE DADOS 1</td><td>01</td></tr></tbody></table>
+<table id="horario"><tr><td>08:00</td><td><span id="2_1">---</span></td></tr></table>
+<script>document.getElementById('2_1').innerHTML = 'FGA0146';</script>"""
+
+PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
+
+
+def report(content: str) -> str:
+    """Tela de relatório do SIGAA: o que se imprime fica dentro deste bloco."""
+    return f'<div id="relatorio-container">{content}</div>'
+
+
+def menu_item(action: str, registration: str) -> httpx.Response | None:
+    """Documentos do menu do discente."""
+    if "atestadoMatriculaUnb" in action:
+        return httpx.Response(
+            200, text=report(CERTIFICATE.format(registration=registration))
+        )
+    if "relatorioNotasAluno" in action:
+        return httpx.Response(
+            200, text=report(f"<p>Matrícula: {registration}</p>{GRADES}")
+        )
+    if "portalDiscente.historico" in action or "emitiCarteiraEstudantil" in action:
+        # Um objeto novo por pedido: depois de cifrar, a API zera o documento na memória.
+        return httpx.Response(
+            200,
+            content=PDF + registration.encode(),
+            headers={"content-type": "application/pdf"},
+        )
+    return None
+
+
 NEWS = form(
     """<fieldset><legend>Notícias</legend><table class="listing"><tbody><tr>
 <td>Notícia sintética de boas-vindas</td><td>10/08/2026</td><td><a
@@ -272,6 +306,10 @@ class SimulatedSigaa:
                     200,
                     text='<table id="listagem_meu_curso"><tbody></tbody></table><table id="listagem_outros_cursos"><tbody></tbody></table>',
                 )
+            if request.method == "POST" and (
+                document := menu_item(payload.get("jscook_action", ""), registration)
+            ):
+                return document
             return httpx.Response(
                 200, text=dashboard(registration) if request.method == "GET" else GRADES
             )
