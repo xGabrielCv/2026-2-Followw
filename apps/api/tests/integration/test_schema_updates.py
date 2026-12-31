@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from pathlib import Path
+from runpy import run_path
 
 import pytest
 from sqlalchemy import Connection, Engine, create_engine, text
@@ -9,7 +10,7 @@ from sqlalchemy import Connection, Engine, create_engine, text
 from api.db.main import create_schema
 from api.testing_database import require_test_database
 
-BASE = Path(__file__).with_name("esquema_inicial.sql")
+TABLES: str = run_path(str(Path(__file__).with_name("esquema_inicial.py")))["TABLES"]
 
 # `text` e `varchar` sem tamanho são o mesmo tipo na prática; as atualizações usam `text`.
 _COLUMNS = """
@@ -72,7 +73,7 @@ def old_database(postgres: Engine, worker_id: str) -> Iterator[Engine]:
             connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
             connection.execute(text(f'CREATE DATABASE "{name}"'))
         with old.begin() as connection:
-            connection.exec_driver_sql(BASE.read_text(encoding="utf-8"))
+            connection.exec_driver_sql(TABLES)
         yield old
     finally:
         old.dispose()

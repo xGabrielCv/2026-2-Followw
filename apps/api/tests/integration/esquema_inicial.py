@@ -1,6 +1,10 @@
--- Tabelas da primeira versão do esquema com atualizações (08/11/2026). Não edite: é o ponto de partida
--- de test_schema_updates.py, que prova que um banco antigo chega ao esquema atual.
+"""Tabelas da primeira versão do esquema com atualizações (08/11/2026), sem nenhum dado.
 
+Não edite: é o ponto de partida de `test_schema_updates.py`, que prova que um banco antigo
+chega ao esquema atual.
+"""
+
+TABLES = """
 CREATE TABLE admin_accounts (
     username VARCHAR NOT NULL,
     password_hash VARCHAR NOT NULL,
@@ -432,3 +436,4 @@ CREATE TABLE classroom_groups (
 );
 
 CREATE INDEX ix_classroom_groups_classroom_id ON classroom_groups (classroom_id);
+"""
