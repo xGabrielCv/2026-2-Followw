@@ -21,12 +21,14 @@ from sigaa_client import (
     SigaaSearchError,
     lookup_key,
 )
+from sqlalchemy.exc import DBAPIError
 from unb_browser import UnbBrowserError
 
 from api.cookies import clear_cookies
 from api.db.units import UnitNotFound
 from api.logger import error_fields, event
 from api.modules.community.personal_data import PersonalDataFound
+from api.resilience import CircuitOpenError
 
 Handler = Callable[[Request, Exception], Awaitable[JSONResponse]]
 
@@ -64,6 +66,17 @@ async def _personal_data(_: Request, error: PersonalDataFound) -> JSONResponse:
         {"detail": error.detail, "personal_data": error.found.model_dump()},
         status_code=422,
     )
+
+
+async def _database(_: Request, error: Exception) -> JSONResponse:
+    """Valor que a validação deixou passar e o banco não representa (caractere nulo, número fora do
+    alcance) é entrada inválida; qualquer outra falha do banco continua sendo erro interno."""
+    assert isinstance(error, DBAPIError)
+    code = getattr(error.orig, "sqlstate", None) or ""
+    if not code.startswith("22"):
+        raise error
+    event("database.value_rejected", level=logging.WARNING, reason=code)
+    return JSONResponse({"detail": "Valor inválido."}, status_code=422)
 
 
 def _error(status_code: int, detail: str | None = None) -> Handler:
@@ -154,6 +167,9 @@ EXCEPTION_HANDLERS: dict[type[Exception], Handler] = {
     SigaaError: _error(502, "SIGAA is unavailable"),
     LinkChoiceRequired: _link_gone,
     httpx.HTTPError: _error(502, "SIGAA is unavailable"),
+    # Origem em pausa depois de falhar várias vezes: para quem pediu, ela está fora do ar.
+    CircuitOpenError: _error(502, "SIGAA is unavailable"),
+    DBAPIError: _database,
     UnbBrowserError: _error(502, "UnB website is unavailable"),
 }
 

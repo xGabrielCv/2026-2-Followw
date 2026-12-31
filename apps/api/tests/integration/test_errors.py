@@ -42,3 +42,23 @@ def test_erros_do_sigaa_sao_traduzidos_num_lugar_so(probe_app, error, status):
 )
 def test_motivo_do_documento_recusado_vem_de_lista_fechada(mensagem, motivo):
     assert _document_reason(DocumentUnavailable(mensagem)) == f"document_{motivo}"
+
+
+@pytest.mark.parametrize(
+    "consulta", ["unit=a%00b", "q=x&unit=%00", "q=%00"], ids=["unit", "só nulo", "q"]
+)
+def test_caractere_que_o_banco_nao_guarda_e_entrada_invalida(client, consulta):
+    response = client.get(f"/public/courses?{consulta}")
+
+    assert response.status_code in (200, 422)
+    assert response.status_code == 422 or "unit" not in consulta
+
+
+def test_falha_do_banco_que_nao_e_do_valor_continua_erro_interno(probe_app):
+    from sqlalchemy.exc import OperationalError
+
+    async def falha():
+        raise OperationalError("SELECT 1", {}, ConnectionError("fora"))
+
+    with pytest.raises(OperationalError):
+        probe_app(falha).get("/probe")

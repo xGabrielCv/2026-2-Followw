@@ -208,6 +208,14 @@ def test_falha_do_sigaa_publico_retorna_502(client, public_sigaa, path, error):
     assert client.get(path).status_code == 502
 
 
+def test_sigaa_em_pausa_depois_de_falhar_continua_502(client, public_sigaa):
+    # A quinta falha seguida abre a proteção e o SIGAA deixa de ser consultado por um tempo.
+    public_sigaa.status = 503
+    respostas = [client.get("/public/classrooms/units") for _ in range(8)]
+    assert {resposta.status_code for resposta in respostas} == {502}
+    assert respostas[-1].json() == respostas[0].json()
+
+
 def test_classrooms_continua_privado(client, public_sigaa):
     assert client.get("/classrooms", params={"unit": "673"}).status_code == 401
     assert public_sigaa.paths == []
