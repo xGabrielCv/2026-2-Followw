@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from pydantic import SecretStr
 from sigaa_client import Credentials
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from api.db.models import (
     Classroom,
@@ -438,6 +438,41 @@ def test_como_o_docente_avalia_passa_pelo_filtro_e_volta_na_leitura(logado, doce
     criada = logado.post("/reviews", json=corpo)
     assert criada.status_code == 201, criada.text
     assert criada.json()["review"]["assessment_notes"] == corpo["assessment_notes"]
+
+
+def test_materia_precisa_existir_e_semestre_ja_ter_comecado(logado, docentes, database):
+    def enviar(**campos):
+        return logado.post(
+            "/reviews",
+            json={
+                "siape": 111,
+                "rating": 80,
+                "credential": secrets.token_hex(32),
+                **campos,
+            },
+        )
+
+    # um código que não é do catálogo apareceria como o nome da matéria
+    for materia in ("61999990000", "251000000", "XYZ9999"):
+        assert enviar(subject=materia).status_code == 422, materia
+    assert enviar(subject="FGA0211", semester="2099.2").status_code == 422
+    criada = enviar(subject="FGA0211", semester="2026.2")
+    assert criada.status_code == 201, criada.text
+    rota = f"/reviews/{criada.json()['review']['id']}"
+    header = {"X-Review-Token": criada.json()["token"]}
+    assert (
+        logado.put(
+            rota, json={"rating": 70, "subject": "XYZ9999"}, headers=header
+        ).status_code
+        == 422
+    )
+    # avaliação antiga, de matéria que saiu do catálogo, ainda pode ser corrigida
+    with database.begin() as session:
+        session.execute(text("UPDATE professor_reviews SET subject_code = 'VELHA01'"))
+    corrigida = logado.put(
+        rota, json={"rating": 70, "subject": "VELHA01"}, headers=header
+    )
+    assert corrigida.status_code == 200, corrigida.text
 
 
 def test_criterios_removidos_nao_sao_mais_aceitos(logado, docentes):

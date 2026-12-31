@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api import academic_calendar
 from api.cookies import derive_key
 from api.db.context import set_context
 from api.db.main import DatabaseDep
@@ -315,6 +316,27 @@ async def _own(session: AsyncSession, review_id: UUID, token: str) -> ProfessorR
     return review
 
 
+async def _check_reference(
+    session: AsyncSession,
+    body: ReviewInput,
+    saved: tuple[str | None, str | None] = (None, None),
+) -> None:
+    """Matéria do catálogo e semestre já iniciado; o que já estava gravado continua valendo."""
+    subject, semester = saved
+    if (
+        body.subject
+        and body.subject != subject
+        and await session.get(Subject, body.subject) is None
+    ):
+        raise HTTPException(422, "Matéria não encontrada.")
+    if (
+        body.semester
+        and body.semester != semester
+        and body.semester > academic_calendar.current_regular_semester()
+    ):
+        raise HTTPException(422, "Escolha um semestre que já começou.")
+
+
 def _content(body: ReviewInput) -> dict:
     return body.model_dump(
         include=set(ReviewInput.model_fields), exclude_none=False, mode="json"
@@ -378,6 +400,7 @@ class ReviewService:
 
         async def write(session: AsyncSession) -> Review | Held:
             professor_id = await _professor_id(session, body.siape)
+            await _check_reference(session, body)
             await self._check_duplicate(session, professor_id, body)
             hours = await hold_hours(
                 session, "review", body.comment, body.tips, body.assessment_notes
@@ -421,6 +444,10 @@ class ReviewService:
             if waiting is not None:
                 # Ainda em análise: valida duplicata, termos bloqueados e dados pessoais antes de atualizar.
                 target_uuid = UUID(waiting.target_id)
+                saved = json.loads(waiting.payload)
+                await _check_reference(
+                    session, body, (saved.get("subject"), saved.get("semester"))
+                )
                 if waiting.action == "edit":
                     orig = await session.get(ProfessorReview, target_uuid)
                     if orig is not None:
@@ -432,18 +459,23 @@ class ReviewService:
                 hours = await hold_hours(
                     session, "review", body.comment, body.tips, body.assessment_notes
                 )
-                data = json.loads(waiting.payload) | _content(body)
+                data = saved | _content(body)
                 waiting.payload = json.dumps(data, ensure_ascii=False)
                 settings = await read_settings(session)
                 return Held(review_id, hours or settings.review_hours)
             review = await _own(session, review_id, token)
+            await _check_reference(
+                session, body, (review.subject_code, review.semester)
+            )
             await self._check_duplicate(session, review.professor_id, body, review_id)
             hours = await hold_hours(
                 session, "review", body.comment, body.tips, body.assessment_notes
             )
+            # A edição de agora substitui a que ainda esperava aprovação: sem isso, aprovar a antiga
+            # depois traria o texto velho de volta.
+            for row, _ in await pending(session, "review", str(review_id)):
+                await discard(session, row)
             if hours:
-                for row, _ in await pending(session, "review", str(review_id)):
-                    await discard(session, row)
                 return await hold(
                     session,
                     "review",
