@@ -1254,7 +1254,7 @@ function ShareActions({
                 type="button"
                 onClick={() => void run(share)}
                 disabled={busy}
-                className="focus-visible:focus-ring flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-bold text-wrapped-ink transition hover:bg-white/90 disabled:opacity-70"
+                className="flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-bold text-wrapped-ink transition hover:bg-white/90 focus-visible:focus-ring disabled:opacity-70"
             >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />}
                 {busy ? 'Gerando imagem…' : 'Compartilhar imagem'}
@@ -1264,7 +1264,7 @@ function ShareActions({
                     type="button"
                     onClick={() => void run(async (blob) => saveFile(blob, filename))}
                     disabled={busy}
-                    className="focus-visible:focus-ring flex flex-1 items-center justify-center gap-2 rounded-full bg-white/15 px-4 py-3 font-bold whitespace-nowrap transition hover:bg-white/25 disabled:opacity-70"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-white/15 px-4 py-3 font-bold whitespace-nowrap transition hover:bg-white/25 focus-visible:focus-ring disabled:opacity-70"
                 >
                     <Download className="size-4" />
                     Baixar
@@ -1272,7 +1272,7 @@ function ShareActions({
                 <button
                     type="button"
                     onClick={restart}
-                    className="focus-visible:focus-ring flex flex-1 items-center justify-center gap-2 rounded-full bg-white/15 px-4 py-3 font-bold whitespace-nowrap transition hover:bg-white/25"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-white/15 px-4 py-3 font-bold whitespace-nowrap transition hover:bg-white/25 focus-visible:focus-ring"
                 >
                     <RotateCcw className="size-4" />
                     Ver de novo
@@ -1290,7 +1290,7 @@ function ShareActions({
                     href={FOLLOWW_INSTAGRAM_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="focus-visible:focus-ring font-semibold text-white underline underline-offset-2 transition hover:text-white/90"
+                    className="font-semibold text-white underline underline-offset-2 transition hover:text-white/90 focus-visible:focus-ring"
                 >
                     @followwunb
                 </a>
@@ -1322,7 +1322,7 @@ function Empty({ wrapped }: { wrapped: Wrapped }) {
                 <Rise delay={1.4}>
                     <Link
                         to="/"
-                        className="focus-visible:focus-ring rounded-full bg-white px-6 py-3 font-bold text-wrapped-ink"
+                        className="rounded-full bg-white px-6 py-3 font-bold text-wrapped-ink focus-visible:focus-ring"
                     >
                         Voltar ao Followw
                     </Link>

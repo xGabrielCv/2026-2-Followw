@@ -409,7 +409,7 @@ function ShareStory({
                     onClick={() => void share()}
                     disabled={busy}
                     className={cn(
-                        'focus-visible:focus-ring flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold shadow-xl transition-transform active:scale-95 disabled:opacity-80',
+                        'flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold shadow-xl transition-transform focus-visible:focus-ring active:scale-95 disabled:opacity-80',
                         light ? 'bg-wrapped-ink text-white' : 'bg-white text-wrapped-ink'
                     )}
                 >
@@ -448,7 +448,7 @@ function SideButton({
             aria-label={label}
             onClick={onClick}
             disabled={disabled}
-            className="focus-visible:focus-ring flex size-12 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white/25 disabled:opacity-30"
+            className="flex size-12 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur transition hover:bg-white/25 focus-visible:focus-ring disabled:opacity-30"
         >
             {children}
         </button>

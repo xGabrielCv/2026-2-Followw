@@ -239,7 +239,7 @@ export function PersonaDeck({
                                     step === 1 ? 'Próxima personalidade' : 'Personalidade anterior'
                                 }
                                 className={cn(
-                                    'focus-visible:focus-ring absolute z-20 flex size-11 items-center justify-center transition-opacity hover:opacity-70',
+                                    'absolute z-20 flex size-11 items-center justify-center transition-opacity hover:opacity-70 focus-visible:focus-ring',
                                     step === 1 ? 'right-1' : 'left-1'
                                 )}
                                 onClick={() => turn(step)}

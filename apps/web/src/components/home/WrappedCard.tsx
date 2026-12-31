@@ -29,7 +29,7 @@ export function WrappedCard({
                 // o toque no pop-up de avaliação não pode abrir o cartão que está atrás dele
                 if (popupSlot.recentlyBusy()) event.preventDefault();
             }}
-            className="group focus-visible:focus-ring @container relative isolate block overflow-hidden rounded-3xl wrapped-home-blue text-white shadow-lg"
+            className="group @container relative isolate block overflow-hidden rounded-3xl wrapped-home-blue text-white shadow-lg focus-visible:focus-ring"
         >
             <WrappedCoverPattern year={year} />
 

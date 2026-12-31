@@ -359,7 +359,7 @@ function InteractiveBadgeCard({
             aria-label={`Inclinar ${badge.name}`}
             aria-pressed={tilted}
             className={cn(
-                'focus-visible:focus-ring block max-w-full shrink-0 cursor-grab touch-none rounded-3xl select-none perspective-midrange active:cursor-grabbing',
+                'block max-w-full shrink-0 cursor-grab touch-none rounded-3xl select-none perspective-midrange focus-visible:focus-ring active:cursor-grabbing',
                 className
             )}
             onPointerDown={startDrag}

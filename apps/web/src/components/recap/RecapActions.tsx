@@ -45,7 +45,7 @@ export function RecapActions({
                             shareImage(blob, filename, 'Meu Followw Recap', 'followw.app/recap')
                         )
                     }
-                    className="focus-visible:focus-ring flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-bold text-wrapped-ink transition hover:bg-white/90 disabled:opacity-70"
+                    className="flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 font-bold text-wrapped-ink transition hover:bg-white/90 focus-visible:focus-ring disabled:opacity-70"
                 >
                     {busy ? (
                         <Loader2 className="size-4 animate-spin" />

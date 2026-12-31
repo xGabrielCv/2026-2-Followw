@@ -85,7 +85,7 @@ export function WrappedSetting() {
                                     to="/wrapped"
                                     search={{ periodo: period.key }}
                                     onClick={() => setOpen(false)}
-                                    className="focus-visible:focus-ring flex min-h-11 items-center justify-between rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted/60"
+                                    className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-card px-3 py-2 text-sm hover:bg-muted/60 focus-visible:focus-ring"
                                 >
                                     <span>
                                         Wrapped {period.label}

@@ -42,7 +42,7 @@ export function WrappedFrame({
                         to="/"
                         viewTransition={transition}
                         aria-label="Voltar"
-                        className="focus-visible:focus-ring pointer-events-auto flex size-10 items-center justify-center rounded-full hover:bg-current/10"
+                        className="pointer-events-auto flex size-10 items-center justify-center rounded-full hover:bg-current/10 focus-visible:focus-ring"
                     >
                         <ChevronLeft className="size-6" />
                     </Link>

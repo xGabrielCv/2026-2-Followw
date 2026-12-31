@@ -163,13 +163,13 @@ export function WrappedError() {
                 <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="focus-visible:focus-ring rounded-full bg-white px-6 py-3 font-bold text-wrapped-ink"
+                    className="rounded-full bg-white px-6 py-3 font-bold text-wrapped-ink focus-visible:focus-ring"
                 >
                     Tentar de novo
                 </button>
                 <Link
                     to="/"
-                    className="focus-visible:focus-ring rounded-full bg-white/15 px-6 py-3 font-bold"
+                    className="rounded-full bg-white/15 px-6 py-3 font-bold focus-visible:focus-ring"
                 >
                     Voltar
                 </Link>

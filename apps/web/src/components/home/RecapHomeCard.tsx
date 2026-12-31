@@ -24,7 +24,7 @@ export function RecapHomeCard() {
             onClick={(event) => {
                 if (popupSlot.recentlyBusy()) event.preventDefault();
             }}
-            className="group focus-visible:focus-ring @container relative isolate block overflow-hidden rounded-3xl bg-wrapped-purple text-white shadow-lg [--wrapped-pattern-color:white]"
+            className="group @container relative isolate block overflow-hidden rounded-3xl bg-wrapped-purple text-white shadow-lg [--wrapped-pattern-color:white] focus-visible:focus-ring"
         >
             <WrappedCoverPattern word="RECAP" year={month.toUpperCase()} />
             <div className="flex flex-col gap-6 p-6 @xl:p-8">
