@@ -1,8 +1,7 @@
-/* oxlint-disable eslint/no-await-in-loop -- Cada interação usa a mesma página e precisa terminar antes da próxima. */
-import { expect, test } from '@playwright/test';
-
 import { overflowingText } from './helpers/overflow';
 import { ready } from './helpers/student';
+/* oxlint-disable eslint/no-await-in-loop -- Cada interação usa a mesma página e precisa terminar antes da próxima. */
+import { expect, test } from './helpers/test';
 
 for (const [width, height, theme] of [
     [320, 460, 'dark'],

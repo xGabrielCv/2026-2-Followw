@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+
+import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 const phase = process.env.FOLLOWW_VISUAL_PHASE === 'before' ? 'before' : 'after';

@@ -1,6 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { expect, test, type Page } from './helpers/test';
 
 type Option = { name: string; value: string };
 

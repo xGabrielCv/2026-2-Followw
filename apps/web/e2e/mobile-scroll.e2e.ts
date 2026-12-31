@@ -1,8 +1,7 @@
-/* oxlint-disable no-await-in-loop -- os eventos de um gesto precisam chegar em sequência */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
 import { canSwipe, isMobile } from './helpers/engine';
 import { login, ready } from './helpers/student';
+/* oxlint-disable no-await-in-loop -- os eventos de um gesto precisam chegar em sequência */
+import { expect, test, type Locator, type Page } from './helpers/test';
 
 test.use({ isMobile, hasTouch: true, viewport: { width: 320, height: 280 } });
 

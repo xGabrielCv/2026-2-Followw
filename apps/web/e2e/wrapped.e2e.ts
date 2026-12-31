@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { setupOwner } from './helpers/admin';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test('abre o Wrapped no aparelho sem consultar colegas quando a opção está desligada', async ({
     page

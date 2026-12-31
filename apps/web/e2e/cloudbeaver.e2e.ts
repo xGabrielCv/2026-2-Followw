@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
+import { expect, test } from './helpers/test';
 
 test.beforeAll(resetAdmin);
 test.afterAll(resetAdmin);

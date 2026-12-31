@@ -1,8 +1,7 @@
-import { expect, test } from '@playwright/test';
-
 import { resetAdmin, setupOwner } from './helpers/admin';
 import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test.beforeAll(resetAdmin);
 test.afterAll(resetAdmin);

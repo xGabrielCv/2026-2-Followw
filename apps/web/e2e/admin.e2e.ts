@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin } from './helpers/admin';
 import { isEngineNoise, onPageError } from './helpers/engine';
 import { ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 const password = 'senha-sintetica-apenas-para-e2e';
 const artifacts =

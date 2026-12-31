@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { omitsCookies } from './helpers/engine';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test('aluno publica sem cookie acadêmico, edita perfil offline e troca de conta entre abas', async ({
     page,

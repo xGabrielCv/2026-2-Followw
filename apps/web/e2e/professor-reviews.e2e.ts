@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { omitsCookies, onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
+import { expect, test, type Page } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 

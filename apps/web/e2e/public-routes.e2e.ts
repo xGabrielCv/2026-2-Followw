@@ -1,10 +1,10 @@
-/* oxlint-disable no-await-in-loop -- a mesma aba navega pelas rotas em sequência */
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { onPageError } from './helpers/engine';
 import { clippedText, overflowingText } from './helpers/overflow';
 import { ready } from './helpers/student';
+/* oxlint-disable no-await-in-loop -- a mesma aba navega pelas rotas em sequência */
+import { expect, test } from './helpers/test';
 
 const routes = [
     '/',

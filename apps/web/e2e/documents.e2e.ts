@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 for (const { button, title, content } of [
     {

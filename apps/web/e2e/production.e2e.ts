@@ -1,6 +1,5 @@
-import { expect, test } from '@playwright/test';
-
 import { onPageError } from './helpers/engine';
+import { expect, test } from './helpers/test';
 
 test.skip(process.env.FOLLOWW_E2E_PRODUCTION !== '1', 'Validação do servidor de produção');
 

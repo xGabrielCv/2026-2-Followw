@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { onPageError } from './helpers/engine';
 import { ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 // boletins inventados; médias e desvios são os publicados para o Subprograma 2023–2025
 const REPORTS = [

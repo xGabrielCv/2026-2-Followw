@@ -1,9 +1,10 @@
-/* oxlint-disable no-await-in-loop -- as medições precisam do mesmo navegador sem carga concorrente */
-import { chromium, expect, test } from '@playwright/test';
 import { launch } from 'chrome-launcher';
 import lighthouse from 'lighthouse';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+
+/* oxlint-disable no-await-in-loop -- as medições precisam do mesmo navegador sem carga concorrente */
+import { chromium, expect, test } from './helpers/test';
 
 test.skip(process.env.FOLLOWW_E2E_PRODUCTION !== '1', 'Lighthouse exige build de produção');
 

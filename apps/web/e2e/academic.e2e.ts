@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
 

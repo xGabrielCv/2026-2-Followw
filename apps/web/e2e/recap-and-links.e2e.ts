@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { resetAdmin, setupOwner } from './helpers/admin';
 import { ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test.beforeEach(async ({ page }) => {
     resetAdmin();

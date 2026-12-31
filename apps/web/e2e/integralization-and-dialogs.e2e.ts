@@ -1,8 +1,7 @@
-import { devices, expect, test } from '@playwright/test';
-
 import { isMobile } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
+import { devices, expect, test } from './helpers/test';
 
 for (const device of ['iPhone SE', 'iPhone 13', 'Pixel 7', 'Galaxy S9+', 'iPad Mini']) {
     test.describe(device, () => {

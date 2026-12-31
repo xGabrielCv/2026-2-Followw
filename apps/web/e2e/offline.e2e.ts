@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { omitsCookies } from './helpers/engine';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test.skip(process.env.FOLLOWW_E2E_PRODUCTION !== '1', 'PWA depende do build de produção');
 

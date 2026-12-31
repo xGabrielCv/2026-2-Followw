@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { omitsCookies } from './helpers/engine';
 import { login, ready, syntheticPdf } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test('material é enviado sem cookie acadêmico e PDF vira pixels com recursos locais', async ({
     page,

@@ -1,11 +1,11 @@
-/* oxlint-disable no-await-in-loop -- mesma aba percorre dispositivos, temas e seções em sequência */
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
 import { isEngineNoise, onPageError } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
+/* oxlint-disable no-await-in-loop -- mesma aba percorre dispositivos, temas e seções em sequência */
+import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(
     new URL('../../../.local/e2e-artifacts/multi-device/', import.meta.url)

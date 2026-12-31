@@ -1,6 +1,5 @@
-import { expect, test } from '@playwright/test';
-
 import { muteReminders, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test('ativação, desativação e campanhas sucessivas chegam à aba aberta e não publicam nada sozinhas', async ({
     page

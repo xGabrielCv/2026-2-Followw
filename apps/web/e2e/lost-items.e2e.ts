@@ -1,8 +1,7 @@
-import { expect, test } from '@playwright/test';
-
 import { canSwipe, omitsCookies } from './helpers/engine';
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 for (const width of [320, 1440]) {
     test(`aviso anônimo, filtros e encerramento em ${width}px`, async ({ page, browser }) => {

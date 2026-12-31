@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 const artifacts =
     process.env.FOLLOWW_E2E_ARTIFACTS ??

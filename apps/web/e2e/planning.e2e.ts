@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
 /* oxlint-disable no-await-in-loop -- a mesma página percorre matérias e larguras em sequência */
 import { readFile } from 'node:fs/promises';
 
 import { overflowingText } from './helpers/overflow';
 import { login, ready } from './helpers/student';
+import { expect, test } from './helpers/test';
 
 test('planejamento inclui optativa, respeita carga e restaura preferências locais', async ({
     page

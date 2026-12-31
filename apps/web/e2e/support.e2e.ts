@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin } from './helpers/admin';
 import { onPageError } from './helpers/engine';
+import { expect, test } from './helpers/test';
 
 const password = 'senha-sintetica-apenas-para-e2e';
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
