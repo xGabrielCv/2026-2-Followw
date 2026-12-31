@@ -17,6 +17,9 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Provas e entregas na Início:** o que os professores publicaram no SIGAA aparece junto dos seus lembretes.
 - **Notícias novas marcadas:** na **Início**, um selo mostra as notícias das turmas que você ainda não viu.
 - **Tema à vista:** escolha entre **Sistema**, **Claro** e **Escuro** no **Perfil** ou, sem entrar na conta, na aba **Mais**.
+- **Textos mais fáceis de ler:** as cores do tema claro ficaram um pouco mais escuras, para o texto se destacar do fundo.
+- **Volta da internet:** ao reabrir o app com a conexão de volta, o aviso de "sem conexão" sai sozinho.
+- **Fim das aulas:** a **Início** avisa o último dia de aulas e, depois dele, quando elas terminaram.
 - **Contas revistas:** o simulador do PAS, o IRA com trancamento e o plano de formatura foram conferidos com os
   documentos oficiais e corrigidos onde divergiam.
 - **Perfil no SIGAA:** acentos e emojis deixam de sair trocados quando você edita a sua descrição.
