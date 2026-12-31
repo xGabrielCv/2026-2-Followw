@@ -240,3 +240,49 @@ def test_r_adm_08_toda_funcao_do_app_tem_nome_e_explicacao_no_painel() -> None:
         for chave in FLAGS
         if not chave.startswith("wrapped") and chave not in com_pagina
     }
+
+
+def test_toda_ajuda_do_painel_fala_de_uma_opcao_que_existe():
+    """A busca do painel lista estas ajudas: opção que saiu da tela vira um resultado sem destino."""
+    painel = RAIZ / "apps/api/api/modules/admin"
+    ajuda = (painel / "dashboard-help.js").read_text(encoding="utf-8")
+    ajuda = ajuda.split("HELP_BY_PAGE", 1)[1].split("export function helpText")[0]
+    nomes = re.findall(r"^ {8}'((?:[^'\\]|\\.)+)': ", ajuda, re.MULTILINE)
+    assert len(nomes) > 400
+    # o nome pode estar na página ou vir da API (funções, listas de rede, tipos de conteúdo)
+    fontes = "\n".join(
+        arquivo.read_text(encoding="utf-8")
+        for pasta, padrao in (
+            (painel, "*.js"),
+            (painel, "*.html"),
+            (painel.parents[1], "**/*.py"),
+        )
+        for arquivo in pasta.glob(padrao)
+        if arquivo.name != "dashboard-help.js"
+    )
+    orfas = [nome for nome in nomes if nome.removesuffix(" (24 h)") not in fontes]
+    assert not orfas, f"Ajudas de opções que não existem mais: {orfas}"
+
+
+def test_os_testes_nao_gravam_na_instalacao_de_quem_roda() -> None:
+    """Um clique no painel do servidor de teste trocava o resultado dos links do app real."""
+    from api import campus_transport, cebraspe, deploy_watch, link_health, runtime_mode
+    from api.core.config import settings
+    from loadtest.isolation import FOLDERS
+
+    codigo = "\n".join(
+        arquivo.read_text(encoding="utf-8")
+        for arquivo in (RAIZ / "apps/api/api").rglob("*.py")
+    )
+    lidas = set(re.findall(r'environ\.get\(\s*"(\w+_DIR)"', codigo))
+    assert lidas <= set(FOLDERS), f"pasta sem isolamento: {lidas - set(FOLDERS)}"
+    real = RAIZ / ".local"
+    for caminho in (
+        Path(settings.materials_dir),
+        link_health.RESULT_FILE,
+        deploy_watch.RESULT_FILE,
+        campus_transport.snapshot_path(),
+        cebraspe.resolve_data_dir(),
+        runtime_mode.runtime_dir(),
+    ):
+        assert not caminho.is_relative_to(real), caminho

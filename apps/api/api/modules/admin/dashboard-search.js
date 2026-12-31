@@ -1,5 +1,5 @@
 // Busca avançada: encontra páginas e opções do painel e leva até elas.
-import { el } from './dashboard-core.js';
+import { el, notice } from './dashboard-core.js';
 import { FLAG_INFO, HELP_BY_PAGE } from './dashboard-help.js';
 import { caption, PAGES, pageHeader, TARGETS } from './dashboard-ui.js';
 
@@ -15,15 +15,29 @@ const norm = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 
 const menuButton = (view) => document.querySelector(`nav [data-view="${view}"]`);
 
+// "Minhas sessões ativas (3)" é a opção "Minhas sessões ativas"
+const plain = (node) => caption(node).replace(/\s*\(\d+.*\)$/, '');
+
 /** Abre a página e leva os olhos até a opção: rola até ela, abre o grupo onde está e destaca por um instante. */
 function open(item) {
     menuButton(item.view).click();
     if (item.kind === 'Página') return;
     let tries = 0;
+    const visited = new Set();
     const look = () => {
+        if (location.hash !== `#${item.view}`) return; // saiu da página enquanto ela carregava
         const main = document.querySelector('#main');
-        const node = main.dataset.view === item.view && [...main.querySelectorAll(`${TARGETS}, strong`)].find((candidate) => caption(candidate) === item.name);
-        if (!node) { if (++tries < 25) setTimeout(look, 200); return; }
+        const ready = main.dataset.view === item.view && main.ariaBusy !== 'true';
+        const node = ready && [...main.querySelectorAll(`${TARGETS}, strong, button`)].find((candidate) => caption(candidate) === item.name || plain(candidate) === item.name);
+        if (!node) {
+            // página em abas só monta a que está aberta: passa pelas outras até achar
+            const tab = ready && [...main.querySelectorAll('[data-page-tab]')].find((button) => button.ariaPressed !== 'true' && !visited.has(button.dataset.pageTab));
+            if (tab) { visited.add(tab.dataset.pageTab); tab.click(); }
+            if (++tries < 40) setTimeout(look, ready && !tab ? 100 : 60);
+            else notice(`"${item.name}" aparece aqui só quando há o que mostrar, ou dentro de uma janela desta página.`);
+            return;
+        }
+        if (node.closest('.section-nav')) { node.click(); return; } // atalho da própria página: já rola até a parte
         for (let group = node.closest('details'); group; group = group.parentElement?.closest('details')) group.open = true;
         node.scrollIntoView({ block: 'center' });
         node.classList.add('found');
@@ -38,7 +52,7 @@ function index() {
     for (const [view, title] of Object.entries(PAGES)) {
         if (!menuButton(view) || menuButton(view).hidden) continue;
         for (const [name, help] of Object.entries(HELP_BY_PAGE[view] || {})) items.push({ kind: name === title ? 'Página' : 'Opção', name, help, view });
-        if (view === 'system') for (const [name, help] of Object.values(FLAG_INFO)) items.push({ kind: 'Opção', name, help, view });
+        if (view === 'system') for (const [name, help] of Object.values(FLAG_INFO)) if (!Object.hasOwn(HELP_BY_PAGE.system, name)) items.push({ kind: 'Opção', name, help, view });
     }
     return items;
 }

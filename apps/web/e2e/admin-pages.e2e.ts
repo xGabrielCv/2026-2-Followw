@@ -67,4 +67,12 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
         // oxlint-enable no-await-in-loop
     }
     expect(problems).toEqual([]);
+
+    // a busca leva até a opção, mesmo numa aba que só é montada quando se abre
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/api/admin#search');
+    await page.getByLabel('Palavras a buscar').fill('intervalo entre leituras');
+    await page.locator('.search-hit').first().click();
+    await expect(page.locator('#main')).toHaveAttribute('data-view', 'seatmonitor');
+    await expect(page.getByLabel('Intervalo entre leituras (minutos)')).toBeInViewport();
 });

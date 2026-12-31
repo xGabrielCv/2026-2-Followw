@@ -107,7 +107,7 @@ function installHelpEvents() {
     addEventListener('scroll', hideHelp, true);
 }
 
-export const TARGETS = 'h1, h2, h3, h4, label, summary, th, .tile .label, [data-help]';
+export const TARGETS = 'h1, h2, h3, h4, label, summary, th, .tile .label, .fact > span, [data-help]';
 
 /** O nome visível da opção, sem o conteúdo do campo nem textos de apoio. */
 export function caption(node) {

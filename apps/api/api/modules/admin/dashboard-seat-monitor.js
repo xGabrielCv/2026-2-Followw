@@ -338,7 +338,7 @@ export async function seatMonitorView(render) {
     return [
         pageHeader('Monitor de vagas', 'Avisos de vaga na matrícula extraordinária. Só números somados: ninguém é identificado.'),
         data.courier ? null : el('div', { class: 'panel warn' }, el('p', { class: 'error' }, 'O carteiro não respondeu. Sem ele não há cadastro novo nem envio de aviso.')),
-        el('div', { class: 'tabs' }, TABS.map(([key, label]) => el('button', { type: 'button', 'aria-pressed': String(tab === key), onclick: () => { tab = key; render(); } }, label))),
+        el('div', { class: 'tabs' }, TABS.map(([key, label]) => el('button', { type: 'button', 'data-page-tab': key, 'aria-pressed': String(tab === key), onclick: () => { tab = key; render(); } }, label))),
         ...views[tab](data, render),
     ];
 }

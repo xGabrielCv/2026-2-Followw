@@ -140,7 +140,8 @@ function panel(title, ...content) {
 }
 
 const COUNT_LABELS = { "turmas":"Turmas no catálogo", "turmas abertas por alunos":"Turmas já abertas por alunos", "matérias":"Matérias", "docentes":"Docentes" };
-const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const NAMES = { duvida:"Dúvida", experiencia:"Experiência", anotacao:"Anotação", matricula:"Matrícula", estagio:"Estágio", auxilios:"Auxílios", sigaa:"SIGAA", intercambio:"Intercâmbio", extensao:"Extensão", saude:"Saúde e apoio", vida:"Vida no campus", pesquisa:"Pesquisa e IC", ceilandia:"Ceilândia" };
+const capital = (text) => NAMES[text] || text.charAt(0).toUpperCase() + text.slice(1);
 
 async function overview() {
   const [o, s] = await Promise.all([call("/overview"), call("/series?days=30")]);
@@ -667,8 +668,8 @@ async function system() {
       el('p', { class: 'muted' }, health.pool.size === undefined ? 'Conexões com o banco: sem dados neste ambiente.' : `Conexões com o banco: ${health.pool.in_use} em uso, ${health.pool.idle} livres, de ${health.pool.size} (mais ${Math.max(0, health.pool.overflow)} extras).`),
       health.materials_security ? el('p', { class: 'muted' }, `Antivírus dos materiais: ${(health.materials_security.engines || []).join(', ')}. ClamAV (opcional): ${{ disabled: 'não configurado', healthy: 'funcionando', unreachable: 'fora do ar (envios bloqueados por segurança)', unexpected: 'resposta estranha' }[health.materials_security.clamav?.state] || 'desconhecido'}.`) : null),
     el('details', {}, el('summary', { 'data-help': 'Os 15 endereços mais chamados e o tempo de resposta de cada um.' }, 'Tempo de resposta por endereço'),
-      tableWrap(el('table', {}, el('thead', {}, el('tr', {}, ['Rota', 'Pedidos', 'Erros do servidor', 'Tempo típico', 'Quase todos em até'].map((label) => el('th', {}, label)))),
-        el('tbody', {}, health.metrics.routes.slice(0, 15).map((row) => el('tr', {}, el('td', {}, `${row.method} ${row.route}`), el('td', { class: 'num' }, fmt(row.requests)), el('td', { class: 'num' }, fmt(row.errors)), el('td', { class: 'num' }, `${row.p50_ms} ms`), el('td', { class: 'num' }, `${row.p95_ms} ms`))))))));
+      tableWrap(el('table', {}, el('thead', {}, el('tr', {}, ['Rota', 'Pedidos', 'Erros do servidor', 'Site de fora sem resposta', 'Tempo típico', 'Quase todos em até'].map((label) => el('th', {}, label)))),
+        el('tbody', {}, health.metrics.routes.slice(0, 15).map((row) => el('tr', {}, el('td', {}, `${row.method} ${row.route}`), el('td', { class: 'num' }, fmt(row.requests)), el('td', { class: 'num' }, fmt(row.errors)), el('td', { class: 'num' }, fmt(row.origin_errors)), el('td', { class: 'num' }, `${row.p50_ms} ms`), el('td', { class: 'num' }, `${row.p95_ms} ms`))))))));
   const setUploads = async (enabled) => {
     if (!await confirmation(enabled ? "Retomar todos os envios?" : "Pausar todos os envios?", enabled ? "Os alunos voltam a publicar." : "Ninguém publica nada novo até você retomar. O que já está no ar continua visível.")) return;
     try {
