@@ -1,4 +1,5 @@
 import {
+    type FetchStatus,
     type QueryExecuteOptions,
     type QueryClient,
     type QueryKey,
@@ -31,3 +32,10 @@ export function loadPersonal<TData, TError, TQueryKey extends QueryKey>(
     queryClient.query(options).catch(noop);
     return Promise.resolve(queryClient.getQueryData<TData>(options.queryKey));
 }
+
+/**
+ * O dado ainda pode chegar: está sendo pedido ou o que está salvo ainda está sendo aberto. A tela
+ * guarda o lugar dele. Sem internet, não há o que esperar.
+ */
+export const stillComing = (query: { isPending: boolean; fetchStatus: FetchStatus }) =>
+    query.isPending && query.fetchStatus !== 'paused';

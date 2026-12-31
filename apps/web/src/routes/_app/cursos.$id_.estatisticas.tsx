@@ -6,7 +6,7 @@ import { CourseSummary } from '#/components/curriculum/CourseSummary';
 import { FlowStatisticsView } from '#/components/curriculum/FlowStatistics';
 import { GraduationPlanner } from '#/components/curriculum/GraduationPlanner';
 import { ErrorState } from '#/components/ErrorState';
-import { MatrixSelector } from '#/components/graduation/MatrixSelector';
+import { MatrixSelector, MatrixSelectorSpace } from '#/components/graduation/MatrixSelector';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { QueryState } from '#/components/QueryState';
@@ -18,7 +18,7 @@ import { currentRegularSemester } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
-import { loadPersonal, loadQuery } from '#/queries/load';
+import { loadPersonal, loadQuery, stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { useCompletedSubjects, useUpdateSettings, useUserSettings } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
@@ -131,6 +131,7 @@ function FlowStatisticsPage() {
                     unit={user.unit}
                     fetchCourse={false}
                 />
+                {stillComing(matrix) && <MatrixSelectorSpace />}
                 {automatic.data && matrix.data && (
                     <MatrixSelector
                         automatic={automatic.data}

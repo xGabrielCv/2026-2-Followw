@@ -29,7 +29,7 @@ import {
     hasAcknowledgedGraduationNotice,
     resetGraduationNoticeVisit
 } from '#/components/graduation/GraduationNotice';
-import { MatrixSelector } from '#/components/graduation/MatrixSelector';
+import { MatrixSelector, MatrixSelectorSpace } from '#/components/graduation/MatrixSelector';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
 import { MenuCard, useCardGrid } from '#/components/MenuCard';
@@ -98,6 +98,7 @@ function GraduationHub() {
                 onBack={handleNoticeBack}
             />
             <GraduationEstimateNotice />
+            {data.matrixComing && <MatrixSelectorSpace />}
             {data.automaticMatrix && data.matrix && (
                 <MatrixSelector
                     automatic={data.automaticMatrix}

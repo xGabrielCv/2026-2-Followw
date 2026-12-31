@@ -12,6 +12,7 @@ import { currentRegularSemester } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { curriculumQueryOptions } from '#/queries/curriculum';
+import { stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { useCompletedSubjects, useUpdateSettings, useUserSettings } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
@@ -132,6 +133,7 @@ export function useGraduationData() {
         rawUser: user,
         workload: effectiveWorkload,
         matrix: activeMatrix,
+        matrixComing: enabled && (!hydrated || stillComing(matrixQuery)),
         automaticMatrix: hydrated ? automatic.data : undefined,
         selectedMatrixId: selectedId,
         setMatrixId: (next?: number) => {

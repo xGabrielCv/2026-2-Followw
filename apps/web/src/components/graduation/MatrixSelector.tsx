@@ -8,6 +8,18 @@ import { cn } from '#/lib/shadcn';
 const selectClass =
     'h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-xs font-medium';
 
+const boxClass = 'flex flex-col gap-2 rounded-xl border border-border bg-card p-3';
+
+/** O lugar do seletor enquanto a matriz chega: ele não empurra o que vem embaixo. */
+export function MatrixSelectorSpace() {
+    return (
+        <div aria-hidden="true" className={cn(boxClass, 'motion-safe:animate-pulse')}>
+            <span className="h-5 w-40 max-w-full rounded bg-muted" />
+            <span className="h-14 rounded-lg bg-muted" />
+        </div>
+    );
+}
+
 /** Seletor compacto de matriz curricular para planejamento e simulação de integralização. */
 export function MatrixSelector({
     automatic,
@@ -25,12 +37,7 @@ export function MatrixSelector({
     const others = automatic.alternatives ?? [];
     const custom = Boolean(matrixId && active.sigaa_id !== automatic.sigaa_id);
     return (
-        <div
-            className={cn(
-                'flex flex-col gap-2 rounded-xl border border-border bg-card p-3',
-                className
-            )}
-        >
+        <div className={cn(boxClass, className)}>
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2 text-xs">
                     <ListTree className="size-4 shrink-0 text-primary" aria-hidden="true" />
