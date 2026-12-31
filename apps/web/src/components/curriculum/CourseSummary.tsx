@@ -12,6 +12,7 @@ import { titleCase, unitLabel } from '#/lib/profile';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions, shiftLabels } from '#/queries/curriculum';
+import { stillComing } from '#/queries/load';
 import { useCompletedSubjects } from '#/queries/settings';
 
 export interface CourseSummaryProps {
@@ -67,12 +68,13 @@ export function CourseSummary({
     });
     const curriculum = matrixId ? alternate.data : matrix.data;
     const shift = course.shift ?? (curriculum?.shift && shiftLabels[curriculum.shift]);
+    const coming = Boolean(entrySemester) && stillComing(matrixId ? alternate : matrix);
     const flow = useMemo(() => (curriculum ? normalizeCurriculum(curriculum) : null), [curriculum]);
     const meta = curriculum && `Matriz ${curriculum.code} - ${curriculum.valid_from}`;
 
     return (
         <section aria-label="Informações do curso">
-            <p className="text-xs font-medium tracking-wide text-muted-foreground">
+            <p className="min-h-4 text-xs font-medium tracking-wide text-muted-foreground">
                 {unit?.code && <span className="font-semibold text-primary">{unit.code}</span>}
                 {unit?.code && meta && ' · '}
                 {meta}
@@ -88,12 +90,15 @@ export function CourseSummary({
                             .join(' · ')}
                     </span>
                 </SummaryItem>
-                {curriculum?.degree && (
-                    <SummaryItem icon={GraduationCap}>{titleCase(curriculum.degree)}</SummaryItem>
+                {(coming || curriculum?.degree) && (
+                    <SummaryItem icon={GraduationCap}>
+                        {curriculum?.degree ? titleCase(curriculum.degree) : 'Carregando...'}
+                    </SummaryItem>
                 )}
                 <SummaryItem icon={Building2}>
                     {unit ? unitLabel({ name: unit.name }) : 'Unidade não informada'}
                 </SummaryItem>
+                {coming && <SummaryItem icon={Layers}>Carregando...</SummaryItem>}
                 {curriculum && flow && (
                     <SummaryItem icon={Layers}>
                         {[

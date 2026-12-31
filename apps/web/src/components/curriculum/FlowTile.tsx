@@ -64,7 +64,8 @@ export function TileContent({
             >
                 <Icon className="size-4" aria-hidden="true" />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col">
+            {/* no celular, duas linhas de altura: os atalhos que chegam depois não esticam a fileira */}
+            <span className="flex min-h-8 min-w-0 flex-1 flex-col justify-center sm:min-h-0">
                 <span className="text-xs font-semibold text-foreground">{title}</span>
                 {/* no celular não cabe: o título basta */}
                 <span className="hidden truncate text-[11px] text-muted-foreground sm:block">
