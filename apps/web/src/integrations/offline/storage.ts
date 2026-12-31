@@ -28,6 +28,21 @@ export function localRetentionMs() {
 }
 const RESTORE_TIMEOUT_MS = 3_000;
 
+type SavedQueries = PersistedClient['clientState']['queries'];
+
+/** Os dois instantâneos levariam ao disco as mesmas consultas, com os mesmos dados e datas? */
+const sameContent = (a: SavedQueries, b: SavedQueries) =>
+    a.length === b.length &&
+    a.every(({ queryHash, state }, index) => {
+        const other = b[index];
+        return (
+            queryHash === other.queryHash &&
+            state.data === other.state.data &&
+            state.dataUpdatedAt === other.state.dataUpdatedAt &&
+            state.isInvalidated === other.state.isInvalidated
+        );
+    });
+
 // sem IndexedDB (SSR) não há persistência
 interface EncryptedPersister extends Persister {
     settle: () => Promise<void>;
@@ -39,48 +54,72 @@ export function encryptedQueryPersister(
 ): EncryptedPersister {
     let generation = 0;
     let writing = Promise.resolve();
+    let draining = false;
     let unreadable = false;
     const key = 'followw-query-cache';
     const publicKey = 'followw-public-query-cache';
+    // Cada gravação cifra o cache inteiro. Enquanto uma roda, só o instantâneo mais novo espera (um
+    // por destino, para o cache público não descartar o da conta); os do meio não valem a cifragem.
+    const pending = new Map<string, PersistedClient>();
+    const written = new Map<string, { buster: string; queries: SavedQueries }>();
+
+    async function write(target: string, client: PersistedClient) {
+        const current = generation;
+        if (unreadable || !canWrite()) return;
+        const snapshot = target === key ? client : accountSnapshot(client, null, true);
+        const buster = cacheBuster();
+        // começar ou terminar uma busca sem dado novo também avisa: aí não há o que regravar
+        const { queries } = snapshot.clientState;
+        const last = written.get(target);
+        if (last?.buster === buster && sameContent(last.queries, queries)) return;
+        const sealed = await sealLocal(
+            {
+                ...snapshot,
+                buster,
+                clientState: {
+                    ...snapshot.clientState,
+                    mutations: [],
+                    // oxlint-disable-next-line oxc/no-map-spread -- o estado em memória conserva a falha
+                    queries: snapshot.clientState.queries.map((query) => ({
+                        ...query,
+                        state: {
+                            ...query.state,
+                            status: 'success',
+                            fetchStatus: 'idle',
+                            error: null,
+                            fetchFailureReason: null,
+                            fetchFailureCount: 0,
+                            ...(query.queryKey[1] === CARD_PATH ? { isInvalidated: false } : {})
+                        }
+                    }))
+                }
+            },
+            'query-cache'
+        );
+        if (current !== generation) return;
+        await set(target, sealed);
+        if (current === generation) written.set(target, { buster, queries });
+    }
+
+    async function drain() {
+        draining = true;
+        try {
+            for (let next = [...pending][0]; next; next = [...pending][0]) {
+                pending.delete(next[0]);
+                // oxlint-disable-next-line eslint/no-await-in-loop -- uma gravação de cada vez
+                await write(...next).catch(noop);
+            }
+        } finally {
+            draining = false;
+        }
+    }
+
     return {
         persistClient: (client) => {
             if (!canWrite()) return Promise.resolve();
-            const current = generation;
-            const save = writing.then(async () => {
-                if (current !== generation || unreadable || !canWrite()) return undefined;
-                const owner = cacheOwner(client);
-                const snapshot = owner ? client : accountSnapshot(client, null, true);
-                const sealed = await sealLocal(
-                    {
-                        ...snapshot,
-                        buster: cacheBuster(),
-                        clientState: {
-                            ...snapshot.clientState,
-                            mutations: [],
-                            // oxlint-disable-next-line oxc/no-map-spread -- o estado em memória conserva a falha
-                            queries: snapshot.clientState.queries.map((query) => ({
-                                ...query,
-                                state: {
-                                    ...query.state,
-                                    status: 'success',
-                                    fetchStatus: 'idle',
-                                    error: null,
-                                    fetchFailureReason: null,
-                                    fetchFailureCount: 0,
-                                    ...(query.queryKey[1] === CARD_PATH
-                                        ? { isInvalidated: false }
-                                        : {})
-                                }
-                            }))
-                        }
-                    },
-                    'query-cache'
-                );
-                if (current === generation) await set(owner ? key : publicKey, sealed);
-                return undefined;
-            });
-            writing = save.catch(noop);
-            return save;
+            pending.set(cacheOwner(client) ? key : publicKey, client);
+            if (!draining) writing = drain();
+            return writing;
         },
         restoreClient: async (): Promise<PersistedClient | undefined> => {
             const current = generation;
@@ -132,7 +171,10 @@ export function encryptedQueryPersister(
         },
         removeClient: async () => {
             generation++;
+            pending.clear();
+            written.clear();
             await writing;
+            written.clear();
             unreadable = false;
             await Promise.all([del(key), del(publicKey)]);
         },

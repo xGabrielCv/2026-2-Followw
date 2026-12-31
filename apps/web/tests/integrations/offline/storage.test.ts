@@ -364,6 +364,72 @@ describe('persistência cifrada após atualização', () => {
         });
     });
 
+    describe('fila de gravação do cache cifrado', () => {
+        const snapshot = (data: string, registration: string | null = 'conta-a') => {
+            const source = client();
+            if (registration)
+                source.setQueryData(meQueryOptions.queryKey, userProfile({ registration }));
+            source.setQueryData(['get', '/classrooms'], [data]);
+            return {
+                timestamp: Date.now(),
+                buster: 'dev:0',
+                clientState: dehydrate(source, { shouldDehydrateQuery: shouldPersistQuery })
+            } satisfies PersistedClient;
+        };
+        const stored = async () =>
+            JSON.stringify(
+                await openLocal(String(values.get('followw-query-cache')), 'query-cache')
+            );
+
+        test('mudanças durante uma gravação viram uma só, e a última prevalece', async () => {
+            let writes = 0;
+            afterWrite = () => writes++;
+            const persister = encryptedQueryPersister(() => 'conta-a');
+            for (let index = 0; index < 19; index++)
+                void persister.persistClient(snapshot(`versão ${index}`));
+            await persister.persistClient(snapshot('versão 19'));
+            expect(writes).toBe(2);
+            expect(await stored()).toContain('versão 19');
+        });
+
+        test('busca que não trouxe dado novo não regrava o cache', async () => {
+            let writes = 0;
+            afterWrite = () => writes++;
+            const persister = encryptedQueryPersister(() => 'conta-a');
+            const same = snapshot('igual');
+            await persister.persistClient(same);
+            await persister.persistClient({ ...same, timestamp: Date.now() + 1 });
+            expect(writes).toBe(1);
+            // depois de apagar, o mesmo conteúdo precisa voltar ao disco
+            await persister.removeClient();
+            await persister.persistClient(same);
+            expect(writes).toBe(2);
+        });
+
+        test('apagar o cache descarta também a gravação que esperava a vez', async () => {
+            const persister = encryptedQueryPersister(() => 'conta-a');
+            const first = persister.persistClient(snapshot('em andamento'));
+            const waiting = persister.persistClient(snapshot('na fila'));
+            await persister.removeClient();
+            await Promise.all([first, waiting]);
+            expect(values.has('followw-query-cache')).toBe(false);
+        });
+
+        test('pausado para trocar de conta, o que esperava não é gravado', async () => {
+            let open = true;
+            const persister = encryptedQueryPersister(
+                () => 'conta-a',
+                noop,
+                () => open
+            );
+            void persister.persistClient(snapshot('em andamento'));
+            void persister.persistClient(snapshot('na fila'));
+            open = false;
+            await persister.settle();
+            expect(await stored()).not.toContain('na fila');
+        });
+    });
+
     test('salva o dado já hidratado depois de restaurar sem esperar nova consulta', async () => {
         const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB');
         Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: {} });
