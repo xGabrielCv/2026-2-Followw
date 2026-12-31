@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { overflowingText } from './helpers/overflow';
-import { login, ready, stored } from './helpers/student';
+import { login, ready } from './helpers/student';
 import { expect, test } from './helpers/test';
 
 test('planejamento inclui optativa, respeita carga e restaura preferências locais', async ({
@@ -25,7 +25,6 @@ test('planejamento inclui optativa, respeita carga e restaura preferências loca
         .allTextContents();
     expect(hours.length).toBeGreaterThan(0);
     expect(hours.every((text) => Number.parseInt(text, 10) <= 120)).toBe(true);
-    await stored(page);
     await page.reload();
     await ready(page);
     await expect(page.getByLabel('Matérias por semestre', { exact: true })).toHaveValue('4');
@@ -47,14 +46,12 @@ test('simulador permite prévia e exige pré-requisitos apenas quando solicitado
     await page
         .getByRole('button', { name: 'Adicionar à grade: MAT0025, turma 01', exact: true })
         .click();
-    await stored(page);
     await page.goto('/buscar?q=FGA0158&semester=2027.1');
     await ready(page);
     await page.getByRole('button', { name: /^FGA0158 / }).click();
     await page
         .getByRole('button', { name: 'Adicionar à grade: FGA0158, turma 01', exact: true })
         .click();
-    await stored(page);
     await page.goto('/simulador');
     await ready(page);
     await page.setViewportSize({ width: 320, height: 740 });
@@ -119,7 +116,6 @@ test('simulador contém nomes extensos e opções no celular, modo forçado e de
         await page
             .getByRole('button', { name: `Adicionar à grade: ${code}, turma 01`, exact: true })
             .click();
-        await stored(page);
     }
     await page.goto('/simulador');
     await ready(page);

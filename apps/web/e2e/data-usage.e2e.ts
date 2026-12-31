@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url';
 
-import { stored } from './helpers/student';
 import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -70,7 +69,6 @@ for (const width of [320, 360, 390, 768, 1440]) {
             await page.keyboard.press('Escape');
             await expect(consent).not.toBeChecked();
             await consent.check();
-            await stored(page);
             await page.reload();
             await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true');
             await expect(consent).toBeChecked();

@@ -88,11 +88,11 @@ test('aluno sem recomendações vê as turmas de férias e pode voltar à oferta
     page
 }) => {
     await page.setViewportSize({ width: 320, height: 640 });
-    await login(page);
-    await page.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
     await page.route('**/api/public/subjects/semesters', (route) =>
         route.fulfill({ json: ['2027.1', '2026.4', '2026.2'] })
     );
+    await login(page);
+    await page.clock.setFixedTime(new Date('2026-12-11T15:00:00Z'));
     await page.route('**/api/public/subjects?*', (route) => route.fulfill({ json: [] }));
     await page.route('**/api/public/subjects/catalog?*', async (route) => {
         const url = new URL(route.request().url());
@@ -106,8 +106,9 @@ test('aluno sem recomendações vê as turmas de férias e pode voltar à oferta
             )
         });
     });
-    await page.goto('/buscar?category=classrooms');
-    await ready(page);
+    // pelo menu: aberta direto, a página já vem do servidor com a lista verdadeira de semestres
+    await page.getByRole('link', { name: 'Buscar', exact: true }).click();
+    await page.getByRole('button', { name: 'Matérias', exact: true }).click();
     const select = page.getByLabel('Semestre da oferta');
     await expect(select).toHaveValue('2027.1');
     await select.selectOption('2026.4');
