@@ -51,7 +51,7 @@ def test_campos_vazios_ficam_nulos_e_turma_repetida_e_barulhenta(tmp_path):
         )
 
 
-async def test_seed_atualiza_so_docentes_e_vagas_e_ignora_componente_desconhecido(
+async def test_seed_atualiza_a_oferta_e_ignora_componente_desconhecido(
     async_database, tmp_path
 ):
     async with async_database.begin() as session:
@@ -90,7 +90,7 @@ async def test_seed_atualiza_so_docentes_e_vagas_e_ignora_componente_desconhecid
         )
         for c in classrooms
     ] == [
-        ("01", "35M12", "S1", ["BELTRANO"], 60, 12),
+        ("01", "46T23", "S9", ["BELTRANO"], 60, 12),
         ("02", "24T23", None, [], 50, 10),
     ]
 
@@ -231,3 +231,66 @@ async def test_seed_inativa_turmas_antigas_sem_apagar_historico_ou_referencias(
                 Classroom.semester == "2025.2", Classroom.number == "01"
             )
         )
+
+
+async def test_turma_que_muda_antes_das_aulas_acompanha_a_oferta(
+    async_database, tmp_path, hoje
+):
+    """Horário novo, sala que ainda não saiu e turma retirada, no semestre que vem."""
+    from datetime import UTC, date, datetime
+
+    from api.db.models import Lesson
+
+    hoje(date(2026, 12, 20))
+    async with async_database.begin() as session:
+        session.add(Subject(code="FGA0001", name="A", unit_id=673))
+        await session.flush()
+        planejada = {"lessons_created_at": datetime(2026, 12, 1, tzinfo=UTC)}
+        turmas = [
+            Classroom(
+                subject_code="FGA0001",
+                number=number,
+                semester=semester,
+                schedule="35M12",
+                room="S1",
+                **planejada,
+            )
+            for semester in ("2026.2", "2027.1")
+            for number in ("01", "02")
+        ]
+        session.add_all(turmas)
+        await session.flush()
+        session.add_all(
+            Lesson(classroom_id=turma.id, occurred_on=date(2027, 4, 1), scheduled=True)
+            for turma in turmas
+        )
+    async with async_database.begin() as session:
+        await seed_classrooms(
+            session,
+            _csv(
+                tmp_path,
+                "FGA0001,01,2026.2,46T23,S9,,,",
+                "FGA0001,01,2027.1,46T23,A DEFINIR,,,",
+            ),
+        )
+    async with async_database() as session:
+        rows = await session.execute(
+            select(
+                Classroom.semester,
+                Classroom.number,
+                Classroom.schedule,
+                Classroom.room,
+                Classroom.offer_active,
+                select(func.count())
+                .where(Lesson.classroom_id == Classroom.id)
+                .scalar_subquery(),
+            ).order_by(Classroom.semester, Classroom.number)
+        )
+        assert [tuple(row) for row in rows] == [
+            # semestre em andamento: a grade que o aluno acompanha não muda pela coleta
+            ("2026.2", "01", "35M12", "S1", True, 1),
+            ("2026.2", "02", "35M12", "S1", True, 1),
+            # as aulas ainda não começaram: vale a oferta nova, e o plano é refeito
+            ("2027.1", "01", "46T23", "S1", True, 0),
+            ("2027.1", "02", "35M12", "S1", False, 1),
+        ]

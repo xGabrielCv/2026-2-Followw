@@ -6,6 +6,7 @@ from sigaa_client import lookup_key
 from sqlalchemy import select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api import academic_calendar
 from api.db.models import Classroom, Subject
 from api.db.professors import (
     SeenProfessor,
@@ -14,10 +15,11 @@ from api.db.professors import (
 )
 from api.db.seed import DATA_DIR, read_csv, required, upsert
 from api.logger import event
+from api.modules.classrooms.repository import LessonRepository
 
 CLASSROOMS_CSV = DATA_DIR / "classrooms.csv"
 KEY = ("subject_code", "number", "semester")
-# Horário e sala das gravadas são do sync, que replaneja as aulas.
+# Horário e sala das gravadas mudam em `_refresh_places`, com cuidado pelas aulas já planejadas.
 FIELDS = ("vacancies", "occupied", "offer_active")
 _LOOKUP_BATCH = 1000
 
@@ -60,7 +62,10 @@ async def seed_classrooms(session: AsyncSession, path: Path = CLASSROOMS_CSV) ->
     offer = [(c, names) for c, names in read if c.subject_code in subjects]
     if skipped := len(read) - len(offer):
         event("seed.classrooms_skipped", level=logging.WARNING, skipped_count=skipped)
+    offered = {_key(c): (c.schedule, c.room) for c, _ in offer}
     await upsert(session, Classroom, [c for c, _ in offer], KEY, FIELDS)
+    if offered:
+        await _refresh_places(session, offered)
     if offer:
         await prune_public_classrooms(session, min(c.semester for c, _ in offer))
 
@@ -91,6 +96,52 @@ async def seed_classrooms(session: AsyncSession, path: Path = CLASSROOMS_CSV) ->
             for key, names in named.items()
         },
     )
+
+
+def _real_room(room: str | None) -> str | None:
+    return None if room is None or room.casefold() == "a definir" else room
+
+
+async def _refresh_places(
+    session: AsyncSession, offered: dict[ClassroomKey, tuple[str | None, str | None]]
+) -> None:
+    """Traz horário e sala novos e encerra a turma retirada da oferta antes de as aulas começarem.
+
+    Com as aulas em andamento, o horário de turma já planejada é do sync do aluno: trocá-lo aqui
+    apagaria as aulas que ele acompanha.
+    """
+    calendar = await academic_calendar.read_calendar(session)
+    day = academic_calendar.today()
+    upcoming = {
+        semester
+        for semester in {key[2] for key in offered}
+        if (entry := calendar.get_semester(semester)) is not None
+        and day < entry.classes.start
+    }
+    moved = withdrawn = 0
+    saved = await session.scalars(
+        select(Classroom).where(Classroom.semester.in_({key[2] for key in offered}))
+    )
+    for classroom in saved:
+        found = offered.get(_key(classroom))
+        early = classroom.semester in upcoming
+        if found is None:
+            if early and classroom.offer_active:
+                classroom.offer_active = False
+                withdrawn += 1
+            continue
+        if not early and classroom.lessons_created_at is not None:
+            continue
+        schedule, room = found
+        if schedule and schedule.split() != (classroom.schedule or "").split():
+            classroom.schedule = schedule
+            await LessonRepository(session).reset(classroom)
+            moved += 1
+        if (real := _real_room(room)) is not None:
+            classroom.room = real
+    await session.flush()
+    if moved or withdrawn:
+        event("seed.classrooms_moved", course_count=moved, skipped_count=withdrawn)
 
 
 async def prune_public_classrooms(session: AsyncSession, oldest: str) -> None:
