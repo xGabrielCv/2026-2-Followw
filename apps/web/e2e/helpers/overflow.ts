@@ -51,3 +51,40 @@ export async function overflowingText(page: Page, selector = 'main') {
         return found;
     });
 }
+
+/** Texto cortado no meio da palavra: maior que a caixa que o esconde, sem reticências. */
+export async function clippedText(page: Page) {
+    return page.evaluate(() => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+            const text = node.textContent?.trim();
+            if (!text || node.parentElement?.closest('.sr-only, [aria-hidden="true"]')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const painted = range.getBoundingClientRect();
+            if (painted.width < 3) continue;
+            let box = node.parentElement;
+            while (box && box !== document.body) {
+                const { clipPath, overflowX, textOverflow } = getComputedStyle(box);
+                if (
+                    clipPath === 'inset(50%)' ||
+                    textOverflow === 'ellipsis' ||
+                    ['auto', 'scroll'].includes(overflowX)
+                )
+                    break;
+                const { left, right } = box.getBoundingClientRect();
+                if (
+                    ['hidden', 'clip'].includes(overflowX) &&
+                    (painted.right > right + 1.5 || painted.left < left - 1.5)
+                ) {
+                    found.push(`${text.slice(0, 100)} | ${box.outerHTML.slice(0, 500)}`);
+                    break;
+                }
+                box = box.parentElement;
+            }
+        }
+        return found;
+    });
+}

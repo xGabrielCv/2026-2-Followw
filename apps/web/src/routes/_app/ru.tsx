@@ -172,12 +172,18 @@ function CampusPicker({
             <SelectTrigger
                 aria-label="Campus do cardápio"
                 title={CAMPUS_LABELS[campus]}
-                className="h-9 max-w-36 bg-background"
+                className="h-9 max-w-33 bg-background min-[360px]:max-w-44 sm:max-w-none"
             >
-                <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
+                {/* no celular o espaço fica para o nome do campus inteiro */}
+                <span
+                    aria-hidden="true"
+                    className="hidden shrink-0 text-xs text-muted-foreground sm:inline"
+                >
                     Campus:
                 </span>
-                <SelectValue className="min-w-0" />
+                <SelectValue className="min-w-0">
+                    <span className="truncate">{CAMPUS_LABELS[campus]}</span>
+                </SelectValue>
             </SelectTrigger>
             <SelectContent align="end" alignItemWithTrigger={false} className="min-w-52 bg-popover">
                 {CAMPUS_OPTIONS.map((option) => (
