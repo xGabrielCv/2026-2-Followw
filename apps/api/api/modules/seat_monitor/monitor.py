@@ -526,6 +526,11 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
 
     async def prepare(session):
         current = await config.current(session, now)
+        # Embaralhar regrava as linhas. Sem esta trava, um "parar de acompanhar" feito no mesmo
+        # instante apagaria a linha antiga e deixaria a regravada. Vem antes de qualquer escrita.
+        await session.execute(
+            text("LOCK TABLE seat_boxes, seat_vaults IN SHARE ROW EXCLUSIVE MODE")
+        )
         await purge(session, current.period)
         if current.period is None:
             return "closed", current, {}

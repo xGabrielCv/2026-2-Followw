@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, text
 
+from api.db.context import apply_context
 from api.db.models import (
     Classroom,
     SeatBox,
@@ -283,6 +284,39 @@ def test_so_quem_tem_a_chave_da_caixa_ve_e_apaga(cenario):
     client.delete("/seat-monitor/boxes", headers=other)
     assert _count(database, SeatBox) == 1
     client.delete("/seat-monitor/boxes", headers=_box(key))
+    assert _count(database, SeatBox) == 0
+
+
+def test_parar_no_meio_do_embaralhamento_apaga_a_caixa(cenario, async_database):
+    client, database, courier, source, _cycle, _ = cenario
+    chaves = [letra * 64 for letra in "ab"]
+    for chave in chaves:
+        assert _watch(client, chave).status_code == 200
+    original = monitor.shuffle
+    regravou = asyncio.Event()
+
+    async def lento(session):
+        await original(session)
+        regravou.set()
+        await asyncio.sleep(0.4)
+
+    async def corrida():
+        async def parar():
+            await regravou.wait()
+            async with async_database.begin() as session:
+                await apply_context(session)
+                await monitor.remove_box(session, SeatBox.subject_code == "FGA0001")
+
+        with monitor.use_context(scope=monitor.SCOPE):
+            await asyncio.gather(
+                monitor.run_cycle(force=True, source=source, courier=courier), parar()
+            )
+
+    monitor.shuffle = lento
+    try:
+        asyncio.run(corrida())
+    finally:
+        monitor.shuffle = original
     assert _count(database, SeatBox) == 0
 
 

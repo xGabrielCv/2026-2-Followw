@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 
 from api.core.config import settings
+from api.http_pool import shared_ssl_context
 
 
 def _token() -> str:
@@ -14,10 +15,17 @@ def _token() -> str:
     return file.read_text(encoding="ascii").strip() if file.exists() else ""
 
 
+def _client(timeout: float) -> httpx.AsyncClient:
+    # Montar o contexto TLS a cada pedido custa milissegundos de processador; o do processo serve.
+    return httpx.AsyncClient(
+        timeout=timeout, trust_env=False, verify=shared_ssl_context()
+    )
+
+
 class Courier:
     async def keys(self) -> dict[str, str] | None:
         try:
-            async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            async with _client(5) as client:
                 response = await client.get(f"{settings.seat_courier_url}/keys")
                 response.raise_for_status()
                 return response.json()
@@ -29,7 +37,7 @@ class Courier:
     ) -> str:
         """`sent`, `gone` (apagar o alerta), `retry` ou `refused`."""
         try:
-            async with httpx.AsyncClient(timeout=25, trust_env=False) as client:
+            async with _client(25) as client:
                 response = await client.post(
                     f"{settings.seat_courier_url}/deliver",
                     json={"ticket": ticket, "message": message, "ttl": ttl},
