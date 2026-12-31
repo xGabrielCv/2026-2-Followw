@@ -25,11 +25,36 @@ function setup(stored?: string) {
 }
 
 describe('recarga por chunk ausente', () => {
-    test('recarrega a página ao falhar o carregamento de um chunk', () => {
+    test('recarrega a página ao falhar o carregamento de um chunk', async () => {
         const { target, storage, fire, reloads } = setup();
         reloadOnPreloadError(target, storage);
 
         expect(fire()).toBe(true);
+        await Bun.sleep(5);
+        expect(reloads()).toBe(1);
+    });
+
+    test('espera o que ainda está sendo gravado no aparelho antes de recarregar', async () => {
+        const { target, storage, fire, reloads } = setup();
+        const saving = Promise.withResolvers<void>();
+        reloadOnPreloadError(target, storage, () => saving.promise);
+
+        expect(fire()).toBe(true);
+        await Bun.sleep(5);
+        expect(reloads()).toBe(0);
+        // outro arquivo que falhe nesse meio tempo não vira tela de erro
+        expect(fire()).toBe(true);
+        saving.resolve();
+        await Bun.sleep(5);
+        expect(reloads()).toBe(1);
+    });
+
+    test('recarrega mesmo que a gravação falhe', async () => {
+        const { target, storage, fire, reloads } = setup();
+        reloadOnPreloadError(target, storage, () => Promise.reject(new Error('Disco cheio')));
+
+        fire();
+        await Bun.sleep(5);
         expect(reloads()).toBe(1);
     });
 
@@ -52,7 +77,7 @@ describe('recarga por chunk ausente', () => {
         expect(reloads()).toBe(0);
     });
 
-    test('volta a recarregar se a pessoa desistiu de sair', () => {
+    test('volta a recarregar se a pessoa desistiu de sair', async () => {
         const { target, storage, fire, leave, reloads } = setup();
         reloadOnPreloadError(target, storage);
         leave();
@@ -63,6 +88,7 @@ describe('recarga por chunk ausente', () => {
         } finally {
             setSystemTime();
         }
+        await Bun.sleep(5);
         expect(reloads()).toBe(1);
     });
 
