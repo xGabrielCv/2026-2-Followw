@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
+import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { Card } from '#/components/ui/card';
 import { courseCampusLabel } from '#/lib/course-search';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
@@ -67,19 +68,16 @@ export function CourseDemandRanking() {
     }, [courses.data, indicators.data, mode, campus]);
 
     if (courses.isPending || indicators.isPending) return null;
-    if (courses.isError || indicators.isError) {
+    if (courses.isLoadingError || indicators.isLoadingError)
         return (
-            <Card className="flex flex-col gap-2 p-4 text-xs">
-                <h2 className="text-sm font-semibold text-foreground">
-                    Concorrência e vagas dos cursos
-                </h2>
-                <p className="text-muted-foreground">
-                    Não foi possível carregar os dados públicos do Cebraspe agora. Tente novamente
-                    em instantes.
-                </p>
-            </Card>
+            <ErrorCard
+                message="Não foi possível carregar a concorrência e as vagas dos cursos."
+                onRetry={() => {
+                    for (const query of [courses, indicators])
+                        if (query.isLoadingError) void query.refetch();
+                }}
+            />
         );
-    }
 
     return (
         <Card className="flex flex-col gap-3 p-4 text-xs">
@@ -91,6 +89,9 @@ export function CourseDemandRanking() {
                     Dados públicos do último ciclo do PAS disponível em cada curso (candidatos por
                     vaga e vagas que ficaram sem preencher). Não identifica ninguém.
                 </p>
+                {(courses.isError || indicators.isError) && (
+                    <StaleDataNotice subject="a concorrência" className="text-xs" />
+                )}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <select

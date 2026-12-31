@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { ErrorCard } from '#/components/ErrorState';
+import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { type Ready, fold, hours, Note, plural } from '#/components/graduation/Sections';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
@@ -575,7 +575,7 @@ export function EquivalenceStandalone() {
     if (data.status === 'login') return <LoginPromptCard />;
     if (data.status === 'loading' || graph.isPending)
         return <LoadingText>Cruzando o seu histórico com as equivalências...</LoadingText>;
-    if (data.status === 'error' || graph.isError || !graph.data)
+    if (data.status === 'error' || !graph.data)
         return (
             <ErrorCard
                 message="Não foi possível carregar as equivalências."
@@ -595,9 +595,12 @@ export function EquivalenceStandalone() {
             </p>
         );
     return (
-        <EquivalenceMapView
-            data={{ ...data, user: data.user, planning: data.planning }}
-            graph={graph.data}
-        />
+        <>
+            {graph.isError && <StaleDataNotice subject="as equivalências" className="mb-3" />}
+            <EquivalenceMapView
+                data={{ ...data, user: data.user, planning: data.planning }}
+                graph={graph.data}
+            />
+        </>
     );
 }

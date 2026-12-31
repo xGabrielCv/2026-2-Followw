@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, GraduationCap } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 
-import { ErrorCard } from '#/components/ErrorState';
+import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import {
     BlockedNote,
@@ -1026,7 +1026,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
         enabled: courseId > 0
     });
     if (query.isPending) return <LoadingText>Buscando os números do curso...</LoadingText>;
-    if (query.isError || !query.data)
+    if (!query.data)
         return (
             <ErrorCard
                 message="Não foi possível carregar os números do curso."
@@ -1073,6 +1073,7 @@ export function CourseNumbersSection({ data }: { data: Ready }) {
     ];
     return (
         <div className="flex flex-col gap-3">
+            {query.isError && <StaleDataNotice subject="os números do curso" />}
             <Note>
                 Números públicos do Anuário Estatístico do DPO/UnB para o seu curso; o ano fechado
                 mais recente é {latest.ano}. Formados por 100 ingressantes compara os formados do

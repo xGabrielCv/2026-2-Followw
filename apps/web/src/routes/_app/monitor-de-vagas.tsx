@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { ErrorState } from '#/components/ErrorState';
+import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { AddClasses } from '#/components/seat-monitor/AddClasses';
@@ -113,16 +113,24 @@ function SeatMonitorPage() {
     useEffect(() => {
         if (needsLogin) void navigate({ to: '/login', replace: true });
     }, [needsLogin, navigate]);
-    if (state.isError)
+    // com o estado já carregado, uma consulta que falha não desmonta a tela: filtros e diálogos ficam
+    if (state.isLoadingError)
         return (
-            <p role="alert" className="p-4 text-sm">
-                Não foi possível abrir o monitor agora. Tente de novo em instantes.
-            </p>
+            <ErrorCard
+                message="Não foi possível abrir o monitor agora."
+                onRetry={() => void state.refetch()}
+            />
         );
     if (!state.data || (state.data.require_login && user === undefined) || needsLogin)
         return <LoadingText className="justify-center">Carregando...</LoadingText>;
     if (preview) return <Closed state={state.data} preview />;
-    return open ? <Monitor state={state.data} /> : <Closed state={state.data} />;
+    if (!open) return <Closed state={state.data} />;
+    return (
+        <>
+            {state.isError && <StaleDataNotice subject="o monitor" className="mb-3" />}
+            <Monitor state={state.data} />
+        </>
+    );
 }
 
 function Closed({ state, preview = false }: { state: MonitorState; preview?: boolean }) {
@@ -831,7 +839,11 @@ function CodeDialog({
                     <Button
                         variant="outline"
                         onClick={() => {
-                            void navigator.clipboard?.writeText(code!).then(() => setCopied(true));
+                            void navigator.clipboard
+                                ?.writeText(code!)
+                                .then(() => setCopied(true))
+                                // sem permissão, o código continua na tela para copiar à mão
+                                .catch(() => {});
                         }}
                     >
                         {copied ? 'Copiado' : 'Copiar código'}

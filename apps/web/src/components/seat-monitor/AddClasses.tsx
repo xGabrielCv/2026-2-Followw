@@ -6,10 +6,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Check, Plus, Search, Sparkles } from 'lucide-react';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 
 import type { Offer, OfferClass, OfferSubject, Watched } from '#/lib/seat-monitor';
 
+import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { Badge } from '#/components/ui/badge';
 import { Button, buttonVariants } from '#/components/ui/button';
@@ -141,14 +142,12 @@ export function AddClasses({
 
     if (offer.isPending)
         return <LoadingText className="justify-center">Carregando a oferta...</LoadingText>;
-    if (offer.isError)
+    if (offer.isLoadingError)
         return (
-            <Card className="gap-2 p-4 text-sm">
-                Não foi possível carregar a oferta.
-                <Button variant="outline" onClick={() => void offer.refetch()}>
-                    Tentar de novo
-                </Button>
-            </Card>
+            <ErrorCard
+                message="Não foi possível carregar a oferta."
+                onRetry={() => void offer.refetch()}
+            />
         );
     if (offer.data.subjects.length === 0)
         return (
@@ -163,7 +162,9 @@ export function AddClasses({
     const shared = { picked, full, onToggle };
     return (
         <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/50 p-1" role="tablist">
+            {offer.isError && <StaleDataNotice subject="a oferta" />}
+            <fieldset className="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-muted/50 p-1">
+                <legend className="sr-only">De onde escolher</legend>
                 {(
                     [
                         ['search', 'Buscar', Search],
@@ -174,8 +175,7 @@ export function AddClasses({
                     <button
                         key={key}
                         type="button"
-                        role="tab"
-                        aria-selected={source === key}
+                        aria-pressed={source === key}
                         onClick={() => setSource(key)}
                         className={cn(
                             'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium',
@@ -186,7 +186,7 @@ export function AddClasses({
                         {label}
                     </button>
                 ))}
-            </div>
+            </fieldset>
             {full && (
                 <p className="px-1 text-xs text-warning">
                     Você chegou ao limite de {max} turmas. Remova uma para escolher outra.
@@ -498,10 +498,13 @@ function Filter({
     checked: boolean;
     onChange: (value: boolean) => void;
 }) {
+    const id = useId();
     return (
         <span className="flex items-center gap-1.5">
-            <Checkbox checked={checked} onCheckedChange={onChange} aria-label={label} />
-            {label}
+            <Checkbox id={id} checked={checked} onCheckedChange={onChange} />
+            <label htmlFor={id} className="cursor-pointer">
+                {label}
+            </label>
         </span>
     );
 }
