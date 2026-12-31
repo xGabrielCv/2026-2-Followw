@@ -63,7 +63,7 @@ _DEFAULTS = [
         name="Reitoria UnB",
         description="WhatsApp · Comunicados institucionais da Universidade.",
         url="https://whatsapp.com/channel/0029Vb6NvowGufIoo5vRZq15",
-        source="https://noticias.unb.br/informes/8219-reitoria-lanca-canal-oficial-no-whatsapp",
+        source="https://noticias.unb.br/reitoria-lanca-canal-oficial-no-whatsapp/",
     ),
     OfficialChannel(
         name="UnB Oficial · Instagram",
@@ -105,7 +105,7 @@ _DEFAULTS = [
         name="Biblioteca Central",
         description="WhatsApp · Notícias, eventos e avisos da BCE.",
         url="https://whatsapp.com/channel/0029VbDtiaC3bbVBUTmFaz15",
-        source="https://noticias.unb.br/component/agenda/agenda/5855",
+        source="https://bce.unb.br/?p=37785",
     ),
     OfficialChannel(
         name="Biblioteca Central · Instagram",
