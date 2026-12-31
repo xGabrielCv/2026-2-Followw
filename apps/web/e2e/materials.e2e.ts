@@ -199,7 +199,7 @@ test('pedido de outra pessoa tem botão Denunciar com motivo próprio, o seu nã
         await ready(second);
         const report = second
             .getByRole('list', { name: 'Pedidos abertos' })
-            .getByRole('button', { name: /Denunciar ou pedir exclusão de este pedido de material/ })
+            .getByRole('button', { name: /Denunciar ou pedir exclusão deste pedido de material/ })
             .first();
         await expect(report).toBeVisible();
         await expect(report).toContainText('Denunciar');

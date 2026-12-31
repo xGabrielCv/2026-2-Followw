@@ -48,7 +48,7 @@ export const REASON_LABELS: Record<ReportReason, string> = {
 interface ReportButtonProps {
     target: ReportTarget;
     id: string;
-    // o que está sendo denunciado, para o título ("esta avaliação")
+    // o que está sendo denunciado, sempre com "este" ou "esta": o rótulo vira "desta avaliação"
     what: string;
     className?: string;
 }
@@ -102,11 +102,7 @@ export function ReportButton({ target, id, what, className }: ReportButtonProps)
                     'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-destructive',
                     className
                 )}
-                aria-label={
-                    target === 'notice'
-                        ? 'Denunciar ou pedir exclusão deste aviso'
-                        : `Denunciar ou pedir exclusão de ${what}`
-                }
+                aria-label={`Denunciar ou pedir exclusão d${what}`}
                 title="Denunciar ou pedir exclusão"
             >
                 <Flag className="size-3.5" aria-hidden="true" />
