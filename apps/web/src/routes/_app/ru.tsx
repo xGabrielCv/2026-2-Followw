@@ -226,6 +226,9 @@ function useMenuSelection() {
     return { selection, defaults, select };
 }
 
+// O PDF marca alergia só com ícones ao lado do prato: ler pela posição pode errar, e aqui erro é saúde.
+const OFFICIAL_MENU_URL = 'https://ru.unb.br/cardapio-refeitorio/';
+
 const CLOSED: ReadonlySet<EmptyMenuReason> = new Set(['campus_closed', 'closed_day']);
 const OTHER_MEAL: ReadonlySet<EmptyMenuReason> = new Set(['meal_not_offered', 'meal_unavailable']);
 
@@ -396,7 +399,21 @@ function RUPage() {
                             </Button>
                         </div>
                         {sections.length > 0 ? (
-                            <MealDetails sections={sections} />
+                            <>
+                                <MealDetails sections={sections} />
+                                <p className="mt-3 px-1 text-xs text-muted-foreground">
+                                    Tem alergia? Os avisos de cada prato ficam no{' '}
+                                    <a
+                                        href={OFFICIAL_MENU_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="font-semibold text-primary underline-offset-4 hover:underline"
+                                    >
+                                        cardápio oficial
+                                    </a>
+                                    .
+                                </p>
+                            </>
                         ) : isPending ? (
                             <p className="px-1 text-sm text-muted-foreground">
                                 <LoadingText>Carregando cardápio...</LoadingText>

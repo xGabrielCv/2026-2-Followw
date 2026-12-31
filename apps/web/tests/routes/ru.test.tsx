@@ -196,6 +196,20 @@ test('consome o pedido após montar a conta lazy e preserva histórico e filtros
     });
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     expect(history.location.state).toMatchObject(retained);
+
+    // Os avisos de alergia só existem no PDF: o cardápio lido leva ao oficial, e sem cardápio não há o que conferir.
+    expect(view.queryByRole('link', { name: 'cardápio oficial' })).toBeNull();
+    const meal = [{ key: null, name: 'Prato principal', items: ['Frango assado'] }];
+    await act(async () => {
+        client.setQueryData(
+            menuQueryOptions({ date: loaded.defaultDate, campus: 'Gama' }).queryKey,
+            [{ date: loaded.defaultDate, breakfast: meal, lunch: meal, dinner: meal }]
+        );
+    });
+    await waitFor(() => expect(view.getByText('Frango assado')).toBeDefined());
+    expect(view.getByRole('link', { name: 'cardápio oficial' }).getAttribute('href')).toBe(
+        'https://ru.unb.br/cardapio-refeitorio/'
+    );
     view.unmount();
     client.clear();
 });
