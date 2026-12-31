@@ -58,8 +58,8 @@ if [[ $ONLY_CHECK -eq 1 ]]; then
   echo "Mudaria de ${PREVIOUS:0:8} para ${TARGET:0:8}:"
   git log --oneline "$PREVIOUS..$TARGET"
   echo; echo "Arquivos:"; git diff --stat "$PREVIOUS" "$TARGET" | tail -n 25
-  if git diff --name-only "$PREVIOUS" "$TARGET" | grep -q 'migrations\|alembic'; then
-    echo; echo "ATENÇÃO: há migração de banco nesta atualização."
+  if ! git diff --quiet "$PREVIOUS" "$TARGET" -- "${SCHEMA_FILES[@]}"; then
+    echo; echo "ATENÇÃO: esta atualização mexe no esquema do banco, e isso não é desfeito numa volta. Tenha um backup."
   fi
   exit 0
 fi
@@ -69,14 +69,21 @@ exec > >(tee -a "$LOG") 2>&1
 echo "== Atualização $(now_utc): ${PREVIOUS:0:8} -> ${TARGET:0:8} (modo $MODE) =="
 write_status em_andamento "Atualizando" "${PREVIOUS:0:8}" "${TARGET:0:8}"
 
-# Para a conferência do rollback.sh: o commit que estava no ar antes desta atualização.
-echo "$PREVIOUS" > "$STATUS_DIR/previous-commit"
+# Para o rollback.sh: o commit que estava no ar antes desta atualização. Subir de novo o mesmo commit não
+# conta (o rollback ficaria sem para onde voltar), e uma atualização que falha devolve o registro anterior.
+ROLLBACK_BEFORE="$(cat "$STATUS_DIR/previous-commit" 2>/dev/null || true)"
+[[ "$PREVIOUS" == "$TARGET" ]] || echo "$PREVIOUS" > "$STATUS_DIR/previous-commit"
 
 revert() {
   local reason="$1"
   echo "!! $reason. Voltando para ${PREVIOUS:0:8}." >&2
   echo "$TARGET" > "$STATUS_DIR/failed-commit"
   git reset --hard "$PREVIOUS" >/dev/null
+  if [[ -n "$ROLLBACK_BEFORE" ]]; then
+    echo "$ROLLBACK_BEFORE" > "$STATUS_DIR/previous-commit"
+  else
+    rm -f "$STATUS_DIR/previous-commit"
+  fi
   if build_and_up --no-pull && wait_healthy 60; then
     write_status voltou "$reason; voltou ao commit anterior" "${TARGET:0:8}" "${PREVIOUS:0:8}"
     echo "Voltou ao commit anterior e a API está saudável. Migrações de banco não são desfeitas:" >&2

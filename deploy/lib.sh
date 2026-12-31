@@ -8,6 +8,9 @@ LOG_DIR="$APP_ROOT/deploy/logs"
 MODE="${MODE:-tunnel}"
 BRANCH="${BRANCH:-main}"
 REMOTE="${REMOTE:-origin}"
+# Onde moram as tabelas, as atualizações do banco e as políticas (o painel usa a mesma regra).
+SCHEMA_FILES=(apps/api/api/db/updates.py apps/api/api/db/models.py apps/api/api/db/security.py
+  apps/api/api/db/community_security.py ':(glob)apps/api/api/modules/*/models.py')
 
 compose_files() {
   FILES=(-f deploy/compose.production.yml)
@@ -18,7 +21,8 @@ compose_files() {
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # Limpa o texto para caber num JSON simples (sem aspas, barras nem caracteres de controle).
-json_text() { printf '%s' "$1" | tr '\n\r\t' '   ' | tr -d '"\\[:cntrl:]' | cut -c1-300; }
+# O corte é em bytes: o iconv tira o pedaço de letra acentuada que sobrar no fim (e avisa com saída 1).
+json_text() { printf '%s' "$1" | tr '\n\r\t' '   ' | tr -d '"\\[:cntrl:]' | cut -b1-300 | iconv -c -f UTF-8 -t UTF-8 || true; }
 
 # write_status <estado> <mensagem> [de] [para]
 # Estados: em_andamento, sucesso, falhou, voltou (revertido ao commit anterior).

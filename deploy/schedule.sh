@@ -30,7 +30,6 @@ validate_env_vars() {
 }
 
 env_lines() {
-  validate_env_vars
   for name in MODE BRANCH REMOTE BACKUP_PASSPHRASE_FILE KEEP_BACKUP_DAYS; do
     [[ -n "${!name:-}" ]] && printf 'Environment="%s=%s"\n' "$name" "${!name}"
   done
@@ -61,6 +60,8 @@ case "$cmd" in
     need_root
     at="${2:-00:00}"
     valid_hhmm "$at" || { echo "Use o formato HH:MM, por exemplo 00:00." >&2; exit 2; }
+    # antes de escrever: dentro do texto abaixo o erro seria engolido e o agendamento sairia sem a opção
+    validate_env_vars
     cat > /etc/systemd/system/followw-deploy.service <<EOF
 [Unit]
 Description=Atualiza o Followw a partir do GitHub
