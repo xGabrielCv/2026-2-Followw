@@ -610,16 +610,59 @@ def test_pedido_vira_atendido_quando_alguem_envia_o_material(
     assert item["mine"] is False
     # o pedido atendido some de quem pediu só quando passa o prazo; quem não pediu não fecha
     assert logado.delete(f"{pedidos}/{pedido['id']}").status_code == 404
+    # sem o material, o pedido volta à lista de abertos
+    assert logado.delete(f"{URL}/{enviado.json()['id']}").status_code == 204
+    item = logado.get(pedidos).json()["items"][0]
+    assert (item["status"], item["material_id"]) == ("open", None)
+    assert len(logado.get(f"{URL.rsplit('/', 1)[0]}/requests").json()) == 1
 
 
-def test_so_quem_pediu_fecha_o_pedido_e_ha_limite_por_pessoa(logado, materia, cookies):
+async def test_moderacao_que_apaga_o_material_reabre_o_pedido(
+    logado, materia, database
+):
+    from uuid import UUID
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from api.db.context import set_context
+    from api.db.main import Database
+    from api.modules.materials.service import delete_material
+
+    pedidos = f"{URL}/requests"
+    pedido = logado.post(pedidos, json={"kind": "lista"}).json()
+    enviado = _enviar(logado, _png(), kind="lista", request_id=pedido["id"]).json()
+
+    set_context(scope="admin")
+    engine = create_async_engine(
+        database.kw["bind"].url.set(drivername="postgresql+asyncpg"), poolclass=NullPool
+    )
+    try:
+        assert await Database(async_sessionmaker(engine)).write(
+            lambda session: delete_material(session, UUID(enviado["id"]))
+        )
+    finally:
+        await engine.dispose()
+    assert logado.get(pedidos).json()["items"][0]["status"] == "open"
+
+
+def test_so_quem_pediu_fecha_o_pedido(logado, materia, cookies):
     pedidos = f"{URL}/requests"
     primeiro = logado.post(pedidos, json={"kind": "prova1"}).json()
-    for tipo in ("prova2", "prova3", "lista", "resumo"):
-        assert logado.post(pedidos, json={"kind": tipo}).status_code == 201
-    assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 409
+    dono = logado.headers["X-Followw-Author"]
+    logado.headers["X-Followw-Author"] = "e" * 64
+    assert logado.delete(f"{pedidos}/{primeiro['id']}").status_code == 404
+    logado.headers["X-Followw-Author"] = dono
     assert logado.delete(f"{pedidos}/{primeiro['id']}").status_code == 204
-    assert logado.post(pedidos, json={"kind": "anotacao"}).status_code == 201
+    assert logado.get(pedidos).json()["items"] == []
+
+
+def test_semestre_do_pedido_nao_vira_campo_de_texto_livre(logado, materia):
+    for semestre in ("2026.2 me chama 61 99999-0000", "2026.3", "2026.2\n"):
+        resposta = logado.post(
+            f"{URL}/requests", json={"kind": "prova1", "semester": semestre}
+        )
+        assert resposta.status_code == 422, semestre
 
 
 def test_pedido_de_outra_atividade_exige_texto_e_barra_dado_pessoal(logado, materia):

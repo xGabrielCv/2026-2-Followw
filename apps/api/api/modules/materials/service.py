@@ -35,7 +35,7 @@ from api.modules.community.review_queue import (
     reject_personal_file,
 )
 from api.modules.materials import av, scanner
-from api.modules.materials.requests import fulfill
+from api.modules.materials.requests import fulfill, reopen
 from api.modules.materials.sanitize import EXTENSIONS, InvalidFile, sanitize, sniff
 from api.modules.materials.text import extract
 from api.schemas import SubjectReference
@@ -578,6 +578,7 @@ class MaterialService:
                 or not owns(material.uploader_key, author, _scope(code))
             ):
                 raise HTTPException(404, "Material não encontrado.")
+            await reopen(session, material_id)
             await session.delete(material)
             from api.modules.community.activity import record_deletion
 
@@ -594,6 +595,7 @@ async def delete_material(session: AsyncSession, material_id: uuid.UUID) -> bool
     if material is None:
         return False
     after_commit(session, partial(material_storage().delete, material.storage_key))
+    await reopen(session, material_id)
     await session.execute(delete(Material).where(Material.id == material_id))
     from api.modules.community.activity import record_deletion
 

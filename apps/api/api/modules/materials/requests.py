@@ -54,14 +54,15 @@ Need = Literal["sem_pressa", "semana", "prova"]
 _LINK = re.compile(r"https?:|www\.|@|\.com\b|\bwhats|\btelegram", re.IGNORECASE)
 
 MAX_OPEN_PER_SUBJECT = 30
-MAX_OPEN_PER_AUTHOR = 5
 OPEN_DAYS = 180
 FULFILLED_DAYS = 60
 
 
 class RequestInput(BaseModel):
     kind: RequestKind
-    semester: str | None = None
+    semester: (
+        Annotated[str, StringConstraints(pattern=r"^20[0-9]{2}\.[12]$")] | None
+    ) = None
     professor: str | None = None
     resolved: Resolved = "qualquer"
     need: Need = "sem_pressa"
@@ -164,6 +165,18 @@ async def fulfill(
             material_id=material_id,
             fulfilled_at=datetime.now(UTC),
         )
+    )
+
+
+async def reopen(session: AsyncSession, material_id: uuid.UUID) -> None:
+    """Devolve à lista de abertos o pedido que este material, prestes a ser apagado, tinha atendido."""
+    await session.execute(
+        update(MaterialRequest)
+        .where(
+            MaterialRequest.material_id == material_id,
+            MaterialRequest.status == "fulfilled",
+        )
+        .values(status="open", fulfilled_at=None)
     )
 
 
@@ -274,24 +287,14 @@ class RequestService:
                     )
                 )
             )
-            open_here = and_open = MaterialRequest.status == "open"
+            and_open = MaterialRequest.status == "open"
             total = await session.scalar(
                 select(func.count(MaterialRequest.id)).where(
-                    MaterialRequest.subject_code == code, open_here
+                    MaterialRequest.subject_code == code, and_open
                 )
             )
             if (total or 0) >= MAX_OPEN_PER_SUBJECT:
                 raise HTTPException(409, "Essa matéria já tem muitos pedidos abertos.")
-            mine = await session.scalar(
-                select(func.count(MaterialRequest.id)).where(
-                    MaterialRequest.requester_key == key, and_open
-                )
-            )
-            if (mine or 0) >= MAX_OPEN_PER_AUTHOR:
-                raise HTTPException(
-                    409,
-                    f"Você já tem {MAX_OPEN_PER_AUTHOR} pedidos abertos. Feche algum antes de pedir outro.",
-                )
             candidates = await session.scalars(
                 select(MaterialRequest).where(
                     MaterialRequest.subject_code == code,
