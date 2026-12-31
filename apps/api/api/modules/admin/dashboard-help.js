@@ -476,6 +476,7 @@ export const HELP_BY_PAGE = {
     },
     audit: {
         'Auditoria': 'Histórico de tudo que a administração fez. Não dá para editar nem apagar.',
+        'Ação': 'O que foi feito. No filtro, escreva parte do nome, como recap, limites ou guia.',
         'Conta administrativa': 'Filtra pelas ações de uma pessoa da equipe.',
         'Tipo de alvo': 'Sobre o que foi a ação: conta, material, guia e outros.',
         'De (UTC)': 'Data inicial do filtro.',

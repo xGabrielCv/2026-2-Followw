@@ -83,8 +83,51 @@ class SubmissionPage(BaseModel):
     counts: dict[str, int]
 
 
+# Como o aplicativo escreve o que é guardado com código.
+_NAMES = {
+    "categoria": {
+        "matricula": "Matrícula",
+        "estagio": "Estágio",
+        "documentos": "Documentos",
+        "auxilios": "Auxílios",
+        "sigaa": "SIGAA",
+        "campus": "Campus",
+        "intercambio": "Intercâmbio",
+        "pesquisa": "Pesquisa e IC",
+        "extensao": "Extensão",
+        "bolsas": "Bolsas",
+        "saude": "Saúde e apoio",
+        "vida": "Vida no campus",
+        "outros": "Outros",
+    },
+    "campus": {
+        "darcy": "Darcy Ribeiro",
+        "gama": "Gama",
+        "ceilandia": "Ceilândia",
+        "planaltina": "Planaltina",
+        "other": "Outro",
+    },
+    "tipo": {
+        "prova": "Prova",
+        "lista": "Lista",
+        "resumo": "Resumo",
+        "anotacao": "Anotação",
+        "outro": "Outro",
+    },
+    "entrega": {
+        "portaria": "Portaria ou segurança local",
+        "central": "Central da DISEG · OCA 2",
+        "other": "Outro local de entrega",
+    },
+}
+
+
 def _fields(**values: object) -> dict[str, str]:
-    return {key.replace("_", " "): str(value) for key, value in values.items() if value}
+    return {
+        key.replace("_", " "): _NAMES.get(key, {}).get(str(value), str(value))
+        for key, value in values.items()
+        if value
+    }
 
 
 async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:

@@ -179,7 +179,12 @@ def test_guia_publica_na_hora_quando_a_aprovacao_esta_desligada(aluno, database)
     retido = aluno.post("/tutorials", json=guia | {"title": "Outro guia de teste"})
     assert retido.json()["status"] == "pending"
     assert retido.headers["X-Followw-Review-Time"] == "1 dia"
-    assert fila(aluno, kind="tutorial")["total"] == 1
+    pendente = fila(aluno, kind="tutorial")
+    assert pendente["total"] == 1
+    # o painel mostra o nome que o aluno vê, não o código guardado
+    assert pendente["items"][0]["fields"] == {
+        "categoria": {"matricula": "Matrícula", "sigaa": "SIGAA"}[guia["category"]]
+    }
     assert decidir(aluno, "approve", retido.json()["id"]).status_code == 200
     with database() as session:
         assert {g.status for g in session.scalars(select(Tutorial))} == {"approved"}
