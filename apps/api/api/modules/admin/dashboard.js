@@ -646,7 +646,7 @@ async function system() {
     configure ? call("/unb-channels").catch(() => null) : Promise.resolve(null),
     configure ? call("/calendar").catch(() => null) : Promise.resolve(null),
   ]);
-  const toggle = (key, label, enabled) => el("input", { type:"checkbox", role:"switch", checked:enabled, "aria-label":key, onchange:async (e) => {
+  const toggle = (key, label, enabled) => el("input", { type:"checkbox", role:"switch", checked:enabled, "aria-label":label, onchange:async (e) => {
     try { await call(`/flags/${key}`, { method:"PUT", body:JSON.stringify({ enabled:e.target.checked }) }); notice(`${label}: ${e.target.checked ? "ligado" : "desligado"}.`); }
     catch (error) { notice(error.message, true); e.target.checked = !e.target.checked; }
   } });

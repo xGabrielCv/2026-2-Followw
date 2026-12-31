@@ -68,7 +68,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await flagHelp.hover();
     await expect(page.locator('#help-bubble')).toContainText('enviar arquivos');
     await flagHelp.click();
-    await expect(page.getByRole('switch', { name: 'materials' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Envio de materiais' })).toBeChecked();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // Primeiro e último dia de aula: cadastro manual e volta ao automático.
     const current = page.locator('.dates-editor tr.current');

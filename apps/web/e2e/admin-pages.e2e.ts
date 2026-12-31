@@ -48,11 +48,16 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
                             !(field.id && document.querySelector(`label[for="${field.id}"]`))
                     )
                     .map((field) => `campo sem nome: ${field.outerHTML.slice(0, 120)}`);
+                // o leitor de tela lê o nome: "forum" ou "calendar_file" não diz nada a quem usa
+                const internal = [...main.querySelectorAll<HTMLElement>('[aria-label]')]
+                    .filter((field) => /^[a-z]+(?:_[a-z0-9]+)*$/.test(field.ariaLabel!))
+                    .map((field) => `nome interno: ${field.ariaLabel}`);
                 const text = main.innerText;
                 const raw = text.match(/.{0,40}(?:undefined|\[object|NaN).{0,30}/)?.[0];
                 const extra = document.documentElement.scrollWidth - innerWidth;
                 return [
                     ...unnamed,
+                    ...internal,
                     ...(raw ? [`texto quebrado: ${raw}`] : []),
                     ...(extra > 0 ? [`vaza ${extra} px`] : [])
                 ];

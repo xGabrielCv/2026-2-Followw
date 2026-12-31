@@ -126,7 +126,7 @@ export async function securityView(render) {
                     } }, 'Encerrar'))))))) : el('p', { class: 'muted' }, 'Nenhuma sessão listada.'))];
     if (hasPermission('owner')) {
         const accounts = await call('/accounts');
-        const target = el('select', { 'aria-label': 'Novo Owner' }, accounts.filter((account) => account.id !== actor.id && account.enabled && account.mfa).map((account) => el('option', { value: account.id }, `${account.username} · ${ROLES[account.role]}`)));
+        const target = el('select', {}, accounts.filter((account) => account.id !== actor.id && account.enabled && account.mfa).map((account) => el('option', { value: account.id }, `${account.username} · ${ROLES[account.role]}`)));
         blocks.push(el('section', { class: 'panel' }, el('h2', {}, 'Transferir a instalação'), el('p', { class: 'notice' }, 'Existe um único Owner. Após transferir, você se torna administrador e ambas as contas precisam entrar novamente. O destino deve estar ativo e com MFA confirmado.'), field('Conta de destino', target), el('button', { class: 'danger', disabled: !target.options.length, onclick: () => strongForm('Transferir o Owner', (body) => call(`/ownership/${target.value}`, { method: 'POST', body: JSON.stringify(body) }), () => showLogin('Propriedade transferida. Entre novamente.')) }, 'Transferir com verificação reforçada')));
     }
     return blocks;
