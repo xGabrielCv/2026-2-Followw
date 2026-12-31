@@ -12,6 +12,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 - **Melhor no iPhone:** o atestado e as notas, que podiam abrir em branco no Safari, agora aparecem. Tocar num campo não
   amplia mais a página, e trocar de tela depressa não deixa a página vazia.
+- **Melhor no Firefox:** depois do aviso de dado pessoal, o texto que você escreveu volta à tela para corrigir, e sair de
+  uma página que ainda carregava leva para onde você pediu.
 - **Internet lenta sem perder nada:** o que você digita ou rola antes de a tela terminar de carregar fica como estava.
 - **Início mais estável:** as notícias e os cartões entram no lugar já reservado, sem empurrar a agenda enquanto você lê.
 - **Simulador do PAS mais fiel:** respeita os limites do edital em cada item, avisa quando um valor não é possível, usa o
