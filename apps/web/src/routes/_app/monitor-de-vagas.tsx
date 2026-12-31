@@ -472,7 +472,7 @@ function Monitor({ state }: { state: MonitorState }) {
         <div className="flex flex-col gap-5 pb-10">
             {!welcomed && <Welcome state={state} onDone={() => setWelcomed(true)} />}
             <Card className="gap-2 bg-primary/5 p-4 ring-primary/20">
-                <h1 className="text-base font-semibold">{TITLE}</h1>
+                <h2 className="text-base font-semibold">{TITLE}</h2>
                 <p className="text-sm text-muted-foreground">
                     Semestre <strong>{state.semester}</strong>
                     {state.testing

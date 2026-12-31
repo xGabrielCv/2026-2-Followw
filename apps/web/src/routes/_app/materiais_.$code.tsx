@@ -41,11 +41,11 @@ function MaterialPage() {
         <div className="flex flex-col gap-3 pb-8">
             <header>
                 <p className="text-xs font-semibold text-primary">{code}</p>
-                <h1 className="text-xl leading-tight font-semibold tracking-tight text-balance">
+                <h2 className="text-xl leading-tight font-semibold tracking-tight text-balance">
                     {(hydrated && materials.data?.subject.name) ||
                         current?.subject.name ||
                         'Matéria'}
-                </h1>
+                </h2>
             </header>
             <SubjectMaterialsPanel
                 code={code}

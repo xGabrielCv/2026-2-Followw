@@ -75,7 +75,7 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
         <div className="flex flex-col gap-4 pb-8">
             <header className="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
                 <div className="flex items-start justify-between gap-2">
-                    <h1 className="text-base leading-tight font-semibold">{ticket.title}</h1>
+                    <h2 className="text-base leading-tight font-semibold">{ticket.title}</h2>
                     <Badge variant={closed ? 'outline' : 'secondary'}>
                         {TICKET_STATUS_LABELS[ticket.status]}
                     </Badge>

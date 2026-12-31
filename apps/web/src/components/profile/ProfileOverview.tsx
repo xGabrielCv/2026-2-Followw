@@ -34,9 +34,9 @@ export function ProfileIdentity({
             <div className="flex items-center gap-4">
                 <PersonPhoto src={user.photo} size="lg" />
                 <div className="min-w-0">
-                    <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
+                    <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
                         {displayName || titleCase(user.name)}
-                    </h1>
+                    </h2>
                     <RegistrationCopy value={user.registration} />
                     <p className="mt-2 text-sm text-primary">
                         {[user.course && titleCase(user.course.name), user.unit?.code]

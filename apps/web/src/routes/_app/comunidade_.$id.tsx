@@ -111,7 +111,7 @@ export function Conversation({ post, canEdit = false }: { post: PostDetails; can
                         {relativeTime(post.created_at)}
                     </span>
                 </div>
-                <h1 className="text-lg leading-snug font-semibold">{post.title}</h1>
+                <h2 className="text-lg leading-snug font-semibold">{post.title}</h2>
                 {post.resolved && (
                     <p className="text-sm font-medium text-primary">Dúvida resolvida</p>
                 )}

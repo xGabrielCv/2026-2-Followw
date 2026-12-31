@@ -72,7 +72,7 @@ export function GraduationSection({ secao }: { secao: string }) {
     return (
         <div className="flex flex-col gap-3 pb-8">
             <div className="px-1">
-                <h1 className="text-xl font-semibold tracking-tight">{page?.title}</h1>
+                <h2 className="text-xl font-semibold tracking-tight">{page?.title}</h2>
                 <p className="text-sm text-muted-foreground">{page?.description}</p>
             </div>
             <GraduationEstimateNotice />

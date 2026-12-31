@@ -39,9 +39,9 @@ function GuiaPage() {
                     {TUTORIAL_CATEGORY_LABELS[category]}
                     {level && level !== 'todos' && ` · ${TUTORIAL_LEVEL_LABELS[level]}`}
                 </span>
-                <h1 className="text-xl leading-tight font-semibold tracking-tight text-balance">
+                <h2 className="text-xl leading-tight font-semibold tracking-tight text-balance">
                     {title}
-                </h1>
+                </h2>
                 <p className="text-sm text-muted-foreground">{summary}</p>
                 {at && (
                     <span className="text-xs text-muted-foreground">

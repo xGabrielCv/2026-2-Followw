@@ -117,9 +117,9 @@ function DataUsagePage() {
     return (
         <div className="flex flex-col gap-5 pb-10">
             <Card className="gap-2 bg-primary/5 p-4 ring-primary/20">
-                <h1 className="text-base font-semibold">
+                <h2 className="text-base font-semibold">
                     Seus dados pessoais não ficam no servidor do Followw
-                </h1>
+                </h2>
                 <p className="text-sm text-muted-foreground">
                     O que identifica você fica <strong>neste aparelho</strong>. O servidor só guarda
                     o que é da comunidade, sem dizer quem escreveu, e o que é público da turma.
