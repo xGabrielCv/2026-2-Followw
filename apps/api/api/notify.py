@@ -16,11 +16,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from zoneinfo import ZoneInfo
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.config import settings
@@ -94,7 +101,7 @@ CATALOG: dict[str, EventDef] = {
             "urgente",
             4,
             360,
-            "O disco passou de 90% de uso. Se encher, o app pode parar.",
+            "O disco passou do limite “quase no fim” (90% de partida). Se encher, o app pode parar.",
         ),
         EventDef(
             "memoria_alta",
@@ -102,7 +109,7 @@ CATALOG: dict[str, EventDef] = {
             "urgente",
             4,
             60,
-            "A memória ficou acima de 92% por vários minutos seguidos.",
+            "A memória ficou acima do limite (92% de partida) por vários minutos seguidos.",
             has_recovery=True,
         ),
         EventDef(
@@ -119,7 +126,7 @@ CATALOG: dict[str, EventDef] = {
             "avisos",
             3,
             1440,
-            "O disco passou de 80% de uso. Ainda dá tempo de limpar.",
+            "O disco passou do limite “acabando” (80% de partida). Ainda dá tempo de limpar.",
         ),
         EventDef(
             "deploy_ok",
@@ -176,7 +183,7 @@ CATALOG: dict[str, EventDef] = {
             "avisos",
             4,
             1440,
-            "O último backup é antigo (mais de 3 dias) ou nunca foi feito.",
+            "O último backup passou do prazo que você escolheu (3 dias de partida) ou nunca foi feito.",
         ),
         EventDef(
             "link_quebrado",
@@ -260,6 +267,19 @@ class NotifyConfig(BaseModel):
     urgent_hourly_cap: int = Field(default=10, ge=1, le=60)
     burst_limit: int = Field(default=8, ge=3, le=60)
     pause_keeps_urgent: bool = True
+    # A partir de quanto uso (em %) e de quantos dias sem backup o aviso sai
+    memory_limit: int = Field(default=92, ge=70, le=98)
+    disk_tight: int = Field(default=80, ge=60, le=90)
+    disk_full: int = Field(default=90, ge=75, le=97)
+    backup_days: int = Field(default=3, ge=1, le=14)
+
+    @model_validator(mode="after")
+    def _disk_order(self) -> Self:
+        if self.disk_tight >= self.disk_full:
+            raise ValueError(
+                "O disco “acabando” precisa avisar antes do disco “quase no fim”."
+            )
+        return self
 
     @field_validator("topics")
     @classmethod
@@ -616,7 +636,7 @@ def _report_body(ctx: dict[str, Any], weekly: bool) -> tuple[str, str]:
     problems = []
     if uptime is not None and uptime < 99.5:
         problems.append("o site caiu")
-    if _num(ctx, "disk_percent") >= 90:
+    if _num(ctx, "disk_percent") >= _num(ctx, "disk_full", 90):
         problems.append("o disco está quase cheio")
     if ctx.get("backup_old"):
         problems.append("faz dias que não há backup")
@@ -663,7 +683,9 @@ def _report_body(ctx: dict[str, Any], weekly: bool) -> tuple[str, str]:
         "",
         "🖥️ O servidor",
         _status_line(
-            None if ctx.get("disk_percent") is None else _num(ctx, "disk_percent") < 80,
+            None
+            if ctx.get("disk_percent") is None
+            else _num(ctx, "disk_percent") < _num(ctx, "disk_tight", 80),
             f"Espaço: {_pct(ctx.get('disk_percent'))} usado",
             f"Espaço: {_pct(ctx.get('disk_percent'))} usado (apertando)",
         ),

@@ -584,3 +584,51 @@ async def test_aviso_urgente_nao_consome_rajada_de_comuns():
                 == "enviada"
             )
     assert notify._MEMORY_STATE["state"]["extra"].get("burst", []) == []
+
+
+def test_limites_de_disco_precisam_estar_em_ordem():
+    with pytest.raises(ValidationError):
+        NotifyConfig(disk_tight=90, disk_full=90)
+    assert NotifyConfig(disk_tight=70, disk_full=80).disk_full == 80
+
+
+async def test_limites_escolhidos_no_painel_decidem_quando_avisar():
+    class Folgado(_SemRelatorio):
+        async def config(self):
+            return NotifyConfig(
+                enabled=True,
+                report_time="23:59",
+                memory_limit=95,
+                disk_tight=70,
+                disk_full=80,
+            )
+
+    async def rodar(notifier):
+        enviados = []
+        inicio = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
+        async with _cliente(enviados) as cliente:
+            for minuto in range(4):
+                await tick(
+                    notifier,
+                    Probes(memory=94, disk=85),
+                    inicio + timedelta(minutes=minuto),
+                    client=cliente,
+                )
+        return {c["title"] for _, c in enviados}
+
+    assert await rodar(Folgado()) == {"🔴 O espaço do servidor está quase no fim"}
+
+
+def test_resumo_usa_os_limites_escolhidos():
+    ctx = notify.sample_context("relatorio_diario") | {
+        "disk_percent": 85,
+        "disk_tight": 88,
+        "disk_full": 95,
+        "backup_old": False,
+        "links_broken": 0,
+        "checks_ok": 1440,
+    }
+    corpo = notify.render("relatorio_diario", ctx).body
+    assert "Tudo certo" in corpo and "apertando" not in corpo
+    corpo = notify.render("relatorio_diario", ctx | {"disk_full": 84}).body
+    assert "o disco está quase cheio" in corpo

@@ -99,6 +99,7 @@ async def preview(
             db,
             local.date() - timedelta(days=1),
             weekly=event == "relatorio_semanal",
+            cfg=config,
         )
     return _message(event, config, ctx)
 
@@ -128,6 +129,7 @@ async def send_test(
             db,
             notify.now_brt().date() - timedelta(days=1),
             weekly=body.event == "relatorio_semanal",
+            cfg=config,
         )
     outcome = await notifier.publish(
         body.event,

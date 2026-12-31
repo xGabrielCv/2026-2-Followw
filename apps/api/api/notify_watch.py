@@ -35,11 +35,7 @@ from api.notify import (
 )
 
 GOOD_TO_RECOVER = 2
-MEMORY_LIMIT = 92.0
-DISK_FULL = 90.0
-DISK_TIGHT = 80.0
 BANS_SPIKE = 10
-BACKUP_MAX_DAYS = 3
 TICK_SECONDS = 60
 
 
@@ -200,17 +196,19 @@ async def tick(
             (
                 "memoria_alta",
                 "memoria_alta",
-                None if probes.memory is None else probes.memory > MEMORY_LIMIT,
+                None if probes.memory is None else probes.memory > cfg.memory_limit,
             ),
             (
                 "disco_cheio",
                 "disco_cheio",
-                None if probes.disk is None else probes.disk > DISK_FULL,
+                None if probes.disk is None else probes.disk > cfg.disk_full,
             ),
             (
                 "disco_enchendo",
                 "disco_enchendo",
-                None if probes.disk is None else DISK_TIGHT < probes.disk <= DISK_FULL,
+                None
+                if probes.disk is None
+                else cfg.disk_tight < probes.disk <= cfg.disk_full,
             ),
         ]
         for name, kind, bad in rules:
@@ -350,7 +348,7 @@ async def watch_files(
 
     await with_state(notifier.db, inspect)
     if status.get("available"):
-        old = backup_at is None or now - backup_at > timedelta(days=BACKUP_MAX_DAYS)
+        old = backup_at is None or now - backup_at > timedelta(days=cfg.backup_days)
         if old:
             checks.append(("backup_atrasado", {"last": backup_at}, "", None, None))
         result = deploy_watch.read_result().get("github") or {}
@@ -406,7 +404,7 @@ async def watch_files(
 
 
 async def build_report_context(
-    db: Database, day: date, *, weekly: bool
+    db: Database, day: date, *, weekly: bool, cfg: NotifyConfig
 ) -> dict[str, Any]:
     """Números do dia (ou da semana) que terminou. Só contagens, nada de pessoas."""
     start = day - timedelta(days=6) if weekly else day
@@ -475,11 +473,13 @@ async def build_report_context(
         **data,
         **stats,
         "disk_percent": disk_percent(),
+        "disk_tight": cfg.disk_tight,
+        "disk_full": cfg.disk_full,
         "memory_percent": float(psutil.virtual_memory().percent),
         "backup_at": backup_at,
         "backup_old": bool(
             backup_at is None
-            or datetime.now(UTC) - backup_at > timedelta(days=BACKUP_MAX_DAYS)
+            or datetime.now(UTC) - backup_at > timedelta(days=cfg.backup_days)
         )
         if deploy_watch.read_deploy_status().get("available")
         else False,
@@ -537,6 +537,7 @@ async def report_if_due(
             notifier.db,
             local.date() - timedelta(days=1),
             weekly=weekly,  # type: ignore[arg-type]
+            cfg=cfg,
         )
         outcome = await notifier.publish(
             kind, ctx, dedupe=today, client=client, config=cfg, now=now

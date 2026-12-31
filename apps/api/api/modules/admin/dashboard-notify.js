@@ -79,10 +79,16 @@ function readForm(form, data) {
         urgent_hourly_cap: Number(get('urgent_hourly_cap').value),
         burst_limit: Number(get('burst_limit').value),
         pause_keeps_urgent: get('pause_keeps_urgent').checked,
+        memory_limit: Number(get('memory_limit').value),
+        disk_tight: Number(get('disk_tight').value),
+        disk_full: Number(get('disk_full').value),
+        backup_days: Number(get('backup_days').value),
     };
 }
 
 function setting(title, text, control, unit) {
+    const field = control.matches('input') ? control : control.querySelector('input');
+    field?.setAttribute('aria-label', title);
     return el('div', { class: 'setting-card', 'data-help': text },
         el('strong', {}, title), el('p', { class: 'muted' }, text),
         el('div', { class: 'setting-control' }, control, unit ? el('span', { class: 'muted' }, unit) : null));
@@ -112,6 +118,7 @@ function settingsForm(data, render) {
     const save = el('button', { type: 'submit', class: 'primary', disabled: true }, 'Salvar alterações');
     const form = el('form', { onsubmit: async (event) => {
         event.preventDefault();
+        if (Number(form.elements.disk_tight.value) >= Number(form.elements.disk_full.value)) { notice('O disco “acabando” precisa avisar antes do “quase no fim”: escolha um número menor.', true); form.elements.disk_tight.focus(); return; }
         save.disabled = true;
         try {
             await call('/notifications/config', { method: 'PUT', body: JSON.stringify(readForm(form, data)) });
@@ -137,6 +144,14 @@ function settingsForm(data, render) {
             setting('Silêncio começa às', 'Hora (de Brasília) em que o silêncio começa.', el('input', { type: 'time', name: 'quiet_start', value: config.quiet_start, disabled: !editable, required: true })),
             setting('Silêncio termina às', 'Hora (de Brasília) em que o silêncio acaba.', el('input', { type: 'time', name: 'quiet_end', value: config.quiet_end, disabled: !editable, required: true })),
             setting('Hora do resumo', 'Todo dia, nesta hora, chega o resumo de ontem. Às segundas chega também o da semana. Se o servidor estava desligado, o resumo sai assim que ele voltar.', el('input', { type: 'time', name: 'report_time', value: config.report_time, disabled: !editable, required: true })))),
+    el('section', { class: 'panel' },
+        el('h3', {}, 'Quando avisar'),
+        el('p', { class: 'muted' }, 'A partir de que ponto o servidor vira aviso. Servidor pequeno costuma precisar de limites mais altos de memória.'),
+        el('div', { class: 'grid g4' },
+            setting('Memória acima de', 'Uso de memória que dispara “sem memória sobrando”, se durar o tempo de confirmação.', number('memory_limit', 70, 98, config.memory_limit), '% usada'),
+            setting('Disco “acabando” acima de', 'Primeiro aviso de espaço. Precisa ser menor que o “quase no fim”.', number('disk_tight', 60, 90, config.disk_tight), '% usado'),
+            setting('Disco “quase no fim” acima de', 'Aviso urgente de espaço.', number('disk_full', 75, 97, config.disk_full), '% usado'),
+            setting('Sem backup há mais de', 'Dias desde o último backup até o aviso “faz dias que não há backup”.', number('backup_days', 1, 14, config.backup_days), 'dias'))),
     el('section', { class: 'panel' },
         el('h3', {}, 'Proteções contra repetição e excesso'),
         el('p', { class: 'muted' }, 'Camadas que se somam para o celular nunca virar uma enxurrada. Os avisos urgentes, e o “voltou” de um urgente, pulam o horário de silêncio e os limites comuns, mas ainda respeitam a espera contra repetição e o teto próprio de urgentes por hora.'),
