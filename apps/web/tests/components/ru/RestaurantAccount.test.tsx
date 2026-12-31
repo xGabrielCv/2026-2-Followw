@@ -123,7 +123,7 @@ describe('RestaurantAccount', () => {
                 <RestaurantAccount registration="202600001" />
             </QueryClientProvider>
         );
-        expect(markup).toContain('Carregando saldo e extrato');
+        expect(markup).toContain('Carregando o saldo e o extrato');
         expect(markup).not.toContain('Saldo disponível');
     });
 });

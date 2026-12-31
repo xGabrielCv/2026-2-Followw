@@ -132,7 +132,7 @@ export function RestaurantAccount({
         <AccountStatus
             query={statement}
             hasData={Boolean(statement.data)}
-            label="saldo e extrato"
+            label="o saldo e o extrato"
             failure={statementRefusal(statement.error)}
             onRetry={() => refresh('statement')}
             retryDisabled={refreshDisabled}
@@ -224,7 +224,7 @@ function StudentCardDrawer({
                     <AccountStatus
                         query={credentials}
                         hasData={Boolean(credentials.data)}
-                        label="carteirinha"
+                        label="a carteirinha"
                         failure={documentRefusal(credentials.error)}
                         showUpdatedAt={false}
                         onRetry={onRetry}
