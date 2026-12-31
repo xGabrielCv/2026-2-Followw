@@ -18,8 +18,8 @@ import { resolveEntryRedirect } from '#/lib/entry';
 import { dayOverview, nowInBrasilia } from '#/lib/schedule';
 import { publicPageHead } from '#/lib/seo';
 import { useSummerCountdown } from '#/lib/use-summer-countdown';
+import { useAgendaEntries } from '#/queries/agenda';
 import { classroomsQueryOptions } from '#/queries/classrooms';
-import { useCalendarEntries } from '#/queries/events';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { campusOf, menuQueryOptions, useMenuPreview } from '#/queries/restaurant';
@@ -140,7 +140,7 @@ function HomePage() {
     const saved = useHydrated() ? classroomsQuery.data : undefined;
     const classrooms = saved ?? [];
     const menu = useMenuPreview({ campus: campusOf(user?.unit?.code), date, now });
-    const entries = useCalendarEntries().data ?? [];
+    const { entries } = useAgendaEntries(Boolean(user && classrooms.length));
 
     const countSummer = useSummerCountdown(now.date, Boolean(user));
     const agendaOf = useAgenda(classrooms);

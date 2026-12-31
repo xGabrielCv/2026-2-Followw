@@ -119,6 +119,22 @@ export const entriesOn = (entries: CalendarEntry[], date: string) =>
         .filter((entry) => entry.date === date)
         .toSorted((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 
+/** O que o lançamento é, dizendo quando veio do SIGAA: "Prova" ou "SIGAA · Avaliação". */
+export const entryLabel = (entry: CalendarEntry) =>
+    entry.classroomId
+        ? `SIGAA · ${entry.kind === 'prova' ? 'Avaliação' : 'Entrega'}`
+        : ENTRY_KINDS[entry.kind ?? 'evento'].label;
+
+/** Para onde o lançamento leva: a prova ou entrega do SIGAA abre as postagens da turma dela. */
+export const entryLink = (entry: CalendarEntry) =>
+    entry.classroomId
+        ? ({
+              to: '/turmas/$id',
+              params: { id: entry.classroomId },
+              search: { tab: 'posts' }
+          } as const)
+        : ({ to: '/calendario', search: { date: entry.date } } as const);
+
 /** Lançamentos cujo lembrete já começou e que ainda não passaram, do mais próximo ao mais distante. */
 export function dueReminders(entries: CalendarEntry[], today: string): CalendarEntry[] {
     return entries

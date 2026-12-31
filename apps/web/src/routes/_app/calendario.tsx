@@ -23,17 +23,17 @@ import {
     addMonths,
     daysUntil,
     entriesOn,
+    entryLabel,
     formatClock,
     relativeDays
 } from '#/lib/agenda';
 import { validDate } from '#/lib/date';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { useAgendaEntries } from '#/queries/agenda';
 import { classroomsQueryOptions } from '#/queries/classrooms';
-import { useCalendarEntries } from '#/queries/events';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
-import { latestNewsQueryOptions } from '#/queries/posts';
 
 const calendarParsers = {
     date: createParser({
@@ -74,18 +74,7 @@ function CalendarPage() {
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const classroomsQuery = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);
-    const personal = useCalendarEntries().data;
-    const feed = useQuery({
-        ...latestNewsQueryOptions,
-        enabled: Boolean(user && classrooms.length)
-    });
-    const entries = useMemo(
-        () =>
-            [...personal, ...(user ? (feed.data?.deadlines ?? []) : [])].toSorted(
-                (a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
-            ),
-        [personal, user, feed.data]
-    );
+    const { entries, outdated } = useAgendaEntries(Boolean(user && classrooms.length));
     const agendaOf = useAgenda(classrooms);
 
     const [dialog, setDialog] = useState<{ open: boolean; entry?: CalendarEntry }>({ open: false });
@@ -116,9 +105,9 @@ function CalendarPage() {
                 onMonth={changeMonth}
             />
             <div className="flex flex-col gap-6">
-                {user && (feed.isError || feed.data?.partial) && (
+                {outdated && (
                     <p className="text-sm text-muted-foreground">
-                        Alguns prazos do SIGAA podem estar desatualizados.
+                        Alguns prazos do SIGAA podem estar faltando ou desatualizados.
                     </p>
                 )}
                 <DayDetails
@@ -178,7 +167,7 @@ function Upcoming({
                                 <span className="truncate text-sm font-medium">{entry.title}</span>
                                 <span className="text-xs text-muted-foreground">
                                     {[
-                                        kind.label,
+                                        entryLabel(entry),
                                         `${entry.date.slice(8)}/${entry.date.slice(5, 7)}`,
                                         entry.time && formatClock(entry.time)
                                     ]

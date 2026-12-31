@@ -11,7 +11,7 @@ import { ErrorCard, SIGAA_DOWN_MESSAGE } from '#/components/ErrorState';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
-import { ENTRY_KINDS, dayLabel, formatClock, isNoClass } from '#/lib/agenda';
+import { ENTRY_KINDS, dayLabel, entryLabel, entryLink, formatClock, isNoClass } from '#/lib/agenda';
 import { countdown, useClock } from '#/lib/countdown';
 import { addDays, dayOverview, formatDuration, weekDays } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
@@ -281,8 +281,7 @@ function EntryCard({ entry }: { entry: CalendarEntry }) {
     const kind = ENTRY_KINDS[entry.kind ?? 'evento'];
     return (
         <Link
-            to="/calendario"
-            search={{ date: entry.date }}
+            {...entryLink(entry)}
             className={cn(
                 'flex items-center gap-3 rounded-2xl p-3 outline-none hover:opacity-85 focus-visible:ring-3 focus-visible:ring-ring/50',
                 kind.soft
@@ -292,7 +291,7 @@ function EntryCard({ entry }: { entry: CalendarEntry }) {
             <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold">{entry.title}</span>
                 <span className="text-xs text-muted-foreground">
-                    {[kind.label, entry.subject_code, entry.time && formatClock(entry.time)]
+                    {[entryLabel(entry), entry.subject_code, entry.time && formatClock(entry.time)]
                         .filter(Boolean)
                         .join(' · ')}
                 </span>

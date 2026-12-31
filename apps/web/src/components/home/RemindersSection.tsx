@@ -5,7 +5,15 @@ import type { CalendarEntry } from '#/queries/events';
 
 import { ListCard } from '#/components/ListCard';
 import { SectionHeader } from '#/components/SectionHeader';
-import { ENTRY_KINDS, daysUntil, dueReminders, formatClock, relativeDays } from '#/lib/agenda';
+import {
+    ENTRY_KINDS,
+    daysUntil,
+    dueReminders,
+    entryLabel,
+    entryLink,
+    formatClock,
+    relativeDays
+} from '#/lib/agenda';
 import { cn } from '#/lib/shadcn';
 
 /** Provas, trabalhos e eventos cujo lembrete já começou; some quando não há nenhum. */
@@ -22,8 +30,7 @@ export function RemindersSection({ entries, today }: { entries: CalendarEntry[];
                     return (
                         <Link
                             key={entry.id}
-                            to="/calendario"
-                            search={{ date: entry.date }}
+                            {...entryLink(entry)}
                             className="flex items-center gap-3 py-2.5 hover:opacity-80"
                         >
                             <span
@@ -39,7 +46,7 @@ export function RemindersSection({ entries, today }: { entries: CalendarEntry[];
                                 <span className="truncate text-sm font-medium">{entry.title}</span>
                                 <span className="text-xs text-muted-foreground">
                                     {[
-                                        kind.label,
+                                        entryLabel(entry),
                                         entry.subject_code,
                                         entry.time && formatClock(entry.time)
                                     ]

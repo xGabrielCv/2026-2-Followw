@@ -9,7 +9,7 @@ import type { CalendarEntry } from '#/queries/events';
 import { ListCard } from '#/components/ListCard';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Button } from '#/components/ui/button';
-import { ENTRY_KINDS, dayLabel, formatClock, isNoClass } from '#/lib/agenda';
+import { ENTRY_KINDS, dayLabel, entryLabel, entryLink, formatClock, isNoClass } from '#/lib/agenda';
 import { cn } from '#/lib/shadcn';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -79,16 +79,13 @@ export function DayDetails({
                                 return (
                                     <Link
                                         key={entry.id}
-                                        to="/turmas/$id"
-                                        params={{ id: entry.classroomId }}
-                                        search={{ tab: 'posts' }}
+                                        {...entryLink(entry)}
                                         className="flex min-w-0 flex-col py-2.5 hover:opacity-80"
                                     >
                                         <span className="text-sm font-semibold">{entry.title}</span>
                                         <span className="text-xs text-muted-foreground">
                                             {[
-                                                'SIGAA',
-                                                entry.kind === 'prova' ? 'Avaliação' : 'Entrega',
+                                                entryLabel(entry),
                                                 entry.subject_code,
                                                 entry.time && formatClock(entry.time)
                                             ]
@@ -114,7 +111,7 @@ export function DayDetails({
                                         <span className="text-sm font-semibold">{entry.title}</span>
                                         <span className="text-xs text-muted-foreground">
                                             {[
-                                                kind.label,
+                                                entryLabel(entry),
                                                 entry.subject_code,
                                                 entry.time && formatClock(entry.time),
                                                 entry.remind_days != null &&

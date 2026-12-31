@@ -46,7 +46,7 @@ const prova: CalendarEntry = {
     remind_days: 3
 };
 
-async function render(selected: string[], loggedIn = true) {
+async function render(selected: string[], loggedIn = true, entries = [prova]) {
     const root = createRootRoute({
         component: () => (
             <DayAgenda
@@ -57,7 +57,7 @@ async function render(selected: string[], loggedIn = true) {
                 isLoadingError={false}
                 onRetry={() => {}}
                 classes={classesOn(classrooms, 1)}
-                entries={[prova]}
+                entries={entries}
                 colorOf={subjectPalette(classrooms.map((item) => item.subject.code))}
             />
         )
@@ -79,6 +79,13 @@ test('mostra as aulas do dia em ordem, com horário e sala, e os lançamentos do
     expect(page.getByText('Prova 2 de EDA')).toBeDefined();
     // 10 min entre as aulas não chega a ser intervalo
     expect(page.queryByText(/Intervalo/)).toBeNull();
+});
+
+test('a prova publicada no SIGAA diz de onde veio e abre as postagens da turma', async () => {
+    const page = await render([], true, [{ ...prova, id: 'sigaa:1', classroomId: 'TURMA' }]);
+    const link = (await page.findByText('Prova 2 de EDA')).closest('a');
+    expect(link?.textContent).toContain('SIGAA · Avaliação');
+    expect(link?.getAttribute('href')).toBe('/turmas/TURMA?tab=posts');
 });
 
 test('as setas e a semana trocam o dia, e Hoje volta para a data atual', async () => {

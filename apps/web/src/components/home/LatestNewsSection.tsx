@@ -44,7 +44,15 @@ function LatestNews() {
     const { items } = feed.data;
     return (
         <>
-            {(feed.isError || feed.data.partial) && <StaleDataNotice subject="as notícias" />}
+            {feed.isError ? (
+                <StaleDataNotice subject="as notícias e os prazos" />
+            ) : (
+                feed.data.partial && (
+                    <output className="block text-sm text-muted-foreground">
+                        Uma ou mais turmas não responderam. Pode faltar alguma notícia ou prazo.
+                    </output>
+                )
+            )}
             {items.length > 0 ? (
                 <NewsCarousel news={items} />
             ) : (
