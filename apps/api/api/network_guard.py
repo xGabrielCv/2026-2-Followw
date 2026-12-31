@@ -414,6 +414,10 @@ async def ban(state: State, address: Address, reason: str, hours: int) -> None:
                     )
                 )
                 previous = await session.get(NetworkBan, key, with_for_update=True)
+                if previous is not None and previous.expires_at > now:
+                    # Outro pedido, ou outro processo, já bloqueou: não é reincidência.
+                    state.bans[key] = previous.expires_at.timestamp()
+                    return
                 if previous is not None:
                     strikes = previous.strikes + 1
                 if progressive:

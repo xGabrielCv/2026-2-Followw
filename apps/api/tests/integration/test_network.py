@@ -101,6 +101,42 @@ def test_armadilha_bloqueia_sem_guardar_o_endereco(rede, database):
     assert rede.como(ESTRANGEIRO).status_code == 200
 
 
+def test_pedidos_simultaneos_nao_contam_como_reincidencia(rede, database):
+    from ipaddress import ip_address
+
+    regra = {"enabled": True, "hits": 2, "ban_hours": 1, "progressive": True}
+    assert salvar(rede, honeypot=regra).status_code == 200
+    regras = guard.NetworkSettings(honeypot=regra)
+
+    def punicao():
+        with database() as session:
+            return session.execute(
+                text(
+                    "SELECT strikes, extract(epoch FROM expires_at - now()) / 3600 "
+                    "FROM network_bans"
+                )
+            ).one()
+
+    # Dois processos, cada um com a própria memória, punem o mesmo endereço ao mesmo tempo.
+    for _ in range(5):
+        rede.portal.call(
+            guard.ban, guard.State(regras), ip_address(ESTRANGEIRO), "armadilha", 1
+        )
+    strikes, horas = punicao()
+    assert strikes == 1 and horas <= 1
+
+    with database() as session:
+        session.execute(
+            text("UPDATE network_bans SET expires_at = now() - interval '1 hour'")
+        )
+        session.commit()
+    rede.portal.call(
+        guard.ban, guard.State(regras), ip_address(ESTRANGEIRO), "armadilha", 1
+    )
+    strikes, horas = punicao()
+    assert strikes == 2 and 1 < horas <= 2
+
+
 def test_so_brasil_usa_a_lista_baixada(rede, monkeypatch):
     registro = (
         "lacnic|BR|ipv4|200.0.0.0|16777216|20000101|allocated\n"
