@@ -36,7 +36,9 @@ export async function entryView(render) {
             value: state[name],
             disabled: !editable,
             'aria-label': `Valor personalizado em % para ${label}`,
-            oninput: (event) => set(event.target.value),
+            // enquanto digita o campo é da pessoa: ajustar a cada tecla transformava 95 em 120
+            oninput: (event) => { const typed = Number(event.target.value); if (Number.isInteger(typed) && typed >= 75 && typed <= 120) show(typed); },
+            onchange: (event) => set(event.target.value || state[name]),
         });
         const range = el('input', {
             type: 'range',
@@ -57,12 +59,15 @@ export async function entryView(render) {
             'aria-pressed': String(state[name] === preset),
             onclick: () => set(preset),
         }, `${preset}%`));
+        const show = (value) => {
+            state[name] = value;
+            range.value = String(value);
+            presets.forEach((button, index) => button.setAttribute('aria-pressed', String(SCALE_PRESETS[index] === value)));
+        };
         const set = (next) => {
             const clamped = clampScale(next);
-            state[name] = clamped;
             numberInput.value = String(clamped);
-            range.value = String(clamped);
-            presets.forEach((button, index) => button.setAttribute('aria-pressed', String(SCALE_PRESETS[index] === clamped)));
+            show(clamped);
         };
         set(state[name] ?? fallback);
         updaters.push(() => set(fallback));
