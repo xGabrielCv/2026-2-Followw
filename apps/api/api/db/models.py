@@ -158,14 +158,21 @@ class Professor(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     name: Mapped[str] = mapped_column()
     unit_id: Mapped[int | None] = mapped_column(ForeignKey("units.id"), index=True)
     photo: Mapped[str | None] = mapped_column()
-    description: Mapped[str | None] = mapped_column(Text)
-    education: Mapped[list[dict[str, object]] | None] = mapped_column(
-        JSONB(none_as_null=True)
-    )
-    interests: Mapped[str | None] = mapped_column(Text)
-    lattes: Mapped[str | None] = mapped_column()
     email: Mapped[str | None] = mapped_column()
-    disciplines: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
+    # Só a página do docente usa: fora dela, cada turma listada carregaria tudo isto.
+    description: Mapped[str | None] = mapped_column(
+        Text, deferred=True, deferred_group="profile"
+    )
+    education: Mapped[list[dict[str, object]] | None] = mapped_column(
+        JSONB(none_as_null=True), deferred=True, deferred_group="profile"
+    )
+    interests: Mapped[str | None] = mapped_column(
+        Text, deferred=True, deferred_group="profile"
+    )
+    lattes: Mapped[str | None] = mapped_column(deferred=True, deferred_group="profile")
+    disciplines: Mapped[list[dict[str, object]]] = mapped_column(
+        JSONB, default=list, deferred=True, deferred_group="profile"
+    )
 
     unit: Mapped[Unit | None] = relationship(lazy="joined")
 

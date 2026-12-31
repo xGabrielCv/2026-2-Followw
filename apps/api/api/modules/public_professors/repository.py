@@ -2,7 +2,7 @@ from typing import Literal
 
 from sqlalchemy import ColumnElement, Select, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, load_only
+from sqlalchemy.orm import aliased, load_only, undefer_group
 
 from api.db.models import (
     Classroom,
@@ -134,5 +134,7 @@ class ProfessorRepository:
 
     async def get(self, siape: int) -> Professor | None:
         return await self._session.scalar(
-            select(Professor).where(Professor.siape == siape)
+            select(Professor)
+            .options(undefer_group("profile"))
+            .where(Professor.siape == siape)
         )

@@ -2,6 +2,7 @@ import csv
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.orm import undefer_group
 
 from api.db.models import Professor
 from api.db.seed.professors import read_professors, seed_professors
@@ -83,7 +84,9 @@ async def test_seed_atualiza_perfil_e_disciplinas(async_database, tmp_path):
     async with async_database.begin() as session:
         await seed_professors(session, profiles)
         professor = await session.scalar(
-            select(Professor).where(Professor.siape == 123)
+            select(Professor)
+            .options(undefer_group("profile"))
+            .where(Professor.siape == 123)
         )
         assert professor is not None
         professor_id = professor.id
@@ -98,7 +101,9 @@ async def test_seed_atualiza_perfil_e_disciplinas(async_database, tmp_path):
         await seed_professors(session, profiles)
     async with async_database() as session:
         professor = await session.scalar(
-            select(Professor).where(Professor.siape == 123)
+            select(Professor)
+            .options(undefer_group("profile"))
+            .where(Professor.siape == 123)
         )
         assert professor.id == professor_id
         assert professor.description == "Pesquisa sistemas."
@@ -142,7 +147,11 @@ async def test_csv_vazio_nao_apaga_catalogo(async_database, tmp_path):
             await seed_professors(session, profiles)
     async with async_database() as session:
         assert (
-            await session.scalar(select(Professor).where(Professor.siape == 123))
+            await session.scalar(
+                select(Professor)
+                .options(undefer_group("profile"))
+                .where(Professor.siape == 123)
+            )
             is not None
         )
 
