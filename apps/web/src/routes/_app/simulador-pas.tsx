@@ -55,7 +55,7 @@ import {
     type PasStageState,
     type PasStageStatus
 } from '#/lib/pas-calculator';
-import { lowestPasCutoff, PAS_QUOTA_CHOICES, pasQuotaLabel } from '#/lib/pas-quotas';
+import { lowestPasCutoff, PAS_QUOTA_CHOICES, pasQuotaLabel, savedPasQuota } from '#/lib/pas-quotas';
 import { cn } from '#/lib/shadcn';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
@@ -280,7 +280,7 @@ function readDraft(): PasSimulatorDraft {
         if (typeof raw.ap2 === 'string') next.stages[1].apInput = raw.ap2;
         if (typeof raw.ap3 === 'string') next.stages[2].apInput = raw.ap3;
         if (typeof raw.courseId === 'number') next.targetCourseId = raw.courseId;
-        if (typeof raw.quotaId === 'string') next.targetQuotaId = raw.quotaId;
+        next.targetQuotaId = savedPasQuota(raw.quotaId);
         return next;
     }
 
@@ -320,6 +320,7 @@ function readDraft(): PasSimulatorDraft {
     return {
         ...fallback,
         ...raw,
+        targetQuotaId: savedPasQuota(raw.targetQuotaId),
         version: 2,
         stages
     };
@@ -1539,9 +1540,7 @@ function PasSimulatorContent() {
                                     className="self-center text-sm font-medium text-primary hover:underline"
                                 >
                                     {selectedCourse?.name ?? 'Selecionar curso desejado'} ·{' '}
-                                    {PAS_QUOTA_CHOICES.find(
-                                        ([id]) => id === draft.targetQuotaId
-                                    )?.[1] ?? 'Modalidade'}
+                                    {pasQuotaLabel(draft.targetQuotaId)}
                                 </a>
 
                                 {draft.targetCycleMode === 'custom' ? (

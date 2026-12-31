@@ -1,8 +1,50 @@
 import { describe, expect, test } from 'bun:test';
 
-import { lowestPasCutoff, PAS_QUOTA_CHOICES, pasQuotaSystems } from '#/lib/pas-quotas';
+import {
+    lowestPasCutoff,
+    PAS_QUOTA_CHOICES,
+    pasQuotaSystems,
+    savedPasQuota
+} from '#/lib/pas-quotas';
 
 describe('sistemas em que a pessoa concorre no PAS', () => {
+    test('as cotas têm o mesmo id que a coleta dos boletins grava', async () => {
+        // com outro nome, a cota de PcD aparecia sempre como "sem corte histórico"
+        const collector = await Bun.file(
+            `${import.meta.dir}/../../../../scripts/sync_cebraspe.py`
+        ).text();
+        const labels = collector.slice(
+            collector.indexOf('QUOTA_LABELS'),
+            collector.indexOf('_EP_ORDER')
+        );
+        const collected = [...labels.matchAll(/^ {4}"([a-z_]+)": \(/gm)].map(([, id]) => id);
+        expect(collected).toHaveLength(11);
+        expect(PAS_QUOTA_CHOICES.map(([id]) => id).toSorted()).toEqual(collected.toSorted());
+    });
+
+    test('o corte de PcD entra na conta de quem concorre por ele', () => {
+        const summary = {
+            pas_latest: 137,
+            pas_cotas_latest: { ep_alta_nao_ppi: 123, ep_alta_pcd_nao_ppi: 27 },
+            pas_cotas_cycle: { ep_alta_pcd_nao_ppi: '2023–2025' }
+        };
+        expect(lowestPasCutoff(summary, 'ep_alta_pcd_nao_ppi')).toEqual({
+            cutoff: 27,
+            cycle: '2023–2025',
+            quota: 'ep_alta_pcd_nao_ppi'
+        });
+        expect(lowestPasCutoff(summary, 'ep_alta_nao_ppi')?.cutoff).toBe(123);
+    });
+
+    test('o rascunho salvo com o nome antigo continua na mesma cota', () => {
+        expect(savedPasQuota('ep_baixa_nao_ppi_pcd')).toBe('ep_baixa_pcd_nao_ppi');
+        expect(savedPasQuota('ep_alta_ppi_pcd')).toBe('ep_alta_pcd_ppi');
+        expect(savedPasQuota('ep_alta_pcd_ppi')).toBe('ep_alta_pcd_ppi');
+        expect(savedPasQuota('negros')).toBe('negros');
+        for (const unknown of [undefined, null, 'cota-inexistente'])
+            expect(savedPasQuota(unknown)).toBe('universal');
+    });
+
     test('a cota soma as menos restritivas a que dá direito e sempre o Universal', () => {
         expect(pasQuotaSystems('universal')).toEqual(['universal']);
         expect(pasQuotaSystems('negros')).toEqual(['negros', 'universal']);
@@ -16,9 +58,9 @@ describe('sistemas em que a pessoa concorre no PAS', () => {
         ]);
         // quem não é PPIQ não disputa vaga PPIQ
         expect(pasQuotaSystems('ep_baixa_nao_ppi')).not.toContain('ep_alta_ppi');
-        expect(pasQuotaSystems('ep_alta_nao_ppi_pcd')).toEqual([
+        expect(pasQuotaSystems('ep_alta_pcd_nao_ppi')).toEqual([
             'ep_alta_nao_ppi',
-            'ep_alta_nao_ppi_pcd',
+            'ep_alta_pcd_nao_ppi',
             'universal'
         ]);
         const known = new Set(PAS_QUOTA_CHOICES.map(([id]) => id));
@@ -39,7 +81,7 @@ describe('sistemas em que a pessoa concorre no PAS', () => {
             quota: 'negros'
         });
         // nenhum selecionado nessa cota: o curso continua alcançável pelo Universal
-        expect(lowestPasCutoff(summary, 'ep_baixa_ppi_pcd')).toEqual({
+        expect(lowestPasCutoff(summary, 'ep_baixa_pcd_ppi')).toEqual({
             cutoff: 40,
             cycle: '2023-2025',
             quota: 'universal'

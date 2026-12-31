@@ -45,6 +45,7 @@ import { fixed } from '#/lib/decimal';
 import { resolveEffectiveDpoPreliminary, useDpoPreliminaryMode } from '#/lib/dpo-preliminary';
 import { COMPARATOR_HELP_TOPICS, type HelpTopic } from '#/lib/help-topics';
 import { downloadOpenData } from '#/lib/open-data';
+import { PAS_QUOTA_CHOICES, pasQuotaLabel } from '#/lib/pas-quotas';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions, type PublicCourse } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
@@ -84,15 +85,6 @@ export const Route = createFileRoute('/_app/comparar-cursos')({
     errorComponent: ErrorState,
     component: CompareCoursesPage
 });
-
-const QUOTA_CHOICES: ReadonlyArray<readonly [string, string]> = [
-    ['universal', 'Sistema Universal'],
-    ['negros', 'Cotas para Negros'],
-    ['ep_baixa_ppi', 'EP · Renda ≤ SM · PPIQ'],
-    ['ep_baixa_nao_ppi', 'EP · Renda ≤ SM · Não PPIQ'],
-    ['ep_alta_ppi', 'EP · Renda > SM · PPIQ'],
-    ['ep_alta_nao_ppi', 'EP · Renda > SM · Não PPIQ']
-];
 
 type SectionId =
     | 'visao_geral'
@@ -382,7 +374,7 @@ function CompareCoursesContent() {
         },
         {
             secao: 'Ingresso e concorrência',
-            indicador: `Nota de corte PAS (${quotaId})`,
+            indicador: `Nota de corte PAS (${pasQuotaLabel(quotaId)})`,
             curso_a: commonPas.scoreA,
             curso_b: commonPas.scoreB,
             periodo: commonPas.cycle ?? '—',
@@ -398,7 +390,7 @@ function CompareCoursesContent() {
         },
         {
             secao: 'Ingresso e concorrência',
-            indicador: `Nota de corte Vestibular (${quotaId})`,
+            indicador: `Nota de corte Vestibular (${pasQuotaLabel(quotaId)})`,
             curso_a: commonVest.scoreA,
             curso_b: commonVest.scoreB,
             periodo: commonVest.edition ?? '—',
@@ -564,7 +556,7 @@ function CompareCoursesContent() {
                                         onChange={(e) => setQuotaId(e.target.value)}
                                         className="h-10 max-w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm"
                                     >
-                                        {QUOTA_CHOICES.map(([qid, qlabel]) => (
+                                        {PAS_QUOTA_CHOICES.map(([qid, qlabel]) => (
                                             <option key={qid} value={qid}>
                                                 {qlabel}
                                             </option>
@@ -753,7 +745,7 @@ function CompareCoursesContent() {
                                 onToggle={toggleSection}
                             >
                                 <CompareRow
-                                    label={`Nota de corte PAS (${QUOTA_CHOICES.find(([id]) => id === quotaId)?.[1] ?? quotaId})`}
+                                    label={`Nota de corte PAS (${pasQuotaLabel(quotaId)})`}
                                     hint={
                                         commonPas.cycle
                                             ? `Subprograma comparado: ${commonPas.cycle}`
@@ -838,7 +830,7 @@ function CompareCoursesContent() {
                                     )}
                                 />
                                 <CompareRow
-                                    label={`Corte Vestibular Tradicional (${QUOTA_CHOICES.find(([id]) => id === quotaId)?.[1] ?? quotaId})`}
+                                    label={`Corte Vestibular Tradicional (${pasQuotaLabel(quotaId)})`}
                                     helpTopic={COMPARATOR_HELP_TOPICS.corte_vestibular}
                                     hint={
                                         commonVest.edition

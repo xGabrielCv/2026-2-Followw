@@ -4,13 +4,13 @@ export const PAS_QUOTA_CHOICES: ReadonlyArray<readonly [string, string]> = [
     ['negros', 'Cotas para Negros'],
     ['trans', 'Cotas para Pessoas Trans'],
     ['ep_baixa_ppi', 'Escolas Públicas · Renda ≤ SM · PPIQ'],
-    ['ep_baixa_ppi_pcd', 'EP · Renda ≤ SM · PPIQ + PcD'],
+    ['ep_baixa_pcd_ppi', 'EP · Renda ≤ SM · PPIQ + PcD'],
     ['ep_baixa_nao_ppi', 'Escolas Públicas · Renda ≤ SM · Não PPIQ'],
-    ['ep_baixa_nao_ppi_pcd', 'EP · Renda ≤ SM · Não PPIQ + PcD'],
+    ['ep_baixa_pcd_nao_ppi', 'EP · Renda ≤ SM · Não PPIQ + PcD'],
     ['ep_alta_ppi', 'Escolas Públicas · Renda > SM · PPIQ'],
-    ['ep_alta_ppi_pcd', 'EP · Renda > SM · PPIQ + PcD'],
+    ['ep_alta_pcd_ppi', 'EP · Renda > SM · PPIQ + PcD'],
     ['ep_alta_nao_ppi', 'Escolas Públicas · Renda > SM · Não PPIQ'],
-    ['ep_alta_nao_ppi_pcd', 'EP · Renda > SM · Não PPIQ + PcD']
+    ['ep_alta_pcd_nao_ppi', 'EP · Renda > SM · Não PPIQ + PcD']
 ];
 
 export const pasQuotaLabel = (id: string): string =>
@@ -27,9 +27,16 @@ const PUBLIC_SCHOOL: Record<string, readonly string[]> = {
 /** Os sistemas em que a pessoa inscrita em `quota` concorre, incluindo sempre o Universal. */
 export function pasQuotaSystems(quota: string): string[] {
     if (quota === 'universal') return ['universal'];
-    const pcd = quota.endsWith('_pcd');
-    const groups = PUBLIC_SCHOOL[pcd ? quota.slice(0, -4) : quota] ?? [quota];
-    return [...groups, ...(pcd ? groups.map((group) => `${group}_pcd`) : []), 'universal'];
+    const pcd = quota.includes('_pcd_');
+    const groups = PUBLIC_SCHOOL[quota.replace('_pcd_', '_')] ?? [quota];
+    const forPcd = groups.map((group) => group.replace(/^(ep_[a-z]+)_/, '$1_pcd_'));
+    return [...groups, ...(pcd ? forPcd : []), 'universal'];
+}
+
+/** A cota de um rascunho salvo: as de PcD já tiveram outro id, e uma desconhecida vira Universal. */
+export function savedPasQuota(saved: unknown): string {
+    const id = String(saved).replace(/^(ep_[a-z]+)_(.+)_pcd$/, '$1_pcd_$2');
+    return PAS_QUOTA_CHOICES.some(([key]) => key === id) ? id : 'universal';
 }
 
 export interface PasQuotaCutoff {
