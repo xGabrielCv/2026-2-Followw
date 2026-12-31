@@ -3,6 +3,7 @@ site_description: Documentação do Followw UnB, o SIGAA e a vida na UnB num só
 site_url: https://xgabrielcv.github.io/2026-2-Followw/
 repo_url: https://github.com/xGabrielCv/2026-2-Followw
 repo_name: xGabrielCv/2026-2-Followw
+edit_uri: edit/main/documentacao/conteudo/
 docs_dir: conteudo
 site_dir: site
 use_directory_urls: true
@@ -75,6 +76,7 @@ nav:
       - Planejamento de formatura: recursos/planejamento-formatura.md
       - Mapa de equivalências: recursos/mapa-de-equivalencias.md
       - Estágios: recursos/estagios.md
+      - Monitor de vagas: recursos/monitor-de-vagas.md
       - Sem internet: recursos/offline.md
   - Comunidade:
       - Como funciona: comunidade/visao-geral.md

@@ -32,10 +32,15 @@ prazos aparecem no mural. Renovar um aviso não adia a exclusão, e fotos antiga
 A moderação pode **restringir o acesso e remover conteúdo abusivo**. Se discordar de uma decisão, peça revisão por um
 [chamado de suporte](comunidade/suporte.md).
 
+## Monitor de vagas
+
+Funciona **sem login** e só durante a matrícula extraordinária. O servidor não sabe quem acompanha uma turma nem junta as
+turmas de uma mesma pessoa. O aviso é entregue pelo serviço de notificação do seu navegador. Tudo é apagado no fim do
+período, ou quando você quiser. Veja [como usar](recursos/monitor-de-vagas.md).
+
 ## Links para outros serviços
 
-Atalhos como os do Mural UnB e do monitor de vagas abrem **outros serviços**. As regras de uso e de privacidade do destino
-se aplicam. O Followw não importa os dados do Portal da Transparência.
+Atalhos como os do Mural UnB abrem **outros serviços**. As regras de uso e de privacidade do destino se aplicam. O Followw não importa os dados do Portal da Transparência.
 
 ## Mudanças nestes termos
 
