@@ -147,8 +147,10 @@ export function AcademicSimulator({
             <Card className="gap-3 px-4">
                 <p className="text-xs text-muted-foreground">
                     Projeção indicativa: não inclui penalidades de trancamento nem ajustes de
-                    equivalências. Pode diferir dos índices oficiais do SIGAA. As menções simuladas
-                    ficam somente neste navegador, cifradas por conta.
+                    equivalências. O verão entra na conta, mas a SAA informa que ele fica fora do
+                    IRA, e um trancamento geral pode mudar o peso dos semestres. Pode diferir dos
+                    índices oficiais do SIGAA. As menções simuladas ficam somente neste navegador,
+                    cifradas por conta.
                 </p>
                 <div className="flex flex-col gap-3" aria-live="polite">
                     <dl className="grid grid-cols-2 gap-4">
