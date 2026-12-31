@@ -14,6 +14,8 @@ export function el(tag, attrs = {}, ...children) {
     for (const [key, value] of Object.entries(attrs)) {
         if (value === undefined || value === null || value === false) continue;
         if (key === 'class') node.className = value;
+        // a política de segurança bloqueia o atributo style; pela propriedade ele vale
+        else if (key === 'style') node.style.cssText = value;
         else if (key === 'widthPercent') node.style.width = `${Math.max(0, Math.min(100, Number(value) || 0))}%`;
         else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
         else node.setAttribute(key, value === true ? '' : value);

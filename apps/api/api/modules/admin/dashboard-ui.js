@@ -205,7 +205,7 @@ const shortLabel = (label) => (/^\d{4}-\d{2}-\d{2}$/.test(label) ? day(label).sl
 export function chart(labels, values, { unit = '', height = 220, name = 'Gráfico', types = true, summary = '' } = {}) {
     const total = values.reduce((sum, value) => sum + value, 0);
     const readout = el('div', { class: 'chart-readout', 'aria-live': 'off' });
-    const rest = () => readout.replaceChildren(...(summary ? [el('span', { class: 'muted' }, summary)] : [el('strong', {}, fmt(total)), el('span', { class: 'muted' }, ` ${unit || 'no total'} · passe o mouse para ver cada ponto`)]));
+    const rest = () => readout.replaceChildren(...(summary ? [el('span', { class: 'muted' }, summary)] : [el('strong', {}, fmt(total)), el('span', { class: 'muted' }, ` ${unit || 'no total'} · toque ou passe o mouse para ver cada ponto`)]));
     const holder = el('div', { class: 'chart-holder' });
     let kind = 'barras';
     const draw = () => {
