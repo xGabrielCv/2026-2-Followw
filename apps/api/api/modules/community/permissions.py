@@ -161,7 +161,9 @@ async def require_community_write(request: Request, db: DatabaseDep) -> None:
         for name in (ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, PROFILE_COOKIE_NAME)
     ):
         raise HTTPException(
-            400, "Use uma autorização comunitária sem cookies acadêmicos."
+            400,
+            "Seu navegador mandou o seu login junto, e nada foi publicado. Atualize o "
+            "navegador ou publique por outro.",
         )
     claims = read_permission(
         request.headers.get("X-Followw-Permit"),
