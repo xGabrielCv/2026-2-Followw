@@ -17,8 +17,8 @@ apenas anota o que já existe, sem avisar. Assim você só recebe aviso do que f
 que já estava lá.
 
 !!! info "Por que alguns avisos demoram?"
-    O aviso de estágio só aparece depois que você abriu a aba **Estágios**, porque o app não consulta o mural do SIGAA
-    em segundo plano só para avisar.
+    O mural de estágios é lido junto com a atualização da sua conta em segundo plano, que não acontece a toda hora. Na
+    primeira leitura, o app só anota o que já existe.
 
 ## Onde isso fica guardado
 

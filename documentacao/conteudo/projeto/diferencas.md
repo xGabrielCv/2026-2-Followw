@@ -27,7 +27,7 @@ Todo o crédito pelas bases vai às equipes originais.
 | **Wrapped** | Retrospectiva do período calculada no aparelho, com janela configurável e cartas extras opcionais |
 | **Mural UnB** | Atalhos organizados para os serviços oficiais da Universidade, com favoritos locais e verificação diária de links |
 | **Interface** | Visual próprio, pensado primeiro para o celular, com tema claro e escuro e acessibilidade por teclado e leitor de tela |
-| **Operação** | Central da comunidade, painel de moderação e de configuração do app, acompanhamento de deploy, avisos públicos de manutenção e notificações operacionais via `ntfy` |
+| **Moderação e avisos** | Equipe de moderação própria e avisos públicos de manutenção dentro do app |
 | **Aviso de novidades** | Pop-up "O que há de novo" com o texto da última versão publicada |
 
 ## Acompanhando o original

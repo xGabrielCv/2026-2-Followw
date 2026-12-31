@@ -26,8 +26,7 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Conta → Recap do mês**.
   É calculado no seu aparelho. Se um mês do histórico estiver indisponível, o app informa e
   mantém o mês solicitado. A presença considera chamadas lançadas até o dia da consulta. A presença é buscada enquanto você está no Início; se demorar, dá para abrir sem ela.
-- **Segurança reforçada:** o banco ganhou regras mais restritas para a conta que a API usa, e bibliotecas com
-  falhas conhecidas foram atualizadas.
+- **Segurança:** correções e componentes atualizados.
 - **Cursos com o mesmo nome:** a modalidade (presencial ou a distância) passa a valer na escolha do curso, e alunos
   de mestrado e doutorado sem curso no SIGAA conseguem abrir o perfil. O Wrapped avisa quando a lista de colegas veio
   incompleta.
@@ -42,7 +41,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Simulador de notas do PAS e Comparador de cursos e turnos:** modos por argumentos padronizados, boletim, questões e meta ("quanto preciso tirar?"), além de comparação lado a lado com dados públicos do Cebraspe e do Anuário DPO.
 - **Mural UnB, ranking de concorrência e PDF da grade:** favoritos locais no Mural, ranking público de procura por curso/campus e exportação da grade montada em PDF.
 - **Simulador de faltas e trancamento:** cenários de trancamento de disciplina e trancamento geral com regras da Resolução CEPE 93/2018.
-- **Central da comunidade e operação:** conferência organizada de envios, edição pela moderação, verificação diária de links públicos, acompanhamento de publicação e alertas operacionais via `ntfy` sem dados pessoais.
+- **Comunidade mais bem cuidada:** a moderação confere os envios com mais rapidez, e os links dos serviços da UnB são
+  verificados todo dia.
 
 ## Avisos de atualização e lembretes
 
