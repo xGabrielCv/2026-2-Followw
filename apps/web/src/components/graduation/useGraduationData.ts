@@ -25,7 +25,8 @@ function resolveEffectiveWorkload(
     const base = user.workload;
     const matrixTotal = matrix.total_workload;
     const sameTotal = base != null && matrixTotal != null && matrixTotal === base.total;
-    if (!isCustomMatrix && base && (sameTotal || !matrixTotal)) {
+    // na matriz automática valem as pendências oficiais, mesmo se nenhuma tiver o total do SIGAA
+    if (!isCustomMatrix && base) {
         const inferredOptional =
             sameTotal && matrixTotal != null && matrix.required_workload != null
                 ? (matrix.optional_min_workload ??

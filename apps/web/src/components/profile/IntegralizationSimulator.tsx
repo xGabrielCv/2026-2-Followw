@@ -471,8 +471,8 @@ export function IntegralizationSimulator({
                     Simular módulo livre
                 </h3>
                 <FreeCreditsEstimator
-                    pendingOptionalHours={user.workload?.optional ?? undefined}
-                    pendingComplementaryHours={user.workload?.complementary ?? undefined}
+                    pendingOptionalHours={effectiveUser.workload?.pending_optional}
+                    pendingComplementaryHours={effectiveUser.workload?.pending_complementary}
                 />
             </section>
             <Button variant="outline" className="self-start" onClick={clearAll}>
