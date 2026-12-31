@@ -589,6 +589,7 @@ function PasSimulatorContent() {
                     size="xs"
                     variant="outline"
                     onClick={() => {
+                        if (!window.confirm('Apagar as notas preenchidas neste simulador?')) return;
                         localStorageRepository.remove(STORAGE_KEYS.PAS_SIMULATOR);
                         setDraft(createDefaultDraft());
                     }}

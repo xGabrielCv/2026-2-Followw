@@ -430,12 +430,13 @@ function ReviewFields({
                             variant="outline"
                             className={cn('text-destructive')}
                             disabled={pending}
-                            onClick={() =>
-                                remove.mutate(
-                                    { siape: professor.siape, subject },
-                                    { onSuccess: onDone }
-                                )
-                            }
+                            onClick={() => {
+                                if (window.confirm('Apagar sua avaliação? Não dá para desfazer.'))
+                                    remove.mutate(
+                                        { siape: professor.siape, subject },
+                                        { onSuccess: onDone }
+                                    );
+                            }}
                         >
                             Apagar avaliação
                         </Button>

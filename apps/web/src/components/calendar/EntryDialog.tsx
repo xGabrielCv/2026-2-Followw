@@ -105,7 +105,7 @@ function EntryForm({
         }
     };
     const destroy = async () => {
-        if (!entry) return;
+        if (!entry || !window.confirm(`Apagar "${entry.title}"?`)) return;
         try {
             await remove.mutateAsync(entry.id);
             onDone();

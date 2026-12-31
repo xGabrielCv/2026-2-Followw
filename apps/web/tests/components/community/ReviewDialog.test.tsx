@@ -113,7 +113,13 @@ test('quem já avaliou neste aparelho atualiza a mesma avaliação pelo segredo'
     try {
         const page = render();
         expect(page.container.textContent).toContain('Você já avaliou');
-        expect(page.getByRole('button', { name: 'Apagar avaliação' })).toBeDefined();
+        const erase = page.getByRole('button', { name: 'Apagar avaliação' });
+        const remove = spyOn(apiClient, 'DELETE').mockResolvedValue(fake as never);
+        window.confirm = () => false;
+        dom.testing.fireEvent.click(erase);
+        await Promise.resolve();
+        expect(remove).not.toHaveBeenCalled();
+        remove.mockRestore();
         expect(page.getByText('40')).toBeDefined();
 
         dom.testing.fireEvent.submit(
