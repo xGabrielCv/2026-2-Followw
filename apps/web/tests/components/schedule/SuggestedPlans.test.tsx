@@ -143,3 +143,14 @@ test('o histórico que chega depois do clique refaz a conta em vez de sumir com 
     pending[2]();
     expect(await page.findByText('Opção 1')).toBeDefined();
 });
+
+test('o limite de créditos que chega depois do clique refaz a conta em vez de sumir com ela', async () => {
+    // vem da matriz do curso, pela rede: não é escolha da pessoa
+    const props = { plans, semester: '2027.1' };
+    const page = dom.testing.render(<SuggestedPlans {...props} maxHours={null} />);
+    dom.testing.fireEvent.click(page.getByRole('button', { name: 'Sugerir grades' }));
+    page.rerender(<SuggestedPlans {...props} maxHours={480} />);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1][0].preferences.maxHours).toBe(480);
+    expect(await page.findByText('Opção 1')).toBeDefined();
+});

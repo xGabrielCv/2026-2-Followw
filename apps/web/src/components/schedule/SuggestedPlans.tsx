@@ -73,23 +73,23 @@ export function SuggestedPlans({
                 blockedWeekdays: blocked,
                 avoidShifts: avoid,
                 weights,
-                maxHours,
                 requireConfirmedRequirements: strict
             }
         }),
-        [subjects, blocked, avoid, weights, maxHours, strict]
+        [subjects, blocked, avoid, weights, strict]
     );
-    // o histórico chega da rede e pode vir depois do clique: ele só refaz a conta já pedida
+    // histórico e limite de créditos chegam da rede e podem vir depois do clique: só refazem a conta pedida
     const codesKey = completedCodes.toSorted().join('|');
     const job = useMemo<OptimizerJob>(
         () => ({
             subjects: choices.subjects,
             preferences: {
                 ...choices.preferences,
+                maxHours,
                 completedCodes: codesKey ? codesKey.split('|') : []
             }
         }),
-        [choices, codesKey]
+        [choices, maxHours, codesKey]
     );
     const [asked, setAsked] = useState<{ choices: OptimizerJob } | null>(null);
     const [outcome, setOutcome] = useState<{ job: OptimizerJob; output: Result | null } | null>(
