@@ -28,23 +28,29 @@ export function localRetentionMs() {
 }
 const RESTORE_TIMEOUT_MS = 3_000;
 
+// cifrar o cache inteiro custa bateria no celular: no máximo uma gravação por segundo
+const WRITE_INTERVAL_MS = 1_000;
+// a configuração é relida a cada 15 s e quase nunca muda: só a data nova espera mais para ir ao disco
+const DATES_INTERVAL_MS = 5 * 60_000;
+
 type SavedQueries = PersistedClient['clientState']['queries'];
 
-/** Os dois instantâneos levariam ao disco as mesmas consultas, com os mesmos dados e datas? */
-const sameContent = (a: SavedQueries, b: SavedQueries) =>
+/** Os dois instantâneos levariam ao disco os mesmos dados? (`dates`: e com as mesmas datas?) */
+const sameContent = (a: SavedQueries, b: SavedQueries, dates: boolean) =>
     a.length === b.length &&
     a.every(({ queryHash, state }, index) => {
         const other = b[index];
         return (
             queryHash === other.queryHash &&
             state.data === other.state.data &&
-            state.dataUpdatedAt === other.state.dataUpdatedAt &&
-            state.isInvalidated === other.state.isInvalidated
+            state.isInvalidated === other.state.isInvalidated &&
+            (!dates || state.dataUpdatedAt === other.state.dataUpdatedAt)
         );
     });
 
 // sem IndexedDB (SSR) não há persistência
 interface EncryptedPersister extends Persister {
+    /** Aguarda o que está para gravar, sem esperar o intervalo; com a gravação pausada, descarta. */
     settle: () => Promise<void>;
 }
 export function encryptedQueryPersister(
@@ -58,10 +64,13 @@ export function encryptedQueryPersister(
     let unreadable = false;
     const key = 'followw-query-cache';
     const publicKey = 'followw-public-query-cache';
-    // Cada gravação cifra o cache inteiro. Enquanto uma roda, só o instantâneo mais novo espera (um
-    // por destino, para o cache público não descartar o da conta); os do meio não valem a cifragem.
+    // Entre uma gravação e outra, só o instantâneo mais novo espera (um por destino, para o cache
+    // público não descartar o da conta); os do meio não valem a cifragem.
     const pending = new Map<string, PersistedClient>();
-    const written = new Map<string, { buster: string; queries: SavedQueries }>();
+    const written = new Map<string, { buster: string; queries: SavedQueries; at: number }>();
+    let lastWrite = -Infinity;
+    let rushing = 0;
+    let hurry: () => void = noop;
 
     async function write(target: string, client: PersistedClient) {
         const current = generation;
@@ -71,7 +80,9 @@ export function encryptedQueryPersister(
         // começar ou terminar uma busca sem dado novo também avisa: aí não há o que regravar
         const { queries } = snapshot.clientState;
         const last = written.get(target);
-        if (last?.buster === buster && sameContent(last.queries, queries)) return;
+        const datesDue = !last || Date.now() - last.at >= DATES_INTERVAL_MS;
+        if (last?.buster === buster && sameContent(last.queries, queries, datesDue)) return;
+        lastWrite = performance.now();
         const sealed = await sealLocal(
             {
                 ...snapshot,
@@ -98,17 +109,44 @@ export function encryptedQueryPersister(
         );
         if (current !== generation) return;
         await set(target, sealed);
-        if (current === generation) written.set(target, { buster, queries });
+        if (current === generation) written.set(target, { buster, queries, at: Date.now() });
+    }
+
+    /** O que falta para o intervalo; `hurry` encerra a espera (logout, troca de conta, app fechando). */
+    async function interval() {
+        const left = lastWrite + WRITE_INTERVAL_MS - performance.now();
+        if (left <= 0 || rushing > 0) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, left);
+            hurry = resolve;
+        });
+        clearTimeout(timer);
+        hurry = noop;
+    }
+
+    /** Grava já o que esperava o intervalo e aguarda terminar. */
+    async function flush() {
+        rushing++;
+        hurry();
+        try {
+            await writing;
+        } finally {
+            rushing--;
+        }
     }
 
     async function drain() {
         draining = true;
         try {
-            for (let next = [...pending][0]; next; next = [...pending][0]) {
-                pending.delete(next[0]);
-                // oxlint-disable-next-line eslint/no-await-in-loop -- uma gravação de cada vez
-                await write(...next).catch(noop);
+            /* oxlint-disable eslint/no-await-in-loop -- uma gravação de cada vez */
+            while (pending.size > 0) {
+                await interval();
+                const batch = new Map(pending);
+                pending.clear();
+                for (const [target, client] of batch) await write(target, client).catch(noop);
             }
+            /* oxlint-enable eslint/no-await-in-loop */
         } finally {
             draining = false;
         }
@@ -172,13 +210,12 @@ export function encryptedQueryPersister(
         removeClient: async () => {
             generation++;
             pending.clear();
-            written.clear();
-            await writing;
+            await flush();
             written.clear();
             unreadable = false;
             await Promise.all([del(key), del(publicKey)]);
         },
-        settle: () => writing
+        settle: flush
     };
 }
 
@@ -274,6 +311,11 @@ export function persistQueryCache(queryClient: QueryClient, onRestored: () => vo
         }
     };
     const [unsubscribe, restoring] = persistQueryClient(options);
+    // ao sair da tela o sistema pode encerrar a página: o que esperava o intervalo vai logo
+    const leaving = () => {
+        if (document.visibilityState === 'hidden') void current.settle();
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', leaving);
     let stopped = false;
     // falha ao restaurar já descarta o cache salvo; IndexedDB travado (ex.: exclusão pendente
     // noutra aba) não pode prender o app sem dados: depois do limite, segue pela rede
@@ -293,6 +335,8 @@ export function persistQueryCache(queryClient: QueryClient, onRestored: () => vo
     return () => {
         stopped = true;
         clearTimeout(timer);
+        if (typeof document !== 'undefined')
+            document.removeEventListener('visibilitychange', leaving);
         unsubscribe();
     };
 }

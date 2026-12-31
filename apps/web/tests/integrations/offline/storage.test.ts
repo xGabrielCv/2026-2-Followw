@@ -381,14 +381,15 @@ describe('persistência cifrada após atualização', () => {
                 await openLocal(String(values.get('followw-query-cache')), 'query-cache')
             );
 
-        test('mudanças durante uma gravação viram uma só, e a última prevalece', async () => {
+        test('uma rajada de mudanças vira uma gravação só, e a última prevalece', async () => {
             let writes = 0;
             afterWrite = () => writes++;
             const persister = encryptedQueryPersister(() => 'conta-a');
             for (let index = 0; index < 19; index++)
                 void persister.persistClient(snapshot(`versão ${index}`));
-            await persister.persistClient(snapshot('versão 19'));
-            expect(writes).toBe(2);
+            void persister.persistClient(snapshot('versão 19'));
+            await persister.settle();
+            expect(writes).toBe(1);
             expect(await stored()).toContain('versão 19');
         });
 
@@ -402,8 +403,58 @@ describe('persistência cifrada após atualização', () => {
             expect(writes).toBe(1);
             // depois de apagar, o mesmo conteúdo precisa voltar ao disco
             await persister.removeClient();
-            await persister.persistClient(same);
+            void persister.persistClient(same);
+            await persister.settle();
             expect(writes).toBe(2);
+        });
+
+        test('só a data nova, sem dado novo, espera minutos para ir ao disco', async () => {
+            let writes = 0;
+            afterWrite = () => writes++;
+            const persister = encryptedQueryPersister(() => 'conta-a');
+            const saved = snapshot('igual');
+            const reread = (minutes: number) => ({
+                ...saved,
+                clientState: {
+                    ...saved.clientState,
+                    queries: saved.clientState.queries.map((query) => ({
+                        ...query,
+                        state: {
+                            ...query.state,
+                            dataUpdatedAt: query.state.dataUpdatedAt + minutes * 60_000
+                        }
+                    }))
+                }
+            });
+            await persister.persistClient(saved);
+            void persister.persistClient(reread(1));
+            await persister.settle();
+            expect(writes).toBe(1);
+            const now = Date.now();
+            const clock = spyOn(Date, 'now').mockReturnValue(now + 6 * 60_000);
+            try {
+                void persister.persistClient(reread(6));
+                await persister.settle();
+            } finally {
+                clock.mockRestore();
+            }
+            expect(writes).toBe(2);
+        });
+
+        test('entre gravações há um intervalo, que settle encerra', async () => {
+            let writes = 0;
+            afterWrite = () => writes++;
+            const persister = encryptedQueryPersister(() => 'conta-a');
+            await persister.persistClient(snapshot('primeira'));
+            const started = performance.now();
+            const waiting = persister.persistClient(snapshot('segunda'));
+            await Bun.sleep(50);
+            expect(writes).toBe(1);
+            await persister.settle();
+            await waiting;
+            expect(writes).toBe(2);
+            expect(performance.now() - started).toBeLessThan(900);
+            expect(await stored()).toContain('segunda');
         });
 
         test('apagar o cache descarta também a gravação que esperava a vez', async () => {
@@ -422,11 +473,11 @@ describe('persistência cifrada após atualização', () => {
                 noop,
                 () => open
             );
-            void persister.persistClient(snapshot('em andamento'));
+            await persister.persistClient(snapshot('antes da pausa'));
             void persister.persistClient(snapshot('na fila'));
             open = false;
             await persister.settle();
-            expect(await stored()).not.toContain('na fila');
+            expect(await stored()).toContain('antes da pausa');
         });
     });
 
