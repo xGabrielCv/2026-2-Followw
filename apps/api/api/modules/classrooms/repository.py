@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from api import academic_calendar
 from api.academic_calendar import parse_semester
 from api.db.enums import LessonStatus
-from api.db.models import Classroom, Course, Lesson, Professor, Subject
+from api.db.models import Classroom, Lesson, Professor, Subject
 from api.db.professors import (
     SeenProfessor,
     save_classroom_professors,
@@ -161,13 +161,6 @@ class ClassroomRepository:
         )
         await save_classroom_professors(self._session, {classroom_id: professors})
         return sorted(professors, key=lambda professor: professor.name)
-
-    async def courses(self, ids: Collection[int]) -> list[Course]:
-        if not ids:
-            return []
-        return list(
-            await self._session.scalars(select(Course).where(Course.id.in_(ids)))
-        )
 
     async def _loaded(self, ids: Collection[UUID]) -> dict[UUID, Classroom]:
         if not ids:

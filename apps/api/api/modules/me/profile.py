@@ -10,7 +10,7 @@ from sigaa_client import CurriculumWorkload, UserLevel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.account import AccountDep
-from api.db.courses import course_ids
+from api.db.courses import find_courses
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum
 from api.inline import inline
@@ -79,8 +79,8 @@ async def enrollment(
     """A matriz pelo semestre de entrada, como o SIGAA não a informa."""
     pair = (profile.course, profile.unit)
     shift = profile.shift.value if profile.shift else None
-    course_id = (
-        await course_ids(
+    course = (
+        await find_courses(
             session,
             [pair],
             shift,
@@ -89,22 +89,20 @@ async def enrollment(
             create_missing=create_missing,
         )
     ).get(pair)
-    if course_id is None:
+    if course is None:
         return Enrollment(None, None)
-    course = await session.get_one(Course, course_id)
     curriculum = None
     if profile.entry_semester is not None:
-        options = [
-            CurriculumInfo.model_validate(c)
-            for c in await PublicCourseRepository(session).list_curricula(course_id)
-        ]
+        rows = await PublicCourseRepository(session).list_curricula(course.id)
+        options = [CurriculumInfo.model_validate(row) for row in rows]
         selected = student_curriculum(
             options,
             profile.entry_semester,
             course.shift,
             profile.workload.total if profile.workload else None,
         )
-        curriculum = await session.get(Curriculum, selected.id) if selected else None
+        if selected:
+            curriculum = next(row for row in rows if row.id == selected.id)
     return Enrollment(course, curriculum)
 
 

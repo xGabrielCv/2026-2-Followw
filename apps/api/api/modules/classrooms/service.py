@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import academic_calendar
 from api.account import AccountDep
-from api.db.courses import course_ids
+from api.db.courses import find_courses
 from api.db.enums import ClassroomStatus
 from api.db.main import DatabaseDep
 from api.db.models import Classroom, Course
@@ -497,14 +497,11 @@ async def _members(
         for m in members
         if m.role != sigaa_client.ClassroomRole.PROFESSOR and m.registration
     ]
-    ids = await course_ids(session, {(m.course, m.unit) for m in people})
-    courses = {
-        course.id: course for course in await repository.courses(set(ids.values()))
-    }
+    courses = await find_courses(session, {(m.course, m.unit) for m in people})
 
     def member(m: sigaa_client.ClassroomMember) -> ClassroomMember:
         assert m.registration is not None
-        course: Course | None = courses.get(ids.get((m.course or "", m.unit or ""), -1))
+        course: Course | None = courses.get((m.course or "", m.unit or ""))
         return ClassroomMember(
             name=m.name,
             registration=m.registration,

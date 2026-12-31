@@ -152,6 +152,38 @@ def test_me_sem_campos_opcionais_retorna_null(client, sigaa, cookies):
         assert response.json()[field] is None
 
 
+def test_me_le_curso_e_matriz_uma_vez_so(client, sigaa, database, request):
+    sigaa.profile = PERFIL
+    client.post(
+        "/auth/sigaa", json={"registration": "251000000", "password": "senha123"}
+    )
+    assert client.get("/me").json()["course"]
+    with database.begin() as session:
+        course = session.scalars(select(Course)).one()
+        session.add(
+            Curriculum(
+                course_id=course.id,
+                sigaa_id=1,
+                code="6360/1",
+                valid_from="2025.1",
+                created_year=2025,
+                active=True,
+                matrix="ENGENHARIA DE SOFTWARE",
+                period_max_workload=420,
+            )
+        )
+    lidas: list[str] = []
+
+    def anotar(_conn, _cursor, statement, *_):
+        lidas.append(" ".join(statement.split()))
+
+    event.listen(Engine, "before_cursor_execute", anotar)
+    request.addfinalizer(lambda: event.remove(Engine, "before_cursor_execute", anotar))
+    assert client.get("/me").json()["period_max_workload"] == 420
+    assert sum(" FROM courses " in sql for sql in lidas) == 1
+    assert sum(" FROM curricula " in sql for sql in lidas) == 1
+
+
 def test_me_traz_carga_maxima_por_periodo_da_matriz(client, sigaa, database):
     sigaa.profile = PERFIL
     client.post(

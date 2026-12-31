@@ -22,7 +22,22 @@ async def course_ids(
     modality: str | None = None,
     create_missing: bool = True,
 ) -> dict[tuple[str, str], int]:
-    """Os ids dos cursos por (nome, código da unidade); com `create_missing`, cria os ausentes."""
+    found = await find_courses(
+        session, pairs, shift, degree, modality=modality, create_missing=create_missing
+    )
+    return {pair: course.id for pair, course in found.items()}
+
+
+async def find_courses(
+    session: AsyncSession,
+    pairs: Collection[tuple[str | None, str | None]],
+    shift: str | None = None,
+    degree: str | None = None,
+    *,
+    modality: str | None = None,
+    create_missing: bool = True,
+) -> dict[tuple[str, str], Course]:
+    """Os cursos por (nome, código da unidade); com `create_missing`, cria os ausentes."""
     wanted = {(name, unit) for name, unit in pairs if name and unit}
     units = await unit_ids(session, {unit for _, unit in wanted})
     keys = {(name, units[unit]): (name, unit) for name, unit in wanted if unit in units}
@@ -40,7 +55,7 @@ async def course_ids(
     ):
         found[(course.name, course.unit_id)].append(course)
 
-    created = False
+    created: list[Course] = []
     if create_missing:
         for key in keys:
             if not found[key]:
@@ -54,12 +69,14 @@ async def course_ids(
                 )
                 session.add(course)
                 found[key].append(course)
-                created = True
+                created.append(course)
         if created:
             await session.flush()
+            for course in created:
+                await session.refresh(course, ["unit"])
 
     return {
-        pair: _pick(found[key], shift, degree, modality).id
+        pair: _pick(found[key], shift, degree, modality)
         for key, pair in keys.items()
         if found[key]
     }
