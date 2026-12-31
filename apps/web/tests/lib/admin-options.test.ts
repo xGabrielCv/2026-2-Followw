@@ -34,3 +34,28 @@ test('opção que depende de outra fica apagada, e as que se excluem não ficam 
     press(main);
     expect(forced.disabled).toBe(false);
 });
+
+test('cópia negada pelo navegador vira aviso, não erro solto', async () => {
+    document.body.innerHTML = '<output id="notice" hidden></output>';
+    const ui = new URL('../../../api/api/modules/admin/dashboard-ui.js', import.meta.url);
+    const { copyText } = await import(ui.href);
+    let copied = '';
+    let allowed = true;
+    Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+            writeText: (text: string) => {
+                if (!allowed) return Promise.reject(new Error('negado'));
+                copied = text;
+                return Promise.resolve();
+            }
+        }
+    });
+    await copyText('http://exemplo', 'Endereço copiado.');
+    expect(copied).toBe('http://exemplo');
+    expect(document.body.textContent).toContain('Endereço copiado.');
+
+    allowed = false;
+    await copyText('http://exemplo', 'Endereço copiado.');
+    expect(document.body.textContent).toContain('Não consegui copiar; selecione o texto.');
+});

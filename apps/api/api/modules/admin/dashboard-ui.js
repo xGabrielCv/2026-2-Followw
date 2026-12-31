@@ -1,4 +1,4 @@
-import { el } from './dashboard-core.js';
+import { el, notice } from './dashboard-core.js';
 import { helpText } from './dashboard-help.js';
 
 export const fmt = (n) => (n === null || n === undefined ? '—' : new Intl.NumberFormat('pt-BR').format(n));
@@ -170,6 +170,16 @@ export function installDecorator() {
 }
 
 // ---- Blocos de tela ----
+
+/** O navegador nega a cópia sem permissão ou fora de HTTPS: o texto continua na tela para selecionar. */
+export async function copyText(text, done) {
+    try {
+        await navigator.clipboard.writeText(text);
+        notice(done);
+    } catch {
+        notice('Não consegui copiar; selecione o texto.', true);
+    }
+}
 
 /** Opções que só valem com outra ligada: ficam apagadas, em vez de se perderem em silêncio ao salvar. */
 export function needs(main, ...options) {

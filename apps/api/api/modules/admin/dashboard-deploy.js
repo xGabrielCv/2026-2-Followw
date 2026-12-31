@@ -1,5 +1,5 @@
 import { call, el, hasPermission, notice, when } from './dashboard-core.js';
-import { pageHeader, tile } from './dashboard-ui.js';
+import { copyText, pageHeader, tile } from './dashboard-ui.js';
 
 const VERDICT = {
     em_dia: ['Em dia', 'A VPS está com o commit mais novo do GitHub.'],
@@ -129,7 +129,7 @@ function stepsPanel() {
         el('p', { class: 'muted' }, 'Este painel só informa. Para publicar, entre na VPS, vá à pasta do Followw e rode um destes comandos:'),
         el('table', {}, el('tbody', {}, steps.map(([command, text]) => el('tr', {},
             el('td', {}, el('code', {}, command)), el('td', {}, text),
-            el('td', {}, el('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(command); notice('Comando copiado.'); } catch { notice('Não consegui copiar; selecione o texto.', true); } } }, 'Copiar')))))));
+            el('td', {}, el('button', { type: 'button', onclick: () => copyText(command, 'Comando copiado.') }, 'Copiar')))))));
 }
 
 function configPanel(data, render) {

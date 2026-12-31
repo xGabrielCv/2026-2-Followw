@@ -1,5 +1,5 @@
 import { call, confirmation, el, notice, when } from './dashboard-core.js';
-import { pageHeader } from './dashboard-ui.js';
+import { copyText, pageHeader } from './dashboard-ui.js';
 
 const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const DURATIONS = [['', 'Sem prazo (fica ligado)'], ['1', '1 hora'], ['8', '8 horas'], ['24', '1 dia'], ['168', '7 dias']];
@@ -14,7 +14,7 @@ function qr(svg, label) {
 
 const select = (name, options) => el('select', { name }, options.map(([value, text]) => el('option', { value }, text)));
 const check = (ok, text, help) => el('li', { class: ok ? 'ok' : 'missing' }, el('strong', {}, `${ok ? '✓' : '•'} ${text}`), ok || !help ? null : el('small', { class: 'muted' }, help));
-const copy = (text) => navigator.clipboard.writeText(text).then(() => notice('Endereço copiado.'));
+const copy = (text) => copyText(text, 'Endereço copiado.');
 
 export async function devicesView(render) {
     const data = await call('/remote-access');
