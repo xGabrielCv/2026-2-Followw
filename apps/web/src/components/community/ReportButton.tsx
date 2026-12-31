@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { ReportReason, ReportTarget } from '#/queries/community';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -17,6 +18,7 @@ import {
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { cn } from '#/lib/shadcn';
+import { useFeaturePaused } from '#/queries/app-config';
 import { useReport } from '#/queries/community';
 
 export const REASONS: ReportReason[] = [
@@ -145,7 +147,17 @@ export function ReportForm({
     const [reason, setReason] = useState<ReportReason>(options[0] ?? 'ofensivo');
     const [message, setMessage] = useState('');
     const report = useReport();
+    // decidido ao abrir: uma pausa no meio não apaga o que a pessoa escreveu
+    const pausedNow = useFeaturePaused('reports');
+    const [paused] = useState(pausedNow);
 
+    if (paused)
+        return (
+            <div className="flex flex-col gap-3">
+                <PausedNotice feature="reports" />
+                {support}
+            </div>
+        );
     if (report.isSuccess)
         return (
             <div className="flex flex-col gap-3">

@@ -4,6 +4,7 @@ import { BookOpenText, ChevronRight, PenLine } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuqs/server';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
@@ -18,6 +19,7 @@ import {
     TUTORIAL_CATEGORY_LABELS,
     TUTORIAL_LEVEL_LABELS
 } from '#/lib/tutorials';
+import { useFeaturePaused } from '#/queries/app-config';
 import { tutorialsQueryOptions } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
@@ -43,6 +45,7 @@ function GuiasPage() {
     const [search, setSearch] = useQueryStates(guiasParsers, { history: 'replace', scroll: false });
     const text = useDebounced(search.q.trim());
     const hydrated = useHydrated();
+    const paused = useFeaturePaused('tutorials');
     const tutorials = useQuery(
         tutorialsQueryOptions(
             search.category === ALL ? undefined : search.category,
@@ -59,13 +62,17 @@ function GuiasPage() {
                     documentos, auxílios. A moderação pode conferir os guias antes de eles
                     aparecerem.
                 </p>
-                <Link
-                    to={user ? '/guias/novo' : '/login'}
-                    className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
-                >
-                    <PenLine aria-hidden="true" />
-                    {user ? 'Escrever um guia' : 'Entre para escrever um guia'}
-                </Link>
+                {user && paused ? (
+                    <PausedNotice feature="tutorials" />
+                ) : (
+                    <Link
+                        to={user ? '/guias/novo' : '/login'}
+                        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+                    >
+                        <PenLine aria-hidden="true" />
+                        {user ? 'Escrever um guia' : 'Entre para escrever um guia'}
+                    </Link>
+                )}
             </div>
             <SearchField
                 value={search.q}

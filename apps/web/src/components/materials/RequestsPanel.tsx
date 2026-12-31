@@ -53,6 +53,7 @@ import { titleCase } from '#/lib/profile';
 import { reviewMonth } from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { useFeaturePaused } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import {
     apiMessage,
@@ -88,6 +89,7 @@ export function SubjectRequestsSection({ code }: { code: string }) {
     const hydrated = useHydrated();
     const { data: user } = useQuery(meQueryOptions);
     const [asking, setAsking] = useState(false);
+    const paused = useFeaturePaused('materials');
     const open = query.data?.items.filter((item) => item.status === 'open') ?? [];
     const done = query.data?.items.filter((item) => item.status === 'fulfilled') ?? [];
 
@@ -104,7 +106,7 @@ export function SubjectRequestsSection({ code }: { code: string }) {
                         envio entra direto no material da matéria.
                     </p>
                 </div>
-                {user && (
+                {user && !paused && (
                     <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
                         <Plus aria-hidden="true" />
                         Pedir
@@ -200,6 +202,7 @@ function RequestRow({
     const mine = isOwn('request', item.id, item.mine);
     const close = useCloseRequest(item.subject.code);
     const [sending, setSending] = useState(false);
+    const paused = useFeaturePaused('materials');
     const fulfilled = item.status === 'fulfilled';
 
     return (
@@ -243,7 +246,7 @@ function RequestRow({
                     </span>
                 )}
                 <div className="mt-1 flex flex-wrap items-center gap-1">
-                    {!fulfilled && canAct && (
+                    {!fulfilled && canAct && !paused && (
                         <Button size="sm" onClick={() => setSending(true)}>
                             <Upload aria-hidden="true" />
                             Enviar este material

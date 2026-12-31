@@ -92,6 +92,21 @@ export function useAppConfig() {
     };
 }
 
+/** O que o painel pode pausar para novas publicações; o que já foi publicado continua à mostra. */
+export type PausableFeature =
+    | 'forum'
+    | 'groups'
+    | 'lost_items'
+    | 'materials'
+    | 'reports'
+    | 'reviews'
+    | 'tutorials';
+
+export function useFeaturePaused(feature: PausableFeature): boolean {
+    const { data } = useQuery(appConfigQueryOptions);
+    return useHydrated() && data?.flags?.[feature] === false;
+}
+
 // antes da configuração chegar: tudo à mostra, menos a automatrícula que fica oculta por padrão
 export const DEFAULT_HIDDEN = new Set(['automatricula']);
 

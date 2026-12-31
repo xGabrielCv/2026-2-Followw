@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { PostDetails, ReplyItem } from '#/queries/community';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ReportButton } from '#/components/community/ReportButton';
 import { Button } from '#/components/ui/button';
 import { Textarea } from '#/components/ui/textarea';
@@ -13,6 +14,7 @@ import { POST_KIND_LABELS, TOPIC_LABELS } from '#/lib/forum-kinds';
 import { useOnline } from '#/lib/online';
 import { relativeTime } from '#/lib/relative-time';
 import { cn } from '#/lib/shadcn';
+import { useFeaturePaused } from '#/queries/app-config';
 import {
     apiMessage,
     useDeletePost,
@@ -206,6 +208,8 @@ function ReplyForm({ postId }: { postId: string }) {
     const [body, setBody] = useState('');
     const reply = useReply(postId);
     const online = useOnline();
+    const paused = useFeaturePaused('forum');
+    if (paused && !body) return <PausedNotice feature="forum" />;
     return (
         <form
             className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-card ring-1 ring-foreground/8"

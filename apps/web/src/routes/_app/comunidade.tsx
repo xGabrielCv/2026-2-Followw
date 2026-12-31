@@ -15,6 +15,7 @@ import type { ForumListQuery, PostItem } from '#/queries/community';
 import type { Campus } from '#/queries/groups';
 
 import { NewPostDialog } from '#/components/community/NewPostDialog';
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
@@ -28,6 +29,7 @@ import { useDebounced } from '#/lib/debounce';
 import { POST_KIND_LABELS, TOPIC_LABELS, TOPICS } from '#/lib/forum-kinds';
 import { relativeTime } from '#/lib/relative-time';
 import { cn } from '#/lib/shadcn';
+import { useFeaturePaused } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { forumListQueryOptions } from '#/queries/community';
 import { loadQuery } from '#/queries/load';
@@ -115,6 +117,7 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
         scroll: false
     });
     const [writing, setWriting] = useState(false);
+    const paused = useFeaturePaused('forum');
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const campus = search.region ?? myCampus ?? ALL;
     const text = useDebounced(search.q.trim());
@@ -132,13 +135,14 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                     placeholder="Buscar nas conversas..."
                     aria-label="Buscar nas conversas"
                 />
-                {user && (
+                {user && !paused && (
                     <Button className="h-11" onClick={() => setWriting(true)}>
                         <Plus aria-hidden="true" />
                         Publicar
                     </Button>
                 )}
             </div>
+            {user && paused && <PausedNotice feature="forum" />}
             <SearchHint value={search.q} />
             <div className="-my-2 flex flex-col">
                 <TabFilter
@@ -224,7 +228,7 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                     campus={campus === ALL ? undefined : campus}
                     course={search.course ? courseId : undefined}
                     q={text.length >= 3 ? text : undefined}
-                    onWrite={user ? () => setWriting(true) : undefined}
+                    onWrite={user && !paused ? () => setWriting(true) : undefined}
                 />
             )}
             {user && (

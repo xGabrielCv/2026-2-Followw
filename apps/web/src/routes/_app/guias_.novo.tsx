@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { TutorialLevel } from '#/lib/tutorials';
 import type { TutorialCategory } from '#/queries/community';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
@@ -24,6 +25,7 @@ import {
     TUTORIAL_LEVEL_LABELS,
     TUTORIAL_LEVELS
 } from '#/lib/tutorials';
+import { useFeaturePaused } from '#/queries/app-config';
 import { apiMessage, useSubmitTutorial } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
@@ -50,6 +52,8 @@ function TutorialForm() {
     const [preview, setPreview] = useState(false);
     const submit = useSubmitTutorial();
     const online = useOnline();
+    // quem já estava escrevendo não perde o texto: só não consegue enviar
+    const paused = useFeaturePaused('tutorials');
     const valid =
         title.trim().length >= 5 && summary.trim().length >= 10 && body.trim().length >= 50;
 
@@ -91,6 +95,7 @@ function TutorialForm() {
                 });
             }}
         >
+            {paused && <PausedNotice feature="tutorials" />}
             <Card className="flex-row gap-3 bg-primary/5 p-3 text-sm ring-primary/20">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                 <p className="text-muted-foreground">
@@ -180,7 +185,7 @@ function TutorialForm() {
                     {apiMessage(submit.error, 'Não foi possível enviar. Tente novamente.')}
                 </p>
             )}
-            <Button type="submit" disabled={!valid || submit.isPending || !online}>
+            <Button type="submit" disabled={!valid || paused || submit.isPending || !online}>
                 {submit.isPending ? 'Enviando...' : 'Enviar para aprovação'}
             </Button>
         </form>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { ClassroomKey, GroupLink, SavedGroup } from '#/queries/groups';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { PlatformIcon } from '#/components/community/PlatformIcon';
 import { ReportButton } from '#/components/community/ReportButton';
 import { StaleDataNotice } from '#/components/ErrorState';
@@ -36,6 +37,7 @@ import {
     validGroupUrl
 } from '#/lib/groups';
 import { useOnline } from '#/lib/online';
+import { useFeaturePaused } from '#/queries/app-config';
 import { classroomGroupsQueryOptions, useSaveGroups } from '#/queries/groups';
 import { meQueryOptions } from '#/queries/me';
 
@@ -77,6 +79,7 @@ export function GroupsContent({ classroom }: { classroom: ClassroomKey }) {
     const groups = useQuery(classroomGroupsQueryOptions(classroom));
     const { data: user } = useQuery(meQueryOptions);
     const [editing, setEditing] = useState<GroupLink[] | null>(null);
+    const paused = useFeaturePaused('groups');
 
     if (groups.isPending) return <LoadingText>Carregando grupos...</LoadingText>;
     if (groups.isLoadingError)
@@ -100,7 +103,7 @@ export function GroupsContent({ classroom }: { classroom: ClassroomKey }) {
                     <p className="text-sm text-muted-foreground">
                         Ninguém cadastrou um grupo desta turma ainda.
                     </p>
-                    {user && (
+                    {user && !paused && (
                         <Button onClick={() => setEditing([EMPTY_GROUP])}>
                             <Plus aria-hidden="true" />
                             Cadastrar grupo
@@ -115,7 +118,8 @@ export function GroupsContent({ classroom }: { classroom: ClassroomKey }) {
                 </ul>
             )}
             <p className="text-xs text-muted-foreground">{PRIVACY}</p>
-            {user && saved.length > 0 && (
+            {user && paused && <PausedNotice feature="groups" />}
+            {user && saved.length > 0 && !paused && (
                 <DialogFooter>
                     <Button variant="outline" onClick={() => setEditing(cleanGroups(saved))}>
                         Editar grupos

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 
 import { ReportForm } from '#/components/community/ReportButton';
+import { appConfigQueryOptions } from '#/queries/app-config';
 import { apiClient } from '#/queries/client';
 
 import { useDom } from '../../helpers/dom';
@@ -9,12 +10,18 @@ import { useDom } from '../../helpers/dom';
 const dom = useDom();
 afterEach(() => dom.testing.cleanup());
 
+function client() {
+    const created = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    created.setQueryData(appConfigQueryOptions.queryKey, { flags: {} } as never);
+    return created;
+}
+
 test('pede a exclusão com o motivo e a mensagem, sem dado de quem pediu', async () => {
     const fake = { data: { id: 'r1' }, error: undefined, response: new Response() };
     const post = spyOn(apiClient, 'POST').mockResolvedValue(fake as never);
     try {
         const page = dom.testing.render(
-            <QueryClientProvider client={new QueryClient()}>
+            <QueryClientProvider client={client()}>
                 <ReportForm target="review" id="abc" onDone={() => {}} />
             </QueryClientProvider>
         );

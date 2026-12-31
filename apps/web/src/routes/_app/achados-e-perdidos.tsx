@@ -23,6 +23,7 @@ import {
     handoffs
 } from '#/components/community/LostItemDialog';
 import { LostItemPhotos } from '#/components/community/LostItemPhotos';
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ReportButton, CommunitySupport } from '#/components/community/ReportButton';
 import { Disclosure } from '#/components/Disclosure';
 import { BackHeader } from '#/components/HeaderBar';
@@ -38,7 +39,7 @@ import {
 } from '#/components/ui/dialog';
 import { useIsOwn } from '#/lib/author';
 import { siteLabels, sites } from '#/lib/lost-item-sites';
-import { menuVisible, appConfigQueryOptions } from '#/queries/app-config';
+import { menuVisible, appConfigQueryOptions, useFeaturePaused } from '#/queries/app-config';
 import {
     type Notice,
     type Submission,
@@ -176,6 +177,7 @@ function Board() {
         enabled: visible
     });
     const [creating, setCreating] = useState<Kind | null>(null);
+    const paused = useFeaturePaused('lost_items');
     const [selected, setSelected] = useState<string | null>(null);
     const detail = query.data?.items.find((item) => item.id === selected);
     const [managing, setClosing] = useState<string | null>(null);
@@ -251,7 +253,9 @@ function Board() {
                     Não divulgue nomes, documentos, matrículas, contatos ou detalhes que comprovem a
                     posse.
                 </p>
-                {user ? (
+                {user && paused ? (
+                    <PausedNotice feature="lost_items" />
+                ) : user ? (
                     <div className="grid grid-cols-2 gap-2">
                         <Button
                             className="min-h-11"

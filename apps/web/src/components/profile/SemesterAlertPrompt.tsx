@@ -25,7 +25,7 @@ import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { previousRegularSemester } from '#/lib/materials';
 import { blocked, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
-import { appConfigQueryOptions, useAppConfig } from '#/queries/app-config';
+import { appConfigQueryOptions, useAppConfig, useFeaturePaused } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { meQueryOptions } from '#/queries/me';
 import { findOwnReview, ownReviews } from '#/queries/reviews';
@@ -569,7 +569,13 @@ export function SemesterAlertPrompt() {
 function AccountSemesterAlert() {
     const hydrated = useSyncExternalStore(subscribeNothing, isClient, isServer);
     const { data: user } = useQuery(meQueryOptions);
-    const { alert, calendar } = useAppConfig();
+    const { alert: configured, calendar } = useAppConfig();
+    // com as avaliações pausadas, o convite para avaliar levaria a uma recusa
+    const reviewsPaused = useFeaturePaused('reviews');
+    const alert = configured && {
+        ...configured,
+        enabled: configured.enabled && !reviewsPaused
+    };
     const refreshing = useIsFetching({ queryKey: appConfigQueryOptions.queryKey }) > 0;
     const [today, setToday] = useState(brasiliaToday);
     useEffect(() => {

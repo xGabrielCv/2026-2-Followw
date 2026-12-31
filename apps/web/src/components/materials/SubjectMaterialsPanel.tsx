@@ -14,6 +14,7 @@ import { useState } from 'react';
 
 import type { MaterialItem, SubjectMaterials } from '#/queries/community';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ReportButton } from '#/components/community/ReportButton';
 import { StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
@@ -29,7 +30,7 @@ import { formatBytes, MATERIAL_KIND_LABELS, PREVIEW_MIME } from '#/lib/materials
 import { titleCase } from '#/lib/profile';
 import { reviewMonth } from '#/lib/reviews';
 import { cn } from '#/lib/shadcn';
-import { useAppConfig } from '#/queries/app-config';
+import { useAppConfig, useFeaturePaused } from '#/queries/app-config';
 import {
     downloadMaterial,
     subjectMaterialsQueryOptions,
@@ -102,6 +103,7 @@ export function MaterialsView({
     children?: React.ReactNode;
 }) {
     const { materialRequests } = useAppConfig();
+    const paused = useFeaturePaused('materials');
     const { usage, limits } = data;
     // o servidor não sabe quem enviou: o limite por matéria vale para todos
     const full = usage.files >= limits.max_per_subject || usage.bytes >= limits.max_subject_bytes;
@@ -117,7 +119,7 @@ export function MaterialsView({
                             anonimamente. Guardados por {limits.keep_semesters} semestres.
                         </p>
                     </div>
-                    {onUpload && (
+                    {onUpload && !paused && (
                         <Button size="sm" onClick={onUpload} disabled={full}>
                             <Upload aria-hidden="true" />
                             Enviar
@@ -133,7 +135,8 @@ export function MaterialsView({
                         format={formatBytes}
                     />
                 </div>
-                {onUpload && full && (
+                {onUpload && paused && <PausedNotice feature="materials" />}
+                {onUpload && full && !paused && (
                     <p className="text-xs text-warning">
                         A matéria chegou ao limite de arquivos ou de espaço.
                     </p>
