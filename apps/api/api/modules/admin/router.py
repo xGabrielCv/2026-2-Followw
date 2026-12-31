@@ -39,7 +39,7 @@ from api.modules.admin.service import (
     log,
 )
 from api.modules.admin.vinculos import router as vinculos_router
-from api.schemas import SearchText
+from api.schemas import PanelSearch
 from api.unb_channels import Channels, OfficialChannel
 
 # Fora do OpenAPI: o app nunca conhece estas rotas.
@@ -260,7 +260,7 @@ async def breakdown(service: AdminServiceDep) -> Breakdown:
 async def content(
     service: AdminServiceDep,
     kind: ContentType,
-    q: Annotated[SearchText | None, Query()] = None,
+    q: Annotated[PanelSearch | None, Query()] = None,
     status: Annotated[str | None, Query(pattern=r"^[a-z_]{3,16}$")] = None,
     subject: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9]{3,16}$")] = None,
     days: Annotated[int | None, Query(ge=1, le=3650)] = None,
@@ -483,7 +483,7 @@ async def set_menu(
 @api.put("/texts/{key}", dependencies=[auth.require_permission("configure")])
 async def set_text(
     service: AdminServiceDep,
-    key: Annotated[str, Field(pattern=r"^[a-z_]{3,32}$")],
+    key: Annotated[str, Field(pattern=r"^[a-z0-9_]{3,64}$")],
     body: TextInput,
 ) -> dict[str, str]:
     return await service.set_text(key, body.value)

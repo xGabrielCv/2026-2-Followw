@@ -25,7 +25,7 @@ from api.modules.support.service import (
     RelatedType,
     Status,
 )
-from api.schemas import SearchText
+from api.schemas import PanelSearch
 
 router = APIRouter(include_in_schema=False)
 Staff = Annotated[Principal, auth.require_permission("support")]
@@ -380,7 +380,7 @@ async def tickets(
     category: Annotated[Category | None, Query()] = None,
     priority: Annotated[Priority | None, Query()] = None,
     assignee: Annotated[Literal["me", "none"] | None, Query()] = None,
-    q: Annotated[SearchText | None, Query()] = None,
+    q: Annotated[PanelSearch | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> StaffPage:

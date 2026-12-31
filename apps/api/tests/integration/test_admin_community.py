@@ -148,6 +148,100 @@ def test_conteudo_que_muda_depois_de_aprovado_volta_como_alterado(
     assert lista(client, "aprovado")["items"][0]["state"] == "alterado"
 
 
+def test_resposta_nova_nao_desfaz_a_conferencia_da_publicacao(owner, client, database):
+    post_id = novo_post(database, "Post conferido")
+    client.post(f"{HUB}/post/approve", json={"ids": [str(post_id)]}, headers=H)
+    with database.begin() as session:
+        session.get(ForumPost, post_id).reply_count = 3
+    assert lista(client, "alterado")["total"] == 0
+    assert lista(client, "aprovado")["items"][0]["state"] == "aprovado"
+
+
+def test_editar_aviso_recusa_o_que_derrubaria_a_lista_publica(owner, client):
+    from . import test_lost_items as lost
+
+    aviso = client.post(lost.PATH, json=lost.notice(), headers=lost.headers())
+    assert aviso.status_code == 201, aviso.text
+    rota = f"{HUB}/item/notice/{aviso.json()['id']}"
+    for campos in (
+        {"description": "x" * 181},
+        {"description": "x"},
+        {"other_place": "x" * 200},
+    ):
+        resposta = client.put(rota, json={"fields": campos}, headers=H)
+        assert resposta.status_code == 422, campos
+        assert "caracteres" in resposta.json()["detail"]
+    certo = client.put(
+        rota, json={"fields": {"description": "Azul, com adesivo"}}, headers=H
+    )
+    assert certo.status_code == 200, certo.text
+    publica = client.get(lost.PATH)
+    assert publica.status_code == 200
+    assert publica.json()["items"][0]["description"] == "Azul, com adesivo"
+
+
+def test_guia_longo_pode_ser_corrigido_pela_central(owner, client, database):
+    from api.db.models import Tutorial
+
+    corpo = "Passo a passo do guia de teste. " * 300
+    with database.begin() as session:
+        guia = Tutorial(
+            title="Guia longo",
+            summary="Resumo do guia de teste",
+            body=corpo,
+            category="outros",
+            status="approved",
+        )
+        session.add(guia)
+        session.flush()
+        rota = f"{HUB}/item/tutorial/{guia.id}"
+    certo = client.put(
+        rota, json={"fields": {"title": "Guia revisado", "body": corpo}}, headers=H
+    )
+    assert certo.status_code == 200, certo.text
+    assert certo.json() == {"changed": ["title", "body"]} or certo.json() == {
+        "changed": ["title"]
+    }
+    longo = client.put(rota, json={"fields": {"summary": "x" * 6001}}, headers=H)
+    assert longo.status_code == 422 and "6000" in longo.json()["detail"]
+
+
+def test_salvar_aprovacoes_nao_apaga_o_filtro_de_spam(owner, client):
+    config = client.get(f"{HUB}/settings", headers=H).json()
+    config["spam"].update(mode="block", blocked_domains=["golpe.com"])
+    assert client.put(f"{HUB}/settings", json=config, headers=H).status_code == 200
+    salvo = client.put(
+        "/admin/api/approvals/settings",
+        json={"kinds": {kind: False for kind in KINDS}, "review_hours": 48},
+        headers=H,
+    )
+    assert salvo.status_code == 200, salvo.text
+    spam = client.get(f"{HUB}/settings", headers=H).json()["spam"]
+    assert (spam["mode"], spam["blocked_domains"]) == ("block", ["golpe.com"])
+
+
+def test_busca_do_painel_aceita_sigla_curta(owner, client, database):
+    novo_post(database, "P1 de cálculo")
+    achado = client.get("/admin/api/content/post", params={"q": "P1"}, headers=H)
+    assert achado.status_code == 200, achado.text
+    assert achado.json()["total"] == 1
+    assert client.get("/admin/api/tickets?q=%237", headers=H).status_code == 200
+
+
+def test_todo_link_do_painel_pode_ser_salvo(owner, client):
+    from api.flags import TEXTS
+
+    recusados = [
+        chave
+        for chave in TEXTS
+        if client.put(
+            f"/admin/api/texts/{chave}", json={"value": ""}, headers=H
+        ).status_code
+        == 422
+    ]
+    assert recusados == []
+
+
 def test_excluir_pelo_painel_remove_o_conteudo_e_a_conferencia_nao_incomoda(
     owner, client, database
 ):
@@ -269,6 +363,14 @@ def test_dominio_bloqueado_e_recusado_e_o_teste_do_filtro_nao_salva(owner, clien
         f"{HUB}/spam/test", json={"text": "veja www.golpe.com/oferta"}, headers=H
     ).json()
     assert teste["blocked"] and teste["score"] == 100 and "recusado" in teste["action"]
+    # o envio de verdade recusa o domínio em qualquer modo ligado; o teste diz o mesmo
+    for modo in ("mark", "hold"):
+        resultado = client.post(
+            f"{HUB}/spam/test",
+            json={"text": "veja golpe.com", "spam": {**config["spam"], "mode": modo}},
+            headers=H,
+        ).json()
+        assert "recusado" in resultado["action"], modo
     simulado = client.post(
         f"{HUB}/spam/test",
         json={"text": "oi, tudo bem?", "spam": {**config["spam"], "mode": "off"}},

@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
+from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from sqlalchemy import Date, and_, case, cast, delete, func, select, text
@@ -57,8 +58,9 @@ from api.modules.community.review_queue import (
     read_settings,
 )
 from api.modules.community.spam import SpamRules, analyze
+from api.modules.lost_items.router import Details
 from api.modules.materials import scanner
-from api.modules.materials.service import delete_material
+from api.modules.materials.service import _SANITIZERS, delete_material
 from api.storage import material_storage
 
 router = APIRouter(dependencies=[auth.require_permission("moderate")])
@@ -124,7 +126,9 @@ def _published(kind: str):
 
 
 def _content_hash(row: Any) -> str:
-    raw = "|".join([row.title or "", row.detail or "", *row.tags, *row.extra_texts])
+    # O número de respostas e a situação do aviso mudam sem ninguém mexer no texto.
+    tags = row.tags[:-1] if row.type in {"post", "notice"} else row.tags
+    raw = "|".join([row.title or "", row.detail or "", *tags, *row.extra_texts])
     return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
 
@@ -628,7 +632,9 @@ async def detail(kind: HubKind, item_id: uuid.UUID, db: DatabaseDep) -> dict[str
     return await db.read(read)
 
 
-Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=6000)]
+# O corpo do guia aceita o mesmo tamanho do envio; os outros campos são bem menores.
+_LONG_TEXT, _SHORT_TEXT = 20_000, 6_000
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=_LONG_TEXT)]
 
 
 class EditBody(BaseModel):
@@ -642,6 +648,11 @@ def _apply(kind: str, item: Any, fields: dict[str, str]) -> list[str]:
     unknown = set(fields) - set(allowed)
     if unknown:
         raise HTTPException(422, "Este campo não pode ser editado aqui.")
+    for name, value in fields.items():
+        if len(value) > _SHORT_TEXT and (kind, name) != ("tutorial", "body"):
+            raise HTTPException(
+                422, f"{allowed[name][0]}: use até {_SHORT_TEXT} caracteres."
+            )
     changed: list[str] = []
     if kind == "notice":
         data = json.loads(item.details)
@@ -650,7 +661,14 @@ def _apply(kind: str, item: Any, fields: dict[str, str]) -> list[str]:
                 data[name] = value or None
                 changed.append(name)
         if changed:
-            item.details = json.dumps(data, ensure_ascii=False)
+            # Um aviso fora do formato derrubaria a lista pública inteira.
+            try:
+                item.details = Details.model_validate(data).model_dump_json()
+            except ValidationError:
+                raise HTTPException(
+                    422,
+                    "A descrição precisa ter de 2 a 180 caracteres, e os outros campos até 50.",
+                ) from None
         return changed
     for name, value in fields.items():
         if name == "url" and not value.lower().startswith("https://"):
@@ -834,7 +852,10 @@ async def rescan_material(
     findings: list[dict[str, str]] = []
     verdict = "limpo"
     try:
-        scanner.scan_raw(data, material.mime)
+        # Fora do laço de eventos: um arquivo pesado não pode parar os outros pedidos.
+        await to_thread.run_sync(
+            scanner.scan_raw, data, material.mime, limiter=_SANITIZERS
+        )
     except scanner.ScanRejected as error:
         verdict = "suspeito"
         findings.append(
@@ -994,13 +1015,12 @@ async def test_spam(body: TestText, db: DatabaseDep) -> dict[str, Any]:
     verdict = analyze(rules, body.text)
     action = "passa"
     if rules.mode != "off":
-        if rules.mode == "block" and (
-            verdict.blocked or verdict.score >= rules.block_score
+        # Domínio bloqueado é recusado em qualquer modo ligado, como no envio de verdade.
+        if verdict.blocked or (
+            rules.mode == "block" and verdict.score >= rules.block_score
         ):
             action = "seria recusado"
-        elif rules.mode in {"hold", "block"} and (
-            verdict.blocked or verdict.score >= rules.hold_score
-        ):
+        elif rules.mode in {"hold", "block"} and verdict.score >= rules.hold_score:
             action = "ficaria na fila de aprovação"
         elif verdict.score >= SUSPECT_SCORE:
             action = "passa, mas aparece como suspeito no painel"

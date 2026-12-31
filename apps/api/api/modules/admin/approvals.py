@@ -768,6 +768,10 @@ async def put_settings(
     body: ModerationSettings, request: Request, db: DatabaseDep
 ) -> SettingsView:
     async def write(session: AsyncSession) -> SettingsView:
+        nonlocal body
+        if "spam" not in body.model_fields_set:
+            # Esta tela não mostra o filtro de spam: o que está salvo continua valendo.
+            body = body.model_copy(update={"spam": (await read_settings(session)).spam})
         value = body.model_dump_json()
         row = await session.get(SystemText, SETTINGS_KEY)
         if row is None:

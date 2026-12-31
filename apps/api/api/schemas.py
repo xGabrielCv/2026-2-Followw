@@ -24,6 +24,18 @@ SearchText = Annotated[
 ]
 
 
+# No painel, um número de chamado ("#7") ou uma sigla já é uma busca útil.
+PanelSearch = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=60,
+        pattern=r"^[^\x00-\x1f\x7f]+$",
+    ),
+]
+
+
 class UnitRef(BaseModel):
     """Unidade acadêmica: `id` do SIGAA, `code` a sigla (ex.: FCTE)."""
 
