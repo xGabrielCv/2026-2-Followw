@@ -1,0 +1,18 @@
+diff --git a/dist/esm/hydrateStart.js b/dist/esm/hydrateStart.js
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/dist/esm/hydrateStart.js
++++ b/dist/esm/hydrateStart.js
+@@ -4,7 +4,12 @@ import { hydrateStart } from "@tanstack/start-client-core/client";
+ * React-specific wrapper for hydrateStart that signals hydration completion
+ */
+ function hydrateStart$1() {
+-	return hydrateStart().finally(() => window.$_TSR?.h());
++	// No Safari, o fim da página anterior ainda roda depois da troca e já enxerga o `window` da
++	// nova: sem conferir, apagava os dados de partida dela, que abria em branco.
++	const start = window.$_TSR;
++	return hydrateStart().finally(() => {
++		if (window.$_TSR === start) start?.h();
++	});
+ }
+ //#endregion
+ export { hydrateStart$1 as hydrateStart };

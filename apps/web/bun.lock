@@ -64,6 +64,7 @@
     },
   },
   "patchedDependencies": {
+    "@tanstack/react-start-client@1.168.45": "patches/react-start-client@1.168.45.patch",
     "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
   },
   "overrides": {
