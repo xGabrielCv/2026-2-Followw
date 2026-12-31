@@ -11,6 +11,7 @@ import respx
 import uvicorn
 from psycopg import sql
 
+from loadtest import bulletin
 from loadtest.egress import async_canary, canary, install
 from loadtest.fixtures import seed
 from loadtest.isolation import folders, isolate_machine
@@ -59,6 +60,7 @@ def main():
     )
     folder = root / ".local" / "e2e" / database
     os.environ.update(folders(folder))
+    bulletin.write(Path(os.environ["CEBRASPE_DATA_DIR"]))
     os.environ["PUBLIC_URL"] = "http://127.0.0.1:8011"
     from api.db.main import create_schema
     from api.db.main import maintenance_engine as engine
