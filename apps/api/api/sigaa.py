@@ -187,7 +187,9 @@ async def get_optional_sigaa_connection(
         read_access_cookie(request, session_owner(credentials)),
         response=response,
         credential_deadline=refresh_deadline(request),
-        keep_credentials=credentials.link is not None,
+        # Só o login grava as credenciais. Uma resposta atrasada que as regravasse desfaria o logout
+        # feito enquanto ela ainda estava a caminho.
+        keep_credentials=True,
     )
     try:
         yield connection

@@ -277,7 +277,8 @@ def test_me_renova_sessao_e_devolve_cookies(client, sigaa, cookies, access):
     assert sigaa.logins == 1
     token = decrypt_cookie(ACCESS_COOKIE_NAME, response.cookies[ACCESS_COOKIE_NAME])
     assert token["session_token"] == "app14~TOKEN1"
-    assert REFRESH_COOKIE_NAME in response.cookies
+    # Só o login grava as credenciais: uma resposta atrasada não pode desfazer o logout.
+    assert REFRESH_COOKIE_NAME not in response.cookies
 
 
 @pytest.mark.parametrize("access", [None, "app14~MORTO"])
@@ -463,7 +464,7 @@ def test_documento_sai_cifrado_com_cookies_sem_cache_e_sem_banco(
         assert response.headers["content-type"] == "application/octet-stream"
         assert response.headers["cache-control"] == "no-store, no-transform"
         assert ACCESS_COOKIE_NAME in response.cookies
-        assert REFRESH_COOKIE_NAME in response.cookies
+        assert REFRESH_COOKIE_NAME not in response.cookies
     assert getattr(documents, method).await_count == 2
     assert qstash.published == []
     # do banco, só a leitura dos interruptores do painel: nada é gravado
