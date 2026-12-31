@@ -1,4 +1,5 @@
 import pytest
+from fastapi import HTTPException
 
 from api.community_limits import CommunityLimits, forget_cached_limits
 
@@ -126,6 +127,33 @@ def test_teto_global_de_materiais_recusa_upload_e_limpa_arquivo(
     )
     assert resposta.status_code == 409
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+
+async def test_responder_nao_gasta_a_cota_de_publicar(monkeypatch):
+    from starlette.requests import Request
+
+    from api import rate_limit
+
+    async def cota(_db, _group, limit):
+        return limit, 0, 0
+
+    async def folga(_db):
+        return 1
+
+    monkeypatch.setattr(rate_limit, "effective_quota", cota)
+    monkeypatch.setattr(rate_limit, "network_quota_multiplier", folga)
+    rate_limit.reset_memory()
+    pedido = Request({"type": "http", "method": "POST", "headers": [], "client": None})
+    publicar = rate_limit.publish_quota("teste-forum", 2).dependency
+    responder = rate_limit.publish_quota("teste-forum", 6).dependency
+    for _ in range(6):
+        await responder(pedido, None)
+    await publicar(pedido, None)
+    await publicar(pedido, None)
+    with pytest.raises(HTTPException) as recusa:
+        await publicar(pedido, None)
+    assert recusa.value.status_code == 429
+    rate_limit.reset_memory()
 
 
 def test_folga_por_rede_multiplica_a_cota_de_publicacao(owner, materia, logado, client):

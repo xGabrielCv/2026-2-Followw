@@ -17,6 +17,7 @@ from upstash_ratelimit.asyncio import FixedWindow, Ratelimit, Response
 from api.community_limits import (
     effective_quota,
     network_quota_multiplier,
+    quota_key,
     register_quota,
 )
 from api.cookies import derive_key
@@ -271,6 +272,8 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
     """
 
     register_quota(group, limit)
+    # Rotas do mesmo grupo com limites diferentes (publicar e responder, por exemplo) contam à parte.
+    counter = quota_key(group, limit)
 
     async def check(request: Request, db: DatabaseDep) -> None:
         if request.method == "OPTIONS":
@@ -280,9 +283,9 @@ def publish_quota(group: str, limit: int, window_seconds: int = 3600):
         bucket = _bucket(_client_host(request))
         if burst and group not in _NON_BURST_GROUPS:
             await limit_by("publish-min:all", bucket, burst * scale, 60)
-        await limit_by(f"publish:{group}", bucket, hour * scale, window_seconds)
+        await limit_by(f"publish:{counter}", bucket, hour * scale, window_seconds)
         if day:
-            await limit_by(f"publish-day:{group}", bucket, day * scale, 86400)
+            await limit_by(f"publish-day:{counter}", bucket, day * scale, 86400)
 
     return Depends(check)
 
