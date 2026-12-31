@@ -124,22 +124,13 @@ async def issue_academic_permission(
     return PermissionResponse(token=issue_permission(body.method, body.path))
 
 
-async def require_community_write(request: Request, db: DatabaseDep) -> None:
-    if any(
-        name in request.cookies
-        for name in (ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, PROFILE_COOKIE_NAME)
-    ):
-        raise HTTPException(
-            400, "Use uma autorização comunitária sem cookies acadêmicos."
-        )
-    token = request.headers.get("X-Followw-Permit")
+def read_permission(token: str | None, method: str, path: str) -> dict:
+    """Confere assinatura, operação e validade, sem consumir o comprovante."""
     if not token:
         raise HTTPException(
             401, "Entre na conta para obter uma autorização comunitária."
         )
-    action = permission_action(
-        request.method, get_route_path(request.scope).rstrip("/")
-    )
+    action = permission_action(method, path)
     try:
         if len(token) > 2048:
             raise ValueError
@@ -161,6 +152,22 @@ async def require_community_write(request: Request, db: DatabaseDep) -> None:
         raise HTTPException(
             403, "Autorização inválida ou vencida. Tente novamente."
         ) from None
+    return claims
+
+
+async def require_community_write(request: Request, db: DatabaseDep) -> None:
+    if any(
+        name in request.cookies
+        for name in (ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, PROFILE_COOKIE_NAME)
+    ):
+        raise HTTPException(
+            400, "Use uma autorização comunitária sem cookies acadêmicos."
+        )
+    claims = read_permission(
+        request.headers.get("X-Followw-Permit"),
+        request.method,
+        get_route_path(request.scope).rstrip("/"),
+    )
     parts = get_route_path(request.scope).strip("/").split("/")
     root = parts[0]
     author = valid_author(request.headers.get("X-Followw-Author"))

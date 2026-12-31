@@ -108,6 +108,72 @@ async def test_sem_redis_em_producao_a_cota_fica_na_memoria(monkeypatch):
     assert not (await _limit("teste", "1.2.3.4", 2, 60)).allowed
 
 
+@pytest.mark.parametrize("comprovante,esperado", [(None, 401), ("inventado", 403)])
+def test_envio_sem_comprovante_valido_nao_ocupa_vaga(client, comprovante, esperado):
+    from api import security
+
+    vagas = [object() for _ in range(4)]
+    for dono in vagas:
+        client.portal.call(security._UPLOADS.acquire_on_behalf_of_nowait, dono)
+    try:
+        for rota in ("/materials/CIC0004", "/lost-items/photos"):
+            response = client.post(
+                rota,
+                content=b"x",
+                headers={"Content-Type": "multipart/form-data; boundary=----teste"}
+                | ({"X-Followw-Permit": comprovante} if comprovante else {}),
+            )
+            # Com todas as vagas tomadas, a recusa vem do comprovante, e não do 503.
+            assert response.status_code == esperado
+            assert response.headers["cache-control"] == "no-store"
+    finally:
+        for dono in vagas:
+            client.portal.call(security._UPLOADS.release_on_behalf_of, dono)
+
+
+async def test_corpo_que_nao_chega_no_prazo_e_abandonado(monkeypatch):
+    import anyio
+
+    from api import security
+
+    monkeypatch.setattr(security, "_BODY_SECONDS", 0.05)
+
+    async def lento():
+        await anyio.sleep(5)
+
+    with pytest.raises(security.BodyTooSlow):
+        await security._capped(lento, 100)()
+
+    mensagens = [{"type": "http.request", "body": b"x", "more_body": False}]
+
+    async def completo():
+        if mensagens:
+            return mensagens.pop()
+        await anyio.sleep(0.1)
+        return {"type": "http.disconnect"}
+
+    receive = security._capped(completo, 100)
+    assert (await receive())["body"] == b"x"
+    # Depois do corpo inteiro, esperar a desconexão não tem prazo.
+    assert (await receive())["type"] == "http.disconnect"
+
+
+def test_painel_nao_abre_por_prefixo_repetido(client):
+    assert client.get("/api/admin").status_code == 200
+    assert client.get("/api/api/admin").status_code == 404
+
+
+def test_manutencao_nao_derruba_a_checagem_de_vida(client, monkeypatch):
+    from api import maintenance
+
+    async def ligada():
+        return True, "Volte logo."
+
+    monkeypatch.setattr(maintenance, "status", ligada)
+    assert client.get("/live").status_code == 200
+    assert client.get("/public/subjects/semesters").status_code == 503
+
+
 def test_multipart_em_rota_comum_nao_ganha_21mb_nem_ocupa_slots_de_upload(client):
     response = client.post(
         "/reports",

@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from anyio import CapacityLimiter, WouldBlock
+from anyio import CapacityLimiter, WouldBlock, current_time, fail_after
 from starlette._utils import get_route_path
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartParser
@@ -19,6 +19,8 @@ _MAX_BODY = 256 * 1024
 # O corpo já tem limite; evita que o parser grave conteúdo ainda não cifrado no diretório temporário.
 MultiPartParser.spool_max_size = _MAX_UPLOAD
 _UPLOADS = CapacityLimiter(4)
+# O corpo inteiro precisa chegar dentro deste prazo, o mesmo do comprovante de publicação.
+_BODY_SECONDS = 120
 _HEADERS = {
     b"x-content-type-options": b"nosniff",
     b"referrer-policy": b"no-referrer",
@@ -108,6 +110,23 @@ class SecurityMiddleware:
                 return
             receive = _capped(receive, limit)
             if is_material_upload:
+                # A vaga só é ocupada por quem já tem comprovante: sem isso, poucas conexões lentas e
+                # sem conta bloqueariam os envios de todos.
+                from api.modules.community.permissions import read_permission
+
+                try:
+                    read_permission(
+                        headers.get(b"x-followw-permit", b"").decode("latin-1"),
+                        method,
+                        route_path,
+                    )
+                except HTTPException as error:
+                    await JSONResponse(
+                        {"detail": error.detail},
+                        error.status_code,
+                        headers={"Cache-Control": "no-store"},
+                    )(scope, receive, send)
+                    return
                 try:
                     _UPLOADS.acquire_nowait()
                     upload_slot = True
@@ -157,14 +176,30 @@ class BodyTooLarge(HTTPException):
         super().__init__(413, "Corpo grande demais.")
 
 
+class BodyTooSlow(HTTPException):
+    def __init__(self):
+        super().__init__(408, "O envio demorou demais. Tente novamente.")
+
+
 def _capped(receive: Receive, limit: int) -> Receive:
-    """Confere os bytes efetivos, mesmo com Content-Length ausente ou incorreto."""
+    """Confere os bytes efetivos, mesmo com Content-Length ausente ou incorreto, e o prazo do envio."""
     total = 0
+    deadline = current_time() + _BODY_SECONDS
+    reading = True
 
     async def wrapped() -> Message:
-        nonlocal total
-        message = await receive()
+        nonlocal total, reading
+        if reading:
+            try:
+                with fail_after(max(0, deadline - current_time())):
+                    message = await receive()
+            except TimeoutError:
+                raise BodyTooSlow from None
+        else:
+            # Depois do corpo só resta esperar a desconexão, que não tem prazo.
+            message = await receive()
         if message["type"] == "http.request":
+            reading = message.get("more_body", False)
             total += len(message.get("body", b""))
             if total > limit:
                 raise BodyTooLarge

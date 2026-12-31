@@ -1,4 +1,4 @@
-"""Modo de manutenção: o Owner liga e a API responde 503 a tudo, menos ao painel e à saúde.
+"""Modo de manutenção: o Owner liga e a API responde 503 a tudo, menos ao painel e às checagens de saúde.
 
 O estado é lido do banco com validade curta (5 s), então vale em todos os processos sem reiniciar nada.
 """
@@ -20,6 +20,8 @@ DEFAULT_MESSAGE = "O Followw está em manutenção. Volte em alguns minutos."
 _CACHE: dict[str, object] = {"on": False, "message": DEFAULT_MESSAGE, "at": 0.0}
 _TTL = 5.0
 _OPEN = ("/admin", "/public/config")
+# Quem vigia o servidor pergunta aqui se o processo está vivo; em manutenção, ele está.
+_PROBES = {"/health", "/live"}
 _FLIGHT = SingleFlight()
 
 
@@ -63,7 +65,7 @@ class MaintenanceMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = get_route_path(scope) if scope["type"] == "http" else ""
-        if path and path != "/health" and not path.startswith(_OPEN):
+        if path and path not in _PROBES and not path.startswith(_OPEN):
             on, detail = await status()
             if on:
                 response = JSONResponse(
