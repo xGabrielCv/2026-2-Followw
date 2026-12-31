@@ -34,6 +34,11 @@ HISTORY_LIMIT = 30
 _REPO = r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
 _BRANCH = r"^[A-Za-z0-9._/-]{1,80}$"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+# Tabelas, atualizações e políticas do banco: a mesma regra de SCHEMA_FILES em deploy/lib.sh.
+_SCHEMA_FILE = re.compile(
+    r"apps/api/api/(db/(updates|models|security|community_security)|modules/[^/]+/models)\.py"
+)
+GITHUB_FILE_LIMIT = 300
 RESULT_FILE = (
     Path(settings.state_dir)
     if settings.state_dir
@@ -105,7 +110,7 @@ def status_dir() -> Path:
 
 def _read_json(path: Path) -> dict[str, Any] | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
     except OSError, ValueError:
         return None
     return data if isinstance(data, dict) else None
@@ -133,7 +138,7 @@ def _clean(entry: object) -> dict[str, Any] | None:
 
 def _stamp(path: Path) -> str | None:
     try:
-        raw = path.read_text(encoding="utf-8").strip()[:32]
+        raw = path.read_text(encoding="utf-8", errors="replace").strip()[:32]
     except OSError:
         return None
     return raw if re.fullmatch(r"[0-9T:.+Z-]{10,32}", raw) else None
@@ -160,7 +165,11 @@ def read_deploy_status(directory: Path | None = None) -> dict[str, Any]:
     last = _clean(_read_json(directory / "last-deploy.json"))
     history: list[dict[str, Any]] = []
     try:
-        lines = (directory / "history.jsonl").read_text(encoding="utf-8").splitlines()
+        lines = (
+            (directory / "history.jsonl")
+            .read_text(encoding="utf-8", errors="replace")
+            .splitlines()
+        )
     except OSError:
         lines = []
     for line in lines[-HISTORY_LIMIT:]:
@@ -172,7 +181,11 @@ def read_deploy_status(directory: Path | None = None) -> dict[str, Any]:
             history.append(item)
     history.reverse()
     try:
-        running = (directory / "running-commit").read_text(encoding="utf-8").strip()
+        running = (
+            (directory / "running-commit")
+            .read_text(encoding="utf-8", errors="replace")
+            .strip()
+        )
     except OSError:
         running = ""
     return {
@@ -283,6 +296,7 @@ async def fetch_github(
                 "commits": [],
                 "files": 0,
                 "file_list": [],
+                "files_capped": False,
                 "migrations": [],
                 "touches_deploy": False,
             }
@@ -321,9 +335,9 @@ def _summarize_compare(raw: dict[str, Any]) -> dict[str, Any]:
         "commits": commits,
         "files": int(raw.get("total_files") or len(files)) if raw.get("files") else 0,
         "file_list": files[:60],
-        "migrations": [
-            name for name in files if "migrations/" in name or "alembic" in name
-        ][:20],
+        # O GitHub lista no máximo 300 arquivos por comparação.
+        "files_capped": len(files) >= GITHUB_FILE_LIMIT,
+        "migrations": [name for name in files if _SCHEMA_FILE.fullmatch(name)][:20],
         "touches_deploy": any(name.startswith("deploy/") for name in files),
     }
 

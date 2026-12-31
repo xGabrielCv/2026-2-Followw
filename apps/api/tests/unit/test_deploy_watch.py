@@ -1,7 +1,9 @@
 """Acompanhamento da publicação: lê o registro do update.sh e confere o GitHub, só em leitura."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -55,6 +57,38 @@ def test_le_ultimo_resultado_historico_e_commit_no_ar(tmp_path):
     assert status["last"]["state"] == "sucesso"
     # mais novo primeiro
     assert [h["subject"] for h in status["history"]] == ["v2", "v1", "v0"]
+
+
+def test_letra_cortada_no_meio_nao_derruba_a_tela(tmp_path):
+    item = _registro(tmp_path)
+    linha = json.dumps({**item, "subject": "Descri@@"}, ensure_ascii=False)
+    # "ç" cortado no meio, como um corte por bytes deixa
+    cortada = linha.encode().replace(b"@@", "ç".encode()[:1]) + b"\n"
+    (tmp_path / "history.jsonl").write_bytes(cortada)
+    (tmp_path / "last-deploy.json").write_bytes(cortada)
+    status = deploy_watch.read_deploy_status(tmp_path)
+    assert status["last"]["state"] == "sucesso"
+    assert [entry["state"] for entry in status["history"]] == ["sucesso"]
+
+
+def test_aviso_de_banco_acompanha_os_arquivos_que_existem():
+    raiz = Path(__file__).resolve().parents[4]
+    modelos = [
+        str(path.relative_to(raiz)).replace("\\", "/")
+        for path in (raiz / "apps/api/api").rglob("*.py")
+        if re.search(
+            r"^class \w+\(.*\bBase\b.*\):",
+            path.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        and path.name != "base.py"
+    ]
+    esperados = [*modelos, "apps/api/api/db/updates.py", "apps/api/api/db/security.py"]
+    arquivos = [{"filename": name} for name in [*esperados, "apps/api/api/main.py"]]
+    resumo = deploy_watch._summarize_compare({"files": arquivos})
+    assert len(modelos) > 3 and resumo["migrations"] == esperados
+    muitos = {"files": [{"filename": f"a/{i}.ts"} for i in range(300)]}
+    assert deploy_watch._summarize_compare(muitos)["files_capped"] is True
 
 
 def test_registro_com_lixo_e_ignorado_sem_quebrar(tmp_path):
@@ -150,7 +184,7 @@ async def test_atrasado_traz_commits_arquivos_e_migracoes():
                         },
                     ],
                     "files": [
-                        {"filename": "apps/api/api/db/migrations/0042.py"},
+                        {"filename": "apps/api/api/db/updates.py"},
                         {"filename": "deploy/update.sh"},
                         {"filename": "apps/web/src/x.ts"},
                     ],
@@ -163,7 +197,8 @@ async def test_atrasado_traz_commits_arquivos_e_migracoes():
     compare = result["compare"]
     assert compare["ahead_by"] == 2 and compare["files"] == 3
     assert [c["message"] for c in compare["commits"]] == ["Segundo", "Primeiro"]
-    assert compare["migrations"] == ["apps/api/api/db/migrations/0042.py"]
+    assert compare["migrations"] == ["apps/api/api/db/updates.py"]
+    assert compare["files_capped"] is False
     assert compare["touches_deploy"] is True
     assert compare["areas"] == {"apps/api": 1, "deploy": 1, "apps/web": 1}
 

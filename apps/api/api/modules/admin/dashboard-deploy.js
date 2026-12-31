@@ -56,13 +56,15 @@ function newPanel(data) {
         el('td', {}, REPO_PATTERN.test(data.config.repo) ? el('a', { href: `https://github.com/${data.config.repo}/commit/${commit.sha}`, target: '_blank', rel: 'noopener noreferrer' }, el('code', {}, commit.sha)) : el('code', {}, commit.sha)), el('td', {}, commit.message || '—'), el('td', {}, commit.date ? when(commit.date) : '—')));
     return el('section', { class: 'panel' },
         el('h3', {}, `O que há de novo no GitHub (${compare.ahead_by} ${compare.ahead_by === 1 ? 'commit' : 'commits'})`),
-        el('p', { class: 'muted' }, `${compare.files} arquivos mudaram. `, link),
+        el('p', { class: 'muted' }, compare.files_capped ? `${compare.files} arquivos ou mais mudaram. ` : `${compare.files} arquivos mudaram. `, link),
         Object.keys(compare.areas || {}).length
             ? el('p', {}, 'Onde mexeu: ', Object.entries(compare.areas).map(([area, count]) => el('span', { class: 'badge' }, `${AREAS[area] || area} · ${count}`)))
             : null,
         compare.migrations?.length
-            ? el('p', {}, el('span', { class: 'badge warn' }, 'Tem migração de banco'), ` ${compare.migrations.join(', ')}. Migrações não são desfeitas numa volta: confira o backup antes de publicar.`)
-            : null,
+            ? el('p', {}, el('span', { class: 'badge warn' }, 'Mexe no banco'), ` ${compare.migrations.join(', ')}. Mudanças no banco não são desfeitas numa volta: confira o backup antes de publicar.`)
+            : compare.files_capped
+                ? el('p', {}, el('span', { class: 'badge warn' }, 'Confira o banco'), ' O GitHub só lista os 300 primeiros arquivos. Para saber se mexe no banco, rode ', el('code', {}, 'bash deploy/update.sh --check'), ' na VPS.')
+                : null,
         compare.touches_deploy ? el('p', {}, el('span', { class: 'badge warn' }, 'Mexe nos arquivos de deploy'), ' Vale ler a mudança antes de publicar.') : null,
         compare.ahead_by > shown.length ? el('p', { class: 'muted' }, `Mostrando os ${shown.length} mais recentes.`) : null,
         el('table', {}, el('thead', {}, el('tr', {}, ['Commit', 'Mensagem', 'Data'].map((label) => el('th', {}, label)))), el('tbody', {}, rows)),
