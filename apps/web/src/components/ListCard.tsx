@@ -17,7 +17,7 @@ export function ListCard({
             size="sm"
             // a borda transparente do Button esconderia a linha entre os itens
             className={cn(
-                'gap-0 divide-y divide-border px-3 py-0 *:not-last:border-b-border',
+                'gap-0 divide-y divide-border px-3 py-0 *:not-last:rounded-b-none *:not-last:border-b-border',
                 className
             )}
         >
