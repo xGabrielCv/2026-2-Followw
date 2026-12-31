@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import fontUrl from '@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2?url';
 import { IsRestoringProvider } from '@tanstack/react-query';
 import {
     HeadContent,
@@ -64,6 +65,13 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
             { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
             { rel: 'apple-touch-icon', href: '/apple-touch-icon.png?v=2' },
             { rel: 'manifest', href: '/manifest.json' },
+            {
+                rel: 'preload',
+                as: 'font',
+                type: 'font/woff2',
+                href: fontUrl,
+                crossOrigin: 'anonymous'
+            },
             { rel: 'stylesheet', href: appCss }
         ]
     }),
