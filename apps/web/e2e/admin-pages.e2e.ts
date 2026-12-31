@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+import { resetAdmin, setupOwner } from './helpers/admin';
+
+test.beforeAll(resetAdmin);
+test.afterAll(resetAdmin);
+
+test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada campo', async ({
+    page
+}) => {
+    test.setTimeout(240_000);
+    const problems: string[] = [];
+    let view = '';
+    page.on('pageerror', (error) => problems.push(`${view}: ${error.message}`));
+    page.on('console', (entry) => {
+        if (entry.type() === 'error') problems.push(`${view}: ${entry.text().slice(0, 300)}`);
+    });
+    await page.goto('/api/admin');
+    await setupOwner(page);
+
+    for (const viewport of [
+        { width: 1280, height: 860 },
+        { width: 360, height: 740 }
+    ]) {
+        // oxlint-disable no-await-in-loop -- uma página de cada vez, para saber de quem é o problema
+        await page.setViewportSize(viewport);
+        await page.goto('/api/admin');
+        await expect(page.locator('#app')).toHaveClass('ready');
+        const views = await page
+            .locator('nav [data-view]:not([hidden])')
+            .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-view')!));
+        expect(views.length).toBeGreaterThan(25);
+        for (view of views) {
+            // no celular as seções ficam recolhidas; o clique direto vale nos dois tamanhos
+            await page.locator(`nav [data-view="${view}"]`).dispatchEvent('click');
+            // o painel só marca a página depois de receber os dados e desenhar tudo
+            await expect(page.locator('#main')).toHaveAttribute('data-view', view);
+            await expect(page.locator('#main')).not.toContainText('Carregando');
+            const found = await page.evaluate(() => {
+                const main = document.querySelector<HTMLElement>('#main')!;
+                const unnamed = [...main.querySelectorAll<HTMLElement>('input, select, textarea')]
+                    .filter((field) => field.getClientRects().length > 0)
+                    .filter(
+                        (field) =>
+                            !field.closest('label') &&
+                            !field.ariaLabel &&
+                            !field.hasAttribute('aria-labelledby') &&
+                            !(field.id && document.querySelector(`label[for="${field.id}"]`))
+                    )
+                    .map((field) => `campo sem nome: ${field.outerHTML.slice(0, 120)}`);
+                const text = main.innerText;
+                const raw = text.match(/.{0,40}(?:undefined|\[object|NaN).{0,30}/)?.[0];
+                const extra = document.documentElement.scrollWidth - innerWidth;
+                return [
+                    ...unnamed,
+                    ...(raw ? [`texto quebrado: ${raw}`] : []),
+                    ...(extra > 0 ? [`vaza ${extra} px`] : [])
+                ];
+            });
+            problems.push(...found.map((problem) => `${view} em ${viewport.width}px: ${problem}`));
+        }
+        // oxlint-enable no-await-in-loop
+    }
+    expect(problems).toEqual([]);
+});
