@@ -115,6 +115,8 @@ def main():
             port=int(os.environ.get("FOLLOWW_E2E_API_PORT", "8011")),
             timeout_keep_alive=65,
             access_log=False,
+            # o laço padrão do Windows fecha a porta quando o navegador desiste de uma conexão
+            loop="asyncio:SelectorEventLoop",
         )
 
 

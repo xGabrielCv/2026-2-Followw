@@ -441,8 +441,9 @@ try {
         $databaseManager = Start-DatabaseManager
     }
     # Carteiro do monitor de vagas: processo à parte, sem banco e sem log, com a própria chave.
+    # O laço padrão do Python no Windows fecha a porta quando um cliente desiste no meio da conexão.
     $courier = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -ArgumentList @(
-        'run', '--no-sync', 'uvicorn', 'courier.app:create_app', '--factory', '--host', '127.0.0.1', '--port', $CourierPort, '--no-access-log', '--log-level', 'warning'
+        'run', '--no-sync', 'uvicorn', 'courier.app:create_app', '--factory', '--host', '127.0.0.1', '--port', $CourierPort, '--no-access-log', '--log-level', 'warning', '--loop', 'asyncio:SelectorEventLoop'
     )
     $api = Start-Process -FilePath 'uv' -WorkingDirectory $ApiDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $Local 'api.out.log') -RedirectStandardError (Join-Path $Local 'api.err.log') -ArgumentList @(
         # O front recarrega sozinho; a API também, para nunca rodar código antigo (api/dev_uvicorn.py).
