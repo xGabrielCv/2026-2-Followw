@@ -36,7 +36,7 @@ DEFAULT_OUTPUT_DIR = (
 )
 SCHEMA_VERSION = 1
 # Sobe quando a leitura do PDF muda: o boletim já guardado é lido de novo.
-READING_VERSION = 2
+READING_VERSION = 4
 MIN_YEAR = 2018
 MAX_RESPONSE_BYTES = 25 * 1024 * 1024
 ALLOWED_HOSTS = frozenset(
@@ -84,21 +84,37 @@ QUOTA_LABELS: dict[str, tuple[str, str]] = {
     ),
     "ep_alta_ppi": (
         "Escolas Públicas · Renda > SM · PPIQ",
-        "Escola pública, renda superior ao piso e PPIQ",
+        "Escola pública, renda acima do limite e PPIQ",
     ),
     "ep_alta_pcd_ppi": (
         "Escolas Públicas · Renda > SM · PcD PPIQ",
-        "Escola pública, renda superior ao piso, PcD e PPIQ",
+        "Escola pública, renda acima do limite, PcD e PPIQ",
     ),
     "ep_alta_nao_ppi": (
         "Escolas Públicas · Renda > SM · Não PPIQ",
-        "Escola pública, renda superior ao piso, não autodeclarado PPIQ",
+        "Escola pública, renda acima do limite, não autodeclarado PPIQ",
     ),
     "ep_alta_pcd_nao_ppi": (
         "Escolas Públicas · Renda > SM · PcD Não PPIQ",
-        "Escola pública, renda superior ao piso, PcD, não autodeclarado PPIQ",
+        "Escola pública, renda acima do limite, PcD, não autodeclarado PPIQ",
     ),
 }
+
+
+def _quota_texts(quota_id: str, header: str) -> dict[str, str]:
+    """Os nomes da cota como o boletim a define: o limite de renda e a PPI mudaram entre edições."""
+    system, description = QUOTA_LABELS[quota_id]
+    limit = re.search(r"Renda\s*≤\s*(\d(?:,\d)?)\s*sal", header)
+    if limit:
+        value = limit.group(1).removesuffix(",0")
+        system = re.sub(r"([≤>]) SM", rf"\1 {value} SM", system)
+    if "PPI" in header and "PPIQ" not in header:
+        system = system.replace("PPIQ", "PPI")
+        description = description.replace("PPIQ", "PPI").replace(
+            "pardo, indígena ou quilombola", "pardo ou indígena"
+        )
+    return {"id": quota_id, "sistema": system, "descricao": description}
+
 
 _EP_ORDER = (
     "ep_baixa_ppi",
@@ -690,6 +706,7 @@ def extract_boletim_cutoffs(
     stats_rows: list[dict[str, Any]] = []
     used_quotas: set[str] = set()
     current_campus = "Darcy Ribeiro"
+    header = ""
     found_cutoff_section = False
     active_col_spec: dict[str, Any] | None = None
     campus_table: _CampusTable | None = None
@@ -749,6 +766,7 @@ def extract_boletim_cutoffs(
         detected = _detect_layout_columns(layout_lines, mode=mode)
         if detected is not None:
             active_col_spec = detected
+            header = header or " ".join(layout_lines[:12])
         if active_col_spec is None:
             continue
 
@@ -902,7 +920,7 @@ def extract_boletim_cutoffs(
         }
 
     modalidades = [
-        {"id": qid, "sistema": QUOTA_LABELS[qid][0], "descricao": QUOTA_LABELS[qid][1]}
+        _quota_texts(qid, header)
         for qid in QUOTA_LABELS
         if qid in used_quotas and qid != "universal"
     ]

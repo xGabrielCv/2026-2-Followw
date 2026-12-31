@@ -124,7 +124,11 @@ def boletim(coletor, monkeypatch):
 
 
 COLUNAS = 20
-TITULOS = " " * 58 + "Sistema de Cotas para negros".ljust(40) + "Escolas Públicas"
+TITULOS = (
+    " " * 58
+    + "Sistema de Cotas para negros".ljust(40)
+    + "Escolas Públicas  Renda ≤ 1,5 salário mínimo  PPI"
+)
 
 
 def _linha(esquerda, *notas, inicio=60, passo=12):
@@ -205,6 +209,10 @@ def test_curso_com_coluna_de_campus_fica_com_o_proprio_campus(coletor, boletim):
         ("Ciências Naturais", "FUP", "Noturno", "Licenciatura", 2),
     ]
     assert lido["records"][1]["ingressoConjunto"] is True
+    assert [cota["sistema"] for cota in lido["modalidades"]] == [
+        "Sistema de Cotas para Negros",
+        "Escolas Públicas · Renda ≤ 1,5 SM · PcD PPI",
+    ]
 
 
 def test_nota_quebrada_na_celula_e_lida_de_cima_para_baixo(coletor, boletim):
@@ -350,3 +358,33 @@ def test_campus_do_titulo_e_conferido_com_as_outras_tabelas(coletor, boletim):
     assert coletor.settle_campuses(
         [registro("Farmácia", "FCE")], {("farmacia", ""): {"Darcy Ribeiro"}}
     ) == [registro("Farmácia", "FCE")]
+
+
+@pytest.mark.parametrize(
+    ("cabecalho", "sistema", "quem"),
+    [
+        (
+            "Renda ≤ 1,5 salário mínimo  PPI  Não PPI",
+            "Escolas Públicas · Renda ≤ 1,5 SM · PPI",
+            "pardo ou indígena",
+        ),
+        (
+            "Renda ≤ 1,0 salário mínimo  PPIQ  Não PPIQ",
+            "Escolas Públicas · Renda ≤ 1 SM · PPIQ",
+            "pardo, indígena ou quilombola",
+        ),
+        # cabeçalho ilegível: não inventa o valor
+        ("Curso", "Escolas Públicas · Renda ≤ SM · PPIQ", "quilombola"),
+    ],
+)
+def test_cota_leva_o_limite_de_renda_do_proprio_boletim(
+    coletor, cabecalho, sistema, quem
+):
+    textos = coletor._quota_texts("ep_baixa_ppi", cabecalho)
+    assert textos["sistema"] == sistema
+    assert textos["descricao"].endswith(quem)
+    assert coletor._quota_texts("negros", cabecalho) == {
+        "id": "negros",
+        "sistema": "Sistema de Cotas para Negros",
+        "descricao": "Cotas para candidatos negros",
+    }
