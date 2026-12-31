@@ -15,7 +15,11 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Melhor no Firefox:** depois do aviso de dado pessoal, o texto que você escreveu volta à tela para corrigir, e sair de
   uma página que ainda carregava leva para onde você pediu.
 - **Internet lenta sem perder nada:** o que você digita ou rola antes de a tela terminar de carregar fica como estava.
-- **Início mais estável:** as notícias e os cartões entram no lugar já reservado, sem empurrar a agenda enquanto você lê.
+- **Nada foge do dedo:** o que chega depois entra num lugar já reservado, em vez de empurrar o botão que você ia tocar.
+  Vale para a Início, as turmas, a Busca, o Perfil, o fluxo, a Formatura, o Simulador e a Comunidade.
+- **Busca que não muda de ideia:** ela espera saber o semestre antes de responder, em vez de mostrar o resultado de um e
+  trocar pelo de outro. Em **Todos**, os estágios ficam depois dos resultados.
+- **Login preenchido de uma vez:** a matrícula e a senha que o navegador preenche não somem mais do campo.
 - **Simulador do PAS mais fiel:** respeita os limites do edital em cada item, avisa quando um valor não é possível, usa o
   fator da sua própria prova e inclui o sistema de cotas para Pessoas Trans.
   [Como funciona](../recursos/fluxo-e-simuladores.md#simulador-de-notas-do-pas-e-comparador-de-cursos).
