@@ -46,12 +46,14 @@ export function simulateIntegralization(
     items: Classroom[],
     scenario: Scenario,
     history: Classroom[] = [],
-    extra: ExtraHoursSimulation = {}
+    extra: ExtraHoursSimulation = {},
+    /** módulo livre que ainda cabe numa matriz alternativa; sem ele, conta pela matriz do SIGAA */
+    freeLeft?: number | null
 ) {
     const progress = curriculumProgress(user.workload);
     if (!progress?.total || !user.workload) return null;
     const official = user.integralization;
-    const room = freeRoom(history, user.elective_max_workload);
+    const room = freeLeft === undefined ? freeRoom(history, user.elective_max_workload) : freeLeft;
     const approved = {
         mandatory: 0,
         optional: extraHours(extra.optional),

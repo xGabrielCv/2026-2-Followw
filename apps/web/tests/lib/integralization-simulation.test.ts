@@ -98,3 +98,23 @@ test('ignora horas extras inválidas e não presume teto de eletivas infinito', 
         )
     ).toMatchObject({ future: 50, added: 0, uncertain: ['A'] });
 });
+
+test('numa matriz alternativa, o módulo livre usa o saldo dela, não o tipo que o SIGAA informa', () => {
+    // obrigatórias na matriz do SIGAA que são módulo livre na escolhida e já encheram o teto
+    const history = ['P', 'Q', 'R', 'S'].map((code) => ({
+        ...item(code),
+        current: false,
+        status: 'concluido' as const,
+        grade: 'MS' as const
+    }));
+    const student = { ...user, elective_max_workload: 240 };
+    const scenario = { A: { outcome: 'approved', category: 'free' } } as const;
+    const simulate = (left?: number | null) =>
+        simulateIntegralization(student, [item('A')], scenario, history, {}, left)?.added;
+    expect(simulate(0)).toBe(0);
+    expect(simulate(30)).toBe(30);
+    expect(simulate()).toBe(60);
+    expect(
+        simulateIntegralization(student, [item('A')], scenario, history, {}, null)?.uncertain
+    ).toEqual(['A']);
+});

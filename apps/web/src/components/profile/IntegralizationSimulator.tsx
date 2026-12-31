@@ -85,26 +85,32 @@ export function IntegralizationSimulator({
     });
     const activeMatrix = selectedId !== undefined ? alternate.data : automatic.data;
 
-    const effectiveUser = useMemo(() => {
-        if (!activeMatrix || selectedId === undefined) return user;
+    const { user: effectiveUser, freeLeft } = useMemo(() => {
+        const official = { user, freeLeft: undefined };
+        if (!activeMatrix || selectedId === undefined) return official;
         const estimated = estimatedProgressBreakdown(
             activeMatrix,
             buildCompletedMap(classrooms, codes)
         );
-        if (!estimated) return user;
+        if (!estimated) return official;
+        const limit = activeMatrix.elective_max_workload;
         return {
-            ...user,
-            workload: {
-                total: estimated.total,
-                pending_mandatory: estimated.pending.mandatory,
-                pending_optional: estimated.pending.optional,
-                pending_complementary: estimated.pending.complementary,
-                mandatory: estimated.required.mandatory,
-                optional: estimated.required.optional,
-                complementary: estimated.required.complementary
-            },
-            elective_max_workload: activeMatrix.elective_max_workload ?? user.elective_max_workload,
-            integralization: estimated.sigaaRounded
+            // na matriz alternativa, o que já ocupou o módulo livre é o que a estimativa contou
+            freeLeft: limit == null ? null : Math.max(0, limit - estimated.done.free),
+            user: {
+                ...user,
+                workload: {
+                    total: estimated.total,
+                    pending_mandatory: estimated.pending.mandatory,
+                    pending_optional: estimated.pending.optional,
+                    pending_complementary: estimated.pending.complementary,
+                    mandatory: estimated.required.mandatory,
+                    optional: estimated.required.optional,
+                    complementary: estimated.required.complementary
+                },
+                elective_max_workload: limit ?? user.elective_max_workload,
+                integralization: estimated.sigaaRounded
+            }
         };
     }, [user, activeMatrix, selectedId, classrooms, codes]);
 
@@ -122,7 +128,8 @@ export function IntegralizationSimulator({
         items,
         Object.fromEntries(items.map((item) => [item.subject.code, choice(item)])),
         classrooms,
-        { optional: extraOptional, complementary: extraComplementary }
+        { optional: extraOptional, complementary: extraComplementary },
+        freeLeft
     );
     const approveAll = () =>
         setOverrides((previous) =>
