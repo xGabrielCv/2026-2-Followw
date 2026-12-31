@@ -380,8 +380,8 @@ describe('planejamento de formatura: o que a tela promete', () => {
 
     test('o módulo livre compara com o que falta, não com o que a matriz exige', async () => {
         const { view } = await renderPath('/formatura/horas-livres', { free_credit_sim: true });
-        await dom.testing.waitFor(() => expect(text(view)).toContain('pendente no SIGAA (270 h)'));
-        expect(text(view)).not.toContain('900 h');
+        await dom.testing.waitFor(() => expect(text(view)).toContain('pendente no SIGAA (270h)'));
+        expect(text(view)).not.toContain('SIGAA (900h)');
     });
 
     test('sem obrigatória pendente, o prazo não inventa um mínimo de matérias', async () => {

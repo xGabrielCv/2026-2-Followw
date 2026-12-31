@@ -99,7 +99,7 @@ export function DeadlineSection({ data }: { data: Ready }) {
     return (
         <div className="flex flex-col gap-3">
             <Card className="gap-2 p-4">
-                <p className="text-sm text-muted-foreground">Semestres desde a entrada</p>
+                <p className="text-sm text-muted-foreground">Semestres desde a entrada, com este</p>
                 <p className="text-3xl font-semibold tabular-nums">
                     {used}
                     <span className="text-base font-normal text-muted-foreground"> de {limit}</span>
@@ -312,6 +312,7 @@ export function FlowHeatSection({ data }: { data: Ready }) {
     const nextToClose = periods.find((item) => item.total > 0 && item.done < item.total);
     const unit =
         metric === 'horas' ? (value: number) => hours(value) : (value: number) => `${value}`;
+    const missing = nextToClose ? nextToClose.total - nextToClose.done : 0;
     return (
         <div className="flex flex-col gap-3">
             <TabFilter
@@ -351,7 +352,7 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                 <span className="text-xs text-muted-foreground">
                     {plural(closed, 'período fechado', 'períodos fechados')} de {periods.length}
                     {nextToClose
-                        ? ` · o próximo a fechar é o ${nextToClose.period}º (faltam ${unit(nextToClose.total - nextToClose.done)})`
+                        ? ` · o próximo a fechar é o ${nextToClose.period}º (${missing === 1 ? 'falta' : 'faltam'} ${unit(missing)})`
                         : ' · todos fechados'}
                 </span>
             </Card>

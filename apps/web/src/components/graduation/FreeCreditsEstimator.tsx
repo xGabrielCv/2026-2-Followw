@@ -1,6 +1,7 @@
 import { Info, Layers } from 'lucide-react';
 import { useState } from 'react';
 
+import { hours } from '#/components/graduation/Sections';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
 import { useAppConfig } from '#/queries/app-config';
@@ -58,7 +59,7 @@ export function FreeCreditsEstimator({
                         }
                     />
                     <span className="text-[11px] text-muted-foreground">
-                        {freeHours} h equivalentes
+                        {hours(freeHours)} equivalentes
                     </span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -96,13 +97,16 @@ export function FreeCreditsEstimator({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3 py-2 tabular-nums">
                 <span>
-                    Total planejado: <strong className="text-primary">{totalSimulated} h</strong>
+                    Total planejado:{' '}
+                    <strong className="text-primary">{hours(totalSimulated)}</strong>
                 </span>
                 {totalPending > 0 && (
                     <span>
-                        Saldo frente ao pendente no SIGAA ({totalPending} h):{' '}
+                        Saldo frente ao pendente no SIGAA ({hours(totalPending)}):{' '}
                         <strong className="text-foreground">
-                            {remaining === 0 ? 'coberto (estimativa)' : `faltam ${remaining} h`}
+                            {remaining === 0
+                                ? 'coberto (estimativa)'
+                                : `faltam ${hours(remaining)}`}
                         </strong>
                     </span>
                 )}
