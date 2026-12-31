@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 import pyotp
@@ -5,6 +6,7 @@ import pytest
 from sqlalchemy import select, text
 
 from api.core.config import settings
+from api.modules import admin
 from api.modules.admin.models import AdminAccount
 
 HEADERS = {"X-Admin-Request": "1"}
@@ -723,6 +725,19 @@ def test_ativos_do_painel_importam_base_e_preservam_rotas_no_hash(client):
     )
     for aba in ("sync", "logs", "demo"):
         assert f"{aba}:" in js or f"'{aba}':" in js or f'"{aba}":' in js
+
+
+def test_painel_entrega_arquivos_por_um_so_caminho_que_espera_o_safari():
+    """O Safari lê o arquivo depois do clique: descartá-lo logo resultava em download vazio."""
+    pasta = Path(admin.__file__).parent
+    soltos = {
+        arquivo.name
+        for arquivo in pasta.glob("dashboard*.js")
+        if "revokeObjectURL" in arquivo.read_text("utf8")
+    }
+    assert soltos == {"dashboard-core.js"}
+    core = (pasta / "dashboard-core.js").read_text("utf8")
+    assert "setTimeout(() => URL.revokeObjectURL(url), 40_000)" in core
 
 
 def test_todos_os_cartoes_podem_ser_ocultados_e_reordenados_por_secao(roles):

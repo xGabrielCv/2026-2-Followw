@@ -1,11 +1,11 @@
 // Fotos e arquivos enviados pelos alunos, abertos dentro do painel.
-import { base, call, el, notice } from './dashboard-core.js';
+import { base, call, el, notice, saveFile } from './dashboard-core.js';
 
-/** Baixa um arquivo protegido pela sessão e devolve um endereço local (`blob:`). */
-async function localUrl(path) {
+/** Baixa um arquivo protegido pela sessão. */
+async function protectedFile(path) {
     const response = await fetch(base + path, { headers: { 'X-Admin-Request': '1' }, credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) throw new Error('Não foi possível abrir o arquivo.');
-    return URL.createObjectURL(await response.blob());
+    return response.blob();
 }
 
 function photo(path, position) {
@@ -22,19 +22,14 @@ function fileBlock({ url, mime, name, label }) {
     const holder = el('div', { class: 'attachment' });
     const download = el('button', { type: 'button', onclick: async () => {
         try {
-            const href = await localUrl(url);
-            const link = el('a', { href, download: name });
-            document.body.append(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(href), 1000);
+            saveFile(await protectedFile(url), name);
         } catch (error) { notice(error.message, true); }
     } }, 'Baixar');
     const view = mime.startsWith('image/') || mime === 'application/pdf' ? el('button', { type: 'button', class: 'primary', onclick: async (event) => {
         const button = event.currentTarget;
         button.disabled = true;
         try {
-            const href = await localUrl(url);
+            const href = URL.createObjectURL(await protectedFile(url));
             if (mime === 'application/pdf') {
                 holder.append(el('a', { class: 'btn-link', href, target: '_blank', rel: 'noopener' }, 'Abrir o PDF em outra aba'), el('iframe', { src: href, title: name, class: 'pdf' }));
             } else {

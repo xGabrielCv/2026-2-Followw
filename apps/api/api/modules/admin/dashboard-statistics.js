@@ -1,4 +1,4 @@
-import { call, closeDrawer, el, hasPermission, notice, openDrawer } from './dashboard-core.js';
+import { call, closeDrawer, el, hasPermission, notice, openDrawer, saveFile } from './dashboard-core.js';
 
 const fmt = (n) => new Intl.NumberFormat('pt-BR').format(n);
 
@@ -7,12 +7,11 @@ async function openReset(render) {
     const preview = await call('/statistics/reset-preview');
     const chosen = new Set(preview.groups.map((group) => group.id));
     const confirmation = el('input', { 'aria-label': 'Digite REDEFINIR', placeholder: 'REDEFINIR', autocomplete: 'off', maxlength: 20 });
-    const download = () => {
-        const blob = new Blob([JSON.stringify(preview.summary, null, 2)], { type: 'application/json' });
-        const link = el('a', { href: URL.createObjectURL(blob), download: `followw-resumo-estatisticas-${preview.generated_at.slice(0, 10)}.json` });
-        link.click();
-        URL.revokeObjectURL(link.href);
-    };
+    const download = () =>
+        saveFile(
+            new Blob([JSON.stringify(preview.summary, null, 2)], { type: 'application/json' }),
+            `followw-resumo-estatisticas-${preview.generated_at.slice(0, 10)}.json`
+        );
     openDrawer(
         el('h2', {}, 'Redefinir estatísticas'),
         el('p', { class: 'muted' }, 'Zera contadores de uso e métricas operacionais acumulados (por exemplo, os do desenvolvimento local). Não apaga conteúdo, catálogo, contas, chaves nem o log de auditoria.'),

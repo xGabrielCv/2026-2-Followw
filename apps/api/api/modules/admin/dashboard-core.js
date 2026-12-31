@@ -145,13 +145,17 @@ export function downloadData(filename, rows, format = 'json') {
         content = JSON.stringify(rows, null, 2);
         mime = 'application/json;charset=utf-8';
     }
-    const blob = new Blob([content], { type: mime });
+    saveFile(new Blob([content], { type: mime }), `${filename}.${format}`);
+}
+
+/** Entrega um arquivo ao navegador. O Safari só o lê depois do clique, às vezes depois de perguntar. */
+export function saveFile(blob, filename) {
     const url = URL.createObjectURL(blob);
-    const link = el('a', { href: url, download: `${filename}.${format}` });
+    const link = el('a', { href: url, download: filename });
     document.body.append(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }
 
 export const when = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });

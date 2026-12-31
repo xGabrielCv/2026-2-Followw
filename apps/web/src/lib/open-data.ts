@@ -1,3 +1,5 @@
+import { saveFile } from '#/lib/download';
+
 export type OpenDataFormat = 'csv' | 'json';
 
 /** Neutraliza prefixos de fórmula em planilhas (=, +, -, @, tab, CR) antes de escapar aspas. */
@@ -42,14 +44,6 @@ export function downloadOpenData(
 ): boolean {
     if (!rows.length || typeof document === 'undefined') return false;
     const { content, mime } = serializeOpenData(rows, format);
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${filename}.${format}`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(new Blob([content], { type: mime }), `${filename}.${format}`);
     return true;
 }
