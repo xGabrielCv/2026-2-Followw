@@ -1,8 +1,9 @@
 """Consulta paginada do registro imutável, sem decifrar nem pesquisar conteúdo de estudantes."""
 
 import json
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
@@ -14,6 +15,11 @@ from api.db.models import AdminLog
 from api.modules.admin.models import AdminAccount
 from api.modules.admin.permissions import Role
 
+# O painel mostra a hora local, então o dia escolhido no filtro também é o de Brasília.
+BRASILIA = ZoneInfo("America/Sao_Paulo")
+# Fora destes anos não há registro, e somar um dia ao último ano possível estoura.
+Day = Annotated[date, Field(ge=date(2020, 1, 1), le=date(2100, 1, 1))]
+
 
 class AuditQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -22,8 +28,8 @@ class AuditQuery(BaseModel):
     actor: str = Field(default="", max_length=64)
     role: Role | None = None
     target: str = Field(default="", max_length=32)
-    since: date | None = None
-    until: date | None = None
+    since: Day | None = None
+    until: Day | None = None
     order: Literal["newest", "oldest"] = "newest"
     page: int = Field(default=1, ge=1, le=100_000)
     page_size: int = Field(default=20, ge=10, le=100)
@@ -142,12 +148,14 @@ class AuditService:
             if filters.since:
                 query = query.where(
                     AdminLog.created_at
-                    >= datetime.combine(filters.since, time.min, UTC)
+                    >= datetime.combine(filters.since, time.min, BRASILIA)
                 )
             if filters.until:
                 query = query.where(
                     AdminLog.created_at
-                    < datetime.combine(filters.until, time.min, UTC) + timedelta(days=1)
+                    < datetime.combine(
+                        filters.until + timedelta(days=1), time.min, BRASILIA
+                    )
                 )
             total = await session.scalar(
                 select(func.count()).select_from(query.subquery())

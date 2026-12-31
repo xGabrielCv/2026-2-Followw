@@ -27,7 +27,7 @@ def test_auditoria_filtra_ordena_e_pagina_sem_perder_registros(roles, database):
     client, cookies, _ = roles
     client.cookies.clear()
     client.cookies.update(cookies["administrator"])
-    base = datetime(2026, 11, 1, tzinfo=UTC)
+    base = datetime(2026, 11, 1, 12, tzinfo=UTC)
     with database.begin() as session:
         session.add_all(
             [
@@ -94,6 +94,27 @@ def test_auditoria_filtra_ordena_e_pagina_sem_perder_registros(roles, database):
         ).json()["total"]
         == 0
     )
+
+
+def test_filtro_por_dia_segue_o_horario_de_brasilia(owner, client, database):
+    # 22h de 1º de novembro em Brasília já é dia 2 em UTC; o painel mostra dia 1º.
+    with database.begin() as session:
+        session.add(
+            AdminLog(
+                action="noite.sintetica",
+                created_at=datetime(2026, 11, 2, 1, tzinfo=UTC),
+            )
+        )
+
+    def total(**dias):
+        return client.get(
+            "/admin/api/log",
+            headers=HEADERS,
+            params={"action": "noite.sintetica", **dias},
+        ).json()["total"]
+
+    assert total(since="2026-11-01", until="2026-11-01") == 1
+    assert total(since="2026-11-02") == 0
 
 
 def test_auditoria_mostra_o_que_mudou_desde_a_gravacao_anterior(owner, client):
@@ -212,6 +233,8 @@ def test_toda_opcao_da_auditoria_tem_nome_em_portugues():
         {"page_size": 1000},
         {"order": "SQL"},
         {"since": "2026-11-02", "until": "2026-11-01"},
+        {"until": "9999-12-31"},
+        {"since": "0001-01-01"},
         {"unknown": "x"},
     ],
 )
