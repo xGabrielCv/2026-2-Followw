@@ -562,7 +562,7 @@ function PasSimulatorContent() {
                             </strong>{' '}
                             Os cálculos usam as fórmulas oficiais do PAS da UnB.
                         </p>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
                             <a
                                 href="https://pas.unb.br/calculo-da-nota"
                                 target="_blank"
@@ -572,7 +572,6 @@ function PasSimulatorContent() {
                                 Regras oficiais do cálculo
                                 <ExternalLink className="size-3" aria-hidden="true" />
                             </a>
-                            <span>·</span>
                             <a
                                 href="https://pas.unb.br/prova"
                                 target="_blank"

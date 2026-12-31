@@ -1,14 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import {
-    ArrowLeftRight,
-    BarChart3,
-    Building2,
-    Download,
-    Info,
-    Search,
-    ShieldCheck
-} from 'lucide-react';
+import { ArrowLeftRight, BarChart3, Building2, Download, Info, ShieldCheck } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
 import { useMemo, useState } from 'react';
@@ -22,10 +14,10 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
 import { entryUnreliable } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import {
@@ -457,19 +449,12 @@ function RetentionRankingCard({
                     <option value="dropped">Maior trancamento</option>
                 </select>
             </div>
-            <div className="relative">
-                <Search
-                    className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <Input
-                    type="search"
-                    value={q}
-                    onChange={(event) => setQ(event.target.value)}
-                    placeholder="Filtrar disciplina por código ou nome"
-                    className="h-8 pl-8 text-xs"
-                />
-            </div>
+            <SearchField
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+                placeholder="Filtrar disciplina por código ou nome"
+                aria-label="Filtrar disciplina por código ou nome"
+            />
             <ul className="divide-y divide-border">
                 {filtered.map((item) => {
                     const origin = originByCode.get(item.code) ?? 'followw';
@@ -529,8 +514,11 @@ function InstitutionalPanorama({
             <Card className="flex flex-col gap-3 p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <BarChart3 className="size-4 text-primary" aria-hidden="true" />
                         <h2 className="text-sm font-semibold text-foreground">
+                            <BarChart3
+                                className="mr-2 inline size-4 align-[-3px] text-primary"
+                                aria-hidden="true"
+                            />
                             Panorama institucional do curso (DPO/UnB · {courseIndicators.ano})
                         </h2>
                         {courseIndicators.preliminar && (
