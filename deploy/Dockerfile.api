@@ -7,9 +7,11 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY apps/api ./apps/api
 COPY packages ./packages
+COPY scripts/bootstrap_data.py ./scripts/bootstrap_data.py
 COPY scripts/update_data.py ./scripts/update_data.py
 COPY scripts/sync_tamburetei.py ./scripts/sync_tamburetei.py
 COPY scripts/sync_dpo.py ./scripts/sync_dpo.py
+COPY scripts/sync_cebraspe.py ./scripts/sync_cebraspe.py
 # Só o necessário para rodar: sem grupos de desenvolvimento, versões travadas pelo uv.lock.
 RUN uv sync --locked --no-dev --package api
 
@@ -21,6 +23,10 @@ RUN useradd --system --uid 10001 --home-dir /nonexistent --shell /usr/sbin/nolog
     && mkdir -p /data/materials /data/tamburetei /data/dpo /data/campus-transport /data/runtime /data/courier /data/state && chown -R followw:followw /data
 WORKDIR /app/apps/api
 COPY --from=build --chown=followw:followw /app /app
+# O catálogo público e o estado da sincronização ficam nestas duas pastas, que o compose monta como
+# volumes (o resto é só leitura). A imagem não leva dados: na primeira vez o serviço `catalogo` os importa.
+RUN mkdir -p /app/.local/data /app/packages/sigaa-client/data \
+    && chown -R followw:followw /app/.local /app/packages/sigaa-client/data
 USER followw
 ENV ENVIRONMENT=production MATERIALS_DIR=/data/materials WEB_CONCURRENCY=2 FORWARDED_ALLOW_IPS=127.0.0.1,172.16.0.0/12
 EXPOSE 8000

@@ -43,11 +43,27 @@ services:
     cpus: 1.0
     stop_grace_period: 30s
 
+  # Na primeira vez, importa o catálogo público (cursos, matérias, turmas) para o volume; depois só confere
+  # que ele está lá. Quem o mantém em dia é a sincronização da API.
+  catalogo:
+    image: followw-api
+    build: &api-build { context: .., dockerfile: deploy/Dockerfile.api }
+    user: "10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "/app/scripts/bootstrap_data.py"]
+    volumes:
+      - catalog:/app/packages/sigaa-client/data
+    networks: [egress]
+    restart: "no"
+    tmpfs: ["/tmp"]
+
   # Roda uma vez por atualização: cria/atualiza tabelas, o papel restrito e as políticas RLS,
   # com a conta de manutenção. A API nunca recebe esta conta.
   migrate:
     image: followw-api
-    build: { context: .., dockerfile: deploy/Dockerfile.api }
+    build: *api-build
     user: "10001"
     read_only: true
     cap_drop: ["ALL"]
@@ -91,8 +107,11 @@ services:
       SESSION_LOCK_BACKEND: postgres
       TRUSTED_PROXIES: '["127.0.0.1","::1","172.16.0.0/12","10.0.0.0/8","192.168.0.0/16"]'
     networks: [internal]
+    volumes:
+      - catalog:/app/packages/sigaa-client/data
     depends_on:
       db: { condition: service_healthy }
+      catalogo: { condition: service_completed_successfully }
     restart: "no"
     tmpfs: ["/tmp"]
 
@@ -115,6 +134,9 @@ services:
       NTFY_TOPIC_PREFIX: ${NTFY_TOPIC_PREFIX:-followw}
     user: "10001"
     volumes:
+      # catálogo público e estado da sincronização diária: o contêiner é só leitura fora dos volumes
+      - catalog:/app/packages/sigaa-client/data
+      - sync_state:/app/.local
       - api_state:/data/state
       - materials:/data/materials
       - tamburetei:/data/tamburetei
@@ -278,6 +300,8 @@ volumes:
   campus_transport:
   courier:
   api_state:
+  catalog:
+  sync_state:
   ntfy_data:
   clamav_db:
   caddy_data:

@@ -5,6 +5,8 @@ WORKDIR /app/apps/web
 COPY apps/web/package.json apps/web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY apps/web ./
+# O calendário oficial mora no pacote do Python; o tsconfig aponta para ele.
+COPY packages/unb-browser/unb_browser/calendar/academic_calendar.json /app/packages/unb-browser/unb_browser/calendar/academic_calendar.json
 # Segredos nunca entram aqui: só variáveis públicas (VITE_*), se houver, por --build-arg.
 ARG VITE_POSTHOG_KEY=""
 ENV VITE_POSTHOG_KEY=$VITE_POSTHOG_KEY
