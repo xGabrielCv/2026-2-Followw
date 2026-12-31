@@ -1,5 +1,5 @@
 import { Sparkles } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import type { PlannedClass, SchedulePlan } from '#/lib/planned-schedule';
 import type { Result, Shift, Weight } from '#/lib/schedule-optimizer';
@@ -64,7 +64,8 @@ export function SuggestedPlans({
     const [strict, setStrict] = useState(false);
     const [weights, setWeights] = useState(DEFAULT_PREFERENCES.weights);
     const subjects = useMemo(() => subjectsFromPlans(pool, optional), [pool, optional]);
-    const job = useMemo<OptimizerJob>(
+    // escolhas do aluno: mudar qualquer uma apaga a sugestão até ele pedir de novo
+    const choices = useMemo<OptimizerJob>(
         () => ({
             subjects,
             preferences: {
@@ -73,44 +74,47 @@ export function SuggestedPlans({
                 avoidShifts: avoid,
                 weights,
                 maxHours,
-                completedCodes,
                 requireConfirmedRequirements: strict
             }
         }),
-        [subjects, blocked, avoid, weights, maxHours, completedCodes, strict]
+        [subjects, blocked, avoid, weights, maxHours, strict]
     );
-    const [calculated, setCalculated] = useState<{ job: OptimizerJob; output: Result } | null>(
+    // o histórico chega da rede e pode vir depois do clique: ele só refaz a conta já pedida
+    const codesKey = completedCodes.toSorted().join('|');
+    const job = useMemo<OptimizerJob>(
+        () => ({
+            subjects: choices.subjects,
+            preferences: {
+                ...choices.preferences,
+                completedCodes: codesKey ? codesKey.split('|') : []
+            }
+        }),
+        [choices, codesKey]
+    );
+    const [asked, setAsked] = useState<{ choices: OptimizerJob } | null>(null);
+    const [outcome, setOutcome] = useState<{ job: OptimizerJob; output: Result | null } | null>(
         null
     );
-    const [busyJob, setBusyJob] = useState<OptimizerJob | null>(null);
-    const [failedJob, setFailedJob] = useState<OptimizerJob | null>(null);
-    const running = useRef<{ job: OptimizerJob; controller: AbortController } | null>(null);
-    const busy = busyJob === job;
-    const failed = failedJob === job;
-    const result = !busy && calculated?.job === job ? calculated.output : null;
-    useEffect(
-        () => () => {
-            if (running.current?.job === job) running.current.controller.abort();
-        },
-        [job]
-    );
+    const wanted = asked?.choices === choices;
+    const done = wanted && outcome?.job === job;
+    const busy = wanted && !done;
+    const failed = done && !outcome.output;
+    const result = done ? outcome.output : null;
+    useEffect(() => {
+        if (asked?.choices !== choices) return undefined;
+        const controller = new AbortController();
+        const finish = (output: Result | null) => {
+            if (!controller.signal.aborted) setOutcome({ job, output });
+        };
+        runOptimizer(job, controller.signal).then(finish, () => finish(null));
+        return () => controller.abort();
+    }, [asked, choices, job]);
 
     if (subjects.length < 2) return null;
 
-    const run = async () => {
-        running.current?.controller.abort();
-        const controller = new AbortController();
-        running.current = { job, controller };
-        setBusyJob(job);
-        setFailedJob(null);
-        try {
-            const output = await runOptimizer(job, controller.signal);
-            if (!controller.signal.aborted) setCalculated({ job, output });
-        } catch {
-            if (!controller.signal.aborted) setFailedJob(job);
-        } finally {
-            if (!controller.signal.aborted) setBusyJob(null);
-        }
+    const run = () => {
+        setOutcome(null);
+        setAsked({ choices });
     };
     return (
         <section className="flex flex-col gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/8">
@@ -229,7 +233,7 @@ export function SuggestedPlans({
                     ))}
                 </div>
             </fieldset>
-            <Button onClick={() => void run()} disabled={busy} className="self-start">
+            <Button onClick={run} disabled={busy} className="self-start">
                 <Sparkles aria-hidden="true" />
                 {busy ? 'Calculando grades...' : 'Sugerir grades'}
             </Button>

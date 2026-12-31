@@ -113,3 +113,33 @@ test('permite simular futuro com aviso e torna a exigência de requisitos uma es
     dom.testing.fireEvent.click(page.getByRole('button', { name: 'Sugerir grades' }));
     expect((await page.findByRole('alert')).textContent).toContain('pré-requisitos');
 });
+
+test('o histórico que chega depois do clique refaz a conta em vez de sumir com ela', async () => {
+    const props = { plans, semester: '2027.1', maxHours: null };
+    const pending: (() => void)[] = [];
+    run.mockImplementation(
+        (job, signal) =>
+            new Promise((resolve, reject) => {
+                signal.addEventListener('abort', () => reject(new Error('cancelada')));
+                pending.push(() => resolve(suggestSchedules(job.subjects, job.preferences)));
+            })
+    );
+    const page = dom.testing.render(<SuggestedPlans {...props} completedCodes={[]} />);
+    dom.testing.fireEvent.click(page.getByRole('button', { name: 'Sugerir grades' }));
+    page.rerender(<SuggestedPlans {...props} completedCodes={['ANTIGA']} />);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1][0].preferences.completedCodes).toEqual(['ANTIGA']);
+    pending[1]();
+    expect(await page.findByText('Opção 1')).toBeDefined();
+
+    // a mesma lista de novo (outra consulta igual) não refaz nem apaga nada
+    page.rerender(<SuggestedPlans {...props} completedCodes={['ANTIGA']} />);
+    expect(page.getByText('Opção 1')).toBeDefined();
+    expect(run).toHaveBeenCalledTimes(2);
+
+    // e o histórico que muda com a sugestão na tela a atualiza
+    page.rerender(<SuggestedPlans {...props} completedCodes={['ANTIGA', 'OUTRA']} />);
+    expect(run).toHaveBeenCalledTimes(3);
+    pending[2]();
+    expect(await page.findByText('Opção 1')).toBeDefined();
+});
