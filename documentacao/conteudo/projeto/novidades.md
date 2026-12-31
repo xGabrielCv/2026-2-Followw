@@ -13,6 +13,12 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Simulador do PAS mais fiel:** respeita os limites do edital em cada item, avisa quando um valor não é possível, usa o
   fator da sua própria prova e inclui o sistema de cotas para Pessoas Trans.
   [Como funciona](../recursos/fluxo-e-simuladores.md#simulador-de-notas-do-pas-e-comparador-de-cursos).
+- **Notas de corte completas:** os boletins oficiais do PAS e do Vestibular foram relidos. Cursos que faltavam em alguns
+  anos voltaram ao histórico, e valores que saíam trocados foram corrigidos.
+- **Cortes das cotas para PcD:** o simulador do PAS e o comparador de cursos passam a mostrá-los quando o boletim traz.
+  Na página do curso, cada ano aparece com o limite de renda que valia nele.
+- **Aviso antes de escrever:** quando o envio de avaliações, dúvidas, materiais, guias, grupos ou avisos está pausado, a
+  tela avisa logo, e não depois do texto pronto. Apagar o que é seu continua possível.
 - **Busca mais clara:** quando a matéria existe mas não tem turma no semestre, o app diz isso em vez de "nada encontrado".
 - **Menos espera com o SIGAA fora do ar:** o app para de insistir em segundo plano e tenta de novo quando você abre a tela.
 - **Copiar de verdade:** "Copiado" só aparece quando o texto foi mesmo para a área de transferência.

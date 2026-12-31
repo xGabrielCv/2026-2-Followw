@@ -86,10 +86,10 @@ contra cortes históricos oficiais do Cebraspe.
 - **Fator X.** O app não supõe o fator que transforma acertos em escore: usa o que sai das questões que você informa, ou
   o que você digitar.
 - **Cotas.** Estão os sistemas do edital, incluindo **Pessoas Trans**, que começa no Subprograma 2025–2027 e ainda não
-  tem corte publicado.
+  tem corte publicado. "Sem selecionados" quer dizer que o boletim daquele ano não traz ninguém na cota, não nota zero.
 - **É uma estimativa.** Os cortes são de anos anteriores e mudam a cada edição.
 
-No **Comparador de cursos e turnos**, você compara notas de corte e
+No **Comparador de cursos e turnos**, você compara notas de corte do PAS e do Vestibular, na cota que escolher, e
 séries do Anuário DPO lado a lado (com selo de prévia quando houver edição preliminar habilitada).
 
 ## Wrapped (retrospectiva)
