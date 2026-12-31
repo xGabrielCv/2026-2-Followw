@@ -120,6 +120,27 @@ test('usa base auxiliar Tamburetei quando Followw ainda não tem turmas e respei
     );
 });
 
+test('não escreve "0 turmas" quando a base auxiliar não informa quantas somou', async () => {
+    const page = await render(<SubjectOutcomesSection code="FGA0146" />, (client) =>
+        client.setQueryData(subjectOutcomesQueryOptions('FGA0146').queryKey, {
+            subject: null,
+            professors: [],
+            external: {
+                classrooms: 0,
+                approved: 62,
+                failed: 26,
+                dropped: 12,
+                enrolled: 206,
+                source: 'tamburetei',
+                semesters: ['2026.1']
+            }
+        } satisfies SubjectOutcomes)
+    );
+    const section = await page.findByRole('region', { name: 'Índices de reprovação' });
+    expect(section.textContent).toContain('12% trancamento');
+    expect(section.textContent).not.toContain('0 turmas');
+});
+
 test('modo padrão combina Followw e Tamburetei com pesos iguais', async () => {
     const data: SubjectOutcomes = {
         subject: { classrooms: 3, approved: 80, failed: 15, dropped: 5 },

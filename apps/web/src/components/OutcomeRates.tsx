@@ -56,8 +56,9 @@ export function RateBar({ label, rates }: { label: string; rates: OutcomeRates }
                 <span className="bg-muted" style={{ flexGrow: rest }} />
             </div>
             <span className="text-xs text-muted-foreground">
-                {percent(rates.approved)} aprovação · {percent(rates.dropped)} trancamento · em{' '}
-                {turmas(rates.classrooms)}
+                {percent(rates.approved)} aprovação · {percent(rates.dropped)} trancamento
+                {/* a base auxiliar pública nem sempre diz quantas turmas somou */}
+                {rates.classrooms > 0 && ` · em ${turmas(rates.classrooms)}`}
             </span>
         </div>
     );
