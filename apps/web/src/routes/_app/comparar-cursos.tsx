@@ -25,6 +25,7 @@ import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { HelpHint } from '#/components/HelpHint';
 import { LoadingText } from '#/components/LoadingText';
+import { TabFilter } from '#/components/TabFilter';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
@@ -448,7 +449,8 @@ function CompareCoursesContent() {
                 <div className="flex items-start gap-2.5">
                     <Scale className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
                     <p className="text-muted-foreground">
-                        Consulte o catálogo completo da UnB ({courses.length} cursos).
+                        Consulte o catálogo completo da UnB (
+                        {courses.length === 1 ? '1 curso' : `${courses.length} cursos`}).
                     </p>
                 </div>
                 {hasBoth && (
@@ -465,24 +467,13 @@ function CompareCoursesContent() {
                 )}
             </Card>
 
-            <div className="flex flex-wrap gap-2" aria-label="Modo de consulta">
-                <Button
-                    type="button"
-                    aria-pressed={!explore}
-                    variant={explore ? 'outline' : 'default'}
-                    onClick={() => setExplore(false)}
-                >
-                    Comparar dois cursos
-                </Button>
-                <Button
-                    type="button"
-                    aria-pressed={explore}
-                    variant={explore ? 'default' : 'outline'}
-                    onClick={() => setExplore(true)}
-                >
-                    Explorar um curso
-                </Button>
-            </div>
+            <TabFilter
+                label="Modo de consulta"
+                value={explore ? 'explorar' : 'comparar'}
+                options={['comparar', 'explorar']}
+                labels={{ comparar: 'Comparar dois cursos', explorar: 'Explorar um curso' }}
+                onChange={(mode) => setExplore(mode === 'explorar')}
+            />
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <Card className="p-3.5">
                     <CourseSelector

@@ -1,20 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, Pin, PinOff, Search } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Pin, PinOff } from 'lucide-react';
 import { useState } from 'react';
 
 import { listSemesters } from '#/calendar';
 import { ErrorCard } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { CARD_CLASS, CardBody, useCardGrid } from '#/components/MenuCard';
+import { SearchField } from '#/components/SearchField';
+import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '#/components/ui/dialog';
-import { Input } from '#/components/ui/input';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle
+} from '#/components/ui/dialog';
 import { UnbContactsDirectory } from '#/components/UnbContactsDirectory';
 import { STORAGE_KEYS, localStorageRepository } from '#/lib/local-storage';
 import { MURAL_CARDS } from '#/lib/mural-unb';
 import { currentSemesterPhase, prioritizeByPhase } from '#/lib/semester-phase';
 import { cn } from '#/lib/shadcn';
-import { type AppConfig, appConfigQueryOptions, menuVisible, useAppConfig } from '#/queries/app-config';
+import {
+    type AppConfig,
+    appConfigQueryOptions,
+    menuVisible,
+    useAppConfig
+} from '#/queries/app-config';
 
 type CardKey = keyof typeof MURAL_CARDS;
 export type { CardKey as MuralCardKey };
@@ -89,7 +102,16 @@ const PESQUISA_BIBLIOTECA_KEYS = new Set<CardKey>([
     'unb_idiomas'
 ]);
 
-type SectionFilter = 'todos' | 'academico' | 'apoio' | 'pesquisa' | 'dados' | 'extensao';
+const SECTIONS = ['todos', 'academico', 'apoio', 'pesquisa', 'dados', 'extensao'] as const;
+type SectionFilter = (typeof SECTIONS)[number];
+const SECTION_LABELS: Record<SectionFilter, string> = {
+    todos: 'Todos os serviços',
+    academico: 'Vida acadêmica',
+    apoio: 'Apoio e vida no campus',
+    pesquisa: 'Pesquisa e bibliotecas',
+    dados: 'Dados abertos e transparência',
+    extensao: 'Extensão e complementares'
+};
 
 const SECTION_SETS: Record<Exclude<SectionFilter, 'todos'>, Set<CardKey>> = {
     academico: VIDA_ACADEMICA_KEYS,
@@ -233,47 +255,19 @@ export function MuralPage() {
             {config && keys.length === 0 && <p>Nenhum cartão disponível no momento.</p>}
             {config && keys.length > 0 && (
                 <>
-                    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-input bg-card px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-                        <label className="sr-only" htmlFor="mural-search">
-                            Buscar no Mural UnB
-                        </label>
-                        <Search
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
-                            id="mural-search"
-                            type="search"
-                            className="h-10 border-0 bg-transparent px-0 focus-visible:ring-0 dark:bg-transparent"
-                            placeholder="Buscar serviços e orientações"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </div>
-                    <fieldset className="m-0 flex flex-wrap gap-1.5 border-0 p-0">
-                        <legend className="sr-only">Seções do Mural UnB</legend>
-                        {(
-                            [
-                                ['todos', 'Todos os serviços'],
-                                ['academico', 'Vida acadêmica'],
-                                ['apoio', 'Apoio e vida no campus'],
-                                ['pesquisa', 'Pesquisa e bibliotecas'],
-                                ['dados', 'Dados abertos e transparência'],
-                                ['extensao', 'Extensão e complementares']
-                            ] as const
-                        ).map(([id, label]) => (
-                            <Button
-                                key={id}
-                                type="button"
-                                size="sm"
-                                aria-pressed={sectionFilter === id}
-                                variant={sectionFilter === id ? 'default' : 'outline'}
-                                onClick={() => setSectionFilter(id)}
-                            >
-                                {label}
-                            </Button>
-                        ))}
-                    </fieldset>
+                    <SearchField
+                        placeholder="Buscar serviços e orientações"
+                        aria-label="Buscar no Mural UnB"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                    />
+                    <TabFilter
+                        label="Seções do Mural UnB"
+                        value={sectionFilter}
+                        options={SECTIONS}
+                        labels={SECTION_LABELS}
+                        onChange={setSectionFilter}
+                    />
                     {results.length === 0 && (
                         <output className="text-sm text-muted-foreground">
                             Nenhum cartão corresponde à busca.
