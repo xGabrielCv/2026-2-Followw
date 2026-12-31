@@ -19,6 +19,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   Na página do curso, cada ano aparece com o limite de renda que valia nele.
 - **Aviso antes de escrever:** quando o envio de avaliações, dúvidas, materiais, guias, grupos ou avisos está pausado, a
   tela avisa logo, e não depois do texto pronto. Apagar o que é seu continua possível.
+- **Sugestão de grades que não some:** com a internet lenta, o Simulador de grades às vezes não mostrava nada depois do
+  toque. Agora a conta termina, já com o seu histórico.
 - **Busca mais clara:** quando a matéria existe mas não tem turma no semestre, o app diz isso em vez de "nada encontrado".
 - **Menos espera com o SIGAA fora do ar:** o app para de insistir em segundo plano e tenta de novo quando você abre a tela.
 - **Copiar de verdade:** "Copiado" só aparece quando o texto foi mesmo para a área de transferência.
