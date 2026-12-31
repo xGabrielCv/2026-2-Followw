@@ -195,6 +195,10 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
     await page.reload();
     await ready(page);
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'mobile');
+    // com a tabela ainda por chegar, "não aparece" valeria para qualquer tela
+    await expect(
+        page.getByRole('heading', { name: 'Cronograma de aulas', exact: true })
+    ).toBeVisible();
     expect(await page.locator('table').first().isVisible()).toBe(false);
     const forcedPlanArticleWidth = await page
         .getByRole('article', { name: 'Plano de ensino', exact: true })
@@ -266,7 +270,7 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
     await page.goto('/turmas/AAA/plano-de-ensino');
     await ready(page);
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'desktop');
-    expect(await page.locator('table').first().isVisible()).toBe(true);
+    await expect(page.locator('table').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true
     );
