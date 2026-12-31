@@ -42,7 +42,7 @@ def projeto(tmp_path):
     return tmp_path
 
 
-def sobe(projeto: Path) -> tuple[subprocess.Popen, dict]:
+def sobe(projeto: Path, **ambiente: str) -> tuple[subprocess.Popen, dict]:
     """Um run.ps1 de mentira: abre o vigia, um processo do app e o navegador."""
     script = projeto / "scripts/run-falso.ps1"
     script.write_text(
@@ -68,6 +68,7 @@ Start-Sleep 120
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env={**os.environ, **ambiente},
     )
     assert espera((projeto / "pids.json").exists)
     return dono, json.loads((projeto / "pids.json").read_text(encoding="utf-8-sig"))
@@ -83,6 +84,38 @@ def test_fechar_a_aba_encerra_o_app_e_preserva_o_navegador(projeto):
         assert espera(lambda: not vivo(pids["app"]))
         assert espera(lambda: not vivo(pids["vigia"]))
         assert vivo(pids["navegador"])
+    finally:
+        dono.kill()
+        for pid in pids.values():
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False
+            )
+
+
+@pytest.mark.parametrize("supervisor_vivo", [True, False])
+def test_no_modo_24_7_o_banco_so_para_se_o_supervisor_tambem_morreu(
+    projeto, supervisor_vivo
+):
+    morto = subprocess.Popen(["cmd", "/c", "exit"])
+    morto.wait()
+    local = projeto / ".local"
+    (local / "runtime").mkdir(parents=True)
+    (local / "runtime/supervisor.json").write_text(
+        json.dumps({"pid": os.getpid() if supervisor_vivo else morto.pid})
+    )
+    (local / "pgdata").mkdir()
+    (local / "pgdata/postmaster.pid").write_text("1")
+    (local / "pgsql/bin").mkdir(parents=True)
+    # um pg_ctl de mentira anota que foi chamado
+    marca = local / "parou.txt"
+    (local / "pgsql/bin/pg_ctl.cmd").write_text(f'@echo %* > "{marca}"\r\n')
+    dono, pids = sobe(projeto, FOLLOWW_RUN_MODE="infinito")
+    try:
+        time.sleep(2)
+        dono.kill()
+        assert espera(lambda: not vivo(pids["vigia"]))
+        assert not vivo(pids["app"])
+        assert marca.exists() is not supervisor_vivo
     finally:
         dono.kill()
         for pid in pids.values():

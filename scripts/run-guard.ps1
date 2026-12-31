@@ -23,10 +23,13 @@ $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$Owner" |
 if (-not $children) { exit 0 }
 foreach ($child in $children) { taskkill /PID $child.ProcessId /T /F 2>$null | Out-Null }
 
-# No modo 24/7 o supervisor vivo sobe tudo de novo: o banco e o acesso ficam para ele.
+# No modo 24/7 o supervisor vivo sobe tudo de novo: o banco e o acesso ficam para ele. Fechada a
+# aba, ele também morreu, e o banco é parado mesmo que esta execução já o tenha achado ligado.
 $supervisor = Join-Path $Local 'runtime\supervisor.json'
-if (Test-Path $supervisor) {
+if ($env:FOLLOWW_RUN_MODE -eq 'infinito' -and (Test-Path $supervisor)) {
     if (Get-Process -Id ((Get-Content $supervisor -Raw | ConvertFrom-Json).pid)) { exit 0 }
+    Remove-Item -LiteralPath $supervisor
+    $StopDatabase = $true
 }
 if (Test-Path (Join-Path $Local 'conexao.json')) {
     Push-Location (Join-Path $Root 'apps\api')
@@ -35,5 +38,5 @@ if (Test-Path (Join-Path $Local 'conexao.json')) {
 }
 $pgData = Join-Path $Local 'pgdata'
 if ($StopDatabase -and (Test-Path (Join-Path $pgData 'postmaster.pid'))) {
-    & (Join-Path $Local 'pgsql\bin\pg_ctl.exe') -D $pgData stop -m fast | Out-Null
+    & (Join-Path $Local 'pgsql\bin\pg_ctl') -D $pgData stop -m fast | Out-Null
 }
