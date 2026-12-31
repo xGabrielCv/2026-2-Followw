@@ -47,6 +47,7 @@ export async function linksView(render) {
             tile('Links verificados', String(summary.total), { hint: summary.checked_at ? `Última verificação: ${when(summary.checked_at)}` : 'Ainda não verificado' }),
             tile('Fora do ar', String(broken.length), { warn: broken.length > 0, hint: broken.length ? 'Corrija em Sistema › Links das ferramentas' : 'Nenhuma pendência' }),
             tile('Sem confirmação', String(summary.uncertain), { hint: 'O site bloqueia robôs (ex.: 403); abra à mão para conferir' })),
+        summary.offline_at ? el('p', { class: 'notice' }, `Na tentativa de ${when(summary.offline_at)} nenhum site respondeu: o servidor estava sem internet. Nada foi contado como fora do ar; ele tenta de novo sozinho em até uma hora.`) : null,
         summary.enabled === false ? el('p', { class: 'muted' }, 'A verificação automática está desligada nos interruptores.') : null,
         linksTable('Pendências', broken, 'Nenhum link fora do ar.', { open: true, since: true }),
         linksTable('Sem confirmação', uncertain, 'Nenhum link sem confirmação.', { open: true, hint: 'O site recusa o verificador automático. Abra à mão para conferir; se abrir, está tudo certo.' }),

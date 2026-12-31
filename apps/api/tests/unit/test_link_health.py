@@ -64,6 +64,48 @@ def test_resposta_boa_zera_a_contagem_e_o_aviso():
     assert recuperado["since"] == "t3"
 
 
+async def test_servidor_sem_internet_nao_culpa_os_links(tmp_path, monkeypatch):
+    """Duas rodadas offline marcavam todos como fora do ar e ainda disparavam a notificação."""
+    links = {
+        "unb_sigaa": "https://sig.unb.br/sigaa",
+        "unb_noticias": "https://noticias.unb.br/",
+        "monitor_url": "https://github.com/x/y",
+    }
+    codes: dict[str, int | None] = {}
+
+    async def effective(_db):
+        return links
+
+    async def check(_client, url):
+        code = codes[url]
+        return link_health.classify(code), code
+
+    monkeypatch.setattr(link_health, "RESULT_FILE", tmp_path / "links.json")
+    monkeypatch.setattr(link_health, "effective_links", effective)
+    monkeypatch.setattr(link_health, "check_url", check)
+
+    codes.update(dict.fromkeys(links.values(), 200))
+    online = await link_health.run_check(None)
+    codes.update(dict.fromkeys(links.values(), None))
+    for _ in range(3):
+        await link_health.run_check(None)
+    offline = link_health.read_results()
+    assert offline["items"] == online["items"]
+    assert offline["checked_at"] == online["checked_at"]
+    summary = link_health.summarize(offline)
+    assert summary["offline_at"] and summary["broken"] == []
+
+    # um site só fora do ar continua contando, e a volta da internet apaga o recado
+    codes["https://noticias.unb.br/"] = 200
+    for _ in range(2):
+        voltou = await link_health.run_check(None)
+    assert "offline_at" not in voltou
+    assert {i["key"] for i in link_health.summarize(voltou)["broken"]} == {
+        "unb_sigaa",
+        "monitor_url",
+    }
+
+
 def test_resumo_lista_so_os_quebrados():
     dados = {
         "checked_at": "t",

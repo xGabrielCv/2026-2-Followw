@@ -30,6 +30,7 @@ RESULT_FILE = (
 CONCURRENCY = 4
 TIMEOUT = 12.0
 FAILURES_TO_BREAK = 2
+RETRY_OFFLINE_SECONDS = 3600
 USER_AGENT = "FollowwLinkCheck/1.0 (+verificacao automatica de links publicos)"
 # Alguns sites oficiais (ex.: Portal da Transparência) recusam qualquer cliente que não pareça um
 # navegador com 405/403. Antes de dizer "sem confirmação", tenta uma vez com cabeçalhos comuns.
@@ -177,6 +178,7 @@ def summarize(data: dict[str, Any], *, enabled: bool | None = None) -> dict[str,
         "uncertain": len(uncertain_items),
         "uncertain_items": uncertain_items,
         "ok_items": listed("ok"),
+        "offline_at": data.get("offline_at"),
         "enabled": data.get("enabled", True) if enabled is None else enabled,
     }
 
@@ -190,9 +192,17 @@ async def effective_links(db: Database) -> dict[str, str]:
     }
 
 
+def write_results(data: dict[str, Any]) -> None:
+    RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = RESULT_FILE.with_name(f".{RESULT_FILE.name}.{uuid.uuid4().hex}.tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(RESULT_FILE)
+
+
 async def run_check(db: Database) -> dict[str, Any]:
     links = await effective_links(db)
-    previous = read_results().get("items") or {}
+    before = read_results()
+    previous = before.get("items") or {}
     now = datetime.now(UTC).isoformat(timespec="seconds")
     gate = asyncio.Semaphore(CONCURRENCY)
     items: dict[str, Any] = {}
@@ -213,11 +223,16 @@ async def run_check(db: Database) -> dict[str, Any]:
             items[key] = {**merge_result(old, status, code, now), "url": url}
 
         await asyncio.gather(*(one(key, url) for key, url in links.items()))
+    if len({httpx.URL(url).host for url in links.values()}) > 1 and all(
+        item["code"] is None for item in items.values()
+    ):
+        # nenhum site respondeu: quem está sem internet é o servidor, e nenhum link leva a culpa
+        data = {**before, "offline_at": now}
+        write_results(data)
+        event("link_health.offline", total=len(items))
+        return data
     data = {"checked_at": now, "items": items}
-    RESULT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temporary = RESULT_FILE.with_name(f".{RESULT_FILE.name}.{uuid.uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(RESULT_FILE)
+    write_results(data)
     broken = sum(1 for v in items.values() if v["status"] == "quebrado")
     event("link_health.checked", total=len(items), broken=broken)
     return data
@@ -240,11 +255,14 @@ async def link_check_loop() -> None:
     db = Database(async_session)
     await asyncio.sleep(120)  # deixa o servidor subir antes da primeira rodada
     while True:
+        wait = settings.link_check_interval_hours * 3600
         try:
             if (await db.read(flags)).get("link_check", True) and is_due():
-                await run_check(db)
+                data = await run_check(db)
+                if data.get("offline_at"):
+                    wait = RETRY_OFFLINE_SECONDS
         except asyncio.CancelledError:
             raise
         except Exception as error:  # noqa: BLE001
             event("link_health.failed", error_type=type(error).__name__)
-        await asyncio.sleep(settings.link_check_interval_hours * 3600)
+        await asyncio.sleep(wait)
