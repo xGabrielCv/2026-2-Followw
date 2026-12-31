@@ -20,3 +20,21 @@ test('toda utilidade própria usada nas telas está definida no styles.css', asy
     const plain = (name: string) => css.includes(`.${name} `) || css.includes(`.${name},`);
     expect([...used].filter((name) => !defined.has(name) && !plain(name))).toEqual([]);
 });
+
+test('no iPhone, tocar num campo não amplia a página', async () => {
+    // o Safari amplia quando a letra do campo tem menos de 16px, e a escala padrão do app dá 14,4
+    const files = ['../../src/styles.css', '../../../api/api/modules/admin/dashboard.css'];
+    const sheets = await Promise.all(
+        files.map((path) => Bun.file(new URL(path, import.meta.url)).text())
+    );
+    for (const css of sheets) {
+        const rule =
+            /^@supports \(-webkit-touch-callout: none\) \{\s*input,\s*select,\s*textarea \{([^}]*)\}/m.exec(
+                css
+            );
+        expect(rule?.[1]).toContain('16px');
+        // dentro de uma camada, o tamanho pedido pela classe do campo venceria
+        const before = css.slice(0, rule?.index);
+        expect(before.split('{').length).toBe(before.split('}').length);
+    }
+});

@@ -508,3 +508,5 @@ main > div:not([class]) { display: grid; grid-template-columns: minmax(0, 1fr); 
 .audit-changes { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; overflow-wrap: anywhere; }
 .audit-changes strong { font-weight: 600; }
 .audit-changes + details, td details > .audit-changes { margin-top: 6px; }
+/* O iPhone amplia a página ao tocar num campo com letra menor que 16px. */
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px; } }

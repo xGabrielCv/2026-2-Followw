@@ -307,6 +307,18 @@
         flex-shrink: 0;
     }
 }
+/*
+ * O iPhone amplia a página inteira ao tocar num campo com letra menor que 16px, e ela continua
+ * ampliada depois. Fora de camada de propósito: vale por cima do tamanho que cada campo pede.
+ */
+@supports (-webkit-touch-callout: none) {
+    input,
+    select,
+    textarea {
+        font-size: max(16px, 1rem);
+    }
+}
+
 .article {
     /* Texto longo de leitura, no tom de um post de blog. */
     @apply text-base leading-7 text-foreground;
