@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel
 from sigaa_client import lookup_key
 from sqlalchemy import select
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.main import DatabaseDep
 from api.db.models import Classroom, ClassroomProfessor, Course, Professor, Subject
 from api.db.search import lookup_sql
+from api.inline import inline
 from api.modules.public_subjects.sharing import (
     closed_statistics,
     shared_statistics,
@@ -226,7 +227,7 @@ class OutcomeService:
         return await self._db.read(load)
 
 
-OutcomeServiceDep = Annotated[OutcomeService, Depends()]
+OutcomeServiceDep = Annotated[OutcomeService, inline(OutcomeService)]
 
 
 class Comparison(BaseModel):

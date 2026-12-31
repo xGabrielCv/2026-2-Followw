@@ -13,7 +13,7 @@ from functools import partial
 from typing import Annotated, Literal
 
 from anyio import CapacityLimiter, to_thread
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel
 from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +25,7 @@ from api.db.context import set_context, use_context
 from api.db.main import DatabaseDep, after_commit, after_rollback
 from api.db.models import Classroom, Material, MaterialRejection, Subject
 from api.db.search import contains_term
+from api.inline import inline
 from api.modules.community.quotas import MAX_DAILY_UPLOAD_ATTEMPTS
 from api.modules.community.review_queue import (
     Held,
@@ -603,7 +604,7 @@ async def delete_material(session: AsyncSession, material_id: uuid.UUID) -> bool
     return True
 
 
-MaterialServiceDep = Annotated[MaterialService, Depends()]
+MaterialServiceDep = Annotated[MaterialService, inline(MaterialService)]
 
 
 async def effective_limits(session: AsyncSession) -> Limits:

@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from sigaa_client import PublicClassroom, SigaaSearchError, lookup_key
 
 from api.db.main import DatabaseDep
 from api.db.units import find_unit
+from api.inline import inline
 from api.modules.public_classrooms.code import classroom_code_prefix
 from api.modules.public_classrooms.repository import UnitIndexRepository
 from api.resilience import OriginGuard, TTLCache
@@ -179,4 +180,6 @@ class PublicClassroomService:
         ]
 
 
-PublicClassroomServiceDep = Annotated[PublicClassroomService, Depends()]
+PublicClassroomServiceDep = Annotated[
+    PublicClassroomService, inline(PublicClassroomService)
+]

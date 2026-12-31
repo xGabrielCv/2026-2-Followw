@@ -45,8 +45,8 @@ def painel(roles, database, async_database, monkeypatch):
 
     carteiro = Carteiro()
     app.dependency_overrides[get_courier] = lambda: carteiro
-    monkeypatch.setattr(admin, "get_courier", lambda: carteiro)
-    monkeypatch.setattr(monitor, "get_courier", lambda: carteiro)
+    monkeypatch.setattr(admin, "Courier", lambda: carteiro)
+    monkeypatch.setattr(monitor, "Courier", lambda: carteiro)
     monkeypatch.setattr(monitor, "async_session", async_database)
     with database.begin() as session:
         session.add(Subject(code="FGA0001", name="Cálculo Um", unit_id=673))

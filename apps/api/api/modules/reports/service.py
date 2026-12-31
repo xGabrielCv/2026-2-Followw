@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +22,7 @@ from api.db.models import (
     Report,
     Tutorial,
 )
+from api.inline import inline
 from api.modules.community.review_queue import reject_personal_data
 from api.modules.materials.service import delete_material
 
@@ -165,4 +166,4 @@ async def resolve(session: AsyncSession, report_id: uuid.UUID, accept: bool) -> 
     return report
 
 
-ReportServiceDep = Annotated[ReportService, Depends()]
+ReportServiceDep = Annotated[ReportService, inline(ReportService)]

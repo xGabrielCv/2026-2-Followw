@@ -25,7 +25,7 @@ from api.db.main import Database, async_session
 from api.db.models import Classroom, Subject
 from api.logger import event
 from api.modules.seat_monitor import settings as config
-from api.modules.seat_monitor.courier import get_courier
+from api.modules.seat_monitor.courier import Courier
 from api.modules.seat_monitor.models import (
     SeatBox,
     SeatNotice,
@@ -418,7 +418,7 @@ async def deliver(courier=None) -> int:
     Cada aviso é reservado antes do envio: dois processos nunca mandam o mesmo, e um envio de
     resultado incerto (queda no meio) não é repetido.
     """
-    courier = courier or get_courier()
+    courier = courier or Courier()
     now = datetime.now(UTC)
 
     async def claim(session):

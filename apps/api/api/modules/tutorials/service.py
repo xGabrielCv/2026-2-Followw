@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from api.community_limits import read_limits
 from api.crypto import matches
 from api.db.main import DatabaseDep
 from api.db.models import Tutorial
+from api.inline import inline
 from api.modules.community.review_queue import hold_hours, review_time
 
 Category = Literal[
@@ -151,4 +152,4 @@ class TutorialService:
         return await self._db.write(write)
 
 
-TutorialServiceDep = Annotated[TutorialService, Depends()]
+TutorialServiceDep = Annotated[TutorialService, inline(TutorialService)]

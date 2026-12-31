@@ -9,11 +9,12 @@ import pyotp
 import qrcode
 import qrcode.image.svg
 from anyio import CapacityLimiter, to_thread
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import HTTPException, Request, Response
 from sqlalchemy import func, select, text, update
 
 from api.core.config import settings
 from api.db.main import DatabaseDep
+from api.inline import inline
 from api.modules.admin import auth
 from api.modules.admin.mfa import consume_recovery, recovery_codes, totp_counter
 from api.modules.admin.models import AdminAccount, AdminSession
@@ -789,4 +790,4 @@ class AdminAccounts:
         await self.db.write(write)
 
 
-AdminAccountsDep = Annotated[AdminAccounts, Depends()]
+AdminAccountsDep = Annotated[AdminAccounts, inline(AdminAccounts)]

@@ -9,7 +9,7 @@ import json
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +19,7 @@ from api.cookies import derive_key
 from api.db.context import set_context
 from api.db.main import DatabaseDep
 from api.db.models import PendingSubmission, Professor, ProfessorReview, Subject
+from api.inline import inline
 from api.modules.community.review_queue import (
     Held,
     discard,
@@ -568,4 +569,4 @@ class ReviewService:
         return await self._db.read(lambda session: ratings_by_siape(session, siapes))
 
 
-ReviewServiceDep = Annotated[ReviewService, Depends()]
+ReviewServiceDep = Annotated[ReviewService, inline(ReviewService)]

@@ -53,13 +53,13 @@ def _derived(value: str | None, scope: str) -> str:
     return anonymous_key(value, scope)
 
 
-def _box_key(
+async def _box_key(
     key: Annotated[str | None, Header(alias="X-Followw-Seat-Box")] = None,
 ) -> str:
     return _derived(key, "seat-box")
 
 
-def _vault_key(
+async def _vault_key(
     key: Annotated[str | None, Header(alias="X-Followw-Seat-Vault")] = None,
 ) -> str:
     return _derived(key, "seat-vault")

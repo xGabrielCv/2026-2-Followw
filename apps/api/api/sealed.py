@@ -15,7 +15,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from fastapi import Depends, Header, HTTPException, Response
+from fastapi import Header, HTTPException, Response
+
+from api.inline import inline
 
 KEY_HEADER = "X-Document-Key"
 CONTEXT = b"followw-document-v1"
@@ -40,7 +42,7 @@ def client_key(
         ) from None
 
 
-ClientKeyDep = Annotated[ec.EllipticCurvePublicKey, Depends(client_key)]
+ClientKeyDep = Annotated[ec.EllipticCurvePublicKey, inline(client_key)]
 
 
 def wipe(content: bytes | bytearray) -> None:

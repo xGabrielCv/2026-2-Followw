@@ -51,7 +51,7 @@ def valid_author(value: str | None) -> str | None:
     return value if value and _SECRET.fullmatch(value) else None
 
 
-def optional_author(
+async def optional_author(
     author: Annotated[
         str | None,
         # o app manda em toda requisição: fica fora do OpenAPI
@@ -64,7 +64,7 @@ def optional_author(
 OptionalAuthorDep = Annotated[str | None, Depends(optional_author)]
 
 
-def require_author(author: OptionalAuthorDep) -> str:
+async def require_author(author: OptionalAuthorDep) -> str:
     if author is None:
         raise HTTPException(
             400, "Atualize o app para publicar (falta a chave anônima)."
@@ -77,7 +77,7 @@ AuthorDep = Annotated[str, Depends(require_author)]
 USAGE_HEADER = "X-Followw-Usage"
 
 
-def optional_usage(
+async def optional_usage(
     value: Annotated[
         str | None, Header(alias=USAGE_HEADER, include_in_schema=False)
     ] = None,

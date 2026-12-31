@@ -3,10 +3,11 @@
 from datetime import date, datetime, time
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
 from sigaa_client import ClassroomPost, PostType, SigaaParseError
 
+from api.inline import inline
 from api.modules.classrooms.service import (
     ClassroomServiceDep,
     ParticipantClassroom,
@@ -96,4 +97,6 @@ def _published(post: ClassroomPost) -> datetime:
     return datetime.combine(post.published_on or date.min, time.min)
 
 
-ClassroomPostsServiceDep = Annotated[ClassroomPostsService, Depends()]
+ClassroomPostsServiceDep = Annotated[
+    ClassroomPostsService, inline(ClassroomPostsService)
+]

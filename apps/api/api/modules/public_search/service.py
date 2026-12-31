@@ -1,10 +1,10 @@
 from collections.abc import Awaitable, Callable, Collection
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends
 from pydantic import BaseModel
 
 from api.account import Account
+from api.inline import inline
 from api.modules.public_courses.service import (
     COURSES_PAGE_SIZE,
     CoursePage,
@@ -66,4 +66,4 @@ class SearchService:
         )
 
 
-SearchServiceDep = Annotated[SearchService, Depends()]
+SearchServiceDep = Annotated[SearchService, inline(SearchService)]

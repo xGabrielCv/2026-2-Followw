@@ -3,12 +3,12 @@
 from typing import Annotated
 
 import httpx
-from fastapi import Depends
 from pydantic import BaseModel
 from sigaa_client import SigaaError
 
 from api import academic_calendar
 from api.db.main import DatabaseDep
+from api.inline import inline
 from api.modules.classrooms.lessons import (
     ClassroomFrequencyView,
     FrequencySummary,
@@ -82,4 +82,4 @@ class FrequencyService:
         )
 
 
-FrequencyServiceDep = Annotated[FrequencyService, Depends()]
+FrequencyServiceDep = Annotated[FrequencyService, inline(FrequencyService)]

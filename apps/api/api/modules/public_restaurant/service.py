@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from unb_browser import Campus, DailyMenu, UnbBrowser, UnbBrowserError
@@ -11,6 +11,7 @@ from unb_browser import Campus, DailyMenu, UnbBrowser, UnbBrowserError
 from api.cache import NO_DIRECTIVES, CacheControl, is_stale
 from api.db.main import SessionmakerDep
 from api.http_pool import borrowed_transport
+from api.inline import inline
 from api.logger import event
 from api.modules.public_restaurant.repository import RestaurantRepository
 from api.resilience import CircuitOpenError, OriginGuard, count
@@ -180,4 +181,4 @@ class RestaurantService:
         return tuple(days), now, True
 
 
-RestaurantServiceDep = Annotated[RestaurantService, Depends()]
+RestaurantServiceDep = Annotated[RestaurantService, inline(RestaurantService)]

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sigaa_client import ProfessorDegree, ProfessorDiscipline
 from sigaa_client.config import PUBLIC_PROFESSOR_PROFILE_PATH, SIGAA_BASE_URL
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.main import DatabaseDep
 from api.db.models import Professor
 from api.db.units import find_unit_id
+from api.inline import inline
 from api.modules.professor_reviews.service import Rating
 from api.modules.public_professors.repository import (
     ProfessorOrder,
@@ -141,4 +142,4 @@ class ProfessorService:
         return _details(professor, names)
 
 
-ProfessorServiceDep = Annotated[ProfessorService, Depends()]
+ProfessorServiceDep = Annotated[ProfessorService, inline(ProfessorService)]

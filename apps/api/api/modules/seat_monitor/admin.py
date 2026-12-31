@@ -12,7 +12,7 @@ from api.db.models import Classroom, Subject, Unit
 from api.modules.admin import auth
 from api.modules.admin.service import log
 from api.modules.seat_monitor import settings as config
-from api.modules.seat_monitor.courier import get_courier
+from api.modules.seat_monitor.courier import Courier
 from api.modules.seat_monitor.models import SeatBox, SeatNotice, SeatState, SeatStatus
 from api.modules.seat_monitor.monitor import (
     counts,
@@ -28,7 +28,7 @@ router = APIRouter()
 
 @router.get("", dependencies=[auth.require_permission("operations")])
 async def overview(db: DatabaseDep) -> dict:
-    keys = await get_courier().keys()
+    keys = await Courier().keys()
 
     async def read(session):
         now = datetime.now(UTC)

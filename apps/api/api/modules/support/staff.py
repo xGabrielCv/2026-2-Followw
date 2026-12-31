@@ -4,13 +4,14 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.crypto import matches
 from api.db.main import DatabaseDep
+from api.inline import inline
 from api.modules.admin import auth
 from api.modules.admin.models import AdminAccount
 from api.modules.admin.permissions import Principal, allowed
@@ -364,7 +365,7 @@ def _set_status(ticket: Ticket, status: str) -> None:
         ticket.closed_by = None
 
 
-StaffServiceDep = Annotated[StaffService, Depends()]
+StaffServiceDep = Annotated[StaffService, inline(StaffService)]
 
 
 @router.get("/summary")

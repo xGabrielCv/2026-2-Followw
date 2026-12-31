@@ -5,7 +5,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +17,7 @@ from api.db.context import apply_context, set_context
 from api.db.main import DatabaseDep
 from api.db.models import Course, ForumPost, ForumReply, Subject
 from api.db.pagination import paginate
+from api.inline import inline
 from api.modules.class_groups.service import Campus
 from api.modules.community.review_queue import Held, hold, hold_hours, pending
 from api.modules.forum import search
@@ -509,4 +510,4 @@ class ForumService:
         await self._db.write(write)
 
 
-ForumServiceDep = Annotated[ForumService, Depends()]
+ForumServiceDep = Annotated[ForumService, inline(ForumService)]

@@ -5,7 +5,6 @@ from typing import Annotated
 from uuid import UUID
 
 import sigaa_client
-from fastapi import Depends
 from pydantic import BaseModel, ConfigDict
 from sigaa_client import CurriculumWorkload, UserLevel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +13,7 @@ from api.account import AccountDep
 from api.db.courses import course_ids
 from api.db.main import DatabaseDep
 from api.db.models import Course, Curriculum
+from api.inline import inline
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.recommendations.ranking import CurriculumInfo, student_curriculum
 from api.modules.recommendations.repository import RecommendationRepository
@@ -177,4 +177,4 @@ async def _to_profile(
     )
 
 
-ProfileServiceDep = Annotated[ProfileService, Depends()]
+ProfileServiceDep = Annotated[ProfileService, inline(ProfileService)]

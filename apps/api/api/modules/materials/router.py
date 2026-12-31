@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import (
     APIRouter,
-    Depends,
     Form,
     HTTPException,
     Path,
@@ -18,6 +17,7 @@ from api.anonymous import AuthorDep, OptionalAuthorDep
 from api.cache import NoStore
 from api.errors import SIGAA_ERRORS
 from api.flags import flag_value, require_enabled
+from api.inline import inline
 from api.modules.community.permissions import CommunityWriteDep
 from api.modules.community.review_queue import Held, held_response
 from api.modules.materials.requests import (
@@ -39,7 +39,7 @@ from api.rate_limit import publish_quota
 from api.schemas import SearchText
 
 router = APIRouter()
-RequestServiceDep = Annotated[RequestService, Depends()]
+RequestServiceDep = Annotated[RequestService, inline(RequestService)]
 
 Code = Annotated[str, Path(pattern=r"^[A-Za-z0-9]{3,16}$")]
 _NOT_FOUND = {

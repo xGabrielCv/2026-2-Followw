@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import psutil
-from fastapi import Depends, HTTPException, Request
+from fastapi import HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +57,7 @@ from api.flags import (
     save_menu_order,
     texts,
 )
+from api.inline import inline
 from api.modules.admin.models import AdminAccount, AdminSession
 from api.modules.admin.permissions import Principal
 from api.modules.auth.account import periods
@@ -1012,4 +1013,4 @@ class AdminService:
         await self._db.write(lambda session: self._log(session, action))
 
 
-AdminServiceDep = Annotated[AdminService, Depends()]
+AdminServiceDep = Annotated[AdminService, inline(AdminService)]

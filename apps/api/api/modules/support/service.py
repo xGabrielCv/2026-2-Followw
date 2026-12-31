@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +17,7 @@ from api.community_limits import read_limits
 from api.cookies import derive_key
 from api.db.context import use_context
 from api.db.main import DatabaseDep
+from api.inline import inline
 from api.modules.community.personal_data import FORMATS, Format
 from api.modules.community.review_queue import reject_personal_data
 from api.modules.support.models import Ticket, TicketMessage
@@ -359,7 +360,7 @@ class SupportService:
             return await self._db.write(write)
 
 
-SupportServiceDep = Annotated[SupportService, Depends()]
+SupportServiceDep = Annotated[SupportService, inline(SupportService)]
 TicketKey = Annotated[
     str,
     Header(alias=KEY_HEADER, min_length=32, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"),

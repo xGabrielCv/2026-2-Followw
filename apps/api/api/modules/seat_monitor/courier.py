@@ -49,5 +49,5 @@ class Courier:
             return "retry"
 
 
-def get_courier() -> Courier:
+async def get_courier() -> Courier:
     return Courier()

@@ -8,7 +8,7 @@ são tocados por esta operação.
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api import metrics, resilience
 from api.db.main import DatabaseDep
 from api.db.models import ActiveUser
+from api.inline import inline
 from api.modules.admin import auth
 from api.modules.admin.permissions import Principal
 from api.modules.admin.service import log
@@ -114,7 +115,7 @@ class StatisticsService:
         return {key: before[key] for key in groups}
 
 
-StatisticsServiceDep = Annotated[StatisticsService, Depends()]
+StatisticsServiceDep = Annotated[StatisticsService, inline(StatisticsService)]
 
 
 @router.get("/reset-preview")

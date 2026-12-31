@@ -5,6 +5,8 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Response
 
+from api.inline import inline
+
 # `stale-if-error` sem valor aceita cache de qualquer idade.
 _ANY_AGE = timedelta.max
 
@@ -91,7 +93,7 @@ def freshness(synced_at: datetime | None, ttl: timedelta | None) -> Freshness:
     return Freshness.STALE if is_stale(synced_at, ttl) else Freshness.FRESH
 
 
-def get_cache_control(
+async def get_cache_control(
     response: Response,
     cache_control: Annotated[
         str | None,
@@ -114,4 +116,4 @@ def no_store(response: Response) -> None:
 
 
 CacheControlDep = Annotated[CacheControl, Depends(get_cache_control)]
-NoStore = Depends(no_store)
+NoStore = inline(no_store)

@@ -71,7 +71,7 @@ def after_rollback(
     session.info.setdefault("after_rollback", []).append(action)
 
 
-def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
+async def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
     return async_session
 
 
@@ -139,7 +139,7 @@ class Database:
                 attempt += 1
 
 
-def get_database(sessionmaker: SessionmakerDep) -> Database:
+async def get_database(sessionmaker: SessionmakerDep) -> Database:
     return Database(sessionmaker)
 
 

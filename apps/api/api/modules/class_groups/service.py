@@ -4,7 +4,7 @@ import uuid
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +13,7 @@ from api.db.main import DatabaseDep
 from api.db.models import Classroom, ClassroomGroup, Subject
 from api.db.pagination import paginate
 from api.db.search import all_terms, contains_term
+from api.inline import inline
 from api.modules.community.review_queue import (
     Held,
     discard,
@@ -318,4 +319,4 @@ async def _groups(
     )
 
 
-GroupServiceDep = Annotated[GroupService, Depends()]
+GroupServiceDep = Annotated[GroupService, inline(GroupService)]

@@ -2,7 +2,7 @@ import re
 from collections.abc import Container, Iterable
 from typing import Annotated, Literal, Protocol
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from api.equivalences import (
     specific_equivalence_end_semesters,
 )
 from api.flags import flags as read_flags
+from api.inline import inline
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_courses.repository import PublicCourseRepository
 from api.modules.public_subjects.repository import SubjectCatalogRepository
@@ -550,4 +551,4 @@ def _with_offered_as(item: CurriculumSubject, current: set[str]) -> CurriculumSu
     )
 
 
-PublicCourseServiceDep = Annotated[PublicCourseService, Depends()]
+PublicCourseServiceDep = Annotated[PublicCourseService, inline(PublicCourseService)]

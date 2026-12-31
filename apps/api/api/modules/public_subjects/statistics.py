@@ -1,12 +1,13 @@
 from collections import defaultdict
 from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel
 from sigaa_client import StatisticsShare
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import DatabaseDep
+from api.inline import inline
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.modules.public_subjects.sharing import has_enrolled
 
@@ -84,4 +85,6 @@ class SubjectStatisticsService:
         return await self._db.read(load)
 
 
-SubjectStatisticsServiceDep = Annotated[SubjectStatisticsService, Depends()]
+SubjectStatisticsServiceDep = Annotated[
+    SubjectStatisticsService, inline(SubjectStatisticsService)
+]

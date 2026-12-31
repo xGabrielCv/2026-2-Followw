@@ -5,13 +5,13 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import DatabaseDep
 from api.db.models import AdminLog
+from api.inline import inline
 from api.modules.admin.models import AdminAccount
 from api.modules.admin.permissions import Role
 
@@ -204,4 +204,4 @@ class AuditService:
         return await self.db.read(read)
 
 
-AuditServiceDep = Annotated[AuditService, Depends()]
+AuditServiceDep = Annotated[AuditService, inline(AuditService)]

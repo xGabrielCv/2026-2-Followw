@@ -11,7 +11,6 @@ from uuid import UUID
 
 import httpx
 import sigaa_client
-from fastapi import Depends
 from pydantic import BaseModel, ConfigDict
 from sigaa_client import (
     ClassroomNotFound,
@@ -33,6 +32,7 @@ from api.db.courses import course_ids
 from api.db.enums import ClassroomStatus
 from api.db.main import DatabaseDep
 from api.db.models import Classroom, Course
+from api.inline import inline
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.me.profile import enrollment
 from api.modules.public_subjects.sharing import has_enrolled
@@ -525,4 +525,4 @@ async def _members(
     )
 
 
-ClassroomServiceDep = Annotated[ClassroomService, Depends()]
+ClassroomServiceDep = Annotated[ClassroomService, inline(ClassroomService)]

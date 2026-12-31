@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 from sigaa_client import UserProfile as SigaaProfile
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from api.db.main import DatabaseDep
 from api.db.models import Subject
 from api.db.units import find_unit_id
 from api.equivalences import load_curriculum_equivalences
+from api.inline import inline
 from api.modules.me.profile import enrollment
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.modules.recommendations.ranking import (
@@ -332,4 +333,4 @@ def _invalid(detail: str) -> HTTPException:
     )
 
 
-PublicSubjectServiceDep = Annotated[PublicSubjectService, Depends()]
+PublicSubjectServiceDep = Annotated[PublicSubjectService, inline(PublicSubjectService)]
