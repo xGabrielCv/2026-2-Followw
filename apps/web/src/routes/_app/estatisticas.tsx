@@ -392,8 +392,14 @@ function CampusRadarSection({ dashboard }: { dashboard: UnbDashboardSummary }) {
                             )}
                             {(item.pcd != null || item.bolsas_pesquisa != null) && (
                                 <span>
-                                    PcD {formatIndicatorNumber(item.pcd)} · Bolsas{' '}
-                                    {formatIndicatorNumber(item.bolsas_pesquisa)}
+                                    {[
+                                        item.pcd != null &&
+                                            `PcD ${formatIndicatorNumber(item.pcd)}`,
+                                        item.bolsas_pesquisa != null &&
+                                            `Bolsas ${formatIndicatorNumber(item.bolsas_pesquisa)}`
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                 </span>
                             )}
                         </div>
@@ -591,7 +597,12 @@ function InstitutionalPanorama({
                     </div>
                     <div className="rounded-lg border border-border p-2.5">
                         <dt className="text-muted-foreground">Taxa de evasão</dt>
-                        <dd className="text-base font-bold text-destructive tabular-nums">
+                        <dd
+                            className={cn(
+                                'text-base font-bold tabular-nums',
+                                courseIndicators.taxa_evasao != null && 'text-destructive'
+                            )}
+                        >
                             {formatIndicatorPercent(courseIndicators.taxa_evasao)}
                         </dd>
                     </div>

@@ -9,6 +9,7 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
 import { Card } from '#/components/ui/card';
+import { Progress } from '#/components/ui/progress';
 import {
     areaOf,
     cohortSummary,
@@ -45,23 +46,24 @@ function Stat({
     return (
         <Card size="sm" className="gap-0.5 p-3">
             <span className="text-xs text-muted-foreground">{label}</span>
-            <span className={cn('text-2xl font-semibold tabular-nums', tone)}>{value}</span>
+            <span className={cn('text-2xl font-semibold tabular-nums', value !== '—' && tone)}>
+                {value}
+            </span>
             {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
         </Card>
     );
 }
 
-function Bar({ label, percent, tone }: { label: string; percent: number; tone?: string }) {
+function Bar({ label, percent, muted }: { label: string; percent: number; muted?: boolean }) {
     return (
         <div className="flex flex-col gap-1">
             <div className="flex justify-between text-xs text-muted-foreground">
                 <span>{label}</span>
                 <span className="tabular-nums">{percent}%</span>
             </div>
-            <progress
-                className={cn('h-2 w-full overflow-hidden rounded-full accent-primary', tone)}
-                value={percent}
-                max={100}
+            <Progress
+                className={cn(muted && '**:data-[slot=progress-indicator]:bg-muted-foreground')}
+                value={Math.min(100, Math.max(0, percent))}
                 aria-label={label}
             />
         </div>
@@ -122,7 +124,7 @@ export function CohortSection({ data }: { data: Ready }) {
 
             <div className="grid grid-cols-3 gap-2">
                 <Stat label="Entrada" value={entry ?? '—'} />
-                <Stat label="Semestres" value={String(elapsed)} hint="desde a entrada" />
+                <Stat label="Semestres" value={String(elapsed)} hint="antes deste" />
                 <Stat label="Fluxo" value={String(ideal)} hint="semestres ideais" />
             </div>
 
@@ -155,11 +157,7 @@ export function CohortSection({ data }: { data: Ready }) {
                             )}
                         </p>
                         <Bar label="Você" percent={progress.percent} />
-                        <Bar
-                            label="Esperado pelo fluxo"
-                            percent={expectedPercent}
-                            tone="accent-muted-foreground"
-                        />
+                        <Bar label="Esperado pelo fluxo" percent={expectedPercent} muted />
                         <Note>
                             Considera as obrigatórias do fluxo: {hours(progress.hoursDone)}{' '}
                             concluídas de {hours(progress.hoursTotal)}. Trancamentos e semestres sem

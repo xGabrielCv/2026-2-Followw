@@ -1119,7 +1119,10 @@ function MetricTile({ label, value, tone }: { label: string; value: string; tone
         <div className="rounded-xl border border-border bg-card p-2.5">
             <dt className="text-[11px] text-muted-foreground">{label}</dt>
             <dd
-                className={cn('mt-0.5 text-base font-bold tabular-nums', tone ?? 'text-foreground')}
+                className={cn(
+                    'mt-0.5 text-base font-bold tabular-nums',
+                    value === '—' ? 'text-foreground' : (tone ?? 'text-foreground')
+                )}
             >
                 {value}
             </dd>
