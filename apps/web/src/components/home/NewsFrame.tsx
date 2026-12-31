@@ -8,7 +8,8 @@ export function NewsFrame({ children }: { children: ReactNode }) {
     return (
         <section aria-label="Últimas notícias">
             <SectionHeader title="Últimas notícias" />
-            <div className="flex flex-col gap-2">{children}</div>
+            {/* a mesma altura do começo ao fim: a agenda, logo abaixo, não sai do lugar */}
+            <div className="flex min-h-42 flex-col gap-2">{children}</div>
         </section>
     );
 }
