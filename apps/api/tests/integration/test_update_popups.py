@@ -3,8 +3,9 @@
 import pytest
 
 from . import test_admin_security as admin
+from . import test_materials as materials
 
-owner = admin.owner
+owner, materia = admin.owner, materials.materia
 BASE = "/admin/api/update-popups"
 
 
@@ -94,4 +95,34 @@ def test_texto_proprio_do_aviso_chega_ao_app_e_tem_limite(owner, client):
         "message": "Leia agora",
     }
     corpo["guide"]["title"] = "x" * 121
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 422
+
+
+def test_dias_de_novidade_decidem_que_grupo_ainda_e_novo(
+    owner, materia, client, database
+):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select
+
+    from api.db.models import Classroom, ClassroomGroup
+
+    with database.begin() as session:
+        turma = session.scalar(select(Classroom).limit(1))
+        session.add(
+            ClassroomGroup(
+                classroom_id=turma.id,
+                position=0,
+                platform="whatsapp",
+                url="https://chat.whatsapp.com/AAAAAAAAAAAAAAAAAAAAAA",
+                created_at=datetime.now(UTC) - timedelta(days=10),
+            )
+        )
+    assert len(client.get("/public/config/updates").json()["groups"]) == 1
+    corpo = client.get(BASE, headers=admin.HEADERS).json()
+    assert corpo["novelty_days"] == 21
+    corpo["novelty_days"] = 7
+    assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 200
+    assert client.get("/public/config/updates").json()["groups"] == []
+    corpo["novelty_days"] = 22
     assert client.put(BASE, json=corpo, headers=admin.HEADERS).status_code == 422

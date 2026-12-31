@@ -15,6 +15,8 @@ const fields = [
     ['forum_replies', 'Respostas por conversa', 500],
     ['upload_attempts_per_day', 'Autorizações de envio por matéria, navegador e dia', 10],
     ['tutorials_pending', 'Guias aguardando moderação', 60],
+    ['requests_open_days', 'Dias até um pedido de material vencer', 180, 30],
+    ['ticket_reopen_days', 'Dias para o aluno reabrir um chamado encerrado', 90, 7],
     ['network_quota_multiplier', 'Folga para muitos alunos na mesma rede (multiplica os limites de envio por hora)', 20],
 ];
 
@@ -37,8 +39,9 @@ export async function limitsView(render) {
     const capBytes = values.materials_total_gb * 1024 ** 3;
     const usedBytes = overview.materials_bytes || 0;
     const pct = Math.min(100, (usedBytes / Math.max(capBytes, 1)) * 100);
-    const groups = [['Achados e perdidos', 'lost_'], ['Materiais', 'materials_'], ['Conversas, envios e guias', '']];
-    const grouped = groups.map(([title, prefix]) => [title, fields.filter(([key]) => (prefix ? key.startsWith(prefix) : !/^(lost|materials)_/.test(key)))]);
+    const groups = [['Achados e perdidos', 'lost_'], ['Materiais', 'materials_'], ['Conversas, envios e guias', ''], ['Prazos', 'prazo']];
+    const groupOf = (key) => (key.endsWith('_days') && !key.startsWith('lost_') ? 'prazo' : groups.find(([, prefix]) => prefix && key.startsWith(prefix))?.[1] ?? '');
+    const grouped = groups.map(([title, prefix]) => [title, fields.filter(([key]) => groupOf(key) === prefix)]);
     return [pageHeader('Limites da comunidade', 'Valem para novos envios. Diminuir o espaço de fotos pode apagar as mais antigas na hora. Os tetos de segurança não mudam aqui.'),
         el('div',{class:'panel'},
           el('strong',{},'Fotos de achados e perdidos'),

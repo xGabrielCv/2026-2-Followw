@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import academic_calendar
 from api.anonymous import owns, resource_key
+from api.community_limits import read_limits
 from api.db.main import DatabaseDep
 from api.db.models import (
     Classroom,
@@ -54,7 +55,6 @@ Need = Literal["sem_pressa", "semana", "prova"]
 _LINK = re.compile(r"https?:|www\.|@|\.com\b|\bwhats|\btelegram", re.IGNORECASE)
 
 MAX_OPEN_PER_SUBJECT = 30
-OPEN_DAYS = 180
 FULFILLED_DAYS = 60
 
 
@@ -125,6 +125,16 @@ def _item(row: MaterialRequest, author: str, name: str) -> RequestItem:
     )
 
 
+async def _expiry(session: AsyncSession) -> datetime:
+    """Pedido aberto mais antigo que isto venceu: não aparece nem ocupa vaga na matéria."""
+    limits = await read_limits(session)
+    return datetime.now(UTC) - timedelta(days=limits.requests_open_days)
+
+
+def _current(expiry: datetime):
+    return (MaterialRequest.status != "open") | (MaterialRequest.created_at >= expiry)
+
+
 def _urgency(item: RequestItem) -> int:
     """Mais urgentes primeiro; a ordenação é estável, então dentro de cada grupo vale o mais novo."""
     return {"prova": 0, "semana": 1, "sem_pressa": 2}[item.need]
@@ -191,7 +201,10 @@ class RequestService:
                 raise HTTPException(404, "Matéria não encontrada.")
             rows = await session.scalars(
                 select(MaterialRequest)
-                .where(MaterialRequest.subject_code == code)
+                .where(
+                    MaterialRequest.subject_code == code,
+                    _current(await _expiry(session)),
+                )
                 .order_by(MaterialRequest.created_at.desc())
                 .limit(100)
             )
@@ -211,7 +224,9 @@ class RequestService:
             query = (
                 select(MaterialRequest, Subject.name)
                 .join(Subject, Subject.code == MaterialRequest.subject_code)
-                .where(MaterialRequest.status == status)
+                .where(
+                    MaterialRequest.status == status, _current(await _expiry(session))
+                )
                 .order_by(MaterialRequest.created_at.desc())
                 .limit(100)
             )
@@ -276,7 +291,7 @@ class RequestService:
                 delete(MaterialRequest).where(
                     (
                         (MaterialRequest.status == "open")
-                        & (MaterialRequest.created_at < now - timedelta(days=OPEN_DAYS))
+                        & (MaterialRequest.created_at < await _expiry(session))
                     )
                     | (
                         (MaterialRequest.status == "fulfilled")

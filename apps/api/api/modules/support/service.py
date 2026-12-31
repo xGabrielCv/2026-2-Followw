@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.community_limits import read_limits
 from api.cookies import derive_key
 from api.db.context import use_context
 from api.db.main import DatabaseDep
@@ -51,7 +52,6 @@ Body = Annotated[
 
 # Sem identificador de aluno ou aparelho: o limite de abertura é por origem de rede, na rota.
 MAX_MESSAGES = 100
-REOPEN_DAYS = 30
 RECOVERY_ATTEMPTS = 5
 
 KEY_HEADER = "X-Ticket-Key"
@@ -155,12 +155,15 @@ class TicketView(BaseModel):
     appeal_author_proven: bool = False
 
 
-def can_reopen(ticket: Ticket) -> bool:
+async def can_reopen(session: AsyncSession, ticket: Ticket) -> bool:
     if ticket.status not in {"resolved", "closed"} or ticket.closed_at is None:
         return False
     if ticket.status == "closed" and ticket.closed_by == "staff":
         return False
-    return datetime.now(UTC) - ticket.closed_at <= timedelta(days=REOPEN_DAYS)
+    limits = await read_limits(session)
+    return datetime.now(UTC) - ticket.closed_at <= timedelta(
+        days=limits.ticket_reopen_days
+    )
 
 
 async def _messages(session: AsyncSession, ticket_id: uuid.UUID) -> list[TicketMessage]:
@@ -173,7 +176,8 @@ async def _messages(session: AsyncSession, ticket_id: uuid.UUID) -> list[TicketM
     )
 
 
-def _view(ticket: Ticket, messages: list[TicketMessage]) -> TicketView:
+async def _view(session: AsyncSession, ticket: Ticket) -> TicketView:
+    messages = await _messages(session, ticket.id)
     return TicketView(
         id=ticket.id,
         number=ticket.number,
@@ -183,7 +187,7 @@ def _view(ticket: Ticket, messages: list[TicketMessage]) -> TicketView:
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
         message_count=len(messages),
-        can_reopen=can_reopen(ticket),
+        can_reopen=await can_reopen(session, ticket),
         messages=[
             MessageView(id=m.id, sender=m.sender, body=m.body, created_at=m.created_at)
             for m in messages
@@ -274,7 +278,7 @@ class SupportService:
     async def get(self, ticket_id: uuid.UUID, key: str) -> TicketView:
         async def read(session: AsyncSession) -> TicketView:
             ticket = await _owned(session, ticket_id, key)
-            return _view(ticket, await _messages(session, ticket.id))
+            return await _view(session, ticket)
 
         with use_context(ticket_hash=_hash(key, "secret")):
             return await self._db.read(read)
@@ -300,7 +304,7 @@ class SupportService:
             ticket.closed_at = None
             await session.flush()
             await session.refresh(ticket)
-            return _view(ticket, await _messages(session, ticket.id))
+            return await _view(session, ticket)
 
         with use_context(ticket_hash=_hash(key, "secret")):
             return await self._db.write(write)
@@ -313,7 +317,7 @@ class SupportService:
                 ticket.closed_at = datetime.now(UTC)
             await session.flush()
             await session.refresh(ticket)
-            return _view(ticket, await _messages(session, ticket.id))
+            return await _view(session, ticket)
 
         with use_context(ticket_hash=_hash(key, "secret")):
             return await self._db.write(write)
@@ -321,12 +325,12 @@ class SupportService:
     async def reopen(self, ticket_id: uuid.UUID, key: str) -> TicketView:
         async def write(session: AsyncSession) -> TicketView:
             ticket = await _owned(session, ticket_id, key)
-            if not can_reopen(ticket):
+            if not await can_reopen(session, ticket):
                 raise HTTPException(409, "Este chamado não pode ser reaberto.")
             ticket.status, ticket.closed_by, ticket.closed_at = "open", None, None
             await session.flush()
             await session.refresh(ticket)
-            return _view(ticket, await _messages(session, ticket.id))
+            return await _view(session, ticket)
 
         with use_context(ticket_hash=_hash(key, "secret")):
             return await self._db.write(write)

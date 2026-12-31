@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.db.models import Classroom, ClassroomGroup, Material, SystemText, Tutorial
 
 KEY = "update_popups"
-RECENT = timedelta(days=21)
 LIMIT = 150
 
 # off: nunca aparece; on: aparece quando há novidade; test: aparece em toda abertura (para testar).
@@ -75,6 +74,8 @@ class UpdatePopupsConfig(BaseModel):
     )
     # tempo mínimo entre dois lembretes aleatórios para a mesma pessoa
     reminder_interval_days: int = Field(default=7, ge=1, le=90)
+    # por quantos dias um grupo ou material ainda conta como novidade
+    novelty_days: int = Field(default=21, ge=3, le=21)
     # quem abre primeiro quando mais de um pop-up quer aparecer
     priority: list[PopupId] = Field(default_factory=lambda: list(PRIORITY))
 
@@ -122,7 +123,8 @@ async def save_config(
 
 
 async def read_updates(session: AsyncSession) -> PublicUpdates:
-    since = datetime.now(UTC) - RECENT
+    config = await read_config(session)
+    since = datetime.now(UTC) - timedelta(days=config.novelty_days)
     offer = await session.scalar(
         select(func.max(Classroom.semester)).where(Classroom.offer_active.is_(True))
     )

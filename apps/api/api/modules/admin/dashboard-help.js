@@ -146,6 +146,12 @@ export const HELP_BY_PAGE = {
         'Limites de volume': 'Quantos avisos cabem por hora, por dia e numa rajada.',
         'Durante uma pausa': 'O que continua chegando quando os avisos estão pausados.',
         'Como receber no celular': 'Passo a passo do aplicativo que recebe os avisos.',
+        'Horário de silêncio': 'Nesse período só os avisos urgentes tocam.',
+        'Hora do resumo': 'Quando chega o resumo de ontem.',
+        'Memória acima de': 'Uso de memória que vira aviso.',
+        'Disco “acabando” acima de': 'Primeiro aviso de espaço no disco.',
+        'Disco “quase no fim” acima de': 'Aviso urgente de espaço no disco.',
+        'Sem backup há mais de': 'Dias até lembrar que falta backup.',
     },
     seatmonitor: {
         'Monitor de vagas': 'Avisos de vaga na matrícula extraordinária: período, cadastros, leitura e teste.',
@@ -381,6 +387,7 @@ export const HELP_BY_PAGE = {
         'Lembrete de compartilhar índices das turmas': 'Convida a compartilhar as aprovações e reprovações das turmas, sem dado pessoal. Nunca aparece para quem já compartilha. A chance padrão é alta.',
         'Prioridade dos pop-ups': 'Define quem abre primeiro quando mais de um pop-up quer aparecer. Nunca aparecem dois ao mesmo tempo.',
         'Lembrete de fazer backup': 'Lembra de exportar o backup em Perfil, para não perder planos e chaves de publicações.',
+        'Dias em que um grupo ou material conta como novidade': 'Quem ficar mais tempo que isso sem abrir o app não recebe o aviso do que saiu antes.',
     },
     wrapped: {
         'Wrapped': 'Liga e desliga a retrospectiva do período, escolhe o período e libera as cartas extras em teste.',
@@ -506,6 +513,9 @@ export const HELP_BY_PAGE = {
         'Guias aguardando moderação': 'Tamanho máximo da fila de guias.',
         'Conversas, envios e guias': 'Limites das conversas, dos envios de arquivo e da fila de guias.',
         'Envios recusados pela segurança': 'Arquivos barrados pelo antivírus. Nada identifica quem enviou.',
+        'Dias até um pedido de material vencer': 'Pedido sem resposta some da lista depois desse prazo e libera a vaga na matéria.',
+        'Dias para o aluno reabrir um chamado encerrado': 'Depois disso, quem precisar abre um chamado novo. Chamado encerrado pela equipe não é reaberto.',
+        'Folga para muitos alunos na mesma rede (multiplica os limites de envio por hora)': 'No campus muita gente sai pelo mesmo endereço. Aumente se alunos forem barrados sem abusar.',
     },
     demo: {
         'Dados de demonstração': 'Conteúdo falso para testar o app. Nunca se mistura com o conteúdo real.',

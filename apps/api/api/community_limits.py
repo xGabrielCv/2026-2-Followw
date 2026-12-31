@@ -32,6 +32,10 @@ class CommunityLimits(BaseModel):
     # Autorizações de envio por navegador, matéria e dia (não é um limite por aluno).
     upload_attempts_per_day: int = Field(default=10, ge=1, le=10)
     tutorials_pending: int = Field(default=60, ge=1, le=60)
+    # Pedido de material sem resposta some da lista depois deste prazo.
+    requests_open_days: int = Field(default=180, ge=30, le=180)
+    # Até quando o aluno pode reabrir um chamado encerrado.
+    ticket_reopen_days: int = Field(default=30, ge=7, le=90)
     # Multiplica as cotas de publicação por rede: muita gente sai pelo mesmo IP no campus.
     network_quota_multiplier: int = Field(default=1, ge=1, le=20)
 

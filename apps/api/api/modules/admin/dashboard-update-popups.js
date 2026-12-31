@@ -58,6 +58,7 @@ export async function updatePopupsView(render) {
         el('span', { class: 'muted' }, PRIORITY[id][1]))));
     draw();
     const interval = el('input', { type: 'number', min: 1, max: 90, step: 1, value: cfg.reminder_interval_days, required: true });
+    const novelty = el('input', { type: 'number', min: 3, max: 21, step: 1, value: cfg.novelty_days, required: true });
     const integralization = cfg.integralization_notice;
     const integralizationEnabled = checkbox(integralization.enabled);
     const integralizationFields = [
@@ -77,6 +78,7 @@ export async function updatePopupsView(render) {
     const payload = () => {
         const body = {
             reminder_interval_days: Number(interval.value),
+            novelty_days: Number(novelty.value),
             priority: order,
             integralization_notice: {
                 enabled: integralizationEnabled.checked,
@@ -100,6 +102,7 @@ export async function updatePopupsView(render) {
         el('h4', {}, 'Avisos de novidade'),
         el('p', { class: 'muted' }, 'Cada aviso mostra "Continuar", o botão que leva à tela e "Não mostrar novamente", que pergunta se silencia só este aviso ou o tipo inteiro. No teste ele aparece sempre, mesmo sem novidade, e nada fica gravado.'),
         ...EVENTS.map((item) => row(item, false)),
+        el('label', { class: 'form-field' }, 'Dias em que um grupo ou material conta como novidade', novelty),
         el('h4', {}, 'Lembretes aleatórios'),
         el('p', { class: 'muted' }, 'Aparecem por sorteio a cada abertura do app, no máximo um por intervalo para a mesma pessoa.'),
         ...REMINDERS.map((item) => row(item, true)),

@@ -179,3 +179,60 @@ def test_folga_por_rede_multiplica_a_cota_de_publicacao(owner, materia, logado, 
         assert post(5) == 201
     finally:
         forget_cached_limits()
+
+
+def test_pedido_vencido_some_da_lista_e_libera_a_vaga(owner, materia, client, database):
+    from datetime import UTC, datetime, timedelta
+
+    from api.db.models import MaterialRequest
+
+    with database.begin() as session:
+        for dias, tipo in ((40, "lista"), (5, "resumo")):
+            session.add(
+                MaterialRequest(
+                    subject_code="FGA0030",
+                    kind=tipo,
+                    requester_key=str(dias) * 32,
+                    created_at=datetime.now(UTC) - timedelta(days=dias),
+                )
+            )
+
+    def abertos():
+        todos = client.get("/materials/requests").json()
+        da_materia = client.get(f"{materials.URL}/requests").json()["items"]
+        assert {p["kind"] for p in todos} == {p["kind"] for p in da_materia}
+        return {p["kind"] for p in todos}
+
+    assert abertos() == {"lista", "resumo"}
+    limites = client.get("/admin/api/limits", headers=admin.HEADERS).json()
+    limites["requests_open_days"] = 30
+    assert (
+        client.put("/admin/api/limits", json=limites, headers=admin.HEADERS).status_code
+        == 200
+    )
+    assert abertos() == {"resumo"}
+
+
+def test_prazo_para_reabrir_chamado_vem_do_painel(owner, client, database):
+    from datetime import UTC, datetime, timedelta
+
+    from api.modules.support.models import Ticket
+
+    from .test_support import abrir
+
+    ticket, key = abrir(client)
+    url = f"/support/tickets/{ticket['id']}"
+    assert client.post(f"{url}/close", headers=key).json()["can_reopen"] is True
+    with database.begin() as session:
+        session.get(Ticket, ticket["id"]).closed_at = datetime.now(UTC) - timedelta(
+            days=10
+        )
+    assert client.get(url, headers=key).json()["can_reopen"] is True
+    limites = client.get("/admin/api/limits", headers=admin.HEADERS).json()
+    limites["ticket_reopen_days"] = 7
+    assert (
+        client.put("/admin/api/limits", json=limites, headers=admin.HEADERS).status_code
+        == 200
+    )
+    assert client.get(url, headers=key).json()["can_reopen"] is False
+    assert client.post(f"{url}/reopen", headers=key).status_code == 409
