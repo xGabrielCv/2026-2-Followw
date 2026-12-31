@@ -755,6 +755,38 @@ describe('página de busca com estado na URL', () => {
         expect(page.queryByText(/Nenhuma matéria|Nenhum curso|Nenhum docente/)).toBeNull();
     });
 
+    test('matéria que existe e está sem turma não vira "nenhum resultado"', async () => {
+        const names = ['CÁLCULO 1', 'CÁLCULO 2', 'CÁLCULO 3', 'CÁLCULO NUMÉRICO'];
+        client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
+            subjects: names.map((name, index) => ({
+                code: `MAT002${index}`,
+                name,
+                hours: 60,
+                unit: null,
+                prerequisites: null,
+                corequisites: null,
+                equivalences: null,
+                specific_equivalences: null,
+                curriculum_prerequisites: null,
+                curriculum_corequisites: null,
+                offered_prerequisites: null,
+                offered_corequisites: null,
+                offered_equivalences: null,
+                offered_specific_equivalences: null,
+                classrooms: []
+            })),
+            courses: paged([]),
+            professors: noProfessors
+        });
+        const page = renderPage('?q=calculo');
+        expect(
+            page.getByText(
+                'Sem turma em 2026.2: Cálculo 1 (MAT0020), Cálculo 2 (MAT0021), Cálculo 3 (MAT0022), mais 1 matéria. Escolha outro semestre para ver as turmas.'
+            )
+        ).toBeDefined();
+        expect(page.queryByText(/Nenhum resultado/)).toBeNull();
+    });
+
     test.each([
         ['classrooms', 'subjects'],
         ['courses', 'courses'],

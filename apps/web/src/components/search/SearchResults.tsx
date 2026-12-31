@@ -7,7 +7,7 @@ import { QueryState } from '#/components/QueryState';
 import { CourseSection } from '#/components/search/CourseSection';
 import { ProfessorSection } from '#/components/search/ProfessorSection';
 import { TurmaSection } from '#/components/search/TurmaSection';
-import { searchTypes } from '#/lib/search-categories';
+import { searchTypes, withoutClassesMessage } from '#/lib/search-categories';
 import { refreshQuery } from '#/queries/refresh';
 import { searchQueryOptions } from '#/queries/search';
 import { withClassrooms } from '#/queries/subjects';
@@ -89,7 +89,9 @@ export function SearchResults({
                             />
                         </Fragment>
                     ) : (
-                        <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            {subjects?.length ? withoutClassesMessage(subjects, semester) : empty}
+                        </p>
                     );
                 }}
             </QueryState>
