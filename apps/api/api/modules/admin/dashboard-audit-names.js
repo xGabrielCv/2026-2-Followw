@@ -99,6 +99,7 @@ export const optionName = (path) => path.map((part) => OPTIONS[part] || part).jo
 /** Campos que o servidor recusou, com o nome da tela e a explicação, quando ele manda uma. */
 export const refusedFields = (detail) => [...new Set(detail.map(({ loc, msg }) => {
     const name = loc.slice(1).filter((part) => OPTIONS[part]).map((part) => OPTIONS[part]).join(' › ');
-    if (!name) return '';
-    return `${name[0].toUpperCase()}${name.slice(1)}${msg && msg !== 'Entrada inválida.' ? ` (${msg})` : ''}`;
+    const reason = msg && msg !== 'Entrada inválida.' ? msg.replace(/\.$/, '') : '';
+    if (!name) return reason;
+    return `${name[0].toUpperCase()}${name.slice(1)}${reason ? ` (${reason})` : ''}`;
 }).filter(Boolean))];

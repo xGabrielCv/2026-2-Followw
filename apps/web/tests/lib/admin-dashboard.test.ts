@@ -304,10 +304,12 @@ test('valor recusado aparece com o nome da opção e a explicação do servidor'
             },
             { loc: ['body', 'spam', 'blocked_domains', 0], msg: 'Entrada inválida.' },
             { loc: ['body', 'spam', 'blocked_domains', 3], msg: 'Entrada inválida.' },
-            { loc: ['body', 'campo_sem_nome'], msg: 'Entrada inválida.' }
+            { loc: ['body', 'campo_sem_nome'], msg: 'Entrada inválida.' },
+            { loc: ['body'], msg: 'Mantenha ao menos uma carta do recap ativada.' }
         ])
     ).toEqual([
-        'Armadilhas › armadilhas suas (caminhos) (Cada caminho começa com / e não tem espaços.)',
-        'Spam › sites barrados'
+        'Armadilhas › armadilhas suas (caminhos) (Cada caminho começa com / e não tem espaços)',
+        'Spam › sites barrados',
+        'Mantenha ao menos uma carta do recap ativada'
     ]);
 });

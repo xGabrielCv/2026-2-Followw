@@ -35,7 +35,7 @@ export const present = (children) => children.flat(Infinity).filter((child) => c
 function refusal(status, detail) {
     const fields = Array.isArray(detail) ? refusedFields(detail) : [];
     if (!fields.length) return `Não foi possível concluir (${status}). Confira os campos e tente novamente.`;
-    return `Nada foi salvo. ${fields.length === 1 ? 'Confira o campo' : 'Confira os campos'}: ${fields.join('; ')}.`;
+    return `Nada foi salvo. Confira: ${fields.join('; ')}.`;
 }
 
 export async function call(path, options = {}, _retried = false) {
