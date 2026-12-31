@@ -65,6 +65,7 @@ export function useTeachingPlan() {
         dom,
         renderPage: (plan = PLAN) =>
             render(<ClassroomTeachingPlanPage classroom={CLASSROOM} plan={plan} />),
-        renderLink: () => render(<TeachingPlanLink id="AAA" />)
+        renderLink: (plan: Parameters<typeof TeachingPlanLink>[0]['plan']) =>
+            render(<TeachingPlanLink id="AAA" plan={plan} />)
     };
 }

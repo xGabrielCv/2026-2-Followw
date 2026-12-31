@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { useTeachingPlan } from './helpers';
+import { PLAN, useTeachingPlan } from './helpers';
 
 describe('página e acesso ao plano de ensino', () => {
     const { renderPage, renderLink } = useTeachingPlan();
@@ -31,9 +31,24 @@ describe('página e acesso ao plano de ensino', () => {
     });
 
     test('acesso aponta para a página própria do plano', () => {
-        const page = renderLink();
+        const page = renderLink({ data: PLAN, isPending: false });
         const link = page.getByRole('link', { name: 'Plano de ensino' });
         expect(link.getAttribute('href')).toBe('/turmas/AAA/plano-de-ensino');
         expect(link.querySelectorAll('svg')).toHaveLength(1);
+    });
+
+    test('a linha do plano ocupa o lugar desde o começo e só vira atalho quando há plano', () => {
+        // o plano vem do SIGAA e demora: se a linha surgisse depois, empurraria as abas sob o dedo
+        for (const [plan, text] of [
+            [{ data: undefined, isPending: true }, 'Procurando...'],
+            [{ data: null, isPending: false }, 'Sem plano no SIGAA'],
+            [{ data: undefined, isPending: false }, 'Não carregou']
+        ] as const) {
+            const page = renderLink(plan);
+            expect(page.getByText('Plano de ensino')).toBeDefined();
+            expect(page.getByText(text)).toBeDefined();
+            expect(page.queryByRole('link')).toBeNull();
+            page.unmount();
+        }
     });
 });

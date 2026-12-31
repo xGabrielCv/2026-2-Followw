@@ -178,19 +178,16 @@ function ClassroomPage() {
                         onValueChange={(value: ClassroomTab) => void setSearch({ tab: value })}
                         className="mt-5 gap-4"
                     >
-                        {(teachingPlan.data || showScores) && (
-                            <ListCard>
-                                {/* só quando a turma possui plano de ensino cadastrado */}
-                                {teachingPlan.data && <TeachingPlanLink id={id} />}
-                                {showScores && (
-                                    <ClassroomScores
-                                        id={id}
-                                        subject={classroom.subject.name}
-                                        planned={plannedAssessments(teachingPlan.data?.assessments)}
-                                    />
-                                )}
-                            </ListCard>
-                        )}
+                        <ListCard>
+                            <TeachingPlanLink id={id} plan={teachingPlan} />
+                            {showScores && (
+                                <ClassroomScores
+                                    id={id}
+                                    subject={classroom.subject.name}
+                                    planned={plannedAssessments(teachingPlan.data?.assessments)}
+                                />
+                            )}
+                        </ListCard>
                         <TabsList
                             variant="line"
                             className="grid w-full grid-cols-4 border-b border-border group-data-horizontal/tabs:h-auto"
