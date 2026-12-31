@@ -90,7 +90,7 @@ export async function accountsView(refresh) {
             }))))];
 }
 
-export async function securityView() {
+export async function securityView(render) {
     const actor = currentUser();
     const sessions = await call('/self/sessions').catch(() => []);
     const blocks = [pageHeader('Segurança da administração', `${actor.username} · ${ROLES[actor.role]}`,
@@ -121,7 +121,7 @@ export async function securityView() {
                         try {
                             await call(`/self/sessions/${s.id}`, { method: 'DELETE' });
                             if (s.current) showLogin('Sessão encerrada.');
-                            else { notice('Sessão encerrada.'); location.hash = '#security'; window.dispatchEvent(new HashChangeEvent('hashchange')); s.revoked = true; }
+                            else { notice('Sessão encerrada.'); void render(); }
                         } catch (failure) { notice(failure.message, true); }
                     } }, 'Encerrar'))))))) : el('p', { class: 'muted' }, 'Nenhuma sessão listada.'))];
     if (hasPermission('owner')) {

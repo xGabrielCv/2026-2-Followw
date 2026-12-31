@@ -509,7 +509,7 @@ class AdminService:
         )
 
     async def series(self, days: int) -> Series:
-        """Uso e conteúdo novo por dia; alunos únicos por semana e por mês."""
+        """Uso e conteúdo novo por dia; aparelhos diferentes por semana e por mês."""
         range_ = _day_range(days)
         start = datetime.combine(range_[0], datetime.min.time(), UTC)
 

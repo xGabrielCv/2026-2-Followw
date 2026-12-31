@@ -33,8 +33,8 @@ export async function rulesPanel(render) {
     };
     const edits = {};
     const quotaRows = quotas.map((q) => {
-        const hour = el('input', { type: 'number', min: 1, max: 2000, value: q.hour, disabled: !canEdit, 'aria-label': `${q.label}: por hora` });
-        const day = el('input', { type: 'number', min: 0, max: 20000, value: q.day, disabled: !canEdit, 'aria-label': `${q.label}: por dia` });
+        const hour = el('input', { type: 'number', min: 1, max: 2000, required: true, value: q.hour, disabled: !canEdit, 'aria-label': `${q.label}: por hora` });
+        const day = el('input', { type: 'number', min: 0, max: 20000, required: true, value: q.day, disabled: !canEdit, 'aria-label': `${q.label}: por dia` });
         edits[q.key] = { q, hour, day };
         return el('tr', {}, el('td', {}, el('strong', {}, q.label), q.custom ? el('span', { class: 'badge warn' }, 'personalizado') : null), el('td', {}, hour), el('td', {}, day), el('td', { class: 'muted' }, `usual: ${q.default_hour}/h · ${q.default_day}/dia`));
     });
@@ -48,7 +48,7 @@ export async function rulesPanel(render) {
     };
     const presetRow = el('div', { class: 'preset-row' }, PRESETS.map(([title, text, values, extra]) => el('button', { type: 'button', class: 'preset', disabled: !canEdit, onclick: () => apply(values, extra) }, el('strong', {}, title), el('span', { class: 'muted' }, text))));
     const resetQuotas = el('button', { type: 'button', disabled: !canEdit, onclick: () => { for (const { q, hour, day } of Object.values(edits)) { hour.value = q.default_hour; day.value = q.default_day; } notice('Limites usuais aplicados no formulário. Salve para valer.'); } }, 'Voltar aos limites usuais');
-    const sample = el('textarea', { rows: 3, placeholder: 'Cole um texto, um link ou um nome de arquivo para ver a nota do filtro (nada é salvo)' });
+    const sample = el('textarea', { rows: 3, 'aria-label': 'Texto para testar com as regras', placeholder: 'Cole um texto, um link ou um nome de arquivo para ver a nota do filtro (nada é salvo)' });
     const result = el('div', { role: 'status', class: 'muted' });
     const tryIt = el('button', { type: 'button', onclick: async () => {
         try {

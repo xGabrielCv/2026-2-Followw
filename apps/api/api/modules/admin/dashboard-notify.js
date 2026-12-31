@@ -44,9 +44,9 @@ function eventRow(data, key, editable, render) {
     const row = el('tr', {},
         el('td', {}, el('input', { type: 'checkbox', role: 'switch', name: `ev-${key}-enabled`, checked: setting.enabled, disabled: !editable, 'aria-label': `Ligar: ${definition.label}` })),
         el('td', {}, el('strong', {}, definition.label), el('div', { class: 'muted' }, definition.help)),
-        el('td', {}, el('select', { name: `ev-${key}-topic`, disabled: !editable, 'data-help': 'Em qual tópico este aviso chega. Cada tópico pode ter um som diferente no celular.' },
+        el('td', {}, el('select', { name: `ev-${key}-topic`, 'aria-label': `Tópico: ${definition.label}`, disabled: !editable, 'data-help': 'Em qual tópico este aviso chega. Cada tópico pode ter um som diferente no celular.' },
             Object.entries(data.topics).map(([topic, info]) => el('option', { value: topic, selected: topic === setting.topic }, info.label)))),
-        el('td', {}, definition.report ? el('span', { class: 'muted' }, 'Uma vez por período') : el('select', { name: `ev-${key}-cooldown`, disabled: !editable, 'data-help': 'O mesmo aviso não se repete antes desse prazo. Evita encher o celular.' },
+        el('td', {}, definition.report ? el('span', { class: 'muted' }, 'Uma vez por período') : el('select', { name: `ev-${key}-cooldown`, 'aria-label': `Não repetir antes de: ${definition.label}`, disabled: !editable, 'data-help': 'O mesmo aviso não se repete antes desse prazo. Evita encher o celular.' },
             options.map(([minutes, label]) => el('option', { value: minutes, selected: minutes === setting.cooldown_minutes }, label)))),
         el('td', {}, el('button', { type: 'button', onclick: () => { detail.hidden = !detail.hidden; } }, 'Ver mensagem')));
     return [row, detail];

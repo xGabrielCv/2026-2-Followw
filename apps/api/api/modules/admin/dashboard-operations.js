@@ -98,7 +98,7 @@ export async function operationsView(render) {
                 row('Onde ficam os limites contra abuso', rateBackendLabel))));
     const origins = el('section', { class: 'panel' }, el('h3', {}, 'Sites da UnB e memória temporária'),
         tableWrap(el('table', {},
-            el('thead', {}, el('tr', {}, ['Origem pública', 'Proteção', 'Consultas', 'Pedidos barrados', 'Ação'].map((h) => el('th', {}, h)))),
+            el('thead', {}, el('tr', {}, ['Origem pública', 'Proteção', 'Consultas', 'Consultas evitadas', 'Ação'].map((h) => el('th', {}, h)))),
             el('tbody', {}, Object.entries(ORIGIN_LABELS).map(([key, label]) => {
                 const orig = live.origins[key] || { circuit: 'closed', origin_calls: 0, circuit_rejections: 0 };
                 return el('tr', {},

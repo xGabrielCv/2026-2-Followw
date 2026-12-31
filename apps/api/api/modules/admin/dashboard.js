@@ -1,5 +1,5 @@
 import { alertPanel, sharingPolicyPanel } from './dashboard-alert.js';
-import { $, base, call, closeDrawer, confirmation, downloadData, el, hasPermission, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
+import { $, base, call, closeDrawer, confirmation, downloadData, el, hasPermission, lastPage, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
 import { bytes, chart, donut, fieldName, fieldValue, fmt, hbars, installDecorator, installIcons, meter, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 import { initializeAuth } from './dashboard-auth.js';
 import { accountsView, securityView } from './dashboard-accounts.js';
@@ -16,6 +16,7 @@ import { wrappedView } from './dashboard-wrapped.js';
 import { recapView } from './dashboard-recap.js';
 import { vinculosView } from './dashboard-vinculos.js';
 import { attachments } from './dashboard-files.js';
+import { FLAG_INFO } from './dashboard-help.js';
 import { moderationView } from './dashboard-moderation.js';
 import { seatMonitorView } from './dashboard-seat-monitor.js';
 import { devicesView } from './dashboard-remote.js';
@@ -69,6 +70,15 @@ for (const button of document.querySelectorAll('nav [data-view]')) {
     });
 }
 
+// Campo inválido dentro de uma seção fechada: o navegador não consegue mostrar o aviso, e salvar parecia não fazer nada.
+document.addEventListener('invalid', (event) => {
+    for (let node = event.target.closest('details'); node; node = node.parentElement?.closest('details')) node.open = true;
+}, true);
+// Nenhum botão falha em silêncio, nem quando a tela esqueceu de tratar o erro.
+addEventListener('unhandledrejection', (event) => {
+    if (event.reason?.name !== 'AbortError') notice(event.reason?.message || 'Algo não funcionou. Tente de novo.', true);
+});
+
 async function render() {
   const version = ++rendering;
   readController?.abort();
@@ -82,7 +92,7 @@ async function render() {
   const same = main.dataset.view === state.view;
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), search: () => searchView((view) => { state.view = view; void render(); }), data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: securityView, support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), search: searchView, data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: () => securityView(render), support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;
@@ -173,8 +183,8 @@ async function usage() {
       tile("Maior dia", fmt(Math.max(0, ...values)))),
     el("section", { class:"panel" }, el("h3", { "data-help":"Cada ponto é um dia do período escolhido. Aponte para ver o número exato." }, `${capital(state.metric)} por dia`), chart(s.days, values, { unit:state.metric, height:260, name:`${state.metric} por dia` })),
     el("div", { class:"grid g2" },
-      panel("Alunos únicos por semana", chart(s.weeks.map((w) => w.period), s.weeks.map((w) => w.users), { unit:"alunos", height:180, name:"Alunos únicos por semana" })),
-      panel("Alunos únicos por mês", chart(s.months.map((m) => m.period), s.months.map((m) => m.users), { unit:"alunos", height:180, name:"Alunos únicos por mês" }))),
+      panel("Aparelhos por semana", chart(s.weeks.map((w) => w.period), s.weeks.map((w) => w.users), { unit:"aparelhos", height:180, name:"Aparelhos por semana" })),
+      panel("Aparelhos por mês", chart(s.months.map((m) => m.period), s.months.map((m) => m.users), { unit:"aparelhos", height:180, name:"Aparelhos por mês" }))),
     panel("Totais no período", hbars(Object.entries(s.totals), capital)),
   ];
 }
@@ -201,12 +211,14 @@ async function data() {
   const params = new URLSearchParams({ page:d.page, page_size:d.size, order:d.order });
   for (const key of ["q", "status", "subject", "days"]) if (d[key]) params.set(key, d[key]);
   const [page, counts] = await Promise.all([call(`/content/${d.kind}?${params}`), call("/content-counts")]);
+  const last = lastPage(page, d.page);
+  if (last) { d.page = last; return data(); }
   const selected = new Set();
   const boxes = [];
   const kinds = el("div", { class:"tabs" }, Object.entries(LABELS).map(([kind, label]) =>
     el("button", { "aria-pressed":String(d.kind === kind), onclick:() => { Object.assign(d, { kind, page:1, status:"" }); render(); } }, `${label} (${fmt(counts[kind] || 0)})`)));
-  const q = el("input", { type:"search", class:"grow", placeholder:"Buscar no conteúdo (decifrado)", "aria-label":"Buscar no conteúdo", value:d.q, maxlength:"32" });
-  const subject = el("input", { placeholder:"Matéria (ex.: FGA0030)", "aria-label":"Matéria", value:d.subject, maxlength:"16", size:"16" });
+  const q = el("input", { type:"search", class:"grow", placeholder:"Buscar no conteúdo (decifrado)", "aria-label":"Buscar no conteúdo", value:d.q, maxlength:"60" });
+  const subject = el("input", { placeholder:"Matéria (ex.: FGA0030)", "aria-label":"Matéria", value:d.subject, maxlength:"16", size:"16", pattern:"[A-Za-z0-9]{3,16}", title:"Código da matéria, só letras e números (3 a 16)" });
   const select = (label, value, options) => el("select", { "aria-label":label }, options.map(([v, l]) => el("option", { value:v, selected:String(value) === v }, l)));
   const days = select("Período", d.days, [["", "Todo o período"], ["1", "Último dia"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "1 ano"]]);
   const order = select("Ordem", d.order, [["newest", "Mais recentes primeiro"], ["oldest", "Mais antigos primeiro"]]);
@@ -602,40 +614,6 @@ function officialChannelsPanel(channels) {
     form);
 }
 
-const FLAG_INFO = {
-  data_export:["Botão Exportar meus dados (Uso de dados)", "Desligado: o botão some. O arquivo é montado no aparelho do aluno; nada passa pelo servidor."],
-  password_explainer:["Explicação 'Por que pedimos a senha do SIGAA?' no login", "Desligado: o link some da tela de login. A política de privacidade continua explicando."],
-  doc_student_card:["Baixar a carteirinha estudantil", "Desligado: a carteirinha não é buscada no SIGAA nem passa pelo servidor."],
-  doc_transcript:["Baixar o histórico acadêmico", "Desligado: o histórico em PDF não é buscado no SIGAA nem passa pelo servidor."],
-  doc_enrollment:["Emitir o atestado de matrícula", "Desligado: o atestado não é buscado no SIGAA nem passa pelo servidor."],
-  doc_grades:["Emitir o relatório de notas", "Desligado: o relatório de notas não é buscado no SIGAA nem passa pelo servidor."],
-  materials:["Envio de materiais", "Desligado: ninguém consegue enviar arquivos novos."],
-  material_requests:["Pedidos de material (aba Pedidos, novos pedidos e atendimento)", "Desligado: a aba Pedidos some do Material das matérias, ninguém faz pedido novo nem atende os abertos. Os pedidos já feitos ficam guardados e voltam quando ligar de novo."],
-  forum:["Novas dúvidas, posts e respostas", "Desligado: o mural de dúvidas fica só para leitura."],
-  reviews:["Novas avaliações de docentes", "Desligado: ninguém publica avaliações novas."],
-  groups:["Edição dos grupos das turmas", "Desligado: os links de grupo não podem ser mudados."],
-  tutorials:["Envio de guias", "Desligado: ninguém envia guias novos."],
-  reports:["Denúncias e pedidos de exclusão", "Desligado: o app não recebe denúncias."],
-  lost_items:["Novos avisos de achados e perdidos", "Desligado: ninguém publica avisos novos; o mural continua visível."],
-  telemetry:["Contagem opcional de uso (exige consentimento)", "Conta o uso de forma anônima, só de quem aceitou."],
-  compact_cards:["Cartões do menu Mais, do Mural UnB e do planejamento compactos (descrição em até 2 linhas)", "Ligado: todos os cartões do menu Mais, do Mural UnB e do Planejamento de formatura ficam do mesmo tamanho, menores, com a descrição em até 2 linhas. Desligado: o cartão mostra a descrição inteira, ainda com o mesmo tamanho para todos."],
-  absence_hours:["Simulador de faltas abre contando por hora-aula (o padrão é por dia)", "Ligado: o simulador abre em horas-aula, como o SIGAA lança. Desligado: abre por dia de aula (2 horas-aula cada). O aluno pode trocar na tela."],
-  current_plan:["Permitir adicionar turmas do semestre atual no simulador (fora da matrícula)", "Deixa o aluno montar grade com turmas do semestre em andamento."],
-  graduation_notice:["Pop-up obrigatório de aviso ao abrir o Planejamento de formatura", "Ligado: exibe sempre o aviso de estimativa ao entrar no Planejamento de formatura (sem reabrir ao navegar entre as opções). Desligado: oculta o pop-up inicial e mantém apenas o aviso amarelo nas telas."],
-  dpo_preliminar:["Exibir edição preliminar do Anuário DPO no destaque e permitir escolha no app", "Ligado: permite mostrar edições preliminares do DPO com selo explícito e deixa o aluno alternar no app. Desligado: oculta os anos preliminares e fixa o destaque no último ano fechado."],
-  campus_radar:["Radar DPO por campus em Estatísticas comparadas", "Ligado: exibe o painel por campus (Darcy Ribeiro, FCTE, FCE e FUP) com ingressantes, matriculados, concluintes, evasão, PcD e bolsas."],
-  retention_ranking:["Ranking público de retenção e aprovação em Estatísticas", "Ligado: exibe a lista classificável de matérias pelo Anuário DPO e pelas amostras públicas."],
-  specific_eq_alerts:["Alertas de validade em equivalências específicas de matriz", "Ligado: mostra quando uma equivalência específica de matriz tem semestre limite (end_semester) para encerramento no SIGAA."],
-  free_credit_sim:["Estimador geral de créditos livres, extensão e complementares", "Ligado: libera o estimador geral de módulo livre, extensão e complementares no Planejamento de formatura e no Simulador."],
-  pas_simulator:["Simulador local de nota de corte do PAS", "Ligado: exibe o simulador de argumento final (AP1 + 2×AP2 + 3×AP3) e escores do PAS com comparação às notas de corte do Cebraspe."],
-  course_compare:["Comparador lado a lado de cursos e turnos", "Ligado: libera a tela de comparação lado a lado de cursos, notas de corte e séries do Anuário DPO."],
-  demand_ranking:["Ranking de concorrência e vagas sem preencher em Estatísticas comparadas", "Ligado: mostra os cursos com maior e menor concorrência e os que deixaram vagas sem preencher, só com dados públicos do Cebraspe."],
-  semester_quick_actions:["Mural UnB destaca os serviços da época do semestre", "Ligado: o Mural sobe para o topo os cartões que importam na fase atual do calendário acadêmico (ex.: matrícula, trancamento). Desligado: mantém a ordem padrão."],
-  unb_contacts:["Diretório de contatos oficiais por unidade", "Ligado: mostra no Mural UnB e-mails e canais públicos das secretarias, sem dado pessoal."],
-  link_check:["Verificação automática de links", "Ligado: uma vez por dia o servidor confere se os links do Mural UnB e das ferramentas ainda respondem e avisa no painel (menu Links do app) quando algum quebra."],
-  semester_lock:["Trancamento geral do semestre", "Ligado: o simulador de trancamento oferece também a simulação de trancar o semestre inteiro."],
-  mural_favorites:["Favoritos locais no Mural UnB (fixar até 4 cartões)", "Ligado: deixa cada pessoa fixar até 4 links oficiais favoritos no topo do Mural UnB, salvos só no navegador."],
-};
 const UPLOAD_FLAGS = ["materials", "material_requests", "forum", "reviews", "groups", "tutorials", "lost_items"];
 const CLEANUP = { materials:"Materiais antigos", usage:"Registros de uso", reports:"Denúncias resolvidas", sessions:"Sessões encerradas", admin_sessions:"Sessões encerradas", rate_windows:"Janelas de cota vencidas", quotas:"Janelas de cota vencidas", events:"Eventos técnicos", app_events:"Eventos técnicos", active_users:"Registros de uso" };
 const cleanupName = (key) => CLEANUP[key] || capital(key).replaceAll("_", " ");
@@ -773,8 +751,8 @@ async function system() {
 }
 
 initializeAuth(() => {
-    const requested = location.hash.slice(1);
-    const permissions = { database:'owner', devices:'owner', entry:'operations', wrapped:'configure', recap:'configure', vinculos:'configure', overview: 'operations', usage: 'operations', moderation: 'moderate', community: 'moderate', data: 'moderate', breakdown: 'operations', system: 'operations', audit: 'audit', logs: 'audit', limits: 'configure', accounts: 'accounts', support: 'support', operations: 'operations', sync: 'operations', curricula: 'operations', links: 'operations', deploy: 'operations', notify: 'operations', seatmonitor: 'operations', demo: 'owner' };
-    state.view = requested === 'security' || (requested in permissions && hasPermission(permissions[requested])) ? requested : hasPermission('operations') ? 'overview' : 'moderation';
+    const allowed = (view) => { const button = /^\w+$/.test(view) && document.querySelector(`nav [data-view="${view}"]`); return button && !button.hidden; };
+    state.view = [location.hash.slice(1), 'overview', 'moderation'].find(allowed) || 'security';
+    history.replaceState(null, '', '#' + state.view);
     void render();
 });

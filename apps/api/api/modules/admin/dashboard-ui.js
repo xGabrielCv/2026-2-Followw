@@ -1,5 +1,5 @@
 import { el } from './dashboard-core.js';
-import { HELP } from './dashboard-help.js';
+import { helpText } from './dashboard-help.js';
 
 export const fmt = (n) => (n === null || n === undefined ? '—' : new Intl.NumberFormat('pt-BR').format(n));
 export const bytes = (n) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0).replace('.', ',')} ${u[i]}`; };
@@ -51,7 +51,7 @@ export function installIcons() {
     for (const button of document.querySelectorAll('nav [data-view], nav #theme, nav #logout')) {
         const path = ICONS[button.dataset.view || button.id];
         if (path) button.prepend(svg('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: path })));
-        const help = HELP[PAGES[button.dataset.view]];
+        const help = helpText(PAGES[button.dataset.view], button.dataset.view);
         if (help) {
             button.setAttribute('aria-description', help);
             button.append(el('span', { class: 'help', 'aria-hidden': 'true', 'data-help': help }));
@@ -107,7 +107,7 @@ function installHelpEvents() {
     addEventListener('scroll', hideHelp, true);
 }
 
-const TARGETS = 'h1, h2, h3, h4, label, summary, th, .tile .label, [data-help]';
+export const TARGETS = 'h1, h2, h3, h4, label, summary, th, .tile .label, [data-help]';
 
 /** O nome visível da opção, sem o conteúdo do campo nem textos de apoio. */
 export function caption(node) {
@@ -116,8 +116,8 @@ export function caption(node) {
 }
 
 function helpFor(node) {
-    const text = node.dataset.help || HELP[caption(node)] || HELP[caption(node).replace(/\s*\(\d+.*\)$/, '')];
-    return text || '';
+    const page = location.hash.slice(1);
+    return node.dataset.help || helpText(caption(node), page) || helpText(caption(node).replace(/\s*\(\d+.*\)$/, ''), page);
 }
 
 function addHelp(node) {
@@ -187,7 +187,7 @@ export function tile(label, value, { warn = false, hint = '' } = {}) {
 export function meter(label, used, total, detail) {
     const percent = Math.min(100, used / Math.max(total, 1) * 100);
     return el('div', { class: 'meter-row' },
-        el('div', { class: 'meter-head' }, el('span', { 'data-help': HELP[label] }, label), el('strong', {}, `${percent.toFixed(0)}%`)),
+        el('div', { class: 'meter-head' }, el('span', { 'data-help': helpText(label, location.hash.slice(1)) }, label), el('strong', {}, `${percent.toFixed(0)}%`)),
         el('div', { class: `meter${percent > 85 ? ' danger' : ''}` }, el('span', { widthPercent: percent.toFixed(1) })),
         el('small', { class: 'muted' }, detail));
 }

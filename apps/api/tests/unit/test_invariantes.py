@@ -195,3 +195,42 @@ def test_r_adm_08_painel_segue_padrao_e_tem_ajuda() -> None:
         "dashboard-search.js",
     ):
         assert "pageHeader(" in (pasta / novo).read_text(encoding="utf-8"), novo
+
+
+def test_r_adm_08_a_busca_do_painel_leva_cada_opcao_para_a_sua_pagina() -> None:
+    """A ajuda é separada por página: é dela que a busca tira para onde ir."""
+    import re
+
+    pasta = RAIZ / "apps/api/api/modules/admin"
+    ajuda = (pasta / "dashboard-help.js").read_text(encoding="utf-8")
+    html = (pasta / "dashboard.html").read_text(encoding="utf-8")
+    bloco = ajuda.split("export const HELP_BY_PAGE = {")[1].split("\n};")[0]
+    paginas = dict(re.findall(r"\n    (\w+): \{\n(.*?)\n    \},", bloco, re.DOTALL))
+    menu = set(re.findall(r'data-view="(\w+)"', html))
+    assert set(paginas) - {"comum"} == menu, "página do menu sem ajuda, ou ajuda órfã"
+    for pagina, itens in paginas.items():
+        nomes = re.findall(r"^        '((?:[^'\\]|\\.)+)': ", itens, re.MULTILINE)
+        assert len(nomes) == len(itens.splitlines()), f"linha fora do padrão: {pagina}"
+        repetidos = {nome for nome in nomes if nomes.count(nome) > 1}
+        assert not repetidos, f"{pagina}: {repetidos}"
+
+
+def test_r_adm_08_toda_funcao_do_app_tem_nome_e_explicacao_no_painel() -> None:
+    import re
+
+    from api.flags import FLAGS
+
+    ajuda = (RAIZ / "apps/api/api/modules/admin" / "dashboard-help.js").read_text(
+        "utf-8"
+    )
+    funcoes = ajuda.split("export const FLAG_INFO = {")[1].split("\n};")[0]
+    nomes = set(
+        re.findall(r'^\s+(\w+):\["[^"]{3,}", ?"[^"]{3,}"\]', funcoes, re.MULTILINE)
+    )
+    # estas têm página própria no menu (Wrapped, Recap mensal e Vínculos)
+    com_pagina = {"recap", "multiple_links", "test_account"}
+    assert nomes == {
+        chave
+        for chave in FLAGS
+        if not chave.startswith("wrapped") and chave not in com_pagina
+    }
