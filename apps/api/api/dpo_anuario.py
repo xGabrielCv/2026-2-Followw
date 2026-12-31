@@ -108,6 +108,9 @@ _FIELDS = (
     ("bolsas_pesquisa", "bolsas de pesquisa"),
 )
 
+# Campos com um número só por curso; os outros são listas ou mapas por semestre e via.
+_COUNTS = ("pcd", "bolsas_pesquisa")
+
 
 def editions_overview() -> list[dict[str, Any]]:
     """Por ano: de onde veio (PDF lido uma vez, página web), se é preliminar e o que trouxe."""
@@ -121,7 +124,7 @@ def editions_overview() -> list[dict[str, Any]]:
     result = []
     for year in sorted({*seed_editions, *local_editions}, key=int):
         edition = local_editions.get(year) or seed_editions.get(year)
-        courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
+        courses = edition_courses(edition)
         published = [
             label
             for field, label in _FIELDS
@@ -155,9 +158,23 @@ def updated_at() -> str | None:
 def _published(row: dict[str, Any], name: str) -> bool:
     """A edição trouxe esse campo para o curso? (as edições em PDF só têm parte das tabelas)"""
     val = row.get(name)
-    if name in {"pcd", "bolsas_pesquisa"}:
+    if name in _COUNTS:
         return isinstance(val, int) and not isinstance(val, bool)
     return isinstance(val, (list, dict))
+
+
+def edition_courses(edition: dict[str, Any]) -> list[dict[str, Any]]:
+    """Os cursos da edição, sem a coluna que veio inteira zerada.
+
+    A edição preliminar publica as tabelas de PcD e de bolsas antes de preencher: zero em todos os
+    cursos da UnB é tabela vazia, não o número.
+    """
+    courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
+    empty = {name for name in _COUNTS if not any(row.get(name) for row in courses)}
+    return [
+        {name: value for name, value in row.items() if name not in empty}
+        for row in courses
+    ]
 
 
 def _pair(row: dict[str, Any], name: str) -> tuple[int, int]:
@@ -437,7 +454,7 @@ def _rebuild_series() -> tuple[
     result: dict[str, dict[int, dict[str, Any]]] = {}
     meta: dict[str, dict[str, str]] = {}
     for year, edition in _editions():
-        courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
+        courses = edition_courses(edition)
         movement = movement_published(courses)
         preliminary = bool(edition.get("preliminar"))
         areas = _areas(courses)
@@ -645,7 +662,7 @@ def national_flow(*, include_preliminary: bool = True) -> list[dict[str, Any]]:
         preliminary = bool(edition.get("preliminar"))
         if not include_preliminary and preliminary:
             continue
-        courses = [row for row in edition.get("cursos") or [] if isinstance(row, dict)]
+        courses = edition_courses(edition)
         if not courses:
             continue
         movement = movement_published(courses)
@@ -694,6 +711,10 @@ def national_flow(*, include_preliminary: bool = True) -> list[dict[str, Any]]:
     return flow
 
 
+# No resumo por campus, o que nenhum curso publicou fica `None`, nunca 0.
+_CAMPUS_SUMS = ("ingressantes", "concluintes", "pcd", "bolsas_pesquisa")
+
+
 def campus_radar(
     *,
     reference_year: int,
@@ -718,10 +739,7 @@ def campus_radar(
                 "campus": campus,
                 "matriculados": 0,
                 "desvinculados": 0,
-                "ingressantes": 0,
-                "concluintes": 0,
-                "pcd": 0,
-                "bolsas_pesquisa": 0,
+                **dict.fromkeys(_CAMPUS_SUMS),
                 "cursos_count": 0,
                 "disciplinas": [],
                 "ev_matriculados": 0,
@@ -731,14 +749,8 @@ def campus_radar(
             bucket["cursos_count"] += 1
             if ref.get("matriculados") is not None:
                 bucket["matriculados"] += int(ref["matriculados"])
-            if ref.get("ingressantes") is not None:
-                bucket["ingressantes"] += int(ref["ingressantes"])
-            if ref.get("concluintes") is not None:
-                bucket["concluintes"] += int(ref["concluintes"])
-            if ref.get("pcd") is not None:
-                bucket["pcd"] += int(ref["pcd"])
-            if ref.get("bolsas_pesquisa") is not None:
-                bucket["bolsas_pesquisa"] += int(ref["bolsas_pesquisa"])
+            for name in _CAMPUS_SUMS:
+                bucket[name] = _sum([bucket[name], ref.get(name)])
             if ref.get("disciplinas") is not None:
                 bucket["disciplinas"].append(ref["disciplinas"])
         if (

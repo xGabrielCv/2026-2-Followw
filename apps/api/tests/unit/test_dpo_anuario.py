@@ -291,6 +291,44 @@ def test_painel_nacional_soma_so_o_que_foi_publicado(tmp_path, monkeypatch):
     assert flow["taxa_formacao"] is None
 
 
+def test_tabela_de_bolsas_ainda_vazia_nao_vira_zero(tmp_path, monkeypatch):
+    # A edição preliminar traz a tabela de bolsas com zero em todos os cursos da UnB.
+    def curso(nome, campus, pcd):
+        return {
+            "nome": nome,
+            "grau": "B",
+            "turno": "Integral",
+            "campus": campus,
+            "ativos": [40, 0, 40],
+            "pcd": pcd,
+            "bolsas_pesquisa": 0,
+        }
+
+    payload = {
+        "edicoes": {
+            "2025": {
+                "cursos": [curso("A", "Darcy Ribeiro", 3), curso("B", "FCTE", 0)],
+                "preliminar": True,
+            }
+        }
+    }
+    (tmp_path / "anuario.json").write_text(json.dumps(payload), encoding="utf-8")
+    vazio = tmp_path / "vazio.json"
+    vazio.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DPO_SEED_PATH", str(vazio))
+
+    radar = {r["campus"]: r for r in dpo_anuario.campus_radar(reference_year=2025)}
+    # PcD tem número em algum curso, então o zero do outro campus é zero de verdade.
+    assert [radar[c]["pcd"] for c in ("Darcy Ribeiro", "FCTE")] == [3, 0]
+    assert {item["bolsas_pesquisa"] for item in radar.values()} == {None}
+    assert {item["concluintes"] for item in radar.values()} == {None}
+    (flow,) = dpo_anuario.national_flow()
+    assert (flow["pcd"], flow["bolsas_pesquisa"]) == (3, None)
+    (edicao,) = dpo_anuario.editions_overview()
+    assert "PcD" in edicao["campos"] and "bolsas de pesquisa" not in edicao["campos"]
+
+
 def test_semente_historica_e_completada_pelo_arquivo_baixado(tmp_path, monkeypatch):
     def edition(year, graduates, preliminary=False):
         return {
