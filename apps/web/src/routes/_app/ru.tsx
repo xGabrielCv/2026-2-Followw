@@ -12,6 +12,7 @@ import {
 import { useQueryStates } from 'nuqs';
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 
+import type { EmptyMenuReason } from '#/lib/restaurant';
 import type { RestaurantSelection } from '#/lib/restaurant-share';
 import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
@@ -35,6 +36,7 @@ import { useFailureMessage } from '#/lib/online';
 import {
     currentOrNextMeal,
     emptyMenuReason,
+    emptyMenuText,
     fallbackMenuSelection,
     formatMenuDay,
     groupSalads,
@@ -224,61 +226,23 @@ function useMenuSelection() {
     return { selection, defaults, select };
 }
 
+const CLOSED: ReadonlySet<EmptyMenuReason> = new Set(['campus_closed', 'closed_day']);
+const OTHER_MEAL: ReadonlySet<EmptyMenuReason> = new Set(['meal_not_offered', 'meal_unavailable']);
+
 function emptyStateContent(
-    reason: ReturnType<typeof emptyMenuReason>,
+    reason: EmptyMenuReason,
     campus: RestaurantSelection['campus'],
     meal: (typeof MEALS)[number]
 ) {
-    const mealName = meal.label.toLowerCase();
-    if (reason === 'campus_closed') {
-        return {
-            icon: CalendarOff,
-            title:
-                campus === 'Ceilandia'
-                    ? 'Sem refeições aos domingos'
-                    : 'Sem refeições aos fins de semana',
-            description:
-                campus === 'Ceilandia'
-                    ? 'Este campus não abre aos domingos.'
-                    : 'Este campus não abre aos fins de semana.',
-            hasAction: true
-        };
-    }
-    if (reason === 'meal_not_offered') {
-        return {
-            icon: meal.icon,
-            title:
-                campus === 'Ceilandia'
-                    ? `Sem ${mealName} aos sábados`
-                    : `Sem ${mealName} neste campus`,
-            description:
-                campus === 'Ceilandia'
-                    ? `Este campus não oferece ${mealName} aos sábados.`
-                    : `Este campus não oferece ${mealName}.`,
-            hasAction: false
-        };
-    }
-    if (reason === 'closed_day') {
-        return {
-            icon: CalendarOff,
-            title: 'Sem refeições neste dia',
-            description: 'Este campus não tem atendimento nesta data.',
-            hasAction: true
-        };
-    }
-    if (reason === 'meal_unavailable') {
-        return {
-            icon: meal.icon,
-            title: `Sem ${mealName} neste dia`,
-            description: `Este campus não oferece ${mealName} nesta data.`,
-            hasAction: false
-        };
-    }
     return {
-        icon: UtensilsCrossed,
-        title: 'Cardápio não publicado',
-        description: 'Ainda não há pratos divulgados para esta refeição.',
-        hasAction: true
+        ...emptyMenuText(reason, campus, meal.label),
+        icon: CLOSED.has(reason)
+            ? CalendarOff
+            : OTHER_MEAL.has(reason)
+              ? meal.icon
+              : UtensilsCrossed,
+        // outra refeição do mesmo dia está logo ali, nas abas
+        hasAction: !OTHER_MEAL.has(reason)
     };
 }
 

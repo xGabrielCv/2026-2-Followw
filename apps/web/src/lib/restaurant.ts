@@ -156,6 +156,51 @@ export function emptyMenuReason(
     return hasAnyMeal(menu) ? 'meal_unavailable' : 'closed_day';
 }
 
+/** O mesmo motivo para o dia inteiro, quando nenhuma refeição foi escolhida. */
+export function emptyDayReason(
+    menu: DailyMenu | undefined,
+    campus: Campus,
+    date: string
+): EmptyMenuReason {
+    if (offeredMeals(campus, date).length === 0) return 'campus_closed';
+    return menu ? 'closed_day' : 'unpublished';
+}
+
+/** Por que não há pratos, em palavras. Sem `meal`, fala do dia inteiro. */
+export function emptyMenuText(
+    reason: EmptyMenuReason,
+    campus: Campus,
+    meal?: string
+): { title: string; description: string } {
+    const name = meal?.toLowerCase() ?? 'refeições';
+    // a Ceilândia abre aos sábados sem jantar; os outros fecham o fim de semana ou não servem a refeição
+    const saturdays = campus === 'Ceilandia';
+    const closedOn = saturdays ? 'aos domingos' : 'aos fins de semana';
+    const texts: Record<EmptyMenuReason, { title: string; description: string }> = {
+        campus_closed: {
+            title: `Sem refeições ${closedOn}`,
+            description: `Este campus não abre ${closedOn}.`
+        },
+        meal_not_offered: {
+            title: `Sem ${name} ${saturdays ? 'aos sábados' : 'neste campus'}`,
+            description: `Este campus não oferece ${name}${saturdays ? ' aos sábados' : ''}.`
+        },
+        closed_day: {
+            title: 'Sem refeições neste dia',
+            description: 'Este campus não tem atendimento nesta data.'
+        },
+        meal_unavailable: {
+            title: `Sem ${name} neste dia`,
+            description: `Este campus não oferece ${name} nesta data.`
+        },
+        unpublished: {
+            title: 'Cardápio não publicado',
+            description: `Ainda não há pratos divulgados para ${meal ? 'esta refeição' : 'este dia'}.`
+        }
+    };
+    return texts[reason];
+}
+
 const MEAL_FALLBACK_ORDER: readonly MealKey[] = ['lunch', 'breakfast', 'dinner'];
 
 function pickTargetMenu(

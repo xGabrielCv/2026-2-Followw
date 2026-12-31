@@ -153,11 +153,11 @@ function HomePage() {
         <>
             <PublicInfoSection
                 campus={campusOf(user?.unit?.code)}
-                menu={menu.menus.find((item) => item.date === date)}
                 menus={menu.menus}
                 date={date}
                 now={now}
                 isLoading={menu.isLoading}
+                isLoadingError={menu.isLoadingError}
                 day={label}
             />
             <HomeInsights

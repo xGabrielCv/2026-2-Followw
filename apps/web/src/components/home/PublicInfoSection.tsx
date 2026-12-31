@@ -7,54 +7,51 @@ import type { Campus, DailyMenu } from '#/queries/restaurant';
 import { LoadingText } from '#/components/LoadingText';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Card } from '#/components/ui/card';
-import { formatMenuDay, mainMenuDish, previewMenuMeals } from '#/lib/restaurant';
+import {
+    currentOrNextMeal,
+    emptyDayReason,
+    emptyMenuReason,
+    emptyMenuText,
+    formatMenuDay,
+    previewMenuMeals
+} from '#/lib/restaurant';
 import { CAMPUS_LABELS } from '#/queries/restaurant';
 
 interface PublicInfoSectionProps {
     campus: Campus;
-    menu?: DailyMenu;
+    menus: DailyMenu[];
+    date: string;
+    now: Day & { time: string };
     isLoading?: boolean;
+    isLoadingError?: boolean;
     // rótulo do dia exibido: "Hoje", "Quarta-feira"...
     day: string;
-    menus?: DailyMenu[];
-    date?: string;
-    now?: Day & { time: string };
 }
 
 const MEAL_ICONS = { breakfast: Coffee, lunch: UtensilsCrossed, dinner: Soup };
 
-export const PublicInfoSection: React.FC<PublicInfoSectionProps> = ({
-    campus,
-    menu,
-    isLoading,
-    day,
-    menus,
-    date,
-    now
-}) => {
-    const preview = menus && date && now ? previewMenuMeals(menus, date, now) : null;
-    const meals = (
-        preview
-            ? preview.map((meal) => ({
-                  label: meal.key === 'breakfast' ? 'Café' : meal.label,
-                  icon: MEAL_ICONS[meal.key],
-                  dish: meal.dish
-              }))
-            : [
-                  { label: 'Café', icon: Coffee, dish: mainMenuDish(menu?.breakfast) },
-                  { label: 'Almoço', icon: UtensilsCrossed, dish: mainMenuDish(menu?.lunch) },
-                  { label: 'Jantar', icon: Soup, dish: mainMenuDish(menu?.dinner) }
-              ]
-    ).filter((meal) => meal.dish);
-    const currentMeal = preview?.[0];
-    const isToday = date !== undefined && date === now?.date;
-    const mealLabel = currentMeal
-        ? currentMeal.date === date
+/** Por que o cartão está sem pratos: o motivo da refeição da vez, ou do dia inteiro nos outros dias. */
+function emptyReason({ campus, menus, date, now }: PublicInfoSectionProps) {
+    const menuOf = (day: string) => menus.find((item) => item.date === day);
+    if (date !== now.date)
+        return emptyMenuText(emptyDayReason(menuOf(date), campus, date), campus).description;
+    const { meal, date: day } = currentOrNextMeal(now);
+    const reason = emptyMenuReason(menuOf(day), campus, day, meal.key);
+    return emptyMenuText(reason, campus, meal.label).description;
+}
+
+export const PublicInfoSection: React.FC<PublicInfoSectionProps> = (props) => {
+    const { campus, menus, date, now, isLoading, isLoadingError, day } = props;
+    const preview = previewMenuMeals(menus, date, now);
+    const meals = preview.filter((meal) => meal.dish);
+    const isToday = date === now.date;
+    const currentMeal = isToday ? preview[0] : undefined;
+    const mealLabel =
+        currentMeal &&
+        (currentMeal.date === date
             ? currentMeal.label
-            : `${currentMeal.label} · ${formatMenuDay(currentMeal.date, now?.date ?? currentMeal.date)}`
-        : null;
-    const target =
-        isToday && currentMeal ? { date: currentMeal.date, meal: currentMeal.key } : { date };
+            : `${currentMeal.label} · ${formatMenuDay(currentMeal.date, now.date)}`);
+    const target = currentMeal ? { date: currentMeal.date, meal: currentMeal.key } : { date };
 
     return (
         <section aria-label="RU">
@@ -68,37 +65,42 @@ export const PublicInfoSection: React.FC<PublicInfoSectionProps> = ({
                 />
                 <div className="pointer-events-none relative flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
                     <span className="font-semibold text-primary">
-                        {isToday && mealLabel ? mealLabel : `Pratos principais · ${day}`}
+                        {mealLabel ?? `Pratos principais · ${day}`}
                     </span>
                     <span className="ml-auto min-w-0 font-medium text-muted-foreground">
                         Campus {CAMPUS_LABELS[campus]}
                     </span>
                 </div>
-                {isToday && currentMeal?.dish ? (
+                {currentMeal?.dish ? (
                     <p className="pointer-events-none relative min-w-0 text-lg leading-tight font-semibold">
                         {currentMeal.dish}
                     </p>
                 ) : meals.length > 0 ? (
                     <dl className="pointer-events-none relative flex flex-col gap-1.5">
-                        {meals.map((meal) => (
-                            <div key={meal.label} className="flex items-center gap-2">
-                                <meal.icon
-                                    className="size-3.5 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <dt className="w-12 shrink-0 text-xs text-muted-foreground">
-                                    {meal.label}
-                                </dt>
-                                <dd className="min-w-0 text-sm font-semibold">{meal.dish}</dd>
-                            </div>
-                        ))}
+                        {meals.map((meal) => {
+                            const Icon = MEAL_ICONS[meal.key];
+                            return (
+                                <div key={meal.key} className="flex items-center gap-2">
+                                    <Icon
+                                        className="size-3.5 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <dt className="w-12 shrink-0 text-xs text-muted-foreground">
+                                        {meal.key === 'breakfast' ? 'Café' : meal.label}
+                                    </dt>
+                                    <dd className="min-w-0 text-sm font-semibold">{meal.dish}</dd>
+                                </div>
+                            );
+                        })}
                     </dl>
                 ) : (
                     <p className="pointer-events-none relative text-xs text-muted-foreground">
                         {isLoading ? (
                             <LoadingText>Carregando cardápio...</LoadingText>
+                        ) : isLoadingError ? (
+                            'Não foi possível carregar o cardápio.'
                         ) : (
-                            `Cardápio de ${day.toLowerCase()} não publicado.`
+                            emptyReason(props)
                         )}
                     </p>
                 )}

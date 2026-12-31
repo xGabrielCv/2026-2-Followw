@@ -93,7 +93,9 @@ export function useMenuPreview({
     });
     return {
         menus: [...(current.data ?? []), ...(needsNextWeek ? (next.data ?? []) : [])],
-        isLoading: current.isPending || (needsNextWeek && next.isPending)
+        isLoading: current.isPending || (needsNextWeek && next.isPending),
+        // sem cópia salva: não dá para dizer que o cardápio não foi publicado
+        isLoadingError: current.isLoadingError || (needsNextWeek && next.isLoadingError)
     };
 }
 
