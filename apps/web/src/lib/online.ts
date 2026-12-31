@@ -11,20 +11,21 @@ export function useOnline() {
     );
 }
 
+function readConnection() {
+    if (document.visibilityState === 'visible') onlineManager.setOnline(navigator.onLine);
+}
+
 /**
  * O celular congela o app em segundo plano e pode não entregar o aviso de que a rede voltou: ao
  * retomar, relê o estado em vez de continuar "sem conexão" até reabrir.
  */
 export function watchConnection() {
-    const read = () => {
-        if (document.visibilityState === 'visible') onlineManager.setOnline(navigator.onLine);
-    };
-    read();
-    document.addEventListener('visibilitychange', read);
-    window.addEventListener('pageshow', read);
+    readConnection();
+    document.addEventListener('visibilitychange', readConnection);
+    window.addEventListener('pageshow', readConnection);
     return () => {
-        document.removeEventListener('visibilitychange', read);
-        window.removeEventListener('pageshow', read);
+        document.removeEventListener('visibilitychange', readConnection);
+        window.removeEventListener('pageshow', readConnection);
     };
 }
 
