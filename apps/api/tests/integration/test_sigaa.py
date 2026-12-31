@@ -211,7 +211,7 @@ def test_sessao_renovada_nao_repete_os_cookies(sonda, sigaa, cookies):
     nomes = [
         header.split("=", 1)[0] for header in response.headers.get_list("set-cookie")
     ]
-    assert sorted(nomes) == [ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME]
+    assert nomes == [ACCESS_COOKIE_NAME]
     assert _access(response) == "app14~TOKEN1"
 
 
@@ -272,8 +272,9 @@ def test_cas_sem_jsessionid_vira_502(sonda, sigaa, cookies):
     assert response.json()["detail"] == "SIGAA is unavailable"
 
 
-def test_cookies_sao_renovados_a_cada_requisicao(sonda, sigaa, cookies, ler_cookies):
-    """A validade é deslizante: quem usa a API não é deslogado."""
+def test_so_o_acesso_e_renovado_a_cada_requisicao(sonda, sigaa, cookies, ler_cookies):
+    """As credenciais ficam como o login as gravou: o prazo delas não desliza, e uma
+    resposta que chega depois do logout não as traz de volta."""
     sigaa.valid_tokens.add("app14~VIVO")
 
     sonda.cookies.update(cookies(access="app14~VIVO", refresh=CREDENCIAIS))
@@ -284,7 +285,7 @@ def test_cookies_sao_renovados_a_cada_requisicao(sonda, sigaa, cookies, ler_cook
         settings.access_token_expire_minutes * 60
     )
     assert _access(response) == "app14~VIVO"
-    assert REFRESH_COOKIE_NAME in jar
+    assert REFRESH_COOKIE_NAME not in jar
 
 
 def test_erro_do_sigaa_nao_renova_os_cookies(sonda, sigaa, cookies):
