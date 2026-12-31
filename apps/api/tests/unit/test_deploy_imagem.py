@@ -1,5 +1,6 @@
 """O que a imagem da API leva e onde ela pode gravar: sem Docker, confere as receitas."""
 
+import json
 import re
 from pathlib import Path
 
@@ -79,3 +80,16 @@ def test_imagem_do_site_leva_o_que_ele_importa_de_fora_da_pasta():
     assert de_fora
     for nome in de_fora:
         assert f"COPY {nome} /app/{nome}" in receita
+
+
+def test_imagem_do_front_leva_as_correcoes_de_dependencia_antes_de_instalar():
+    """Sem elas o `bun install` para no meio e a imagem nem compila."""
+    pacote = json.loads((ROOT / "apps/web/package.json").read_text(encoding="utf-8"))
+    receita = (ROOT / "deploy/Dockerfile.web").read_text(encoding="utf-8")
+    antes_de_instalar = receita.split("RUN bun install")[0]
+    correcoes = pacote["patchedDependencies"].values()
+    assert correcoes
+    for arquivo in correcoes:
+        assert (ROOT / "apps/web" / arquivo).is_file()
+        pasta = Path(arquivo).parent.as_posix()
+        assert f"COPY apps/web/{pasta} ./{pasta}" in antes_de_instalar

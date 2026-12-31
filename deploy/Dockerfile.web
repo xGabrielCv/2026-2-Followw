@@ -3,6 +3,8 @@
 FROM oven/bun:1 AS build
 WORKDIR /app/apps/web
 COPY apps/web/package.json apps/web/bun.lock ./
+# as correções de dependência são aplicadas durante a instalação
+COPY apps/web/patches ./patches
 RUN bun install --frozen-lockfile
 COPY apps/web ./
 # O calendário oficial mora no pacote do Python; o tsconfig aponta para ele.
