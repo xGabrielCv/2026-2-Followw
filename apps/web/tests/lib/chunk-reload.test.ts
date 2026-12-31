@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
 
 import { reloadOnPreloadError } from '#/lib/chunk-reload';
 
@@ -15,12 +15,13 @@ function setup(stored?: string) {
         getItem: (key: string) => data.get(key) ?? null,
         setItem: (key: string, value: string) => data.set(key, value)
     };
+    const leave = () => listeners.get('beforeunload')?.(new Event('beforeunload'));
     const fire = () => {
         const event = new Event('vite:preloadError', { cancelable: true });
         listeners.get('vite:preloadError')?.(event);
         return event.defaultPrevented;
     };
-    return { target, storage, listeners, fire, reloads: () => reloads };
+    return { target, storage, listeners, fire, leave, reloads: () => reloads };
 }
 
 describe('recarga por chunk ausente', () => {
@@ -38,6 +39,31 @@ describe('recarga por chunk ausente', () => {
 
         expect(fire()).toBe(false);
         expect(reloads()).toBe(0);
+    });
+
+    test('não recarrega por cima de quem está saindo da página', () => {
+        // o Firefox cancela o arquivo que ainda baixava assim que a pessoa vai para outro endereço
+        const { target, storage, fire, leave, reloads } = setup();
+        reloadOnPreloadError(target, storage);
+
+        leave();
+        // tratado aqui: se seguisse adiante, o roteador recarregaria a página do mesmo jeito
+        expect(fire()).toBe(true);
+        expect(reloads()).toBe(0);
+    });
+
+    test('volta a recarregar se a pessoa desistiu de sair', () => {
+        const { target, storage, fire, leave, reloads } = setup();
+        reloadOnPreloadError(target, storage);
+        leave();
+
+        setSystemTime(new Date(Date.now() + 60_000));
+        try {
+            fire();
+        } finally {
+            setSystemTime();
+        }
+        expect(reloads()).toBe(1);
     });
 
     test('a função devolvida remove o listener', () => {
