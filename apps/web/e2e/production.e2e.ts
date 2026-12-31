@@ -48,3 +48,15 @@ test('produção hidrata com nonce único e rejeita scripts inline sem autoriza�
     });
     await expect(page.locator('body')).not.toHaveAttribute('data-inline-inseguro', 'executado');
 });
+
+test('a prévia do cardápio do RU também sai como imagem no servidor compilado', async ({
+    request
+}) => {
+    const response = await request.get('/share/ru.png');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/png');
+    const image = await response.body();
+    expect(image.subarray(1, 4).toString()).toBe('PNG');
+    // 1200 x 630, no cabeçalho do próprio arquivo
+    expect([image.readUInt32BE(16), image.readUInt32BE(20)]).toEqual([1200, 630]);
+});

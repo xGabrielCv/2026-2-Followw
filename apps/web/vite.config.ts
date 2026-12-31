@@ -48,6 +48,8 @@ const config = defineConfig({
     plugins: [
         nitro({
             rollupConfig: { external: [/^@sentry\//] },
+            // o satori (imagem do cardápio) abre este .wasm pela pasta do módulo, que some no pacote único
+            traceDeps: ['harfbuzzjs*'],
             // fora da Vercel (ex.: numa VPS), o próprio servidor manda os cabeçalhos de segurança
             routeRules: publicRouteRules,
             // só no dev; na Vercel, o vercel.json faz o mesmo. API_PORT vem do run.ps1 (-ApiPort)
