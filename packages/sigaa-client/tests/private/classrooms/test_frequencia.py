@@ -297,3 +297,13 @@ def test_barra_vazia_com_aulas_ministradas_continua_invalida():
     pagina = NOT_LAUNCHED.replace(">31%<", "><")
     with pytest.raises(SigaaParseError, match="Andamento das Aulas"):
         _parse_frequency(BeautifulSoup(pagina, "lxml"))
+
+
+def test_andamento_indisponivel_preserva_a_chamada():
+    soup = BeautifulSoup(FREQUENCY, "lxml")
+    soup.select_one(".rich-stglpanel-body").string = " Recurso não disponível. "
+    frequencia = _parse_frequency(soup)
+
+    assert frequencia.progress is None
+    assert frequencia.frequency is not None
+    assert frequencia.frequency.entries

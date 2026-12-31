@@ -506,12 +506,13 @@ class ClassroomFrequency(BaseModel):
 
     `frequency` é `None` quando o docente não lançou frequência — nesse caso o
     SIGAA ainda mostra totais na tela, mas eles são fictícios (100% de presença
-    em toda a carga horária), então não são devolvidos.
+    em toda a carga horária), então não são devolvidos. `progress` é `None` quando
+    só o painel de andamento está fora do ar.
     """
 
     model_config = ConfigDict(frozen=True)
 
-    progress: ClassroomProgress
+    progress: ClassroomProgress | None
     frequency: ClassroomAttendance | None = None
 
     @computed_field

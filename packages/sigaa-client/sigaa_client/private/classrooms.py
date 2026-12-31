@@ -79,6 +79,7 @@ NEWS_MENU_LABEL = "Notícias"
 NEWS_ID_FIELD = "id"
 NEWS_DETAIL_LEGEND = "Visualização de Notícia"
 PROGRESS_PANEL_LABEL = "Andamento das Aulas"
+_PROGRESS_UNAVAILABLE = "Recurso não disponível."
 ASSESSMENTS_MENU_LABEL = "Avaliações"
 TEACHING_PLAN_MENU_LABEL = "Plano de Ensino"
 
@@ -469,9 +470,12 @@ def _parse_frequency(soup: BeautifulSoup) -> ClassroomFrequency:
     )
 
 
-def _parse_progress(soup: BeautifulSoup) -> ClassroomProgress:
+def _parse_progress(soup: BeautifulSoup) -> ClassroomProgress | None:
+    """`None` quando o SIGAA diz que o andamento está fora do ar; a chamada continua valendo."""
     label = soup.find(string=re.compile(PROGRESS_PANEL_LABEL))
     panel = label.find_next("div", class_="rich-stglpanel-body") if label else None
+    if isinstance(panel, Tag) and clean_text(panel) == _PROGRESS_UNAVAILABLE:
+        return None
     bar = panel.find("div", class_="progress-bar") if isinstance(panel, Tag) else None
     counts = _COUNTS_RE.search(clean_text(panel)) if isinstance(panel, Tag) else None
     bar_text = clean_text(bar) if isinstance(bar, Tag) else None
