@@ -248,7 +248,7 @@ function HistorySection({ history }: { history: HistoryStatistics }) {
                 <dl className="flex flex-col gap-2 py-3" aria-label="Menções">
                     {GRADES.map((grade) => (
                         <div key={grade} className="flex items-center gap-3 text-sm">
-                            <dt className="w-6 font-semibold">{grade}</dt>
+                            <dt className="w-7 shrink-0 font-semibold">{grade}</dt>
                             <Progress
                                 className="flex-1"
                                 value={percent(history.grades[grade], top)}
