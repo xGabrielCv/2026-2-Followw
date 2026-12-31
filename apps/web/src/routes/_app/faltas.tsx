@@ -73,7 +73,7 @@ function AbsencesPage() {
                                     key={item.id}
                                     to="/faltas/$id"
                                     params={{ id: item.id }}
-                                    className="flex items-center justify-between gap-3 py-3 outline-none focus-visible:bg-muted/50"
+                                    className="flex items-center justify-between gap-3 rounded-sm py-3 outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                                 >
                                     <span className="min-w-0">
                                         <span className="block truncate text-sm font-medium">

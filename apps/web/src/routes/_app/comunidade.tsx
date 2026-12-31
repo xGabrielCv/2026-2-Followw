@@ -140,7 +140,6 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                         className="h-11 bg-card pl-10 text-sm"
                     />
                 </div>
-                <SearchHint value={search.q} />
                 {user && (
                     <Button className="h-11" onClick={() => setWriting(true)}>
                         <Plus aria-hidden="true" />
@@ -148,6 +147,7 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                     </Button>
                 )}
             </div>
+            <SearchHint value={search.q} />
             <div className="-my-2 flex flex-col">
                 <TabFilter
                     label="Tipo"

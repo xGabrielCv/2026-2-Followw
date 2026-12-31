@@ -407,6 +407,10 @@ body:has(main :is(input, textarea, [contenteditable='true']):focus) {
     background: var(--muted-foreground);
 }
 
+@utility focus-ring {
+    @apply ring-3 ring-ring/50 outline-1 -outline-offset-1 outline-ring outline-solid;
+}
+
 @utility no-scrollbar {
     scrollbar-width: none;
 
