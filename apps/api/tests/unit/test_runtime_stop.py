@@ -1,5 +1,6 @@
 """A parada pedida pelo painel precisa sobreviver ao encerramento da própria API."""
 
+import json
 import os
 import subprocess
 import sys
@@ -27,6 +28,19 @@ $raiz = Split-Path -Parent $PSScriptRoot
 taskkill /PID (Get-Content (Join-Path $raiz 'api.pid')) /T /F | Out-Null
 Set-Content (Join-Path $raiz 'terminou.txt') 1
 """
+
+
+def test_supervisor_gravado_pelo_powershell_e_reconhecido(tmp_path, monkeypatch):
+    from api import runtime_mode
+
+    monkeypatch.setenv("FOLLOWW_RUNTIME_DIR", str(tmp_path))
+    # Set-Content -Encoding utf8 do PowerShell 5.1 começa o arquivo com BOM
+    (tmp_path / "supervisor.json").write_text(
+        json.dumps({"pid": os.getpid(), "restarts": 2}), encoding="utf-8-sig"
+    )
+    estado = runtime_mode.status()
+    assert estado["mode"] == "infinito"
+    assert estado["supervisor"]["restarts"] == 2
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="árvore de processos do Windows")

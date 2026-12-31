@@ -31,8 +31,9 @@ def runtime_dir() -> Path:
 
 def _supervisor() -> dict[str, Any] | None:
     try:
+        # O PowerShell grava com BOM.
         data = json.loads(
-            (runtime_dir() / "supervisor.json").read_text(encoding="utf-8")
+            (runtime_dir() / "supervisor.json").read_text(encoding="utf-8-sig")
         )
     except OSError, ValueError:
         return None
