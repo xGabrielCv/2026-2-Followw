@@ -14,6 +14,7 @@ import { useId, useState } from 'react';
 import type { RequestItem, SubjectRequests } from '#/queries/community';
 
 import { ReportButton } from '#/components/community/ReportButton';
+import { ErrorCard } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { UploadMaterialDialog } from '#/components/materials/UploadMaterialDialog';
 import { MinHint } from '#/components/MinHint';
@@ -643,7 +644,13 @@ function SubjectPicker({
                 </div>
                 <MinHint value={text} min={3} />
                 {enabled && search.isPending && <LoadingText>Buscando...</LoadingText>}
-                {enabled && !search.isPending && results.length === 0 && (
+                {enabled && search.isLoadingError && (
+                    <ErrorCard
+                        message="Não foi possível buscar as disciplinas."
+                        onRetry={() => void search.refetch()}
+                    />
+                )}
+                {enabled && search.data && results.length === 0 && (
                     <p className="text-xs text-muted-foreground">
                         Nenhuma matéria combina com todas as palavras. Tente menos palavras ou o
                         código.

@@ -46,6 +46,7 @@ import { downloadOpenData } from '#/lib/open-data';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions, type PublicCourse } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
+import { ApiError } from '#/queries/errors';
 import {
     courseIndicatorsQueryOptions,
     coursesIndicatorsSummaryWithPreliminaryOptions,
@@ -59,6 +60,17 @@ const compareSearchParsers = {
     cursoA: parseAsInteger,
     cursoB: parseAsInteger
 };
+
+type MatrixQuery = { isLoading: boolean; isLoadingError: boolean; error: unknown };
+
+/** O 404 é resposta legítima: curso sem currículo cadastrado. O resto é falha, e dá para repetir. */
+const matrixFailed = ({ isLoadingError, error }: MatrixQuery) =>
+    isLoadingError && !(error instanceof ApiError && error.isNotFound);
+
+function missingMatrix(query: MatrixQuery) {
+    if (query.isLoading) return 'Carregando...';
+    return matrixFailed(query) ? '—' : 'Sem matriz ativa';
+}
 
 export const Route = createFileRoute('/_app/comparar-cursos')({
     validateSearch: createStandardSchemaV1(compareSearchParsers, { partialOutput: true }),
@@ -298,6 +310,8 @@ function CompareCoursesContent() {
         enabled: Boolean(cursoB && cursoB > 0),
         retry: false
     });
+
+    const failedCurricula = [curriculumA, curriculumB].filter(matrixFailed);
 
     const courses = useMemo(() => catalogQuery.data ?? [], [catalogQuery.data]);
     const indicatorsMap = indicatorsSummaryQuery.data?.courses ?? {};
@@ -673,6 +687,14 @@ function CompareCoursesContent() {
                         <LoadingText>
                             Carregando séries DPO, matrizes e editais Cebraspe…
                         </LoadingText>
+                    ) : detailA.isLoadingError || detailB.isLoadingError ? (
+                        <ErrorCard
+                            message="Não foi possível carregar os indicadores dos cursos."
+                            onRetry={() => {
+                                for (const detail of [detailA, detailB])
+                                    if (detail.isLoadingError) void detail.refetch();
+                            }}
+                        />
                     ) : (
                         <div className="flex flex-col gap-3">
                             {/* Cabeçalho fixo das colunas no desktop */}
@@ -862,18 +884,27 @@ function CompareCoursesContent() {
                                 openSections={openSections}
                                 onToggle={toggleSection}
                             >
+                                {failedCurricula.length > 0 && (
+                                    <ErrorCard
+                                        message="Não foi possível carregar a matriz dos cursos."
+                                        onRetry={() => {
+                                            for (const query of failedCurricula)
+                                                void query.refetch();
+                                        }}
+                                    />
+                                )}
                                 <CompareRow
                                     label="Matriz curricular vigente"
                                     helpTopic={COMPARATOR_HELP_TOPICS.matriz_vigente}
                                     valueA={
                                         currSumA
                                             ? `${currSumA.matrixCode} (${currSumA.validFrom})`
-                                            : 'Sem matriz ativa'
+                                            : missingMatrix(curriculumA)
                                     }
                                     valueB={
                                         currSumB
                                             ? `${currSumB.matrixCode} (${currSumB.validFrom})`
-                                            : 'Sem matriz ativa'
+                                            : missingMatrix(curriculumB)
                                     }
                                 />
                                 <CompareRow
@@ -1125,6 +1156,7 @@ function CompareCoursesContent() {
                                             type="button"
                                             size="xs"
                                             variant={chartMetric === id ? 'default' : 'outline'}
+                                            aria-pressed={chartMetric === id}
                                             onClick={() => setChartMetric(id)}
                                         >
                                             {lbl}

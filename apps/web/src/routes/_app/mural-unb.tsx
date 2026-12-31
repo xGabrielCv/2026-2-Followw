@@ -4,7 +4,9 @@ import { CheckCircle2, ExternalLink, Pin, PinOff, Search } from 'lucide-react';
 import { useState } from 'react';
 
 import { listSemesters } from '#/calendar';
+import { ErrorCard } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
+import { LoadingText } from '#/components/LoadingText';
 import { CARD_CLASS, CardBody, useCardGrid } from '#/components/MenuCard';
 import { Button, buttonVariants } from '#/components/ui/button';
 import {
@@ -173,7 +175,7 @@ export function resolveDestinations(
 
 function MuralPage() {
     const grid = useCardGrid();
-    const { data: config, isPending, isLoadingError } = useQuery(appConfigQueryOptions);
+    const { data: config, isPending, isLoadingError, refetch } = useQuery(appConfigQueryOptions);
     const { muralFavorites, semesterQuickActions, unbContacts } = useAppConfig();
     const [selected, setSelected] = useState<CardKey>();
     const [selectedDestinationUrl, setSelectedDestinationUrl] = useState<string | null>(null);
@@ -244,8 +246,13 @@ function MuralPage() {
             <p className="text-sm text-muted-foreground">
                 Encontre serviços, orientações e oportunidades da Universidade de Brasília.
             </p>
-            {isPending && <output>Carregando o mural…</output>}
-            {isLoadingError && <output>Não foi possível carregar o mural agora.</output>}
+            {isPending && <LoadingText>Carregando o mural...</LoadingText>}
+            {isLoadingError && (
+                <ErrorCard
+                    message="Não foi possível carregar o mural."
+                    onRetry={() => void refetch()}
+                />
+            )}
             {config && keys.length === 0 && <p>Nenhum cartão disponível no momento.</p>}
             {config && keys.length > 0 && (
                 <>
