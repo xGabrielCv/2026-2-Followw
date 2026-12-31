@@ -1,9 +1,19 @@
-import { suggestSchedules, type Preferences, type Subject } from '#/lib/schedule-optimizer';
+import {
+    suggestSchedules,
+    type Preferences,
+    type Result,
+    type Subject
+} from '#/lib/schedule-optimizer';
 
 export interface OptimizerJob {
     subjects: Subject[];
     preferences: Preferences;
 }
+
+/** `ready` avisa que o programa já baixou: daí em diante o tempo é só de conta. */
+export type OptimizerReply = { ready: true } | { result: Result } | { failed: true };
+
+const reply = (message: OptimizerReply) => self.postMessage(message, { transfer: [] });
 
 self.addEventListener('message', (event: MessageEvent<OptimizerJob>) => {
     try {
@@ -13,8 +23,9 @@ self.addEventListener('message', (event: MessageEvent<OptimizerJob>) => {
             subjects.reduce((count, subject) => count + subject.options.length, 0) > 5000
         )
             throw new Error('Opções demais');
-        self.postMessage({ result: suggestSchedules(subjects, preferences) }, { transfer: [] });
+        reply({ result: suggestSchedules(subjects, preferences) });
     } catch {
-        self.postMessage({ failed: true }, { transfer: [] });
+        reply({ failed: true });
     }
 });
+reply({ ready: true });

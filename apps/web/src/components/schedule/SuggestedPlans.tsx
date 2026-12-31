@@ -17,7 +17,7 @@ import {
 import { createPlan, MAX_PLANS, plannedSchedule } from '#/lib/planned-schedule';
 import { describeSchedule, WEEKDAYS_SHORT } from '#/lib/schedule';
 import { DEFAULT_PREFERENCES, SHIFT_LABELS, subjectsFromPlans } from '#/lib/schedule-optimizer';
-import { runOptimizer } from '#/lib/schedule-optimizer-runner';
+import { OptimizerUnavailable, runOptimizer } from '#/lib/schedule-optimizer-runner';
 
 const EMPTY_CODES: readonly string[] = [];
 
@@ -92,9 +92,11 @@ export function SuggestedPlans({
         [choices, maxHours, codesKey]
     );
     const [asked, setAsked] = useState<{ choices: OptimizerJob } | null>(null);
-    const [outcome, setOutcome] = useState<{ job: OptimizerJob; output: Result | null } | null>(
-        null
-    );
+    const [outcome, setOutcome] = useState<{
+        job: OptimizerJob;
+        output: Result | null;
+        offline?: boolean;
+    } | null>(null);
     const wanted = asked?.choices === choices;
     const done = wanted && outcome?.job === job;
     const busy = wanted && !done;
@@ -103,10 +105,13 @@ export function SuggestedPlans({
     useEffect(() => {
         if (asked?.choices !== choices) return undefined;
         const controller = new AbortController();
-        const finish = (output: Result | null) => {
-            if (!controller.signal.aborted) setOutcome({ job, output });
+        const finish = (output: Result | null, offline = false) => {
+            if (!controller.signal.aborted) setOutcome({ job, output, offline });
         };
-        runOptimizer(job, controller.signal).then(finish, () => finish(null));
+        runOptimizer(job, controller.signal).then(
+            (output) => finish(output),
+            (error: unknown) => finish(null, error instanceof OptimizerUnavailable)
+        );
         return () => controller.abort();
     }, [asked, choices, job]);
 
@@ -239,7 +244,9 @@ export function SuggestedPlans({
             </Button>
             {failed && (
                 <p role="alert" className="text-sm text-destructive">
-                    Não foi possível calcular. Tente novamente com menos opções.
+                    {outcome.offline
+                        ? 'O simulador não terminou de baixar. Confira a internet e tente de novo.'
+                        : 'Não foi possível calcular. Tente novamente com menos opções.'}
                 </p>
             )}
             {result && <Suggestions result={result} planCount={plans.length} />}

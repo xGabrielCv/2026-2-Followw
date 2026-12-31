@@ -90,8 +90,13 @@ test('simulador permite prévia e exige pré-requisitos apenas quando solicitado
     await page.getByRole('checkbox', { name: /Exigir requisitos confirmados/ }).check();
     const workers: string[] = [];
     page.on('worker', (worker) => workers.push(worker.url()));
+    // internet lenta: baixar o programa da conta demora mais que o limite da própria conta
+    await page.route(/schedule-optimizer\.worker/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        await route.continue();
+    });
     await page.getByRole('button', { name: 'Sugerir grades', exact: true }).click();
-    await expect(page.getByText('Opção 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Opção 1', { exact: true })).toBeVisible({ timeout: 15_000 });
     expect(workers.some((url) => url.includes('schedule-optimizer.worker'))).toBe(true);
     await page.getByRole('button', { name: 'Usar esta grade', exact: true }).first().click();
     await expect(page.getByText('Opção 1', { exact: true })).toHaveCount(0);
