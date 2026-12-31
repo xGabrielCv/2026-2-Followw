@@ -33,6 +33,7 @@ import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 import { internshipsQueryOptions } from '#/queries/internships';
 import { meQueryOptions } from '#/queries/me';
 import { type SearchResult, searchQueryOptions } from '#/queries/search';
+import { offerSemestersQueryOptions } from '#/queries/subjects';
 
 import { professorRef } from '../helpers/professor';
 const paged = <T,>(items: T[], page = 1) => ({
@@ -221,11 +222,13 @@ describe('página de busca com estado na URL', () => {
     let professors: unknown[];
     let failPage: number | null;
     let gate: Promise<void> | null;
+    let semestersGate: Promise<void> | null;
 
     beforeEach(() => {
         offerSemesters = [];
         failPage = null;
         gate = null;
+        semestersGate = null;
         requests = [];
         updates = [];
         recommended = [];
@@ -282,8 +285,10 @@ describe('página de busca com estado na URL', () => {
                         }
                     });
                 // os semestres da oferta e a config não são uma busca
-                if (url.pathname.endsWith('/public/subjects/semesters'))
+                if (url.pathname.endsWith('/public/subjects/semesters')) {
+                    await semestersGate;
                     return Response.json(offerSemesters);
+                }
                 if (url.pathname.endsWith('/public/config'))
                     return Response.json({
                         menu: {},
@@ -356,6 +361,10 @@ describe('página de busca com estado na URL', () => {
             </QueryClientProvider>
         );
 
+    // a busca salva e a lista de semestres ficam no mesmo cache: quem tem uma tem a outra
+    const saveSemesters = () =>
+        client.setQueryData(offerSemestersQueryOptions.queryKey, offerSemesters);
+
     const searchbox = (page: ReturnType<typeof renderPage>) => {
         const input = page.getByRole('searchbox');
         if (!(input instanceof HTMLInputElement)) throw new Error('Campo de pesquisa ausente');
@@ -367,6 +376,36 @@ describe('página de busca com estado na URL', () => {
         expect(searchbox(page).value).toBe('calculo');
         await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
         expect(requests[0].searchParams.get('q')).toBe('calculo');
+    });
+
+    test('com a lista de semestres atrasada, espera em vez de responder por outro semestre', async () => {
+        offerSemesters = ['2027.1', '2026.2'];
+        const { promise, resolve: release } = Promise.withResolvers<void>();
+        semestersGate = promise;
+        const page = renderPage('?q=calculo');
+        await page.findByText('Buscando...');
+        await testing.act(async () => {
+            await new Promise((resolve) => {
+                setTimeout(resolve, 50);
+            });
+        });
+        expect(page.queryByText('Cálculo 1')).toBeNull();
+        release();
+        await page.findByText('Cálculo 1');
+        expect(
+            requests
+                .filter((url) => url.pathname.endsWith('/public/search'))
+                .map((url) => url.searchParams.get('semester'))
+        ).toEqual(['2027.1']);
+    });
+
+    test('em Todos, os estágios ficam depois dos resultados e não os empurram', async () => {
+        const page = renderPage('?q=calculo');
+        const result = await page.findByText('Cálculo 1');
+        const internships = page.getByRole('heading', { name: 'Estágios' });
+        expect(
+            result.compareDocumentPosition(internships) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
     });
 
     test('exibe cursos antes das turmas com nome, graduação, turno e unidade', async () => {
@@ -653,6 +692,7 @@ describe('página de busca com estado na URL', () => {
     });
 
     test('adiciona pelo resultado e mantém a grade ao mudar a busca', async () => {
+        saveSemesters();
         client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: [
                 {
@@ -745,6 +785,7 @@ describe('página de busca com estado na URL', () => {
     });
 
     test('aba Todos sem resultados mostra uma única mensagem', async () => {
+        saveSemesters();
         client.setQueryData(searchQueryOptions('nada', undefined, '2026.2').queryKey, {
             subjects: [],
             courses: paged([]),
@@ -757,6 +798,7 @@ describe('página de busca com estado na URL', () => {
 
     test('matéria que existe e está sem turma não vira "nenhum resultado"', async () => {
         const names = ['CÁLCULO 1', 'CÁLCULO 2', 'CÁLCULO 3', 'CÁLCULO NUMÉRICO'];
+        saveSemesters();
         client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: names.map((name, index) => ({
                 code: `MAT002${index}`,
@@ -820,6 +862,7 @@ describe('página de busca com estado na URL', () => {
     );
 
     test('aba Matérias sem resultados informa ausência de matérias', async () => {
+        saveSemesters();
         client.setQueryData(searchQueryOptions('nada', ['subjects'], '2026.2').queryKey, {
             subjects: [],
             courses: null,
@@ -924,6 +967,7 @@ describe('página de busca com estado na URL', () => {
             name: `Matéria ${i}`,
             classrooms: [{ number: '01', semester: '2026.2', professors: [] }]
         }));
+        saveSemesters();
         client.setQueryData(searchQueryOptions('materia', undefined, '2026.2').queryKey, {
             subjects,
             courses: paged([]),
@@ -953,6 +997,7 @@ describe('página de busca com estado na URL', () => {
             classrooms: [{ number: '01', semester: '2026.2', professors: [] }]
         };
         const options = searchQueryOptions('FGA0173', undefined, '2026.2');
+        saveSemesters();
         client.setQueryData(options.queryKey, {
             subjects: [saved],
             courses: paged([]),
@@ -1026,6 +1071,7 @@ describe('página de busca com estado na URL', () => {
     });
 
     test('adaptador real hidrata a URL e acompanha digitação e navegação do Router', async () => {
+        saveSemesters();
         client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: [
                 {

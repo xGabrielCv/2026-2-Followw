@@ -36,7 +36,7 @@ import {
 import { loadSearchParams, useSearchState, validateSearch } from '#/lib/search-params';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
-import { loadPersonal, loadQuery } from '#/queries/load';
+import { loadPersonal, loadQuery, stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import {
     classroomHistory,
@@ -102,10 +102,11 @@ export const Route = createFileRoute('/_app/buscar')({
         const user = await loadQuery(queryClient, meQueryOptions);
         const { q, category, semester } = loadSearchParams(location.searchStr);
         const view = searchView(category, q, searchText(q), user);
-        // a lista de semestres não segura a página: usa a salva, e o componente atualiza
-        const offer: string[] | undefined = queryClient.getQueryData(
-            offerSemestersQueryOptions.queryKey
-        );
+        // no servidor a lista de semestres está ao lado, e a busca já sai no semestre certo; no
+        // navegador ela não segura a página: usa a salva, e o componente atualiza
+        const offer: string[] | undefined = environmentManager.isServer()
+            ? await loadQuery(queryClient, offerSemestersQueryOptions).catch(() => undefined)
+            : queryClient.getQueryData(offerSemestersQueryOptions.queryKey);
         const now = nowInBrasilia();
         const apiSemester = offerSemester(offer ?? [], semester, undefined, now.date).param;
         const savedSettings = user ? settingsStore(user.registration).getSnapshot() : undefined;
@@ -279,9 +280,6 @@ function BuscarPage() {
                     </p>
                 )}
                 {view?.kind === 'internships' && <InternshipSection text={view.text} />}
-                {view?.kind === 'search' && category === 'all' && (
-                    <InternshipSection text={view.text} />
-                )}
                 {!view && (
                     <p className="py-8 text-center text-sm text-muted-foreground">{`Digite de ${SEARCH_MIN_LENGTH} a ${SEARCH_MAX_LENGTH} caracteres do nome, código da matéria, curso ou professor para ver os resultados.`}</p>
                 )}
@@ -308,7 +306,11 @@ function BuscarPage() {
                         />
                     </>
                 )}
-                {view?.kind === 'search' && (
+                {/* sem saber o semestre, a busca responderia por outro e trocaria tudo em seguida */}
+                {view?.kind === 'search' && subjects && stillComing(semesters) && (
+                    <LoadingText className="justify-center">Buscando...</LoadingText>
+                )}
+                {view?.kind === 'search' && !(subjects && stillComing(semesters)) && (
                     <SearchResults
                         key={`${category}:${selected ?? ''}`}
                         text={view.text}
@@ -322,7 +324,9 @@ function BuscarPage() {
                                 ? (value) => void setSearch({ category: value })
                                 : undefined
                         }
-                    />
+                    >
+                        {category === 'all' && <InternshipSection text={view.text} />}
+                    </SearchResults>
                 )}
                 {view?.kind === 'catalog' && (
                     <CatalogResults category={view.category} semester={selected} />

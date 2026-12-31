@@ -1,5 +1,5 @@
 import { noop, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import type { SearchResult, SearchType } from '#/queries/search';
 
@@ -20,7 +20,8 @@ export function SearchResults({
     currentPeriod,
     taken,
     semester,
-    onShowCategory
+    onShowCategory,
+    children
 }: {
     text: string;
     types: SearchType[] | undefined;
@@ -31,6 +32,8 @@ export function SearchResults({
     taken: Set<string> | null;
     // na aba Todos, cursos e docentes viram prévias que levam à aba própria
     onShowCategory?: (category: 'courses' | 'professors') => void;
+    // vem do SIGAA e demora mais: fica embaixo, e só aparece depois do que já se pode tocar
+    children?: ReactNode;
 }) {
     const client = useQueryClient();
     const options = searchQueryOptions(text, types, semester);
@@ -95,6 +98,7 @@ export function SearchResults({
                     );
                 }}
             </QueryState>
+            {children && <div hidden={result.isPending}>{children}</div>}
         </div>
     );
 }

@@ -1,5 +1,6 @@
 import type { QueryKey } from '@tanstack/react-query';
 
+import { environmentManager } from '@tanstack/react-query';
 import { describe, expect, test } from 'bun:test';
 
 import { currentRegularSemester } from '#/lib/offer';
@@ -61,6 +62,28 @@ describe('loader da busca de turmas', () => {
             }
         });
         expect(paths).toEqual(['/me', '/public/search']);
+    });
+    test('no servidor, a busca já sai no semestre publicado', async () => {
+        const [year, term] = semester.split('.').map(Number);
+        const next = term === 2 ? `${year + 1}.1` : `${year}.2`;
+        const searches: unknown[] = [];
+        environmentManager.setIsServer(() => true);
+        try {
+            await runLoader(Route, {
+                location: { searchStr: '?q=calculo' },
+                context: {
+                    queryClient: fakeQueryClient((key) => {
+                        if (key[1] === '/public/search') searches.push(key[2]);
+                        return key[1] === '/public/subjects/semesters' ? [next, semester] : null;
+                    })
+                }
+            });
+        } finally {
+            environmentManager.setIsServer(() => false);
+        }
+        expect(searches).toEqual([
+            { params: { query: { q: 'calculo', type: undefined, semester: next } } }
+        ]);
     });
     test('sem login carrega só o perfil', async () => {
         expect((await loadWith(null)).map((key) => key[1])).toEqual(['/me']);
