@@ -2,6 +2,8 @@
 
 import os
 import re
+import shutil
+from pathlib import Path
 
 import psycopg
 from psycopg import sql
@@ -29,6 +31,11 @@ def cleanup():
             raise SystemExit("Limpeza recusada: marcador de banco descartável ausente.")
         db.execute(
             sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name))
+        )
+        # arquivos e estado desta execução; o nome já passou pela conferência acima
+        shutil.rmtree(
+            Path(__file__).resolve().parents[3] / ".local" / "e2e" / name,
+            ignore_errors=True,
         )
         if db.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (name,)).fetchone():
             db.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(name)))

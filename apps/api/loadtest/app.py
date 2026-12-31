@@ -14,6 +14,7 @@ from unb_browser import DailyMenu
 from api.main import app
 from api.modules.public_restaurant import service
 from loadtest.egress import async_canary, canary, install
+from loadtest.isolation import isolate_machine
 from loadtest.safety import validate_environment
 from loadtest.sigaa import SimulatedSigaa, install_simulated_client
 
@@ -26,6 +27,7 @@ _LATENCY = float(os.environ.get("LOAD_ORIGIN_LATENCY", "0.4"))
 install()
 if not canary():
     raise RuntimeError("Bloqueio de saída não comprovado.")
+isolate_machine(Path(os.environ["STATE_DIR"]).parent)
 _SIMULATED = SimulatedSigaa(latency=_LATENCY, counter=Path(str(_LOG) + ".private"))
 
 

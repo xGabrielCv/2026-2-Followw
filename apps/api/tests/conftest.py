@@ -1,7 +1,9 @@
 import base64
 import logging
 import os
+import tempfile
 from http.cookies import SimpleCookie
+from pathlib import Path
 
 import httpx
 import pytest
@@ -14,6 +16,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sigaa_client import Credentials
 from sigaa_client.config import CLASSROOMS_PATH
+
+from loadtest.isolation import folders
 
 
 @pytest.fixture
@@ -54,6 +58,10 @@ def isola_cotas_locais():
 # O `Settings` é instanciado no import de `api.core.config`, então as variáveis
 # precisam existir antes de qualquer teste importar a app.
 os.environ["ENVIRONMENT"] = "testing"
+_ESTADO = tempfile.TemporaryDirectory(
+    prefix="followw-teste-", ignore_cleanup_errors=True
+)
+os.environ.update(folders(Path(_ESTADO.name)))
 os.environ["CLOUDBEAVER_ENABLED"] = "false"
 os.environ["CORS_ORIGINS"] = '["https://followw.app"]'
 os.environ["DATABASE_URL"] = (

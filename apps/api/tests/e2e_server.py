@@ -13,6 +13,7 @@ from psycopg import sql
 
 from loadtest.egress import async_canary, canary, install
 from loadtest.fixtures import seed
+from loadtest.isolation import folders, isolate_machine
 from loadtest.restaurant import SimulatedBrowser
 from loadtest.sigaa import SimulatedSigaa
 
@@ -56,7 +57,8 @@ def main():
     os.environ["DATABASE_URL"] = (
         f"postgresql+asyncpg://{database}:{app_password}@127.0.0.1:5432/{database}"
     )
-    os.environ["MATERIALS_DIR"] = str(root / ".local" / "e2e" / database / "materials")
+    folder = root / ".local" / "e2e" / database
+    os.environ.update(folders(folder))
     os.environ["PUBLIC_URL"] = "http://127.0.0.1:8011"
     from api.db.main import create_schema
     from api.db.main import maintenance_engine as engine
@@ -68,6 +70,7 @@ def main():
         await engine.dispose()
 
     asyncio.run(prepare())
+    isolate_machine(folder)
     from api.modules.public_restaurant import service as restaurant
     from api.modules.sync import sources
     from api.modules.sync.service import Outcome

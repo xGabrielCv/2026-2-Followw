@@ -15,6 +15,7 @@ import os
 import random
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,8 @@ import httpx
 import psutil
 import psycopg
 from psycopg import sql
+
+from loadtest.isolation import folders
 
 ROOT = Path(__file__).resolve().parents[1]
 ADMIN_URL = os.environ.get(
@@ -77,6 +80,7 @@ def drop_database(name: str) -> None:
         connection.execute(
             sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(name))
         )
+    shutil.rmtree(Path(tempfile.gettempdir()) / name, ignore_errors=True)
 
 
 def server_env(name: str, log: Path, args) -> dict:
@@ -94,7 +98,7 @@ def server_env(name: str, log: Path, args) -> dict:
         RATE_LIMIT_BACKEND="postgres",
         JWT_SECRET_KEY="chave-sintetica-exclusiva-de-carga-" + "x" * 8,
         DATA_ENCRYPTION_KEY="chave-sintetica-de-carga-do-conteudo-" + "y" * 8,
-        MATERIALS_DIR=str(Path(tempfile.gettempdir()) / name),
+        **folders(Path(tempfile.gettempdir()) / name),
         # só neste ambiente: todos os usuários virtuais compartilham um IP
         RATE_LIMIT_REQUESTS="100000000",
         RATE_LIMIT_LOGIN_REQUESTS="100000000",
