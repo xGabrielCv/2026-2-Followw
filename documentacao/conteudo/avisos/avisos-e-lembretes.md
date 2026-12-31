@@ -28,7 +28,7 @@ De vez em quando, e por sorteio, o app lembra de ajudar a comunidade:
   nome ou dado pessoal vai junto, nem seu nome, matrícula e frequência: só as estatísticas gerais das turmas que você
   cursou. O pop-up tem um seletor para ligar ou desligar e o botão **Compartilhar**. Quem já compartilha nunca vê esse
   lembrete.
-- **Fazer um backup** dos seus dados, para não perder planos e chaves das suas publicações.
+- **Fazer um backup** dos seus planos, presenças marcadas e configurações, para não perdê-los.
 
 Depois de um lembrete, o app espera alguns dias antes de sortear outro.
 

@@ -250,7 +250,7 @@ const REMINDERS = [
     [
         'remind_backup',
         'Já fez o backup dos seus dados?',
-        'Seus planos, marcações e as chaves das suas publicações ficam só neste aparelho. Um backup em Perfil protege tudo se você limpar o navegador ou trocar de celular.',
+        'Seus planos, presenças marcadas e configurações ficam só neste aparelho. O backup em Perfil leva tudo isso para outro celular ou navegador. As chaves das suas publicações não vão no arquivo.',
         'Fazer backup',
         '/perfil'
     ]

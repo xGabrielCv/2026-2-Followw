@@ -27,4 +27,5 @@ Modo offline
 :   Uso do app sem internet, com os dados já carregados no aparelho.
 
 Backup
-:   Cópia dos seus dados locais (planos, marcações, chaves de publicações) que você guarda por conta própria.
+:   Cópia dos seus dados locais (planos, marcações e configurações) que você guarda por conta própria. As chaves das
+    suas publicações não vão no arquivo.

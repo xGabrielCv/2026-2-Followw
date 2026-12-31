@@ -18,5 +18,6 @@ O Followw é um aplicativo que se instala pelo navegador e guarda no aparelho o 
     Quando o app mostra uma cópia salva, ele avisa que não conseguiu atualizar. Sem cópia, mostra que o conteúdo
     está indisponível.
 
-Limpar os dados do navegador apaga o que está guardado no aparelho (planos, marcações e as chaves das suas
-publicações). Faça o **backup** pelo Perfil antes de limpar.
+Limpar os dados do navegador apaga o que está guardado no aparelho. Faça o **backup** pelo Perfil antes: ele leva
+planos, marcações e configurações. As chaves das suas publicações não vão no arquivo, então edite ou apague antes o que
+não quiser deixar no ar.

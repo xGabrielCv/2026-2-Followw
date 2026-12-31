@@ -12,8 +12,9 @@ import { ownReviews } from '#/queries/reviews';
 import { settingsStore } from '#/queries/settings';
 
 /**
- * Cópia do que fica só neste navegador (configurações, calendário, marcações de presença, grades
- * e o segredo das suas avaliações), para levar a outro aparelho sem passar pela nuvem.
+ * Cópia do que fica só neste navegador (configurações, calendário, marcações de presença e grades),
+ * para levar a outro aparelho sem passar pela nuvem. As chaves das publicações nunca vão no arquivo;
+ * `reviews` e `author` só existem para ler backups antigos.
  */
 export interface Backup {
     app: 'followw';
@@ -26,7 +27,7 @@ export interface Backup {
     reviews: Record<string, OwnReview>;
     // emblemas do Wrapped resgatados neste aparelho (opcional: backups antigos não os têm)
     wrappedBadges?: ClaimedBadges;
-    // segredo do aparelho: leva a autoria anônima (apagar o que publicou) para o outro aparelho
+    // só em backups antigos: a chave única de quando cada publicação ainda não tinha a sua
     author?: string;
 }
 
