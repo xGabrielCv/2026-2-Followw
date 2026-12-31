@@ -114,6 +114,10 @@ export function AbsenceReportView({
     const dayLessons = day
         ? everyLesson.filter((lesson) => lesson.occurred_on.slice(0, 10) === day)
         : [];
+    // aula que ainda não aconteceu só pode ser cancelada: presença ou falta nela não entra na conta
+    const given = new Set(data.lessons.map((lesson) => lesson.id));
+    const markable = (status: LessonMarkStatus) =>
+        status === 'cancelada' ? dayLessons : dayLessons.filter((lesson) => given.has(lesson.id));
     const unregistered = data.lessons.filter(
         (lesson) => lesson.status === 'nao_registrada' && current[lesson.id] === undefined
     );
@@ -189,17 +193,19 @@ export function AbsenceReportView({
                     />
                     {day && dayLessons.length > 0 && (
                         <fieldset aria-label="Marcar aulas do dia" className="flex flex-wrap gap-2">
-                            {MARKS.map((mark) => (
-                                <Button
-                                    key={mark.status}
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => apply(dayLessons, mark.status)}
-                                >
-                                    <mark.icon />
-                                    {mark.label}
-                                </Button>
-                            ))}
+                            {MARKS.filter((mark) => markable(mark.status).length > 0).map(
+                                (mark) => (
+                                    <Button
+                                        key={mark.status}
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => apply(markable(mark.status), mark.status)}
+                                    >
+                                        <mark.icon />
+                                        {mark.label}
+                                    </Button>
+                                )
+                            )}
                         </fieldset>
                     )}
                     {day && dayLessons.length === 0 && (
