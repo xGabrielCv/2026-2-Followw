@@ -76,7 +76,7 @@ export function ClassroomScoresDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90dvh] sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Minhas notas</DialogTitle>
+                    <DialogTitle>Calculadora de notas</DialogTitle>
                     <DialogDescription>{subject}</DialogDescription>
                 </DialogHeader>
                 {open && <ScoresPanel {...props} />}

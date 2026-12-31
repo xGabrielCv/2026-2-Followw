@@ -610,7 +610,7 @@ export function helpText(name, page) {
 /** Funções do app que podem ser ligadas e desligadas: nome na tela e explicação. */
 export const FLAG_INFO = {
   data_export:["Botão Exportar meus dados (Uso de dados)", "Desligado: o botão some. O arquivo é montado no aparelho do aluno; nada passa pelo servidor."],
-  classroom_scores:["Minhas notas na página da turma", "Desligado: a linha Minhas notas some da turma. As notas são digitadas pelo aluno, ficam só no aparelho dele e continuam guardadas."],
+  classroom_scores:["Calculadora de notas na página da turma", "Desligado: a linha Calculadora de notas some da turma. As notas são digitadas pelo aluno, ficam só no aparelho dele e continuam guardadas."],
   calendar_file:["Calendário: baixar para outra agenda (.ics)", "Desligado: o botão some do Calendário. O arquivo é montado no aparelho do aluno; nada passa pelo servidor."],
   password_explainer:["Explicação 'Por que pedimos a senha do SIGAA?' no login", "Desligado: o link some da tela de login. A política de privacidade continua explicando."],
   doc_student_card:["Baixar a carteirinha estudantil", "Desligado: a carteirinha não é buscada no SIGAA nem passa pelo servidor."],

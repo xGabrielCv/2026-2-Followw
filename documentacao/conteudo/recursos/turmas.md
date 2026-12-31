@@ -11,9 +11,9 @@ Cada turma mostra:
 - **plano de ensino**: metodologia, critérios de avaliação, cronograma e referências;
 - participantes da turma.
 
-## Minhas notas
+## Calculadora de notas
 
-O SIGAA só mostra a menção no fim do semestre. Em **Minhas notas**, dentro da turma, você anota cada avaliação com peso e
+O SIGAA só mostra a menção no fim do semestre. Em **Calculadora de notas**, dentro da turma, você anota cada avaliação com peso e
 nota e vê a média até aqui e quanto precisa tirar no que falta para cada menção. Os nomes podem vir do plano de ensino.
 
 A conta usa a tabela do [Regimento Geral da UnB](https://unb.br/images/Documentos/Estatuto_e_Regimento_Geral_UnB.pdf)

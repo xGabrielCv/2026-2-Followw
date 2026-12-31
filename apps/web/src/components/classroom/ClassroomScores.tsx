@@ -39,7 +39,7 @@ export function ClassroomScores({
                 className="flex min-h-11 w-full items-center gap-3 rounded-lg py-3 text-left text-sm font-semibold transition-colors outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50"
             >
                 <Calculator aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1">Minhas notas</span>
+                <span className="min-w-0 flex-1">Calculadora de notas</span>
                 <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
                     {average === null ? 'Calcular' : `Média ${formatScore(average)}`}
                 </span>
