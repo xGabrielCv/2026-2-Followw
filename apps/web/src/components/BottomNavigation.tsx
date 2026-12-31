@@ -33,6 +33,7 @@ const navItems: NavItem[] = [
 const MORE_PAGES = [
     '/grupos',
     '/avaliacoes',
+    '/professores',
     '/simulador',
     '/materiais',
     '/comunidade',

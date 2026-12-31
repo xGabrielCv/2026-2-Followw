@@ -64,6 +64,7 @@ describe('BottomNavigation', () => {
         ['/mais', 'Mais opções'],
         ['/grupos', 'Mais opções'],
         ['/avaliacoes', 'Mais opções'],
+        ['/professores/1000001', 'Mais opções'],
         ['/perfil', 'Perfil'],
         ['/perfil/', 'Perfil']
     ])('indica apenas a página atual em %s', async (pathname, label) => {
