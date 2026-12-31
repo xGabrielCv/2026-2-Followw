@@ -114,10 +114,19 @@ class ClassroomRepository:
                 )
             )
         ).one()
-        if current.statistics == payload and current.statistics_synced_at is not None:
+        same = current.statistics == payload
+        # A data diz se o índice foi lido depois da consolidação: o igual também a renova, mas
+        # só uma vez por dia, para não gravar a cada acesso.
+        if (
+            same
+            and current.statistics_synced_at is not None
+            and academic_calendar.local_date(current.statistics_synced_at)
+            == academic_calendar.local_date(synced_at)
+        ):
             return
         classroom = await self._session.get_one(Classroom, classroom_id)
-        classroom.statistics = payload
+        if not same:
+            classroom.statistics = payload
         classroom.statistics_synced_at = synced_at
         await self._session.flush()
 
@@ -302,7 +311,7 @@ class FrequencyRows:
     """As aulas da turma com a situação do aluno nesta leitura do SIGAA, sem gravá-la."""
 
     lessons: list[tuple[Lesson, Attendance | None]]
-    progress: sigaa_client.ClassroomProgress
+    progress: sigaa_client.ClassroomProgress | None
 
 
 class FrequencyRepository:
@@ -330,9 +339,10 @@ class FrequencyRepository:
         )
         await self._drop_unpublished(lessons, entries)
         classroom = await self._session.get_one(Classroom, classroom_id)
-        classroom.progress_taught = frequency.progress.taught
-        classroom.progress_total = frequency.progress.total
-        classroom.progress_percentage = frequency.progress.percentage
+        if frequency.progress is not None:
+            classroom.progress_taught = frequency.progress.taught
+            classroom.progress_total = frequency.progress.total
+            classroom.progress_percentage = frequency.progress.percentage
         await self._session.flush()
         return FrequencyRows(
             lessons=[

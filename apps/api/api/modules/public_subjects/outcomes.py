@@ -14,13 +14,16 @@ from uuid import UUID
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 from sigaa_client import lookup_key
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import DatabaseDep
 from api.db.models import Classroom, ClassroomProfessor, Course, Professor, Subject
 from api.db.search import lookup_sql
-from api.modules.public_subjects.sharing import shared_statistics
+from api.modules.public_subjects.sharing import (
+    closed_statistics,
+    shared_statistics,
+)
 from api.tamburetei import (
     CourseYearMetrics,
     ExternalOutcomeRates,
@@ -115,9 +118,7 @@ async def _samples(session: AsyncSession, *conditions) -> list[_Sample]:
         .outerjoin(ClassroomProfessor, ClassroomProfessor.classroom_id == Classroom.id)
         .outerjoin(Professor, Professor.id == ClassroomProfessor.professor_id)
         .where(
-            # `None` vira o null do JSON na coluna: só valem listas com fatias
-            func.jsonb_typeof(Classroom.statistics) == "array",
-            Classroom.statistics != [],
+            closed_statistics(),
             shared_statistics(),
             *conditions,
         )

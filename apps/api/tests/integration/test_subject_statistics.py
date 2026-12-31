@@ -514,10 +514,14 @@ def test_compartilhamento_include_closing_pega_turma_consolidada_sem_duplicar_se
     async def fake_stats(front_end_id: str):
         if front_end_id == "TURMA_ATUAL_CONSOLIDADA":
             return [
-                StatisticsShare(situation="aprovado", count=9, percentage=90.0),
-                StatisticsShare(situation="reprovado", count=1, percentage=10.0),
+                StatisticsShare(situation="aprovado", percentage=90.0),
+                StatisticsShare(situation="reprovado", percentage=10.0),
             ]
-        return []
+        # sem consolidação, o gráfico do SIGAA vem inteiro como "matriculado"
+        return [
+            StatisticsShare(situation="aprovado", percentage=0.0),
+            StatisticsShare(situation="matriculado", percentage=100.0),
+        ]
 
     stub_sigaa.classrooms.get_classroom_statistics.side_effect = fake_stats
     client.cookies.update(cookies(refresh=CREDENCIAIS))
@@ -549,6 +553,91 @@ def test_compartilhamento_include_closing_pega_turma_consolidada_sem_duplicar_se
     )
     with database() as session:
         assert session.scalars(select(SharedStatistics)).all() == []
+
+
+def _encerradas(stub_sigaa, *numeros):
+    stub_sigaa.classrooms.list_classrooms.return_value = [
+        SigaaClassroom(
+            id=f"TURMA{numero}",
+            number=numero,
+            semester="2026.1",
+            subject=SigaaSubject(code="FGA0003", name="A"),
+        )
+        for numero in numeros
+    ]
+
+
+def test_turma_parcial_nao_entra_nos_indices_e_e_relida(
+    client, database, cookies, stub_sigaa, hoje
+):
+    from sigaa_client import StatisticsShare
+    from sqlalchemy import update
+
+    with database.begin() as session:
+        session.add(Subject(code="FGA0003", name="A"))
+        session.flush()
+        parcial = [{"situation": "matriculado", "percentage": 100}]
+        _classroom(session, "FGA0003", "01", "2026.1", parcial, shared=False)
+        session.flush()
+        # lida logo depois do fim do semestre, antes de o docente consolidar
+        session.execute(
+            update(Classroom).values(
+                statistics_synced_at=datetime(2026, 7, 27, 15, tzinfo=UTC)
+            )
+        )
+    hoje(datetime(2026, 7, 30, 12))
+    _encerradas(stub_sigaa, "01")
+    leitura = stub_sigaa.classrooms.get_classroom_statistics
+    leitura.return_value = [StatisticsShare(situation="matriculado", percentage=100)]
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    ainda = client.put("/me/statistics-sharing", json={"shared": True}).json()
+    assert ainda == {"shared": True, "classrooms": 0, "pending": False, "keys": {}}
+    assert leitura.await_count == 1
+    assert client.get("/public/subjects/FGA0003/outcomes").json()["subject"] is None
+
+    leitura.return_value = [
+        StatisticsShare(situation="aprovado", percentage=80),
+        StatisticsShare(situation="reprovado", percentage=20),
+    ]
+    with database.begin() as session:
+        session.execute(
+            update(Classroom).values(
+                statistics_synced_at=datetime(2026, 7, 28, 12, tzinfo=UTC)
+            )
+        )
+    fechada = client.put("/me/statistics-sharing", json={"shared": True}).json()
+    assert fechada["classrooms"] == 1
+    assert (
+        client.get("/public/subjects/FGA0003/outcomes").json()["subject"]["approved"]
+        == 80
+    )
+
+
+def test_uma_turma_com_falha_nao_impede_as_outras(
+    client, database, cookies, stub_sigaa
+):
+    from sigaa_client import ClassroomUnavailable, SigaaParseError, StatisticsShare
+
+    with database.begin() as session:
+        session.add(Subject(code="FGA0003", name="A"))
+    _encerradas(stub_sigaa, "01", "02")
+    falha = ClassroomUnavailable("Comportamento Inesperado!")
+
+    async def ler(front_end_id):
+        if front_end_id == "TURMA01":
+            raise falha
+        return [StatisticsShare(situation="aprovado", percentage=100)]
+
+    stub_sigaa.classrooms.get_classroom_statistics.side_effect = ler
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    status = client.put("/me/statistics-sharing", json={"shared": True}).json()
+    # turma que o SIGAA nunca abre não prende o app em novas tentativas
+    assert (status["classrooms"], status["pending"]) == (1, False)
+    falha = SigaaParseError("tela diferente")
+    status = client.put(
+        "/me/statistics-sharing", json={"shared": True, "keys": status["keys"]}
+    ).json()
+    assert (status["classrooms"], status["pending"]) == (1, True)
 
 
 def test_media_geral_ignora_turmas_com_matriculados_mas_preserva_semestre(

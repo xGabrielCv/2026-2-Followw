@@ -8,18 +8,30 @@ from typing import Annotated
 
 import httpx
 from pydantic import BaseModel, Field, StringConstraints
-from sigaa_client import SigaaError
-from sqlalchemy import delete, func, select, tuple_
+from sigaa_client import (
+    ClassroomUnavailable,
+    LinkChoiceRequired,
+    SigaaError,
+    SigaaParseError,
+)
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api import academic_calendar
 from api.account import Account
 from api.anonymous import resource_key
 from api.db.context import apply_context, set_context
 from api.db.main import Database
 from api.db.models import Classroom, SharedStatistics
 from api.modules.classrooms.repository import ClassroomRepository
-from api.modules.classrooms.service import ClassroomService
+from api.modules.classrooms.service import (
+    ClassroomService,
+    Turma,
+    saved_statistics,
+    statistics_outdated,
+)
+from api.modules.public_subjects.sharing import closed_statistics, has_enrolled
 from api.sigaa import SigaaConnection
 
 
@@ -60,35 +72,29 @@ async def set_sharing(
     turmas = await ClassroomService(account, db).list_turmas("all")
     eligible = [turma for turma in turmas if not turma.current or include_closing]
     eligible_ids = [turma.row.id for turma in eligible]
-    missing = [
-        turma.row.id for turma in eligible if turma.row.statistics_synced_at is None
-    ]
     pending = False
-    minted: dict[uuid.UUID, str] = {}
-    if shared and missing:
+    if shared:
+        calendar = await db.read(academic_calendar.read_calendar)
+        saved = await db.read(lambda session: saved_statistics(session, eligible_ids))
+        missing = [
+            turma
+            for turma in eligible
+            if statistics_outdated(
+                saved.get(turma.row.id), turma.row.semester, calendar
+            )
+        ]
         # Credenciais nunca saem para filas persistentes, nem mesmo cifradas.
         try:
             async with asyncio.timeout(15):
-                minted.update(
-                    await fetch_and_share_statistics(
-                        account.connection,
-                        db,
-                        keys,
-                        turmas=turmas,
-                        include_closing=include_closing,
-                        share=False,
-                    )
-                )
+                pending = not await _fetch_missing(account.connection, db, missing)
         except TimeoutError, SigaaError, httpx.HTTPError:
             pending = True
-    # Com as chaves recém-sorteadas, para a mesma turma não ganhar uma segunda liberação. Ao desativar,
-    # vale toda turma que o navegador tem chave, inclusive a do semestre em encerramento.
-    known = {**keys, **minted}
+    # Ao desativar, vale toda turma que o navegador tem chave, inclusive a do semestre em
+    # encerramento.
     targets = eligible_ids if shared else list(keys)
-    count, more = await db.write(
-        lambda session: _share(session, known, targets, shared)
+    count, minted = await db.write(
+        lambda session: _share(session, keys, targets, shared)
     )
-    minted.update(more)
     return SharingStatus(
         shared=shared,
         classrooms=count if shared else 0,
@@ -97,42 +103,37 @@ async def set_sharing(
     )
 
 
-async def fetch_and_share_statistics(
-    connection: SigaaConnection,
-    db: Database,
-    keys: dict[uuid.UUID, str],
-    *,
-    turmas: list | None = None,
-    include_closing: bool = False,
-    share: bool = True,
-) -> dict[uuid.UUID, str]:
-    """Job: busca os índices das turmas encerradas (ou em encerramento >= 98%) que faltam e os libera."""
-    if turmas is None:
-        account = Account(connection)
-        turmas = await ClassroomService(account, db).list_turmas("all")
+async def _fetch_missing(
+    connection: SigaaConnection, db: Database, turmas: list[Turma]
+) -> bool:
+    """Lê os índices que faltam, em sequência; `False` se alguma leitura precisa ser repetida."""
+    if not turmas:
+        return True
     client = await connection.client()
-    eligible_ids = []
+    complete = True
     for turma in turmas:
-        if turma.current and not include_closing:
+        try:
+            shares = await client.classrooms.get_classroom_statistics(
+                turma.front_end_id
+            )
+        except LinkChoiceRequired:
+            raise
+        except ClassroomUnavailable:
+            # Turma que o SIGAA nunca abre: repetir a cada acesso não muda nada.
             continue
-        eligible_ids.append(turma.row.id)
-        if turma.row.statistics_synced_at is not None:
+        except SigaaParseError:
+            # A falha é desta turma; as outras seguem.
+            complete = False
             continue
-        shares = await client.classrooms.get_classroom_statistics(turma.front_end_id)
-        # Turma ainda em curso sem consolidação devolve lista vazia: não grava nem marca como sincronizada.
-        if turma.current and not shares:
+        # Turma em curso sem consolidação: não grava. O envio do semestre encerrado a busca.
+        if turma.current and (not shares or has_enrolled(shares)):
             continue
         await db.write(
             lambda session, turma=turma, shares=shares: ClassroomRepository(
                 session
             ).save_statistics(turma.row.id, shares, datetime.now(UTC))
         )
-    if not share:
-        return {}
-    _, minted = await db.write(
-        lambda session: _share(session, keys, eligible_ids, shared=True)
-    )
-    return minted
+    return complete
 
 
 async def _share(
@@ -147,9 +148,7 @@ async def _share(
     with_statistics = list(
         await session.scalars(
             select(Classroom.id).where(
-                Classroom.id.in_(classrooms),
-                func.jsonb_typeof(Classroom.statistics) == "array",
-                Classroom.statistics != [],
+                Classroom.id.in_(classrooms), closed_statistics()
             )
         )
     )

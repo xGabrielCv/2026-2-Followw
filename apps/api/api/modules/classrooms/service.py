@@ -17,6 +17,7 @@ from sigaa_client import (
     ClassroomNotFound,
     ClassroomTeachingPlan,
     Grade,
+    GradesUnavailable,
     SigaaError,
     SigaaParseError,
     StatisticsShare,
@@ -34,6 +35,7 @@ from api.db.main import DatabaseDep
 from api.db.models import Classroom, Course
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.me.profile import enrollment
+from api.modules.public_subjects.sharing import has_enrolled
 from api.modules.recommendations.repository import RecommendationRepository
 from api.schemas import (
     ClassroomOffer,
@@ -153,7 +155,14 @@ class ClassroomService:
         grades: dict[tuple[str, str], Grade | None] = {}
         resolved_grades: dict[tuple[str, str, str], Grade] = {}
         if has_gradable:
-            raw_grades = await self._account.grades()
+            try:
+                raw_grades = await self._account.grades()
+            except GradesUnavailable:
+                # Nas turmas atuais a menção é acessória. No histórico não: a lista sem ela
+                # trocaria, no aparelho, as menções já salvas por vazio.
+                if semester is not None:
+                    raise
+                raw_grades = []
             conflicts: dict[tuple[str, str], frozenset[Grade | None]] = {}
             for item in raw_grades:
                 key = (normalize(item.subject_code), item.semester)
@@ -295,7 +304,7 @@ class ClassroomService:
         """
         calendar = await self._db.read(academic_calendar.read_calendar)
         saved = await self._db.read(
-            lambda session: _saved_statistics(
+            lambda session: saved_statistics(
                 session, [turma.row.id for turma in turmas if not turma.current]
             )
         )
@@ -360,7 +369,7 @@ class ClassroomStatisticsResult(BaseModel):
     source: Literal["servidor", "sigaa"] | None = None
 
 
-async def _saved_statistics(
+async def saved_statistics(
     session: AsyncSession, classroom_ids: list[UUID]
 ) -> dict[UUID, tuple[list[dict[str, object]] | None, datetime | None]]:
     """Os índices guardados das turmas, numa leitura só (as colunas são adiadas no modelo)."""
@@ -387,10 +396,28 @@ def _stored_statistics(
         return None
     if not academic_calendar.grades_frozen(turma.row.semester, synced_at, calendar):
         return None
+    if statistics_outdated(saved, turma.row.semester, calendar):
+        return None
     try:
         return [StatisticsShare.model_validate(item) for item in statistics]
     except ValueError:
         return None
+
+
+def statistics_outdated(
+    saved: tuple[list[dict[str, object]] | None, datetime | None] | None,
+    semester: str,
+    calendar: academic_calendar.AcademicCalendar | None,
+) -> bool:
+    """Falta ler o índice, ou o guardado é parcial (docente que consolida com atraso)."""
+    if saved is None or saved[1] is None:
+        return True
+    statistics, synced_at = saved
+    return has_enrolled(
+        statistics or ()
+    ) and not academic_calendar.partial_statistics_settled(
+        semester, synced_at, calendar
+    )
 
 
 def _in_semester(item: sigaa_client.Classroom, semester: str | None) -> bool:

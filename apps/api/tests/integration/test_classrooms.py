@@ -1,7 +1,7 @@
 """Turmas do aluno: lidas do SIGAA a cada pedido, sem nada do aluno no banco."""
 
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4
 
 import pytest
@@ -633,6 +633,97 @@ def test_indice_ainda_na_janela_de_consolidacao_e_lido_de_novo(
     aluno.get("/classrooms/BBB222/statistics")
     aluno.get("/classrooms/BBB222/statistics")
     assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 2
+
+
+def _encerrada_em_2026_1(stub_sigaa):
+    # 2025.2 está fora do calendário local: lá, tudo já conta como encerrado há muito tempo
+    stub_sigaa.classrooms.list_classrooms.return_value = [
+        ATUAL,
+        PASSADA.model_copy(update={"semester": "2026.1"}),
+    ]
+
+
+def test_indice_igual_renova_a_data_e_passa_a_valer(aluno, stub_sigaa, database, hoje):
+    """Lido um dia antes de a tolerância acabar, o índice não podia ficar "aberto" para sempre."""
+    from sqlalchemy import update
+
+    hoje(datetime(2026, 7, 30, 12))
+    _encerrada_em_2026_1(stub_sigaa)
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = INDICE
+    aluno.get("/classrooms", params={"semester": "all"})
+    aluno.get("/classrooms/BBB222/statistics")
+    with database.begin() as session:
+        session.execute(
+            update(ClassroomRow)
+            .where(ClassroomRow.front_end_id == "BBB222")
+            .values(statistics_synced_at=datetime(2026, 7, 24, 15, tzinfo=UTC))
+        )
+    for _ in range(3):
+        assert aluno.get("/classrooms/BBB222/statistics").status_code == 200
+    # só a primeira voltou ao SIGAA; o índice igual renovou a data e fechou
+    assert stub_sigaa.classrooms.get_classroom_statistics.await_count == 2
+
+
+def test_indice_parcial_e_relido_depois_de_um_dia(aluno, stub_sigaa, database, hoje):
+    """O docente consolidou com atraso: 90% "matriculado" não pode valer como índice final."""
+    from sqlalchemy import update
+
+    parcial = (
+        StatisticsShare(situation=StudentSituation.APROVADO, percentage=10),
+        StatisticsShare(situation=StudentSituation.MATRICULADO, percentage=90),
+    )
+    stub_sigaa.classrooms.get_classroom_statistics.return_value = parcial
+    agora = datetime(2026, 7, 30, 15, tzinfo=UTC)
+
+    def lido_em(quando):
+        with database.begin() as session:
+            session.execute(
+                update(ClassroomRow)
+                .where(ClassroomRow.front_end_id == "BBB222")
+                .values(statistics_synced_at=quando)
+            )
+
+    leituras = stub_sigaa.classrooms.get_classroom_statistics
+    hoje(datetime(2026, 7, 30, 12))
+    _encerrada_em_2026_1(stub_sigaa)
+    aluno.get("/classrooms", params={"semester": "all"})
+    aluno.get("/classrooms/BBB222/statistics")
+    lido_em(agora - timedelta(hours=20))
+    aluno.get("/classrooms/BBB222/statistics")
+    assert leituras.await_count == 1
+    lido_em(agora - timedelta(hours=25))
+    leituras.return_value = INDICE
+    certo = aluno.get("/classrooms/BBB222/statistics").json()
+    assert leituras.await_count == 2 and [s["percentage"] for s in certo] == [80, 20]
+
+
+def test_notas_em_processamento_so_barram_a_lista_com_historico(
+    aluno, stub_sigaa, monkeypatch
+):
+    from sigaa_client import GradesUnavailable
+
+    stub_sigaa.classrooms.list_grades.side_effect = GradesUnavailable("processando")
+    todas = aluno.get("/classrooms", params={"semester": "all"})
+    assert todas.status_code == 409 and "matrículas" in todas.json()["detail"]
+    # as turmas atuais seguem: nelas a menção é acessória
+    monkeypatch.setattr(academic_calendar, "today", lambda: date(2027, 6, 1))
+    atuais = aluno.get("/classrooms")
+    assert atuais.status_code == 200, atuais.text
+    assert atuais.json()[0]["reported_grade"] is None
+
+
+def test_horario_com_varios_intervalos_planeja_cada_trecho_no_seu():
+    horario = "2M12 (11/01/2027 - 15/01/2027), 2M34 3M12 (18/01/2027 - 22/01/2027)"
+    timetable = Timetable.parse(horario)
+    dias = [date(2027, 1, dia) for dia in (11, 12, 18, 19, 25, 26)]
+    assert timetable.plan(dias) == [
+        (date(2027, 1, 11), Period(time(8), time(9, 50))),
+        (date(2027, 1, 18), Period(time(10), time(11, 50))),
+        (date(2027, 1, 19), Period(time(8), time(9, 50))),
+    ]
+    assert timetable.period(date(2027, 1, 12), 0) is None
+    # sem datas, tudo continua semanal
+    assert len(Timetable.parse("2M12 3M12").plan(dias)) == 6
 
 
 def test_indice_vazio_guardado_nunca_vale(aluno, stub_sigaa):

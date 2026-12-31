@@ -35,6 +35,9 @@ _SEMESTER = re.compile(r"([0-9]{4})\.([0-9])")
 MEMBERS_TOLERANCE = timedelta(days=3)
 # Docente que consolida a turma com atraso ainda tem a menção lida.
 GRADES_TOLERANCE = timedelta(days=3)
+# Depois disso, o índice que ainda traz "matriculado" não muda mais: vale a última leitura.
+STATISTICS_TOLERANCE = timedelta(days=30)
+PARTIAL_STATISTICS_TTL = timedelta(days=1)
 _NO_CLASS = {
     CalendarEventCategory.HOLIDAY,
     CalendarEventCategory.OPTIONAL_HOLIDAY,
@@ -125,6 +128,19 @@ def grades_frozen(
         GRADES_TOLERANCE,
         local_date(synced_at),
         calendar=calendar,
+    )
+
+
+def partial_statistics_settled(
+    semester: str, synced_at: datetime, calendar: AcademicCalendar | None = None
+) -> bool:
+    """O índice parcial ainda serve: lido há menos de um dia ou depois de passado o prazo."""
+    return now() - synced_at < PARTIAL_STATISTICS_TTL or ended(
+        semester,
+        Event.SEMESTER_END,
+        STATISTICS_TOLERANCE,
+        local_date(synced_at),
+        calendar,
     )
 
 
