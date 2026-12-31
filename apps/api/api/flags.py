@@ -247,7 +247,7 @@ UNB_LINKS = {
     "unb_proic": ("Iniciação científica", "https://proic.unb.br/"),
     "unb_pet": ("Programa de Educação Tutorial", "https://deg.unb.br/pet/"),
     "unb_extensao": ("Extensão e bolsas", "https://dex.unb.br/fazerextensao/"),
-    "unb_inovacao": ("Inovação, CDT e PCTec", "https://cdt.unb.br/pt-br/"),
+    "unb_inovacao": ("Inovação, CDT e PCTec", "https://cdt.unb.br/"),
     "unb_semana_universitaria": (
         "Semana Universitária",
         "https://dex.unb.br/semanauniversitariaunb/",
@@ -733,7 +733,7 @@ UNB_EXTRA_LINKS: dict[str, tuple[str, tuple[tuple[str, str, str], ...]]] = {
             (
                 "unb_noticias_agenda",
                 "UnBAgenda (eventos)",
-                "https://noticias.unb.br/component/agenda/agendas",
+                "https://noticias.unb.br/agenda-de-eventos/",
             ),
             (
                 "unb_noticias_secom",
