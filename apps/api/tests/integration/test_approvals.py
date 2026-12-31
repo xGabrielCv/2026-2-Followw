@@ -244,6 +244,62 @@ def test_avaliacao_retida_pode_ser_corrigida_e_apagada_por_quem_enviou(aluno, da
         assert session.scalars(select(PendingSubmission)).all() == []
 
 
+def test_edicao_direta_descarta_a_antiga_que_esperava_aprovacao(aluno, database):
+    from api.db.models import Professor
+
+    with database.begin() as session:
+        session.add(Professor(siape=1234567, name="Docente de Teste"))
+    configurar(aluno, hold_links=True)
+    token = "c" * 64
+    header = {"X-Review-Token": token}
+    criada = aluno.post(
+        "/reviews",
+        json={"siape": 1234567, "credential": token, "rating": 40, "comment": "Antes"},
+    )
+    assert criada.status_code == 201, criada.text
+    rota = f"/reviews/{criada.json()['review']['id']}"
+    retida = aluno.put(
+        rota, json={"rating": 10, "comment": "Veja https://x.com"}, headers=header
+    )
+    assert retida.status_code == 202
+    assert fila(aluno)["total"] == 1
+    direta = aluno.put(rota, json={"rating": 90, "comment": "Depois"}, headers=header)
+    assert direta.status_code == 200, direta.text
+    assert fila(aluno)["total"] == 0
+    with database() as session:
+        assert session.scalar(select(ProfessorReview.rating)) == 90
+
+
+def test_novo_destino_do_achado_descarta_o_que_esperava_aprovacao(owner, client):
+    aluno = client
+    aviso = aluno.post(lost.PATH, json=notice(), headers=lost.headers())
+    assert aviso.status_code == 201, aviso.text
+    rota = f"{lost.PATH}/{aviso.json()['id']}"
+
+    def renovar(**campos):
+        from api.modules.community.permissions import issue_permission
+
+        return aluno.patch(
+            rota,
+            json={"action": "renew", **campos},
+            headers={
+                "X-Followw-Author": "b" * 64,
+                "X-Followw-Permit": issue_permission("PATCH", rota),
+            },
+        )
+
+    configurar(aluno, blocked_terms=["quiosque"])
+    retida = renovar(
+        handoff="other", other_handoff="Quiosque azul", privacy_confirmed=True
+    )
+    assert retida.status_code == 202, retida.text
+    # renovar sem trocar o destino não mexe no que espera
+    assert renovar().status_code == 200
+    assert fila(aluno)["total"] == 1
+    assert renovar(handoff="portaria").status_code == 200
+    assert fila(aluno)["total"] == 0
+
+
 def test_moderador_decide_mas_nao_muda_a_configuracao(roles, client):
     _, sessoes, _ = roles
     client.cookies.clear()

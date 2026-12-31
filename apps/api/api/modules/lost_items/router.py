@@ -500,10 +500,11 @@ async def change_status(
             )
             if body.other_handoff:
                 reject_private(texts)
+            # O destino escolhido agora substitui o que ainda esperava aprovação.
+            for waiting, _ in await pending(session, "lost_item", str(row.id)):
+                await discard(session, waiting)
             if hours:
                 # O prazo é renovado já; só o texto novo espera a aprovação.
-                for waiting, _ in await pending(session, "lost_item", str(row.id)):
-                    await discard(session, waiting)
                 held = await hold(
                     session,
                     "lost_item",
