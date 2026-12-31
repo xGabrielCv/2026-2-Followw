@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { resetAdmin } from './helpers/admin';
+import { onPageError } from './helpers/engine';
 
 const password = 'senha-sintetica-apenas-para-e2e';
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -30,7 +31,7 @@ test('aluno abre chamado sem login, o atendimento responde e o aluno vê a respo
     const staff = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const phone = await student.newPage();
     const desk = await staff.newPage();
-    for (const page of [phone, desk]) page.on('pageerror', (error) => failures.push(error.message));
+    for (const page of [phone, desk]) onPageError(page, (message) => failures.push(message));
 
     // ---- aluno: Mais → Suporte e ajuda → novo chamado
     await phone.goto('/mais');
@@ -48,7 +49,10 @@ test('aluno abre chamado sem login, o atendimento responde e o aluno vê a respo
     await form.getByRole('button', { name: 'Enviar' }).click();
     const warning = phone.getByRole('dialog', { name: 'Dado pessoal identificado' });
     await expect(warning).toContainText('Matrícula');
+    // só a janela de cima aparece, e a de baixo volta com o texto que a pessoa escreveu
+    await expect(phone.locator('[role="dialog"]').first()).toBeHidden();
     await warning.getByRole('button', { name: 'Corrigir o texto' }).click();
+    await expect(form.getByLabel('Mensagem')).toHaveValue(/a agenda trava/);
     await form.getByLabel('Mensagem').fill('A agenda do dia fica em branco ao abrir o app.');
     await form.getByRole('button', { name: 'Enviar' }).click();
     const code = phone.getByRole('dialog', { name: /Chamado #\d+ aberto/ });

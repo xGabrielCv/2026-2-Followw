@@ -544,11 +544,15 @@ body:has(main :is(input, textarea, [contenteditable='true']):focus) {
     grid-template-columns: 4rem repeat(6, minmax(0, 1fr));
 }
 
-/* Nunca uma janela sobre a outra: só a aberta por último aparece; a anterior volta quando ela fecha. */
+/*
+ * Nunca uma janela sobre a outra: só a aberta por último aparece; a anterior volta quando ela fecha.
+ * Procurar "uma vizinha aberta depois" (`:has(~ …)`) dá na mesma, mas o Firefox não refaz a conta quando
+ * a vizinha é retirada de uma vez, e a janela de baixo continuava invisível.
+ */
 [data-slot$='dialog-content'][data-nested-dialog-open],
 body
-    > :has([data-slot$='dialog-content'][data-open]):has(
-        ~ * [data-slot$='dialog-content'][data-open]
+    > :has([data-slot$='dialog-content'][data-open]):not(
+        :nth-last-child(1 of :has([data-slot$='dialog-content'][data-open]))
     ) {
     visibility: hidden;
 }
