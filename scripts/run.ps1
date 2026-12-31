@@ -431,6 +431,10 @@ $databaseManager = $null
 $managerInstalled = -not $SkipCloudBeaver -and (Test-Path (Join-Path $Local 'cloudbeaver\runtime.json'))
 if ($SkipCloudBeaver) { $env:CLOUDBEAVER_ENABLED = 'false' }
 try {
+    # Fechar a aba não passa pelo finally: o vigia encerra o que ficaria ligado sem dono.
+    $guard = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f (Join-Path $PSScriptRoot 'run-guard.ps1')), '-Owner', $PID)
+    if ($startedDb) { $guard += '-StopDatabase' }
+    Start-Process powershell -WindowStyle Hidden -ArgumentList $guard
     # CloudBeaver, API e front sobem juntos; cada um é conferido depois, sem um esperar o outro.
     if ($managerInstalled) {
         $env:CLOUDBEAVER_ENABLED = 'true'

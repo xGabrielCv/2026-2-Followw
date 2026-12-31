@@ -47,7 +47,7 @@ $escaped = [Regex]::Escape($Root)
 $processes.Values |
     Where-Object {
         $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -match $escaped -and
-        $_.CommandLine -match 'uvicorn|update_data\.py|vite|bun(\.exe)?"? (run )?dev|run\.ps1|cloudbeaver-service\.ps1|cloudbeaver' -and
+        $_.CommandLine -match 'uvicorn|update_data\.py|vite|bun(\.exe)?"? (run )?dev|run\.ps1|run-guard\.ps1|cloudbeaver-service\.ps1|cloudbeaver' -and
         $_.CommandLine -notmatch 'stop\.ps1|restart\.ps1'
     } |
     ForEach-Object { taskkill /PID $_.ProcessId /T /F 2>$null | Out-Null; $stopped++ }
