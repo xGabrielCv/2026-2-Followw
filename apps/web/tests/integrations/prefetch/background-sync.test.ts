@@ -7,7 +7,9 @@ import type { UserProfile } from '#/queries/me';
 
 import { runBackgroundSync, syncPause } from '#/integrations/prefetch/background-sync';
 import { periodFromKey } from '#/lib/wrapped/period';
+import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { apiClient } from '#/queries/client';
+import { ApiError } from '#/queries/errors';
 
 const turma = (id: string, current: boolean, semester = '2026.2') => ({
     id,
@@ -86,6 +88,40 @@ describe('carregamento em segundo plano', () => {
             // tudo fresco no cache: nada vai à rede
             expect(order).toEqual([]);
             expect(again.every((step) => step.cached)).toBe(true);
+        } finally {
+            apiClient.eject(middleware);
+            client.clear();
+        }
+    });
+
+    test('com o SIGAA fora do ar, tenta uma vez por passo e desiste depois de três seguidos', async () => {
+        // a repetição padrão do app vale para o que está na tela, não para o que ninguém pediu
+        const client = new QueryClient({
+            defaultOptions: { queries: { retry: 2, retryDelay: 1 } }
+        });
+        const current = ['T1', 'T2', 'T3', 'T4', 'T5'].map((id) => turma(id, true));
+        client.setQueryData(classroomsQueryOptions.queryKey, current);
+        client.setQueryData(allClassroomsQueryOptions.queryKey, current);
+        const asked: string[] = [];
+        const middleware: Middleware = {
+            onRequest({ request }) {
+                asked.push(new URL(request.url).pathname.replace('/api', ''));
+                throw new ApiError(502, 'SIGAA is unavailable');
+            }
+        };
+        apiClient.use(middleware);
+        try {
+            const log = await runBackgroundSync(client, new AbortController().signal);
+            expect(asked).toEqual([
+                '/classrooms/T1/frequency',
+                '/classrooms/T2/frequency',
+                '/classrooms/T3/frequency'
+            ]);
+            expect(log.slice(2).map((step) => step.outcome)).toEqual([
+                'unavailable',
+                'unavailable',
+                'unavailable'
+            ]);
         } finally {
             apiClient.eject(middleware);
             client.clear();

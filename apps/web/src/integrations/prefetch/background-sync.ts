@@ -42,6 +42,8 @@ export interface SyncStep {
 
 // pausa entre os passos: o pedido que o aluno faz na tela passa na frente
 const GAP_MS = 250;
+// três passos seguidos sem resposta: o SIGAA está fora, e insistir só pesa para todo mundo
+const MAX_UNAVAILABLE = 3;
 
 export const syncPause = (ms: number, signal: AbortSignal) =>
     new Promise<void>((resolve) => {
@@ -61,11 +63,16 @@ export const syncPause = (ms: number, signal: AbortSignal) =>
 class Runner {
     readonly log: SyncStep[] = [];
     private halted = false;
+    private unavailable = 0;
 
     constructor(
         private readonly queryClient: QueryClient,
         private readonly signal: AbortSignal
     ) {}
+
+    get stopped() {
+        return this.halted || this.signal.aborted;
+    }
 
     async step<TData, TError, TQueryKey extends QueryKey>(
         name: string,
@@ -86,7 +93,11 @@ class Runner {
             );
         const start = performance.now();
         try {
-            const data = await this.queryClient.query(options);
+            // sem ninguém esperando na tela, uma tentativa basta: a próxima abertura tenta de novo
+            const data = await this.queryClient.query(
+                query?.getObserversCount() ? options : { ...options, retry: false }
+            );
+            if (!fresh) this.unavailable = 0;
             this.log.push({
                 name,
                 ms: Math.round(performance.now() - start),
@@ -104,7 +115,9 @@ class Runner {
                   : error instanceof ApiError && error.status === 502
                     ? 'unavailable'
                     : 'temporary';
-            if (outcome === 'authentication') this.halted = true;
+            this.unavailable = outcome === 'unavailable' ? this.unavailable + 1 : 0;
+            if (outcome === 'authentication' || this.unavailable >= MAX_UNAVAILABLE)
+                this.halted = true;
             this.log.push({
                 name,
                 ms: Math.round(performance.now() - start),
@@ -179,7 +192,7 @@ export async function runBackgroundSync(
             )
     );
     // 5. Wrapped em segundo plano, reaproveitando tudo que já entrou no cache acima
-    if (wrapped && !signal.aborted) {
+    if (wrapped && !runner.stopped) {
         const start = performance.now();
         try {
             const status = await prepareWrappedInBackground(
