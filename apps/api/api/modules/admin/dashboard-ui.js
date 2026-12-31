@@ -171,6 +171,25 @@ export function installDecorator() {
 
 // ---- Blocos de tela ----
 
+/** Opções que só valem com outra ligada: ficam apagadas, em vez de se perderem em silêncio ao salvar. */
+export function needs(main, ...options) {
+    const sync = () => {
+        for (const option of options) {
+            option.disabled = !main.checked;
+            if (!main.checked) option.checked = false;
+        }
+    };
+    main.addEventListener('change', sync);
+    sync();
+}
+
+/** Opções que não valem juntas: marcar uma desmarca as outras. */
+export function oneOf(...options) {
+    for (const option of options) option.addEventListener('change', () => {
+        if (option.checked) for (const other of options) if (other !== option) other.checked = false;
+    });
+}
+
 export function pageHeader(title, description, ...actions) {
     return el('header', { class: 'page-heading' },
         el('div', { class: 'grow' }, el('h1', {}, title), description ? el('p', { class: 'muted' }, description) : null),

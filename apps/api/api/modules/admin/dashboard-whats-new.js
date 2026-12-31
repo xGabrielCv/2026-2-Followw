@@ -1,6 +1,6 @@
 // Novidades: o aviso "O que há de novo" que o app mostra ao abrir.
 import { call, confirmation, el, notice, when } from './dashboard-core.js';
-import { pageHeader } from './dashboard-ui.js';
+import { needs, oneOf, pageHeader } from './dashboard-ui.js';
 
 const SOURCES = { release: 'Última release do GitHub (automático)', manual: 'Texto escrito aqui' };
 
@@ -11,6 +11,8 @@ export async function whatsNewView(render) {
     const enabled = checkbox(cfg.display !== 'off');
     const test = checkbox(cfg.display === 'test');
     const forced = checkbox(cfg.display === 'forced');
+    needs(enabled, test, forced);
+    oneOf(test, forced);
     const source = el('select', { 'aria-label': 'De onde vem o texto' },
         Object.entries(SOURCES).map(([value, label]) => el('option', { value, selected: cfg.source === value }, label)));
     const repo = el('input', { type: 'text', value: cfg.repo, maxlength: 140, spellcheck: 'false', placeholder: 'dono/repositorio' });

@@ -1,6 +1,6 @@
 // Avisos de atualização: pop-ups quando sai algo novo e lembretes aleatórios.
 import { call, el, notice } from './dashboard-core.js';
-import { pageHeader } from './dashboard-ui.js';
+import { needs, pageHeader } from './dashboard-ui.js';
 
 const EVENTS = [
     ['offer', 'Oferta do próximo semestre', 'Avisa quando a oferta de turmas de um semestre novo é divulgada.'],
@@ -34,6 +34,7 @@ export async function updatePopupsView(render) {
         const rule = cfg[key];
         const on = checkbox(rule.mode !== 'off');
         const test = checkbox(rule.mode === 'test');
+        needs(on, test);
         const title = el('input', { type: 'text', value: rule.title || '', maxlength: 120, placeholder: 'Usar o título padrão' });
         const message = el('textarea', { rows: 2, maxlength: 400, placeholder: 'Usar a mensagem padrão' }, rule.message || '');
         const chance = reminder ? el('input', { type: 'number', min: 0, max: 100, step: 1, value: rule.chance, required: true }) : null;
