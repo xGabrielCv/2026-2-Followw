@@ -3,16 +3,20 @@ import { expect, test } from 'bun:test';
 import type { CurriculumModel, FlowSubject } from '#/lib/curriculum/types';
 
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
+import { flowStatistics } from '#/lib/curriculum/statistics';
 import {
     availableNow,
+    averagePace,
     fastestScenario,
     forecast,
+    forecastText,
     failureImpact,
     lockGraduation,
     ownPace,
     recoveryPace,
     freeHoursPlan,
     missingChain,
+    outsideRequirements,
     termOf,
     paceFor,
     progressOf,
@@ -257,4 +261,117 @@ test('pré-requisito feito fora do fluxo (optativa em curso) libera a matéria n
     const plan = planFor(flow, state, SCENARIOS[1].scenario);
     expect(plan.blocked).toEqual([]);
     expect(plan.remainingSemesters).toBe(1);
+});
+
+type Extra = { corequisites?: string[][]; equivalences?: string[][]; hours?: number };
+const flow = (...periods: [string, string[][]?, Extra?][][]) =>
+    normalizeCurriculum({
+        sigaa_id: 1,
+        code: 'X',
+        valid_from: '2020.1',
+        matrix: 'X',
+        shift: null,
+        course_id: 1,
+        degree: 'B',
+        modality: 'P',
+        entry_semester: '2024.1',
+        periods: periods.map((subjects, index) => ({
+            period: index + 1,
+            subjects: subjects.map(([code, prerequisites = [], extra = {}]) => ({
+                ...subject(code, index + 1, prerequisites),
+                hours: extra.hours ?? 60,
+                corequisites: extra.corequisites?.map((group) => group.map((code) => ({ code }))),
+                equivalences: extra.equivalences?.map((group) => group.map((code) => ({ code })))
+            }))
+        })),
+        complementary: []
+    });
+const running = (code: string) =>
+    academicState(
+        [
+            {
+                id: code,
+                semester: '2026.2',
+                current: true,
+                status: 'cursando',
+                number: '01',
+                subject: { code, name: code, hours: 60 },
+                professors: []
+            }
+        ],
+        null
+    );
+
+test('matéria fora do plano não vira "sem pendências"', () => {
+    const presa = flow([['Q', [['FORA']]]]);
+    const plan = planFor(presa, stateOf([]), SCENARIOS[1].scenario);
+    expect(plan.remainingSemesters).toBe(0);
+    expect(forecastText(forecast(plan, '2026.2'))).toBe('sem previsão');
+
+    const parcial = flow([['A'], ['Q', [['FORA']]]]);
+    const meio = forecast(planFor(parcial, stateOf([]), SCENARIOS[1].scenario), '2026.2');
+    expect(forecastText(meio)).toBe('2027.1 ou depois');
+    expect(meio.blocked.map((item) => item.code)).toEqual(['Q']);
+
+    const feito = forecast(planFor(parcial, stateOf(['A', 'Q']), SCENARIOS[1].scenario), '2026.2');
+    expect(forecastText(feito)).toBe('sem pendências');
+});
+
+test('a média de horas não é um teto: matéria grande cabe e o ritmo lento demora mais', () => {
+    const curso = flow([['A'], ['B'], ['TCC', [], { hours: 300 }]]);
+    // 420 h a 45 h por semestre: 10 semestres, e não zero
+    expect(averagePace(curso, stateOf([]), 45, '2026.2').semesters).toBe(10);
+    expect(averagePace(curso, stateOf([]), 120, '2026.2').semesters).toBe(4);
+    // nem com o dobro do ritmo termina antes do que os pré-requisitos deixam
+    expect(averagePace(model, stateOf([]), 6000, '2026.2').semesters).toBe(3);
+    expect(averagePace(curso, stateOf(['A', 'B', 'TCC']), 120, '2026.2').lastSemester).toBeNull();
+});
+
+test('pré-requisito antigo, fora da matriz, não esconde o caminho que falta', () => {
+    const direito = flow([['A']], [['B', [['A'], ['ANTIGA']]]], [['Z', [['ANTIGA']]]]);
+    const codes = (code: string) =>
+        missingChain(direito, stateOf([]), code).map((item) => item.code);
+    expect(codes('B')).toEqual(['A', 'B']);
+    // as estatísticas do fluxo e o plano contam a mesma cadeia
+    const semZ = flow([['A']], [['B', [['A'], ['ANTIGA']]]]);
+    expect(flowStatistics(semZ, stateOf([])).remainingSemesters).toBe(2);
+    expect(planFor(semZ, stateOf([]), fastestScenario(null)).remainingSemesters).toBe(2);
+    // sem outro caminho, diz o que falta de fora em vez de "já pode cursar"
+    const status = subjectStatus(direito, stateOf([]), 'Z');
+    expect(codes('Z')).toEqual(['Z']);
+    expect(status?.canTake).toBe(false);
+    expect(status && outsideRequirements(direito, status).map((item) => item.code)).toEqual([
+        'ANTIGA'
+    ]);
+    const livre = subjectStatus(direito, stateOf([]), 'B');
+    expect(livre && outsideRequirements(direito, livre)).toEqual([]);
+});
+
+test('reprovar na matéria em curso custa um semestre, o mesmo que trancar', () => {
+    const cadeia = flow([['A']], [['B', [['A']]]]);
+    const state = running('A');
+    expect(failureImpact(cadeia, state, ['A'], '2026.2').extraSemesters).toBe(1);
+    expect(lockGraduation(cadeia, state, ['A'], '2026.2').extraSemesters).toBe(1);
+});
+
+test('turma equivalente: trancar ou reprovar nela atrasa a obrigatória que ela cobre', () => {
+    const cadeia = flow([['A', [], { equivalences: [['A2']] }]], [['B', [['A']]]]);
+    const state = running('A2');
+    const trancada = lockGraduation(cadeia, state, ['A2', 'OPT'], '2026.2');
+    expect(trancada.inFlow.map((item) => item.code)).toEqual(['A']);
+    expect(trancada.outside).toEqual(['OPT']);
+    expect(trancada.extraSemesters).toBe(1);
+    expect(trancada.extraHours).toBe(60);
+    expect(failureImpact(cadeia, state, ['A'], '2026.2').extraSemesters).toBe(1);
+});
+
+test('correquisitos entram juntos: uma matéria por semestre não dá conta do par', () => {
+    const par = flow([
+        ['T', [], { corequisites: [['P']] }],
+        ['P', [], { corequisites: [['T']] }]
+    ]);
+    expect(paceFor(par, stateOf([]), 1)?.maxSubjects).toBe(2);
+    // a matéria presa por dado de fora não impede a meta das outras
+    const comPresa = flow([['A'], ['Q', [['FORA']]]]);
+    expect(paceFor(comPresa, stateOf([]), 1)?.maxSubjects).toBe(1);
 });

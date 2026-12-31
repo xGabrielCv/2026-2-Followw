@@ -2,6 +2,7 @@ import type { CurriculumModel, FlowSubject, StateOf } from '#/lib/curriculum/typ
 import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { normalizeCurriculum } from '#/lib/curriculum/model';
+import { effectiveEquivalences } from '#/queries/subjects';
 
 export function planningModel(
     curriculum: CourseCurriculum,
@@ -152,9 +153,16 @@ export function planGraduation(
         if (current === 'completed') done.add(subject.code);
         else if (current === 'enrolled') enrolled.push(subject);
     }
+    // reprovar na matéria em curso derruba também a turma equivalente que a cobriria
+    const failedNow = enrolled.filter((subject) => scenario.failures.includes(subject.code));
+    const lost = new Set(scenario.failures);
+    for (const subject of failedNow)
+        for (const group of effectiveEquivalences(subject))
+            if (group.length > 0 && group.every(({ code }) => state.taken?.has(code)))
+                for (const { code } of group) lost.add(code);
     if (scenario.enrolledPass !== false)
         for (const code of [...(state.taken ?? []), ...enrolled.map((subject) => subject.code)])
-            if (!scenario.failures.includes(code)) done.add(code);
+            if (!lost.has(code)) done.add(code);
     const completeEquivalences = () => {
         let changed = true;
         while (changed) {
@@ -172,7 +180,8 @@ export function planGraduation(
     const remainingHours = open.reduce((total, subject) => total + (subject.hours ?? 0), 0);
 
     const pending = new Map(open.map((subject) => [subject.code, subject]));
-    const failedOnce = new Set<string>();
+    // quem reprova no semestre em andamento já gastou essa tentativa: no próximo, só repete
+    const failedOnce = new Set(failedNow.map((subject) => subject.code));
     const terms: Term[] = [];
     const priority = (a: FlowSubject, b: FlowSubject) =>
         (chain.get(b.code) ?? 0) - (chain.get(a.code) ?? 0) ||
@@ -224,7 +233,7 @@ export function planGraduation(
         name: subject.name,
         reason: groupsMet(subject.prerequisites, done)
             ? 'não coube nos semestres simulados'
-            : 'os pré-requisitos não foram confirmados nas disciplinas selecionadas'
+            : 'pré-requisito não confirmado no histórico nem neste plano'
     }));
     const bottlenecks = open
         .map((subject) => ({

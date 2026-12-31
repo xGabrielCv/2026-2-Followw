@@ -106,13 +106,10 @@ describe('planejamento de formatura', () => {
             cenario({ failures: ['A'] })
         );
 
-        expect(codes(plan)).toEqual([[], ['A'], ['B']]);
-        expect(plan.terms.map((term) => term.failed.map((subject) => subject.code))).toEqual([
-            ['A'],
-            [],
-            []
-        ]);
-        expect(plan.terms.map((term) => term.hours)).toEqual([60, 60, 60]);
+        // a reprovação é a do semestre em andamento: no próximo ela já é refeita e passa
+        expect(codes(plan)).toEqual([['A'], ['B']]);
+        expect(plan.terms.flatMap((term) => term.failed)).toEqual([]);
+        expect(plan.terms.map((term) => term.hours)).toEqual([60, 60]);
         expect(plan.remainingSubjects).toBe(2);
         expect(plan.remainingHours).toBe(120);
         expect(plan.blocked).toEqual([]);
@@ -178,7 +175,7 @@ describe('planejamento de formatura', () => {
         const plan = planGraduation(ciclo, nada, cenario());
         expect(codes(plan)).toEqual([['C']]);
         expect(plan.blocked.map((b) => b.code).toSorted()).toEqual(['A', 'B']);
-        expect(plan.blocked[0].reason).toContain('pré-requisitos');
+        expect(plan.blocked[0].reason).toContain('pré-requisito');
     });
 
     test('tudo concluído: nada a planejar', () => {

@@ -7,7 +7,8 @@ import {
     type GraduationPlan,
     type Scenario
 } from '#/lib/curriculum/graduation';
-import { projectedSemester } from '#/lib/curriculum/statistics';
+import { possibleGroups, projectedSemester } from '#/lib/curriculum/statistics';
+import { covered, effectiveEquivalences } from '#/queries/subjects';
 
 export { SCENARIOS };
 
@@ -17,6 +18,8 @@ export interface Forecast {
     lastSemester: string | null;
     subjects: number;
     hours: number;
+    /** Obrigatórias que o plano não conseguiu encaixar: com alguma, a data é só um mínimo. */
+    blocked: GraduationPlan['blocked'];
 }
 
 /** Previsão de formatura: o semestre em que o plano termina (o semestre atual conta como já cursado). */
@@ -28,7 +31,38 @@ export function forecast(plan: GraduationPlan, current: string): Forecast {
                 ? projectedSemester(current, plan.remainingSemesters)
                 : null,
         subjects: plan.remainingSubjects,
-        hours: plan.remainingHours
+        hours: plan.remainingHours,
+        blocked: plan.blocked
+    };
+}
+
+/** A previsão em texto curto. Se alguma matéria ficou fora do plano, a data vira "ou depois". */
+export function forecastText(
+    { lastSemester, blocked }: Pick<Forecast, 'lastSemester' | 'blocked'>,
+    empty = 'sem pendências'
+): string {
+    if (blocked.length === 0) return lastSemester ?? empty;
+    return lastSemester ? `${lastSemester} ou depois` : 'sem previsão';
+}
+
+/**
+ * Formar mantendo uma média de horas por semestre. A média não é um teto: uma matéria maior do que
+ * ela cabe num semestre e pesa no outro, então vale a carga que falta dividida pela média, sem
+ * terminar antes do que a cadeia de pré-requisitos permite.
+ */
+export function averagePace(
+    model: CurriculumModel,
+    state: StateOf,
+    average: number,
+    current: string
+): Forecast {
+    const plan = planGraduation(model, state, { maxSubjects: 12, maxHours: null, failures: [] });
+    const byHours = average > 0 ? Math.ceil(plan.remainingHours / average) : 0;
+    const semesters = Math.max(plan.remainingSemesters, byHours);
+    return {
+        ...forecast(plan, current),
+        semesters,
+        lastSemester: semesters > 0 ? projectedSemester(current, semesters) : null
     };
 }
 
@@ -216,6 +250,11 @@ export interface LockGraduation {
     outside: string[];
 }
 
+/** O código é o da matéria ou entra em alguma equivalência dela? */
+const counts = (subject: FlowSubject, code: string) =>
+    subject.code === code ||
+    effectiveEquivalences(subject).some((group) => group.some((item) => item.code === code));
+
 /**
  * O que trancar muda na formatura: a obrigatória trancada volta para a lista de pendentes e entra de
  * novo no plano; o que não é do fluxo só deixa de contar horas.
@@ -227,19 +266,22 @@ export function lockGraduation(
     current: string,
     scenario: Scenario = SCENARIOS[1].scenario
 ): LockGraduation {
-    const inFlow = codes.flatMap((code) => model.byCode.get(code) ?? []);
     const base = planGraduation(model, state, scenario);
-    // a obrigatória trancada não conta como cursada: sai do "em curso" e volta ao plano
+    // a obrigatória trancada não conta como cursada: sai do "em curso" e volta ao plano. Vale também
+    // para a turma equivalente, que cobre a obrigatória com outro código.
     const dropped = new Set(codes);
+    const taken = new Set(
+        [...(state.taken ?? [])].filter((code) => !dropped.has(code) || state.approved?.has(code))
+    );
+    const inFlow = model.subjects.filter(
+        (subject) =>
+            state(subject) === 'enrolled' &&
+            (state.taken ? !covered(taken, subject) : dropped.has(subject.code))
+    );
     const afterState: StateOf = Object.assign(
         (subject: FlowSubject) =>
-            inFlow.includes(subject) && state(subject) === 'enrolled'
-                ? ('pending' as const)
-                : state(subject),
-        {
-            approved: state.approved,
-            taken: new Set([...(state.taken ?? [])].filter((code) => !dropped.has(code)))
-        }
+            inFlow.includes(subject) ? ('pending' as const) : state(subject),
+        { approved: state.approved, taken }
     );
     const after = planGraduation(model, afterState, scenario);
     return {
@@ -248,19 +290,33 @@ export function lockGraduation(
         extraSemesters: after.remainingSemesters - base.remainingSemesters,
         extraHours: after.remainingHours - base.remainingHours,
         inFlow,
-        outside: codes.filter((code) => !model.byCode.has(code))
+        outside: codes.filter(
+            (code) => !model.byCode.has(code) && !inFlow.some((subject) => counts(subject, code))
+        )
     };
 }
 
-/** Terminar em até `semesters` semestres: o menor número de matérias por semestre que dá conta. */
+/** Quantas matérias ficam fora do plano em qualquer ritmo, por falta de dado ou de pré-requisito. */
+const alwaysBlocked = (model: CurriculumModel, state: StateOf) =>
+    planGraduation(model, state, { maxSubjects: 99, maxHours: null, failures: [] }).blocked.length;
+
+/**
+ * Terminar em até `semesters` semestres: o menor número de matérias por semestre que dá conta. Um
+ * ritmo que deixa matéria de fora (como um par de correquisitos, que só entra junto) não serve.
+ */
 export function paceFor(
     model: CurriculumModel,
     state: StateOf,
-    semesters: number
+    semesters: number,
+    limit = 12
 ): { maxSubjects: number; plan: GraduationPlan } | null {
-    for (let maxSubjects = 1; maxSubjects <= 12; maxSubjects++) {
+    const blocked = alwaysBlocked(model, state);
+    for (let maxSubjects = 1; maxSubjects <= limit; maxSubjects++) {
         const plan = planGraduation(model, state, { maxSubjects, maxHours: null, failures: [] });
-        if (plan.remainingSubjects === 0 || plan.remainingSemesters <= semesters)
+        if (
+            plan.remainingSubjects === 0 ||
+            (plan.remainingSemesters <= semesters && plan.blocked.length <= blocked)
+        )
             return { maxSubjects, plan };
     }
     return null;
@@ -357,7 +413,7 @@ export function missingChain(model: CurriculumModel, state: StateOf, code: strin
         if (known) return known;
         if (visiting.has(current)) return [];
         visiting.add(current);
-        const groups = (subject.prerequisites ?? []).filter((group) => group.length > 0);
+        const groups = possibleGroups(model, state, subject.prerequisites);
         let best: FlowSubject[] | undefined;
         for (const group of groups) {
             const unique = new Map<string, FlowSubject>();
@@ -372,6 +428,20 @@ export function missingChain(model: CurriculumModel, state: StateOf, code: strin
         return result;
     };
     return visit(code);
+}
+
+/**
+ * Pré-requisitos de fora do fluxo que ainda faltam para a matéria, quando nenhuma opção dispensa
+ * eles (a opção com menos códigos assim).
+ */
+export function outsideRequirements(
+    model: CurriculumModel,
+    { prerequisites }: Pick<SubjectStatus, 'prerequisites'>
+): RequirementGroup['codes'] {
+    const missing = prerequisites.map((group) =>
+        group.codes.filter((item) => !item.done && !model.byCode.has(item.code))
+    );
+    return missing.toSorted((a, b) => a.length - b.length)[0] ?? [];
 }
 
 /** Em qual semestre do plano a matéria entra (1 = próximo semestre), ou `null` se não entra. */
@@ -395,13 +465,17 @@ export function recoveryPace(
     current: string
 ): Recovery {
     const reference = planGraduation(model, state, SCENARIOS[1].scenario);
+    const blocked = alwaysBlocked(model, state);
     for (let maxSubjects = SCENARIOS[1].scenario.maxSubjects; maxSubjects <= 12; maxSubjects++) {
         const plan = planGraduation(model, state, {
             maxSubjects,
             maxHours: null,
             failures: [...codes]
         });
-        if (plan.remainingSemesters <= reference.remainingSemesters)
+        if (
+            plan.remainingSemesters <= reference.remainingSemesters &&
+            plan.blocked.length <= blocked
+        )
             return { maxSubjects, base: forecast(reference, current) };
     }
     return { maxSubjects: null, base: forecast(reference, current) };

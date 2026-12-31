@@ -39,6 +39,25 @@ const prerequisitesMet = (subject: FlowSubject, done: ReadonlySet<string>) =>
         (group) => group.length > 0 && group.every(({ code }) => done.has(code))
     );
 
+/**
+ * Os grupos alternativos que dá para cumprir. Um código antigo, fora da matriz e do histórico, não
+ * serve de caminho quando há outro; se só houver desses, eles ficam, para não esconder a exigência.
+ */
+export function possibleGroups(
+    model: CurriculumModel,
+    state: StateOf,
+    groups: FlowSubject['prerequisites']
+) {
+    const filled = (groups ?? []).filter((group) => group.length > 0);
+    const possible = filled.filter((group) =>
+        group.every(
+            ({ code }) =>
+                model.byCode.has(code) || state.approved?.has(code) || state.taken?.has(code)
+        )
+    );
+    return possible.length > 0 ? possible : filled;
+}
+
 /** Números do fluxo obrigatório a partir do estado de cada matéria. */
 export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStatistics {
     const states = new Map(model.subjects.map((subject) => [subject.code, state(subject)]));
@@ -54,7 +73,7 @@ export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStat
     const depth = new Map<string, number>();
     for (const subject of open.toSorted((a, b) => a.period - b.period)) {
         // com grupos alternativos de pré-requisitos, basta o grupo mais curto
-        const groups = (subject.prerequisites ?? []).filter((group) => group.length > 0);
+        const groups = possibleGroups(model, state, subject.prerequisites);
         const before = groups.map((group) =>
             Math.max(
                 0,

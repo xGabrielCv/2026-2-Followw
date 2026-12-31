@@ -2,28 +2,30 @@ import { useMemo, useState } from 'react';
 
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
-import { hours, Note, plural, type Ready } from '#/components/graduation/Sections';
+import { BlockedNote, hours, Note, plural, type Ready } from '#/components/graduation/Sections';
 import { TabFilter } from '#/components/TabFilter';
 import { Card } from '#/components/ui/card';
 import { semestersBetween } from '#/lib/cohort';
 import { projectedSemester } from '#/lib/curriculum/statistics';
-import { forecast, planFor, SCENARIOS, subjectStatus } from '#/lib/graduation-plan';
+import { forecastText, paceFor, planFor, SCENARIOS, subjectStatus } from '#/lib/graduation-plan';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 
-type Margin = 'ok' | 'tight' | 'over' | 'done';
+type Margin = 'ok' | 'tight' | 'over' | 'done' | 'unknown';
 
 const MARGIN_TEXT: Record<Margin, string> = {
     ok: 'cabe no prazo',
     tight: 'apertado',
     over: 'passa do prazo',
-    done: 'já cumprido'
+    done: 'já cumprido',
+    unknown: 'sem previsão'
 };
 const MARGIN_TONE: Record<Margin, string> = {
     ok: 'text-success',
     tight: 'text-warning',
     over: 'text-destructive',
-    done: 'text-success'
+    done: 'text-success',
+    unknown: 'text-warning'
 };
 
 /**
@@ -43,9 +45,12 @@ export function DeadlineSection({ data }: { data: Ready }) {
                 // cada semestre extra representa reprovar e refazer: soma ao que falta
                 const remaining = plan.remainingSemesters + Number(failed);
                 const margin = left === null ? null : left - remaining;
+                const blocked = plan.blocked.length > 0;
                 const kind: Margin =
                     remaining === 0
-                        ? 'done'
+                        ? blocked
+                            ? 'unknown'
+                            : 'done'
                         : margin === null || margin >= 2
                           ? 'ok'
                           : margin >= 0
@@ -57,25 +62,27 @@ export function DeadlineSection({ data }: { data: Ready }) {
                     remaining,
                     margin,
                     kind,
-                    last: forecast(plan, data.semester).lastSemester
-                        ? projectedSemester(data.semester, remaining)
-                        : null
+                    last: forecastText({
+                        lastSemester:
+                            remaining > 0 ? projectedSemester(data.semester, remaining) : null,
+                        blocked: plan.blocked
+                    })
                 };
             }),
         [data.planning, data.semester, left, failed]
     );
-    const minimum = useMemo(() => {
-        if (left === null) return null;
-        for (let count = 2; count <= 10; count++) {
-            const plan = planFor(data.planning.model, data.planning.state, {
-                maxSubjects: count,
-                maxHours: null,
-                failures: []
-            });
-            if (plan.remainingSemesters + Number(failed) <= left) return count;
-        }
-        return null;
-    }, [data.planning, left, failed]);
+    const reference = useMemo(
+        () => planFor(data.planning.model, data.planning.state, SCENARIOS[1].scenario),
+        [data.planning]
+    );
+    const minimum = useMemo(
+        () =>
+            left === null
+                ? null
+                : (paceFor(data.planning.model, data.planning.state, left - Number(failed), 10)
+                      ?.maxSubjects ?? null),
+        [data.planning, left, failed]
+    );
 
     if (limit === null || limit === undefined || used === null)
         return (
@@ -151,27 +158,34 @@ export function DeadlineSection({ data }: { data: Ready }) {
                             <span className="text-sm">
                                 {row.label}
                                 <span className="block text-xs text-muted-foreground">
-                                    {row.remaining === 0
+                                    {row.kind === 'done'
                                         ? 'nada a cursar'
-                                        : `${plural(row.remaining, 'semestre', 'semestres')} · forma em ${row.last ?? '—'}`}
+                                        : row.kind === 'unknown'
+                                          ? 'há matéria fora do plano'
+                                          : `${plural(row.remaining, 'semestre', 'semestres')} · forma em ${row.last}`}
                                 </span>
                             </span>
                             <span className={cn('text-sm font-medium', MARGIN_TONE[row.kind])}>
                                 {MARGIN_TEXT[row.kind]}
-                                {row.margin !== null && row.kind !== 'done' && (
-                                    <span className="block text-xs font-normal text-muted-foreground">
-                                        {row.margin >= 0
-                                            ? `folga de ${plural(row.margin, 'semestre', 'semestres')}`
-                                            : `${plural(-row.margin, 'semestre', 'semestres')} além`}
-                                    </span>
-                                )}
+                                {row.margin !== null &&
+                                    row.kind !== 'done' &&
+                                    row.kind !== 'unknown' && (
+                                        <span className="block text-xs font-normal text-muted-foreground">
+                                            {row.margin >= 0
+                                                ? `folga de ${plural(row.margin, 'semestre', 'semestres')}`
+                                                : `${plural(-row.margin, 'semestre', 'semestres')} além`}
+                                        </span>
+                                    )}
                             </span>
                         </li>
                     ))}
                 </ul>
             </Card>
+            <BlockedNote blocked={reference.blocked} />
             <Card className="gap-1 bg-primary/5 p-3 text-sm ring-primary/20">
-                {minimum === null ? (
+                {reference.remainingSubjects === 0 ? (
+                    <p>Nenhuma obrigatória pendente além das que você está cursando.</p>
+                ) : minimum === null ? (
                     <p>
                         Nem com 10 matérias por semestre a conta fecha dentro do prazo: procure a
                         coordenação cedo para planejar prorrogação.
@@ -179,7 +193,7 @@ export function DeadlineSection({ data }: { data: Ready }) {
                 ) : (
                     <p>
                         Para caber no prazo, o mínimo é{' '}
-                        <strong>{minimum} matérias por semestre</strong>.
+                        <strong>{plural(minimum, 'matéria', 'matérias')} por semestre</strong>.
                     </p>
                 )}
             </Card>

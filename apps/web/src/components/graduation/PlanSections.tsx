@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { ErrorCard } from '#/components/ErrorState';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import {
+    BlockedNote,
     DISCLAIMER,
     FlowLink,
     fold,
@@ -27,9 +28,11 @@ import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import { historyStatistics } from '#/lib/curriculum/statistics';
 import {
+    averagePace,
     CHECKLIST,
     failureImpact,
     forecast,
+    forecastText,
     freeHoursPlan,
     ownPace,
     planFor,
@@ -160,11 +163,11 @@ export function FailureSection({ data }: { data: Ready }) {
                             semestre
                         </p>
                         <p className="text-2xl font-semibold text-primary">
-                            {current.impact.after.lastSemester ?? 'Sem pendências'}
+                            {forecastText(current.impact.after, 'Sem pendências')}
                         </p>
                         <p className="text-sm text-muted-foreground">
                             {current.impact.extraSemesters > 0
-                                ? `${plural(current.impact.extraSemesters, 'semestre a mais', 'semestres a mais')} do que sem reprovar neste mesmo ritmo (${current.impact.before.lastSemester ?? 'sem pendências'}).`
+                                ? `${plural(current.impact.extraSemesters, 'semestre a mais', 'semestres a mais')} do que sem reprovar neste mesmo ritmo (${forecastText(current.impact.before)}).`
                                 : 'Neste ritmo a reprovação não atrasa a formatura.'}
                         </p>
                     </Card>
@@ -194,7 +197,7 @@ export function FailureSection({ data }: { data: Ready }) {
                                             {row.count} matérias
                                         </th>
                                         <td className="py-1.5">
-                                            {row.impact.before.lastSemester ?? '—'}
+                                            {forecastText(row.impact.before, '—')}
                                         </td>
                                         <td
                                             className={cn(
@@ -204,7 +207,7 @@ export function FailureSection({ data }: { data: Ready }) {
                                                     : 'text-success'
                                             )}
                                         >
-                                            {row.impact.after.lastSemester ?? '—'}
+                                            {forecastText(row.impact.after, '—')}
                                         </td>
                                     </tr>
                                 ))}
@@ -215,8 +218,8 @@ export function FailureSection({ data }: { data: Ready }) {
                         {recovery.maxSubjects === null
                             ? 'Nem pegando 12 matérias por semestre dá para manter a previsão original: a reprovação atrasa a formatura.'
                             : recovery.maxSubjects === 5
-                              ? `Mesmo com ${plural(chosen.length, 'reprovação', 'reprovações')}, o ritmo normal (5 matérias) mantém a previsão de ${recovery.base.lastSemester ?? 'agora'}.`
-                              : `Para manter a previsão de ${recovery.base.lastSemester ?? 'agora'}, você precisaria pegar até ${plural(recovery.maxSubjects, 'matéria', 'matérias')} por semestre (${recovery.maxSubjects - 5} a mais que o normal).`}
+                              ? `Mesmo com ${plural(chosen.length, 'reprovação', 'reprovações')}, o ritmo normal (5 matérias) mantém a previsão de ${forecastText(recovery.base, 'agora')}.`
+                              : `Para manter a previsão de ${forecastText(recovery.base, 'agora')}, você precisaria pegar até ${plural(recovery.maxSubjects, 'matéria', 'matérias')} por semestre (${recovery.maxSubjects - 5} a mais que o normal).`}
                     </p>
                 </>
             )}
@@ -454,8 +457,10 @@ export function ProgressSection({ data }: { data: Ready }) {
                         );
                     })()}
                     <Note>
-                        As horas vêm do perfil do SIGAA. A lista do que ainda dá para cursar está em
-                        Optativas e complementares.
+                        {data.selectedMatrixId === undefined
+                            ? 'As horas vêm do perfil do SIGAA.'
+                            : 'As horas são estimadas para a matriz que você escolheu.'}{' '}
+                        A lista do que ainda dá para cursar está em Optativas e complementares.
                     </Note>
                 </Card>
             )}
@@ -843,11 +848,8 @@ export function MyPaceSection({ data }: { data: Ready }) {
     const average = ownPace(history);
     const normal = useMemo(() => planFor(model, state, SCENARIOS[1].scenario), [model, state]);
     const mine = useMemo(
-        () =>
-            average === null
-                ? null
-                : planFor(model, state, { maxSubjects: 12, maxHours: average, failures: [] }),
-        [model, state, average]
+        () => (average === null ? null : averagePace(model, state, average, data.semester)),
+        [model, state, average, data.semester]
     );
     const needed =
         normal.remainingSemesters > 0
@@ -866,17 +868,16 @@ export function MyPaceSection({ data }: { data: Ready }) {
                             Mantendo a sua média de aprovação
                         </p>
                         <p className="text-3xl font-semibold text-primary tabular-nums">
-                            {mine.remainingSemesters > 0
-                                ? projectedSemester(data.semester, mine.remainingSemesters)
-                                : 'Sem pendências'}
+                            {forecastText(mine, 'Sem pendências')}
                         </p>
                         <p className="text-sm text-muted-foreground">
                             Você foi aprovado em cerca de {hours(average)} por semestre. Com esse
-                            ritmo, faltam {plural(mine.remainingSemesters, 'semestre', 'semestres')}
-                            ; no ritmo normal do fluxo,{' '}
+                            ritmo, faltam {plural(mine.semesters, 'semestre', 'semestres')}; no
+                            ritmo normal do fluxo,{' '}
                             {plural(normal.remainingSemesters, 'semestre', 'semestres')}.
                         </p>
                     </Card>
+                    <BlockedNote blocked={mine.blocked} />
                     {needed > 0 && (
                         <p className="rounded-xl bg-primary/10 p-3 text-sm">
                             Para formar no ritmo normal, a média precisa ser de cerca de{' '}
@@ -1002,10 +1003,14 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                     </Card>
                 ))
             )}
-            {last && <Note>Previsão do fluxo obrigatório: {last}.</Note>}
+            {last && (
+                <Note>
+                    Previsão do fluxo obrigatório: {forecastText(forecast(plan, data.semester))}.
+                </Note>
+            )}
             <FreeCreditsEstimator
-                pendingOptionalHours={data.user.workload?.optional ?? undefined}
-                pendingComplementaryHours={data.user.workload?.complementary ?? undefined}
+                pendingOptionalHours={data.user.workload?.pending_optional}
+                pendingComplementaryHours={data.user.workload?.pending_complementary}
             />
             <Note>{DISCLAIMER}</Note>
         </div>
@@ -1273,18 +1278,8 @@ function PaceWhatIf({ data, average }: { data: Ready; average: number }) {
             { label: 'Dobro do seu ritmo', hours: average * 2 }
         ];
         return options.map((option) => {
-            const plan = planFor(model, state, {
-                maxSubjects: 12,
-                maxHours: option.hours,
-                failures: []
-            });
-            return Object.assign(option, {
-                semesters: plan.remainingSemesters,
-                last:
-                    plan.remainingSemesters > 0
-                        ? projectedSemester(data.semester, plan.remainingSemesters)
-                        : null
-            });
+            const pace = averagePace(model, state, option.hours, data.semester);
+            return Object.assign(option, { semesters: pace.semesters, last: forecastText(pace) });
         });
     }, [model, state, average, data.semester]);
     return (
@@ -1300,7 +1295,7 @@ function PaceWhatIf({ data, average }: { data: Ready; average: number }) {
                             </span>
                         </span>
                         <span className="shrink-0 text-right tabular-nums">
-                            {row.last ?? 'sem pendências'}
+                            {row.last}
                             <span className="block text-xs text-muted-foreground">
                                 {plural(row.semesters, 'semestre', 'semestres')}
                             </span>

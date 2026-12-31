@@ -151,7 +151,13 @@ const HISTORY: Classroom[] = [
     }
 ];
 
-function createClient(flags: Record<string, boolean> = {}) {
+interface Data {
+    user?: Partial<UserProfile>;
+    history?: Classroom[];
+    matrix?: Partial<CourseCurriculum>;
+}
+
+function createClient(flags: Record<string, boolean> = {}, data: Data = {}) {
     const client = new QueryClient({
         defaultOptions: { queries: { enabled: false, retry: false, staleTime: Infinity } }
     });
@@ -181,18 +187,18 @@ function createClient(flags: Record<string, boolean> = {}) {
         }
     };
     client.setQueryData(appConfigQueryOptions.queryKey, config);
-    client.setQueryData(meQueryOptions.queryKey, USER);
-    client.setQueryData(allClassroomsQueryOptions.queryKey, HISTORY);
-    client.setQueryData(
-        curriculumQueryOptions(42, '2021.2', undefined, 3480).queryKey,
-        MATRIX_2017
-    );
+    client.setQueryData(meQueryOptions.queryKey, { ...USER, ...data.user });
+    client.setQueryData(allClassroomsQueryOptions.queryKey, data.history ?? HISTORY);
+    client.setQueryData(curriculumQueryOptions(42, '2021.2', undefined, 3480).queryKey, {
+        ...MATRIX_2017,
+        ...data.matrix
+    });
     client.setQueryData(curriculumQueryOptions(42, '2021.2', 202401, 3480).queryKey, MATRIX_2024);
     return client;
 }
 
-async function renderPath(path: string, flags: Record<string, boolean> = {}) {
-    const client = createClient(flags);
+async function renderPath(path: string, flags: Record<string, boolean> = {}, data: Data = {}) {
+    const client = createClient(flags, data);
     const root = createRootRoute({ component: () => <Outlet /> });
     const home = createRoute({
         getParentRoute: () => root,
@@ -328,5 +334,75 @@ describe('planejamento de formatura: aviso obrigatório e matrizes', () => {
             expect(view.getByRole('complementary', { name: 'Aviso de estimativa' })).toBeTruthy();
         });
         expect(view.container.textContent).toContain('por exemplo');
+    });
+});
+
+describe('planejamento de formatura: o que a tela promete', () => {
+    const text = (view: Awaited<ReturnType<typeof renderPath>>['view']) =>
+        view.container.textContent ?? '';
+    const passed = (code: string): Classroom => ({
+        ...HISTORY[1],
+        id: code,
+        subject: { code, name: code, hours: 60, kind: 'mandatory' }
+    });
+    const stuck: Data = {
+        matrix: {
+            periods: [
+                { period: 1, subjects: [{ code: 'OBR0001', name: 'CÁLCULO', hours: 90 }] },
+                {
+                    period: 2,
+                    subjects: [
+                        {
+                            code: 'OBR0002',
+                            name: 'TCC SINTÉTICO',
+                            hours: 60,
+                            prerequisites: [[{ code: 'ANTIGA1' }]]
+                        }
+                    ]
+                }
+            ]
+        }
+    };
+
+    test('matéria que não coube no plano aparece, em vez de "sem pendências"', async () => {
+        for (const secao of ['previsao', 'trajetoria-curta', 'meu-ritmo', 'prazo']) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- uma tela por vez no mesmo documento
+            const { view } = await renderPath(`/formatura/${secao}`, {}, stuck);
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            await dom.testing.waitFor(() =>
+                expect(text(view)).toContain('Tcc Sintético (OBR0002)')
+            );
+            expect(text(view)).not.toContain('Sem pendências');
+            expect(text(view)).not.toContain('nada a cursar');
+            dom.testing.cleanup();
+        }
+    });
+
+    test('o módulo livre compara com o que falta, não com o que a matriz exige', async () => {
+        const { view } = await renderPath('/formatura/horas-livres', { free_credit_sim: true });
+        await dom.testing.waitFor(() => expect(text(view)).toContain('pendente no SIGAA (270 h)'));
+        expect(text(view)).not.toContain('900 h');
+    });
+
+    test('sem obrigatória pendente, o prazo não inventa um mínimo de matérias', async () => {
+        const { view } = await renderPath(
+            '/formatura/prazo',
+            {},
+            { history: [passed('OBR0001'), passed('OBR0002')], user: { max_semesters: 4 } }
+        );
+        await dom.testing.waitFor(() =>
+            expect(text(view)).toContain('Nenhuma obrigatória pendente')
+        );
+        expect(text(view)).not.toContain('Nem com 10 matérias');
+        expect(text(view)).not.toContain('o mínimo é');
+    });
+
+    test('na matriz automática valem as pendências oficiais do SIGAA', async () => {
+        const { view } = await renderPath(
+            '/formatura/progresso',
+            {},
+            { matrix: { total_workload: 3600, required_workload: 2700 } }
+        );
+        await dom.testing.waitFor(() => expect(text(view)).toContain('630h de 900h · faltam 270h'));
     });
 });

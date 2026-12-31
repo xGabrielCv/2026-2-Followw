@@ -20,7 +20,9 @@ import {
     failureImpact,
     fastestScenario,
     forecast,
+    forecastText,
     missingChain,
+    outsideRequirements,
     termOf,
     paceFor,
     planFor,
@@ -79,43 +81,87 @@ export function FlowLink({
     );
 }
 
+/** O que ficou fora do plano e por quê. Sem isso, a data pareceria cobrir tudo. */
+export function BlockedNote({ blocked }: { blocked: GraduationPlan['blocked'] }) {
+    if (blocked.length === 0) return null;
+    const byReason = groupBy(blocked.map((entry) => [entry.reason, entry] as const));
+    return (
+        <div role="note" className="rounded-xl bg-warning/10 p-3 text-sm">
+            <p className="font-medium">
+                {plural(blocked.length, 'matéria ficou', 'matérias ficaram')} fora deste plano, e a
+                data não conta com {blocked.length === 1 ? 'ela' : 'elas'}:
+            </p>
+            {[...byReason.entries()].map(([reason, entries]) => (
+                <p key={reason} className="mt-1 text-xs wrap-anywhere text-muted-foreground">
+                    {entries.map((entry) => `${titleCase(entry.name)} (${entry.code})`).join(', ')}:{' '}
+                    {reason}.
+                </p>
+            ))}
+        </div>
+    );
+}
+
 export function TermList({ plan, current }: { plan: GraduationPlan; current: string }) {
     if (plan.terms.length === 0)
-        return <Note>Não há matérias obrigatórias pendentes no plano.</Note>;
+        return plan.blocked.length > 0 ? (
+            <BlockedNote blocked={plan.blocked} />
+        ) : (
+            <Note>Não há matérias obrigatórias pendentes no plano.</Note>
+        );
     return (
-        <ol className="flex flex-col gap-2" aria-label="Semestres do plano">
-            {plan.terms.map((term) => (
-                <li key={term.index}>
-                    <Card size="sm" className="gap-1">
-                        <div className="flex items-baseline justify-between px-3 pt-1">
-                            <h3 className="text-sm font-semibold">
-                                {projectedSemester(current, term.index)}
-                            </h3>
-                            <span className="text-xs text-muted-foreground">
-                                {plural(term.subjects.length, 'matéria', 'matérias')} ·{' '}
-                                {hours(term.hours)}
-                            </span>
-                        </div>
-                        <ul className="divide-y divide-border px-3 text-sm">
-                            {term.subjects.map((subject) => (
-                                <li
-                                    key={subject.code}
-                                    className="flex justify-between gap-2 py-1.5"
-                                >
-                                    <span className="min-w-0 wrap-anywhere">
-                                        {name(subject)}
-                                        <OfferedAs subject={subject} />
-                                    </span>
-                                    <span className="shrink-0 text-xs text-muted-foreground">
-                                        {subject.code}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                </li>
-            ))}
-        </ol>
+        <>
+            <BlockedNote blocked={plan.blocked} />
+            <ol className="flex flex-col gap-2" aria-label="Semestres do plano">
+                {plan.terms.map((term) => (
+                    <li key={term.index}>
+                        <Card size="sm" className="gap-1">
+                            <div className="flex items-baseline justify-between px-3 pt-1">
+                                <h3 className="text-sm font-semibold">
+                                    {projectedSemester(current, term.index)}
+                                </h3>
+                                <span className="text-xs text-muted-foreground">
+                                    {plural(
+                                        term.subjects.length + term.failed.length,
+                                        'matéria',
+                                        'matérias'
+                                    )}{' '}
+                                    · {hours(term.hours)}
+                                </span>
+                            </div>
+                            <ul className="divide-y divide-border px-3 text-sm">
+                                {term.subjects.map((subject) => (
+                                    <li
+                                        key={subject.code}
+                                        className="flex justify-between gap-2 py-1.5"
+                                    >
+                                        <span className="min-w-0 wrap-anywhere">
+                                            {name(subject)}
+                                            <OfferedAs subject={subject} />
+                                        </span>
+                                        <span className="shrink-0 text-xs text-muted-foreground">
+                                            {subject.code}
+                                        </span>
+                                    </li>
+                                ))}
+                                {term.failed.map((subject) => (
+                                    <li
+                                        key={subject.code}
+                                        className="flex justify-between gap-2 py-1.5"
+                                    >
+                                        <span className="min-w-0 wrap-anywhere">
+                                            {name(subject)}
+                                        </span>
+                                        <span className="shrink-0 text-xs text-destructive">
+                                            reprova (simulação)
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    </li>
+                ))}
+            </ol>
+        </>
     );
 }
 
@@ -125,12 +171,14 @@ export function Headline({ plan, current }: { plan: GraduationPlan; current: str
         <Card className="gap-1 px-4">
             <p className="text-xs text-muted-foreground">Previsão de formatura</p>
             <p className="text-3xl font-semibold tracking-tight text-primary tabular-nums">
-                {result.lastSemester ?? 'Sem pendências'}
+                {forecastText(result, 'Sem pendências')}
             </p>
             <p className="text-sm text-muted-foreground">
-                {result.lastSemester
-                    ? `${plural(result.semesters, 'semestre', 'semestres')} a partir de ${projectedSemester(current, 1)} · ${plural(result.subjects, 'matéria', 'matérias')} · ${hours(result.hours)}`
-                    : 'Todas as obrigatórias já estão cumpridas ou em curso.'}
+                {result.blocked.length > 0
+                    ? `${plural(result.subjects - result.blocked.length, 'matéria coube', 'matérias couberam')} no plano e ${plural(result.blocked.length, 'ficou', 'ficaram')} de fora. Veja quais abaixo.`
+                    : result.lastSemester
+                      ? `${plural(result.semesters, 'semestre', 'semestres')} a partir de ${projectedSemester(current, 1)} · ${plural(result.subjects, 'matéria', 'matérias')} · ${hours(result.hours)}`
+                      : 'Todas as obrigatórias já estão cumpridas ou em curso.'}
             </p>
         </Card>
     );
@@ -243,7 +291,7 @@ export function FailureChooser({
                 {impact && (
                     <p className="rounded-xl bg-warning/10 p-3 text-xs">
                         {impact.extraSemesters > 0
-                            ? `Reprovando, a formatura passa de ${impact.before.lastSemester ?? 'agora'} para ${impact.after.lastSemester ?? 'agora'}: ${plural(impact.extraSemesters, 'semestre a mais', 'semestres a mais')}.`
+                            ? `Reprovando, a formatura passa de ${forecastText(impact.before, 'agora')} para ${forecastText(impact.after, 'agora')}: ${plural(impact.extraSemesters, 'semestre a mais', 'semestres a mais')}.`
                             : 'Reprovando nessas matérias, o semestre de formatura não muda neste ritmo.'}
                     </p>
                 )}
@@ -281,13 +329,15 @@ export function ForecastSection({ data }: { data: Ready }) {
             SCENARIOS.map((item) => ({
                 id: item.id,
                 label: item.label,
-                last: forecast(
-                    planFor(data.planning.model, data.planning.state, {
-                        ...item.scenario,
-                        failures
-                    }),
-                    data.semester
-                ).lastSemester
+                last: forecastText(
+                    forecast(
+                        planFor(data.planning.model, data.planning.state, {
+                            ...item.scenario,
+                            failures
+                        }),
+                        data.semester
+                    )
+                )
             })),
         [data.planning, data.semester, failures]
     );
@@ -366,9 +416,7 @@ export function ForecastSection({ data }: { data: Ready }) {
                     {comparison.map((item) => (
                         <li key={item.id} className="flex justify-between gap-2 py-1.5">
                             <span>{item.label}</span>
-                            <span className="text-muted-foreground tabular-nums">
-                                {item.last ?? 'sem pendências'}
-                            </span>
+                            <span className="text-muted-foreground tabular-nums">{item.last}</span>
                         </li>
                     ))}
                 </ul>
@@ -545,6 +593,8 @@ export function NextTermSection({ data }: { data: Ready }) {
                         <ChevronRight />
                     </Link>
                 </>
+            ) : plan.blocked.length > 0 ? (
+                <BlockedNote blocked={plan.blocked} />
             ) : (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                     Não há obrigatórias pendentes para sugerir. Veja as optativas e complementares.
@@ -933,7 +983,11 @@ export function AssistantSection({ data }: { data: Ready }) {
                         <SubjectList
                             subjects={plan.terms[0]?.subjects ?? []}
                             state={state}
-                            empty="Não há obrigatórias pendentes para sugerir."
+                            empty={
+                                plan.blocked.length > 0
+                                    ? 'Nenhuma obrigatória pendente tem os pré-requisitos confirmados.'
+                                    : 'Não há obrigatórias pendentes para sugerir.'
+                            }
                         />
                     </>
                 )}
@@ -1006,15 +1060,13 @@ export function AssistantSection({ data }: { data: Ready }) {
                     <p className="text-sm">
                         Pelas regras do fluxo, o mais cedo é{' '}
                         <strong>
-                            {fastestPlan.remainingSemesters > 0
-                                ? projectedSemester(data.semester, fastestPlan.remainingSemesters)
-                                : 'agora: nada obrigatório pendente'}
+                            {forecastText(
+                                forecast(fastestPlan, data.semester),
+                                'agora: nada obrigatório pendente'
+                            )}
                         </strong>
                         , pegando o máximo permitido por semestre. No ritmo normal, seria{' '}
-                        {plan.remainingSemesters > 0
-                            ? projectedSemester(data.semester, plan.remainingSemesters)
-                            : 'agora'}
-                        .
+                        {forecastText(forecast(plan, data.semester), 'agora')}.
                     </p>
                 )}
                 {question === 'now' && (
@@ -1043,6 +1095,8 @@ export function AssistantSection({ data }: { data: Ready }) {
                         )}
                         , com {plural(plan.remainingSubjects, 'obrigatória', 'obrigatórias')} e{' '}
                         {hours(plan.remainingHours)}.
+                        {plan.blocked.length > 0 &&
+                            ` ${plural(plan.blocked.length, 'matéria ficou', 'matérias ficaram')} fora dessa conta por falta de pré-requisito confirmado.`}
                         {requirements(data.user.workload)
                             .filter((row) => row.pending > 0 && row.id !== 'mandatory')
                             .map(
@@ -1170,8 +1224,8 @@ function FailOneAnswer({ data, code }: { data: Ready; code: string }) {
                         <span>Ritmo de {count} matérias</span>
                         <span className="text-right text-muted-foreground">
                             {impact.extraSemesters > 0
-                                ? `${impact.after.lastSemester} (+${plural(impact.extraSemesters, 'semestre', 'semestres')})`
-                                : `${impact.after.lastSemester ?? 'agora'}, sem atraso`}
+                                ? `${forecastText(impact.after)} (+${plural(impact.extraSemesters, 'semestre', 'semestres')})`
+                                : `${forecastText(impact.after, 'agora')}, sem atraso`}
                         </span>
                     </li>
                 ))}
@@ -1237,6 +1291,16 @@ function ChainAnswer({ data, code }: { data: Ready; code: string }) {
     if (state(subject) === 'completed')
         return <p className="text-sm">Você já concluiu {name(subject)}.</p>;
     const before = chain.filter((item) => item.code !== code);
+    const status = subjectStatus(model, state, code);
+    const outside = status ? outsideRequirements(model, status) : [];
+    const external = outside.length > 0 && (
+        <p className="text-sm">
+            {before.length > 0 ? 'Também exige' : `${name(subject)} exige`}{' '}
+            {outside.map((item) => `${titleCase(item.name)} (${item.code})`).join(', ')}, que não
+            está no fluxo do seu curso nem no seu histórico. Confira no SIGAA ou com a coordenação.
+        </p>
+    );
+    if (before.length === 0 && external) return external;
     return before.length === 0 ? (
         <p className="text-sm">
             Não falta nada antes: você já pode cursar <strong>{name(subject)}</strong>.
@@ -1256,6 +1320,7 @@ function ChainAnswer({ data, code }: { data: Ready; code: string }) {
                     </li>
                 ))}
             </ol>
+            {external}
         </>
     );
 }

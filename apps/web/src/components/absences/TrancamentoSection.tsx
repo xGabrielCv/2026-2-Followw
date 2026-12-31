@@ -9,7 +9,7 @@ import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { simulationClassrooms, simulationKey } from '#/lib/academic-simulation';
 import { groupBySemester } from '#/lib/classroom-details';
-import { lockGraduation } from '#/lib/graduation-plan';
+import { forecastText, lockGraduation } from '#/lib/graduation-plan';
 import { currentRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
@@ -413,7 +413,7 @@ export function TrancamentoSection({
                                         {graduation.inFlow.length === 1 ? '' : 'm'} para a lista de
                                         pendentes.
                                         {graduation.extraSemesters > 0
-                                            ? ` A previsão sai de ${graduation.before.lastSemester ?? 'agora'} para ${graduation.after.lastSemester}, ${graduation.extraSemesters === 1 ? '1 semestre a mais' : `${graduation.extraSemesters} semestres a mais`}.`
+                                            ? ` A previsão sai de ${forecastText(graduation.before, 'agora')} para ${forecastText(graduation.after)}, ${graduation.extraSemesters === 1 ? '1 semestre a mais' : `${graduation.extraSemesters} semestres a mais`}.`
                                             : ' Pelo plano normal, a previsão de formatura não muda.'}{' '}
                                         Faltam {graduation.extraHours.toLocaleString('pt-BR')}h a
                                         mais.
