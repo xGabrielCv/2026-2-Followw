@@ -5,6 +5,7 @@ import type { AssessmentKind, Modality, Retake, ReviewTag } from '#/lib/reviews'
 import type { Attendance } from '#/queries/reviews';
 import type { components } from '#/queries/schema.gen';
 
+import { PausedNotice } from '#/components/community/PausedNotice';
 import { ChipPicker, ScaleField } from '#/components/community/ReviewScale';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
@@ -50,6 +51,7 @@ import {
 } from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { useFeaturePaused } from '#/queries/app-config';
 import { apiMessage } from '#/queries/community';
 import { useDeleteReview, useOwnReview, useSaveReview } from '#/queries/reviews';
 
@@ -103,9 +105,13 @@ export function ReviewPanel({
     const [siape, setSiape] = useState(professors[0]?.siape);
     const professor = professors.find((item) => item.siape === siape) ?? professors[0];
     const own = useOwnReview(professor?.siape ?? 0, subject);
+    // decidido ao abrir: uma pausa no meio não apaga o que a pessoa escreveu
+    const pausedNow = useFeaturePaused('reviews');
+    const [paused] = useState(pausedNow);
 
     return (
         <>
+            {paused && <PausedNotice feature="reviews" />}
             <div className="flex gap-2 rounded-xl bg-primary/10 p-3 text-xs text-foreground">
                 <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <p>
@@ -140,12 +146,13 @@ export function ReviewPanel({
                     </Select>
                 </div>
             )}
-            {professor && (
+            {professor && (!paused || own) && (
                 <ReviewFields
                     key={`${professor.siape}:${subject ?? ''}`}
                     own={own}
                     professor={professor}
                     subject={subject}
+                    paused={paused}
                     onDone={onDone}
                 />
             )}
@@ -172,12 +179,15 @@ function ReviewFields({
     professor,
     subject,
     readOnly = false,
+    paused = false,
     onDone
 }: {
     own?: ReviewValues;
     professor: ReviewedProfessor;
     subject?: string;
     readOnly?: boolean;
+    /** Pausada pelo painel: a própria avaliação só pode ser lida e apagada. */
+    paused?: boolean;
     onDone: () => void;
 }) {
     const [rating, setRating] = useState(own?.rating ?? 70);
@@ -202,7 +212,7 @@ function ReviewFields({
             className="flex flex-col gap-4"
             onSubmit={(event) => {
                 event.preventDefault();
-                if (pending || readOnly || semesterInvalid) return;
+                if (pending || readOnly || paused || semesterInvalid) return;
                 save.mutate(
                     {
                         siape: professor.siape,
@@ -225,8 +235,8 @@ function ReviewFields({
                 );
             }}
         >
-            <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-4">
-                {own && !readOnly && (
+            <fieldset disabled={readOnly || paused} className="flex min-w-0 flex-col gap-4">
+                {own && !readOnly && !paused && (
                     <p className="text-xs text-muted-foreground">
                         Você já avaliou {titleCase(professor.name)} neste aparelho: salvar troca a
                         avaliação anterior.
@@ -431,23 +441,27 @@ function ReviewFields({
                             className={cn('text-destructive')}
                             disabled={pending}
                             onClick={() => {
-                                if (window.confirm('Apagar sua avaliação? Não dá para desfazer.'))
-                                    remove.mutate(
-                                        { siape: professor.siape, subject },
-                                        { onSuccess: onDone }
-                                    );
+                                if (!window.confirm('Apagar sua avaliação? Não dá para desfazer.'))
+                                    return;
+                                // na pausa o formulário sai da tela ao apagar: o fechamento não
+                                // pode depender dele
+                                remove
+                                    .mutateAsync({ siape: professor.siape, subject })
+                                    .then(onDone, () => undefined);
                             }}
                         >
                             Apagar avaliação
                         </Button>
                     )}
-                    <Button type="submit" disabled={pending || semesterInvalid}>
-                        {save.isPending
-                            ? 'Enviando...'
-                            : own
-                              ? 'Atualizar avaliação'
-                              : 'Enviar avaliação'}
-                    </Button>
+                    {!paused && (
+                        <Button type="submit" disabled={pending || semesterInvalid}>
+                            {save.isPending
+                                ? 'Enviando...'
+                                : own
+                                  ? 'Atualizar avaliação'
+                                  : 'Enviar avaliação'}
+                        </Button>
+                    )}
                 </DialogFooter>
             )}
         </form>

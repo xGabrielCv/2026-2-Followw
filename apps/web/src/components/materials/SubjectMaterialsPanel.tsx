@@ -257,6 +257,7 @@ function MaterialRow({
     const [failed, setFailed] = useState(false);
     const [previewing, setPreviewing] = useState(false);
     const [editing, setEditing] = useState(false);
+    const paused = useFeaturePaused('materials');
     const origin = originLabel(item, classroom);
     const Icon = item.mime.startsWith('image/') ? ImageIcon : FileText;
     const canPreview = PREVIEW_MIME.has(item.mime);
@@ -330,15 +331,17 @@ function MaterialRow({
                     </Button>
                     {canEdit && mine ? (
                         <>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                aria-label={`Editar ${item.title}`}
-                                onClick={() => setEditing(true)}
-                            >
-                                <Pencil aria-hidden="true" />
-                                Editar
-                            </Button>
+                            {!paused && (
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Editar ${item.title}`}
+                                    onClick={() => setEditing(true)}
+                                >
+                                    <Pencil aria-hidden="true" />
+                                    Editar
+                                </Button>
+                            )}
                             <Button
                                 size="sm"
                                 variant="ghost"

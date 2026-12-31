@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 
 import { ReviewPanel } from '#/components/community/ReviewDialog';
+import { appConfigQueryOptions } from '#/queries/app-config';
 import { apiClient } from '#/queries/client';
 import { ownReviews } from '#/queries/reviews';
 
@@ -15,9 +16,11 @@ afterEach(() => {
 
 const tiago = { siape: 111, name: 'TIAGO ALVES FONSECA' };
 
-function render(onDone = () => {}) {
+function render(onDone = () => {}, flags: Record<string, boolean> = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    client.setQueryData(appConfigQueryOptions.queryKey, { flags } as never);
     return dom.testing.render(
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={client}>
             <ReviewPanel professors={[tiago]} subject="FGA0211" onDone={onDone} />
         </QueryClientProvider>
     );
@@ -45,6 +48,33 @@ test('avisa do anonimato e de que o texto pode identificar', () => {
     expect(page.container.textContent).toContain('nome e matrícula não são associados');
     expect(page.container.textContent).toContain('o que você escreve pode te identificar');
     expect(page.getByLabelText(/Nota de Tiago Alves Fonseca/)).toBeDefined();
+});
+
+test('com as avaliações pausadas, quem não avaliou lê o aviso no lugar do formulário', () => {
+    const page = render(undefined, { reviews: false });
+    expect(page.getByText(/Novas avaliações estão pausadas/)).toBeDefined();
+    expect(page.queryByLabelText(/Nota de/)).toBeNull();
+    expect(page.queryByRole('button', { name: 'Enviar avaliação' })).toBeNull();
+});
+
+test('com as avaliações pausadas, quem já avaliou ainda pode apagar a sua', async () => {
+    const remove = spyOn(apiClient, 'DELETE').mockResolvedValue({} as never);
+    window.confirm = () => true;
+    const done: string[] = [];
+    ownReviews.set({
+        '111': { id: 'r1', token: 'segredo', rating: 85, comment: 'Boa didática.' } as never
+    });
+    const page = render(() => done.push('fechou'), { reviews: false });
+    expect(page.getByLabelText('Comentário (opcional)').closest('fieldset')?.disabled).toBe(true);
+    expect(page.queryByRole('button', { name: 'Atualizar avaliação' })).toBeNull();
+    try {
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Apagar avaliação' }));
+        await dom.testing.waitFor(() => expect(done).toEqual(['fechou']));
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(ownReviews.getSnapshot()).toEqual({});
+    } finally {
+        remove.mockRestore();
+    }
 });
 
 test('envia a avaliação com credencial gerada no navegador e guarda o segredo para editar', async () => {

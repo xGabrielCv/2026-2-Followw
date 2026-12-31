@@ -9,7 +9,6 @@ import { WhatsAppIcon } from '#/components/community/PlatformIcon';
 import { RatingBadge, useProfessorRatings } from '#/components/community/RatingBadge';
 import { type ReviewedProfessor, ReviewDialog } from '#/components/community/ReviewDialog';
 import { cn } from '#/lib/shadcn';
-import { useFeaturePaused } from '#/queries/app-config';
 import { classroomGroupsQueryOptions } from '#/queries/groups';
 import { meQueryOptions } from '#/queries/me';
 
@@ -33,7 +32,6 @@ export function ClassroomCommunity({
     const [dialog, setDialog] = useState<'groups' | 'review' | null>(null);
     const groups = useQuery(classroomGroupsQueryOptions(classroom));
     const { data: user } = useQuery(meQueryOptions);
-    const reviewsPaused = useFeaturePaused('reviews');
     const reviewed = professors.filter(
         (professor): professor is ReviewedProfessor => professor.siape != null
     );
@@ -59,7 +57,7 @@ export function ClassroomCommunity({
                 }
                 onClick={() => setDialog('groups')}
             />
-            {user && reviewed.length > 0 && !reviewsPaused && (
+            {user && reviewed.length > 0 && (
                 <ShortcutCard
                     icon={<Star className="size-4" aria-hidden="true" />}
                     tone="bg-warning/10 text-warning"

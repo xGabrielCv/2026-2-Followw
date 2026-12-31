@@ -6,7 +6,6 @@ import { useState } from 'react';
 import type { Review, ReviewSearch } from '#/queries/reviews';
 
 import { AttendanceSummary } from '#/components/community/AttendanceSummary';
-import { PausedNotice } from '#/components/community/PausedNotice';
 import { ReportButton } from '#/components/community/ReportButton';
 import { ReviewBreakdown } from '#/components/community/ReviewBreakdown';
 import { ReviewDialog, ReviewReadOnly } from '#/components/community/ReviewDialog';
@@ -38,7 +37,6 @@ import {
 } from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
-import { useFeaturePaused } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
 import { professorReviewsQueryOptions } from '#/queries/reviews';
 
@@ -49,7 +47,6 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
     const reviews = useQuery(professorReviewsQueryOptions(siape));
     const [reviewing, setReviewing] = useState(false);
     const [reading, setReading] = useState(false);
-    const paused = useFeaturePaused('reviews');
     const summary = reviews.data?.summary;
 
     return (
@@ -57,19 +54,16 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
             <div className="flex items-center justify-between gap-2 px-1">
                 <h2 className="text-base font-semibold">Avaliações dos alunos</h2>
                 {user ? (
-                    !paused && (
-                        <Button size="sm" onClick={() => setReviewing(true)}>
-                            <Star aria-hidden="true" />
-                            Avaliar
-                        </Button>
-                    )
+                    <Button size="sm" onClick={() => setReviewing(true)}>
+                        <Star aria-hidden="true" />
+                        Avaliar
+                    </Button>
                 ) : (
                     <Link to="/login" className="text-xs font-semibold text-primary">
                         Entre para avaliar
                     </Link>
                 )}
             </div>
-            {user && paused && <PausedNotice feature="reviews" />}
             <div className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
                 {reviews.isRefetchError && <StaleDataNotice subject="as avaliações" />}
                 {!hydrated || reviews.isPending ? (
