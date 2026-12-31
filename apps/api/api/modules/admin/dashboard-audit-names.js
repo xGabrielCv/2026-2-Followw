@@ -79,7 +79,7 @@ const VALUES = {
     first_day: 'primeiro dia', last_day: 'último dia', mid_semester: 'meio do semestre', post_semester: 'depois do semestre',
 };
 const TARGETS = {
-    admin_account: 'Conta', admin_session: 'Sessão', banner: 'Aviso do topo', cache: 'Memória temporária', demo: 'Demonstração', flag: 'Função', group: 'Grupo',
+    admin_account: 'Conta', admin_session: 'Sessão', banner: 'Aviso do topo', cache: 'Memória temporária', config: 'Configuração', demo: 'Demonstração', flag: 'Função', group: 'Grupo',
     material: 'Material', material_request: 'Pedido de material', menu: 'Cartões', notice: 'Achados e perdidos', origin: 'Site', post: 'Publicação', reply: 'Resposta',
     report: 'Denúncia', review: 'Avaliação', schedule: 'Agenda', statistics: 'Estatísticas', system: 'Sistema', text: 'Link', ticket: 'Chamado', tutorial: 'Guia',
 };
