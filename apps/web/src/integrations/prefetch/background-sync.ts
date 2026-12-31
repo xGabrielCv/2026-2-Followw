@@ -95,7 +95,7 @@ class Runner {
         try {
             // sem ninguém esperando na tela, uma tentativa basta: a próxima abertura tenta de novo
             const data = await this.queryClient.query(
-                query?.getObserversCount() ? options : { ...options, retry: false }
+                query?.isActive() ? options : { ...options, retry: false }
             );
             if (!fresh) this.unavailable = 0;
             this.log.push({

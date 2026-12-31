@@ -1,6 +1,6 @@
 import type { Middleware } from 'openapi-fetch';
 
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, spyOn, test } from 'bun:test';
 
 import type { UserProfile } from '#/queries/me';
@@ -10,6 +10,7 @@ import { periodFromKey } from '#/lib/wrapped/period';
 import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { apiClient } from '#/queries/client';
 import { ApiError } from '#/queries/errors';
+import { internshipsQueryOptions } from '#/queries/internships';
 
 const turma = (id: string, current: boolean, semester = '2026.2') => ({
     id,
@@ -123,6 +124,35 @@ describe('carregamento em segundo plano', () => {
                 'unavailable'
             ]);
         } finally {
+            apiClient.eject(middleware);
+            client.clear();
+        }
+    });
+
+    test('quem só olha o que já está salvo não faz o pedido se repetir', async () => {
+        const client = new QueryClient({
+            defaultOptions: { queries: { retry: 2, retryDelay: 1, staleTime: Infinity } }
+        });
+        client.setQueryData(classroomsQueryOptions.queryKey, []);
+        client.setQueryData(allClassroomsQueryOptions.queryKey, []);
+        let asked = 0;
+        const middleware: Middleware = {
+            onRequest() {
+                asked += 1;
+                throw new ApiError(502, 'SIGAA is unavailable');
+            }
+        };
+        apiClient.use(middleware);
+        const observer = new QueryObserver(client, {
+            ...internshipsQueryOptions,
+            enabled: false
+        });
+        const leave = observer.subscribe(() => {});
+        try {
+            await runBackgroundSync(client, new AbortController().signal);
+            expect(asked).toBe(1);
+        } finally {
+            leave();
             apiClient.eject(middleware);
             client.clear();
         }
