@@ -12,6 +12,7 @@ import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
@@ -90,13 +91,13 @@ function TutorialForm() {
                 });
             }}
         >
-            <p className="flex gap-2 rounded-xl bg-primary/10 p-3 text-xs">
-                <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>
+            <Card className="flex-row gap-3 bg-primary/5 p-3 text-sm ring-primary/20">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p className="text-muted-foreground">
                     <strong className="font-semibold">O guia não leva seu nome.</strong> Escreva o
                     passo a passo como você gostaria de ter lido quando entrou.
-                </span>
-            </p>
+                </p>
+            </Card>
             <div className="flex flex-col gap-1">
                 <span className="text-sm font-medium">Categoria</span>
                 <TabFilter

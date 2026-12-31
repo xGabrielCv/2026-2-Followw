@@ -10,6 +10,7 @@ import { MinHint } from '#/components/MinHint';
 import { TabFilter } from '#/components/TabFilter';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
+import { Card } from '#/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -73,14 +74,14 @@ function SupportPage() {
 
     return (
         <div className="flex flex-col gap-4 pb-8">
-            <p className="flex gap-2 rounded-xl bg-primary/10 p-3 text-xs">
-                <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>
+            <Card className="flex-row gap-3 bg-primary/5 p-3 text-sm ring-primary/20">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p className="text-muted-foreground">
                     <strong className="font-semibold">Sem login e sem identificação.</strong> O
                     chamado não guarda matrícula, nome ou e-mail. Só este aparelho tem a chave para
                     acompanhá-lo; guarde o código de recuperação para abrir em outro.
-                </span>
-            </p>
+                </p>
+            </Card>
             <div className="flex gap-2">
                 <Button className="flex-1" onClick={() => setCreating(true)}>
                     <Plus aria-hidden /> Novo chamado
