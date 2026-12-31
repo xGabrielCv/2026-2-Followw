@@ -75,6 +75,24 @@ describe('BottomNavigation', () => {
         expect(activeLabels).toEqual([label]);
     });
 
+    test('toda tela aberta pela aba Mais mantém a aba marcada', async () => {
+        const source = await Bun.file(
+            new URL('../../src/routes/_app/mais.tsx', import.meta.url)
+        ).text();
+        const pages = new Set(
+            [...source.matchAll(/to: '(\/[^']*)'/g)]
+                .map(([, to]) => to.replace('$id', '42'))
+                .filter((to) => to !== '/login' && !to.startsWith('/perfil'))
+        );
+        expect(pages.size).toBeGreaterThan(15);
+        for (const page of pages) {
+            const active = (await renderNavigation(page)).match(
+                /<a\b[^>]*aria-current="page"[^>]*>/
+            );
+            expect([page, active?.[0].includes('Mais opções')]).toEqual([page, true]);
+        }
+    });
+
     test('reconhece dois toques rápidos como toque duplo', () => {
         expect(isDoubleTap(null, 1000)).toBe(false);
         expect(isDoubleTap(1000, 1300)).toBe(true);

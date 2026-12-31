@@ -39,7 +39,16 @@ const MORE_PAGES = [
     '/achados-e-perdidos',
     '/guias',
     '/estagios',
-    '/estatisticas'
+    '/estatisticas',
+    '/faltas',
+    '/formatura',
+    '/equivalencias',
+    '/cursos',
+    '/mural-unb',
+    '/monitor-de-vagas',
+    '/simulador-pas',
+    '/comparar-cursos',
+    '/suporte'
 ];
 
 const DOUBLE_TAP_MS = 400;
