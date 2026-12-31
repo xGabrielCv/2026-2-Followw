@@ -340,9 +340,10 @@ function Banner({ report, fmt }: { report: AbsenceReport; fmt: Format }) {
             </output>
         );
     const left = report.left ?? 0;
+    const Icon = report.state === 'seguro' ? ShieldCheck : TriangleAlert;
     return (
         <output className={cn('flex gap-3 rounded-xl p-3 text-sm', tone.box)}>
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <div>
                 <p className="font-semibold">{tone.title}</p>
                 <p className="text-foreground/80">
