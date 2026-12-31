@@ -23,6 +23,7 @@ import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
 import { Textarea } from '#/components/ui/textarea';
 import { newKey } from '#/lib/author';
+import { copyText } from '#/lib/clipboard';
 import { useOnline } from '#/lib/online';
 import { AREA_LABELS, blockedReport, TYPE_LABELS, type PersonalBlock } from '#/lib/personal-block';
 import {
@@ -406,15 +407,7 @@ function CodeDialog({
     onClose: () => void;
 }) {
     const [copied, setCopied] = useState<boolean | null>(null);
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(created?.code ?? '');
-            setCopied(true);
-        } catch {
-            // negado pelo navegador, ou página sem HTTPS (clipboard nem existe)
-            setCopied(false);
-        }
-    };
+    const copy = async () => setCopied(await copyText(created?.code ?? ''));
     return (
         <Dialog open={created !== null} onOpenChange={(open) => !open && onClose()}>
             <DialogContent>

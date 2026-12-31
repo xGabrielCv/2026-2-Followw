@@ -7,6 +7,7 @@ import type { components } from '#/queries/schema.gen';
 import { ListCard, Meter } from '#/components/ListCard';
 import { Card } from '#/components/ui/card';
 import { PersonPhoto } from '#/components/ui/person-photo';
+import { copyText } from '#/lib/clipboard';
 import { integralizationPercent, shownPercent } from '#/lib/integralization';
 import {
     academicIndexes,
@@ -231,11 +232,7 @@ function RegistrationCopy({ value }: { value: string }) {
     const [copied, setCopied] = useState(false);
 
     const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(value);
-        } catch {
-            return;
-        }
+        if (!(await copyText(value))) return;
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };

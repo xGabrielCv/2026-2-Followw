@@ -2,6 +2,7 @@ import { Check, Share2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '#/components/ui/button';
+import { copyText } from '#/lib/clipboard';
 
 interface ShareButtonProps {
     title: string;
@@ -19,7 +20,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({ title, text, url: shar
             await navigator.share({ title, text, url }).catch(() => {});
             return;
         }
-        await navigator.clipboard.writeText(url);
+        if (!(await copyText(url))) return;
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };

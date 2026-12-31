@@ -26,6 +26,7 @@ import {
     SelectTrigger,
     SelectValue
 } from '#/components/ui/select';
+import { copyText } from '#/lib/clipboard';
 import {
     cleanGroups,
     MAX_GROUPS,
@@ -137,10 +138,8 @@ function GroupRow({ group }: { group: SavedGroup }) {
                     <button
                         type="button"
                         className="flex items-center gap-1 text-left text-xs text-muted-foreground hover:text-primary"
-                        onClick={() => {
-                            void navigator.clipboard?.writeText(group.password ?? '');
-                            setCopied(true);
-                        }}
+                        // sem permissão, a senha continua na tela para copiar à mão
+                        onClick={async () => setCopied(await copyText(group.password ?? ''))}
                     >
                         Senha: <span className="font-mono text-foreground">{group.password}</span>
                         {copied ? (

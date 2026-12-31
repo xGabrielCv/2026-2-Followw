@@ -42,6 +42,7 @@ import {
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
 import { validAuthor } from '#/lib/author';
+import { copyText } from '#/lib/clipboard';
 import {
     MonitorError,
     SIGAA_URL,
@@ -843,13 +844,8 @@ function CodeDialog({
                 <DialogFooter>
                     <Button
                         variant="outline"
-                        onClick={() => {
-                            void navigator.clipboard
-                                ?.writeText(code!)
-                                .then(() => setCopied(true))
-                                // sem permissão, o código continua na tela para copiar à mão
-                                .catch(() => {});
-                        }}
+                        // sem permissão, o código continua na tela para copiar à mão
+                        onClick={async () => setCopied(await copyText(code!))}
                     >
                         {copied ? 'Copiado' : 'Copiar código'}
                     </Button>
