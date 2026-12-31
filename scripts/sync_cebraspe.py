@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 
 import httpx
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 ROOT = Path(__file__).resolve().parents[1]
 _ENV_DIR = os.environ.get("CEBRASPE_DATA_DIR", "").strip()
@@ -35,6 +36,8 @@ DEFAULT_OUTPUT_DIR = (
     Path(_ENV_DIR) if _ENV_DIR else ROOT / ".local" / "data" / "cebraspe"
 )
 SCHEMA_VERSION = 1
+# Um documento fora do ar ou corrompido não derruba a rodada: fica o que já estava guardado.
+UNREADABLE = (httpx.HTTPError, PyPdfError, ValueError)
 # Sobe quando a leitura do PDF muda: o boletim já guardado é lido de novo.
 READING_VERSION = 4
 MIN_YEAR = 2018
@@ -1598,7 +1601,7 @@ def sync(
                                     "inscritos_universal",
                                 ):
                                     cur_d[fld] += int(dv.get(fld) or 0)
-                        except httpx.HTTPError, ValueError:
+                        except UNREADABLE:
                             pass
                     for dv in dem_map.values():
                         dv["demanda_total"] = (
@@ -1656,7 +1659,7 @@ def sync(
                     )
                 elif cached:
                     pas_cycles.append(cached)
-            except (httpx.HTTPError, ValueError) as exc:
+            except UNREADABLE as exc:
                 print(f"[cebraspe] PAS {cycle} erro: {type(exc).__name__}")
                 if cached:
                     pas_cycles.append(cached)
@@ -1694,7 +1697,7 @@ def sync(
                     )
                 elif cached_p:
                     pas_parameters.append(cached_p)
-            except (httpx.HTTPError, ValueError) as exc:
+            except UNREADABLE as exc:
                 print(f"[cebraspe] PAS params {cycle} erro: {type(exc).__name__}")
                 if cached_p:
                     pas_parameters.append(cached_p)
@@ -1724,6 +1727,9 @@ def sync(
                 parsed = extract_boletim_cutoffs(
                     raw_pdf, mode="vestibular", source_url=url
                 )
+                if cached and cached.get("registros") and not parsed["records"]:
+                    vest_editions.append(cached)
+                    continue
                 vac_map = (
                     extract_boletim_vacancies(raw_pdf, mode="vestibular")
                     if parsed["records"]
@@ -1757,7 +1763,7 @@ def sync(
                 print(
                     f"[cebraspe] VestUnB {year} ({parsed['status']}): {len(parsed['records'])} cursos."
                 )
-            except (httpx.HTTPError, ValueError) as exc:
+            except UNREADABLE as exc:
                 print(f"[cebraspe] VestUnB {year} erro: {type(exc).__name__}")
                 if cached:
                     vest_editions.append(cached)
@@ -1794,7 +1800,7 @@ def sync(
                 print(
                     f"[cebraspe] AcessoEnem {year} ({parsed['status']}): {len(parsed['records'])} cursos."
                 )
-            except (httpx.HTTPError, ValueError) as exc:
+            except UNREADABLE as exc:
                 print(f"[cebraspe] AcessoEnem {year} erro: {type(exc).__name__}")
                 if cached:
                     enem_editions.append(cached)

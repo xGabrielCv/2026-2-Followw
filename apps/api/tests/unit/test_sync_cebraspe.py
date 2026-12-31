@@ -1,10 +1,12 @@
 """Coletor do Cebraspe: segurança das URLs, leitura das notas e preservação do que já existe."""
 
 import importlib.util
+import json
 import types
 from pathlib import Path
 
 import pytest
+from pypdf.errors import PdfReadError
 
 SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "sync_cebraspe.py"
 
@@ -388,3 +390,74 @@ def test_cota_leva_o_limite_de_renda_do_proprio_boletim(
         "sistema": "Sistema de Cotas para Negros",
         "descricao": "Cotas para candidatos negros",
     }
+
+
+@pytest.fixture
+def rodada(coletor, monkeypatch, tmp_path):
+    """Uma sincronização com um boletim de cada processo já guardado e a leitura escolhida."""
+    url = "https://cdn.cebraspe.org.br/boletim.pdf"
+
+    def rodar(leitura, ler):
+        guardado = {
+            "url": url,
+            "leitura": leitura,
+            "status": "ok",
+            "registros": [{"nome": "guardado", "campus": "FCE", "turno": "Diurno"}],
+        }
+        (tmp_path / "catalog.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": coletor.SCHEMA_VERSION,
+                    "pas_cycles": [{"ciclo": "2023–2025", **guardado}],
+                    "vestibular_editions": [
+                        {"edicao": "2026", "ano": 2026, **guardado}
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        descoberto = {
+            "pas": [("2023–2025", url)],
+            "vestibular": [(2026, url)],
+            "enem": [],
+            "subprogramas_pas": [],
+        }
+        monkeypatch.setattr(coletor, "discover_sources", lambda *_: descoberto)
+        monkeypatch.setattr(coletor, "fetch_bytes", lambda *_: b"")
+        monkeypatch.setattr(coletor, "campuses_by_course", lambda _: {})
+        monkeypatch.setattr(coletor, "extract_boletim_vacancies", lambda *_, **__: {})
+        monkeypatch.setattr(coletor, "extract_boletim_cutoffs", ler)
+        assert coletor.sync(tmp_path) == 0
+        gravado = json.loads((tmp_path / "catalog.json").read_text(encoding="utf-8"))
+        return [
+            item["registros"][0]["nome"]
+            for item in gravado["pas_cycles"] + gravado["vestibular_editions"]
+        ]
+
+    return rodar
+
+
+def _lido(*nomes):
+    registros = [{"nome": n, "campus": "FCE", "turno": "Diurno"} for n in nomes]
+    return {
+        "status": "ok" if nomes else "sem_tabela_corte",
+        "records": registros,
+        "modalidades": [],
+        "observacao": "",
+        "stats": [],
+    }
+
+
+def test_boletim_guardado_por_leitura_antiga_e_lido_de_novo(coletor, rodada):
+    ler = lambda *_, **__: _lido("relido")
+    assert rodada(coletor.READING_VERSION - 1, ler) == ["relido", "relido"]
+    assert rodada(None, ler) == ["relido", "relido"]
+    assert rodada(coletor.READING_VERSION, ler) == ["guardado", "guardado"]
+
+
+def test_boletim_ilegivel_nao_apaga_o_que_estava_guardado(coletor, rodada):
+    def corrompido(*_, **__):
+        raise PdfReadError("EOF marker not found")
+
+    assert rodada(None, corrompido) == ["guardado", "guardado"]
+    assert rodada(None, lambda *_, **__: _lido()) == ["guardado", "guardado"]
