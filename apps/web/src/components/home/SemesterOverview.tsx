@@ -25,6 +25,11 @@ interface SemesterOverviewProps {
     countSummer?: boolean;
 }
 
+const classesLeft = (days: number) =>
+    days === 0
+        ? 'último dia de aulas'
+        : `${days} ${days === 1 ? 'dia' : 'dias'} até o fim das aulas`;
+
 /** Andamento do semestre, carga semanal e o que vem pela frente no calendário. */
 export function SemesterOverview({
     date,
@@ -56,7 +61,9 @@ export function SemesterOverview({
                     detail={
                         progress.week === 0
                             ? `Aulas de ${formatDay(progress.start)} a ${formatDay(progress.end)}`
-                            : `Semana ${Math.min(progress.week, progress.weeks)} de ${progress.weeks} · ${progress.daysLeft} dias até o fim das aulas`
+                            : date > progress.end
+                              ? `Aulas encerradas em ${formatDay(progress.end)}`
+                              : `Semana ${Math.min(progress.week, progress.weeks)} de ${progress.weeks} · ${classesLeft(progress.daysLeft)}`
                     }
                 />
             )}

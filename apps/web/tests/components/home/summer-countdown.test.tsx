@@ -54,3 +54,12 @@ test('nas férias, as turmas do semestre que acabou não contam no próximo', ()
     dom.testing.cleanup();
     expect(mount(false, previous, '2026-11-09').queryByText('Turmas no semestre')).not.toBeNull();
 });
+
+test.each([
+    ['2026-12-12', /2 dias até o fim das aulas/],
+    ['2026-12-13', /1 dia até o fim das aulas/],
+    ['2026-12-14', /último dia de aulas/],
+    ['2026-12-15', /^Aulas encerradas em 14\/12$/]
+])('no fim do semestre, em %s, a contagem termina junto com as aulas', (date, label) => {
+    expect(mount(false, undefined, date).queryByText(label)).not.toBeNull();
+});
