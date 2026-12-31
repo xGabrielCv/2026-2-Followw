@@ -62,7 +62,7 @@ export function StorageSetting() {
             await clearAcademicData(window.localStorage);
             resetLocalStores();
             setConfirming(false);
-            setMessage('Informações acadêmicas apagadas deste navegador.');
+            setMessage('Dados apagados deste navegador.');
             measure();
         } catch {
             setMessage('Não foi possível apagar agora.');
@@ -129,6 +129,17 @@ export function StorageSetting() {
                             Salvar
                         </Button>
                     </div>
+                    <p className="-mt-2 text-xs text-muted-foreground">
+                        O prazo conta da última vez que cada informação foi salva ou alterada.
+                        Calendário, marcações e grades que você não mexe nesse tempo são apagados,
+                        mesmo se você abrir o app todo dia.
+                        {days < retentionDays(window.localStorage) && (
+                            <strong className="mt-1 block font-medium text-warning">
+                                Ao reduzir o prazo, o que não mudou nos últimos {days} dias é
+                                apagado ao salvar.
+                            </strong>
+                        )}
+                    </p>
                     <div className="flex flex-col gap-1">
                         <span className="font-medium">Espaço utilizado</span>
                         <span className="text-muted-foreground">
@@ -146,9 +157,12 @@ export function StorageSetting() {
                                 className="flex flex-col gap-2 rounded-xl bg-destructive/10 p-3"
                             >
                                 <p>
-                                    Apagar as informações acadêmicas salvas neste navegador? Elas
-                                    voltam na próxima vez que você entrar. Suas publicações e
-                                    chamados não são afetados.
+                                    Apagar o que está salvo neste navegador? Turmas, menções e
+                                    frequência voltam quando você entrar de novo. Calendário,
+                                    marcações de presença, grades, simulações e configurações de
+                                    todas as contas usadas aqui são apagados{' '}
+                                    <strong>sem volta</strong>: exporte um backup antes, se quiser
+                                    guardar. Suas publicações e chamados não são afetados.
                                 </p>
                                 <DialogFooter className="m-0 rounded-lg p-2">
                                     <Button
@@ -173,7 +187,7 @@ export function StorageSetting() {
                                 className="h-auto min-h-10 py-2 whitespace-normal"
                                 onClick={() => setConfirming(true)}
                             >
-                                Apagar informações acadêmicas salvas neste navegador
+                                Apagar turmas, calendário, grades e configurações
                             </Button>
                         )}
                     </div>

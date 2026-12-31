@@ -226,9 +226,9 @@ function LogoutButton() {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Desconectar?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Sua sessão e o cache acadêmico serão apagados. As configurações e chaves de
-                        autoria continuam protegidas neste navegador até você apagá-las em
-                        Armazenamento.
+                        Sua sessão e o cache acadêmico serão apagados. Configurações, calendário e
+                        grades continuam protegidos neste navegador até vencer o prazo de
+                        Armazenamento, e as chaves de autoria, até você apagá-las.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

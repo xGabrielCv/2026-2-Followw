@@ -7,7 +7,8 @@ import { apiClient } from '#/queries/client';
 import { meQueryOptions } from '#/queries/me';
 
 /**
- * Configurações do aluno: ficam só neste navegador (por matrícula), por tempo indeterminado.
+ * Configurações do aluno: ficam só neste navegador (por matrícula), pelo prazo de armazenamento
+ * escolhido, contado da última alteração.
  * O servidor só fica sabendo do compartilhamento dos índices, e sem guardar quem compartilhou.
  */
 export interface UserSettings {

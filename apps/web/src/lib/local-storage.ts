@@ -313,7 +313,7 @@ const accountStores = new Map<string, ReturnType<typeof storedValue<unknown>>>()
 
 /**
  * Valor da conta guardado só neste navegador, numa chave por matrícula: sobrevive ao logout e
- * a meses sem abrir o app, e nunca vai para o servidor.
+ * nunca vai para o servidor. Vence pelo prazo de armazenamento, contado da última gravação.
  */
 export function accountStore<T>(key: string, empty: T) {
     const existing = accountStores.get(key);

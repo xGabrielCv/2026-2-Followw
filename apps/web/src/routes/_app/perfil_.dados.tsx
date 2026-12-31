@@ -64,7 +64,7 @@ const DEVICE: Item[] = [
     },
     {
         what: 'Configurações, calendário, marcações de presença e grades do simulador',
-        how: 'Só neste navegador. Dados acadêmicos e preferências ficam cifrados; a chave não exportável fica no IndexedDB. Código do próprio site ainda pode acessá-los. O backup exportado contém dados pessoais em texto aberto: proteja o arquivo.'
+        how: 'Só neste navegador, pelo mesmo prazo escolhido, contado da última alteração de cada um. Dados acadêmicos e preferências ficam cifrados; a chave não exportável fica no IndexedDB. Código do próprio site ainda pode acessá-los. O backup exportado contém dados pessoais em texto aberto: proteja o arquivo.'
     },
     {
         what: 'As chaves das suas publicações e chamados',
