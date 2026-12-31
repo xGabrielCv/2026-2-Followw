@@ -11,7 +11,7 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
-import { Markdown } from '#/lib/markdown';
+import { LazyMarkdown } from '#/lib/markdown-lazy';
 import { blocked, popupSlot } from '#/lib/popup-slot';
 import { shouldAutoShow, whatsNewOpen, whatsNewRequest, whatsNewSeen } from '#/lib/whats-new';
 import { useAppConfig } from '#/queries/app-config';
@@ -88,7 +88,7 @@ export function WhatsNewDialog() {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-muted/40 p-3">
-                    <Markdown>{whatsNew.body}</Markdown>
+                    <LazyMarkdown>{whatsNew.body}</LazyMarkdown>
                 </div>
                 {whatsNew.url && (
                     <a
