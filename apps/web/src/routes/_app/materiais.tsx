@@ -286,7 +286,7 @@ function SubjectLink({
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-xs font-semibold text-primary">{code}</span>
-                    <span className="truncate text-sm font-semibold">{name}</span>
+                    <span className="line-clamp-2 text-sm leading-snug font-semibold">{name}</span>
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">{detail}</span>
                 <ChevronRight

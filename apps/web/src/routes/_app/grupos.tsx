@@ -236,7 +236,7 @@ function GroupedClassroomCard({ item, onOpen }: { item: GroupedClassroom; onOpen
                     <span className="font-semibold text-primary">{item.code}</span>
                     {` · T${item.number} · ${describeSchedule(item.schedule) ?? 'Horário a definir'}`}
                 </span>
-                <span className="truncate text-sm font-semibold">{item.name}</span>
+                <span className="line-clamp-2 text-sm leading-snug font-semibold">{item.name}</span>
                 {professors && (
                     <span className="truncate text-xs text-muted-foreground">{professors}</span>
                 )}

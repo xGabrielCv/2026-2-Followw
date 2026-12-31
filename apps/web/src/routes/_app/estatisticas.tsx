@@ -23,7 +23,7 @@ import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
-import { Button } from '#/components/ui/button';
+import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
 import { entryUnreliable } from '#/lib/cohort';
@@ -541,22 +541,22 @@ function InstitutionalPanorama({
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                         {dpoPreliminaryEnabled && (
-                            <button
-                                type="button"
+                            <Button
+                                variant="outline"
+                                size="sm"
                                 onClick={() =>
                                     saveDpoPreliminaryMode(preliminary ? 'fechados' : 'incluir')
                                 }
-                                className="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
                             >
                                 {preliminary ? 'Só anos fechados' : 'Incluir prévia'}
-                            </button>
+                            </Button>
                         )}
                         {courseCompare && (
                             <Link
                                 to="/comparar-cursos"
-                                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-muted"
+                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
                             >
-                                <ArrowLeftRight className="size-3" aria-hidden="true" />
+                                <ArrowLeftRight aria-hidden="true" />
                                 Comparar cursos
                             </Link>
                         )}

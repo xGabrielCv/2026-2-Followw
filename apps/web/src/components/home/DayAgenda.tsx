@@ -254,7 +254,7 @@ function SubjectCard({
                 {formatClock(start)}
                 <ArrowRight className="size-4" aria-hidden="true" />
                 {formatClock(end)}
-                <span className="ml-auto text-xs font-medium tracking-wide opacity-70">{code}</span>
+                <span className="ml-auto text-xs font-medium tracking-wide">{code}</span>
             </p>
             <p className="flex items-center gap-2 text-sm uppercase">
                 <MapPin className="size-4 shrink-0" aria-hidden="true" />
