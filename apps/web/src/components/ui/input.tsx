@@ -2,9 +2,13 @@ import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
 import { cn } from "cn"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+import { useTypedBeforeLoad } from "#/lib/typed-before-load"
+
+function Input({ className, type, ref, ...props }: React.ComponentProps<"input">) {
+  const field = useTypedBeforeLoad(ref)
   return (
     <InputPrimitive
+      ref={field}
       type={type}
       data-slot="input"
       className={cn(
