@@ -14,7 +14,8 @@
         "fmt": "oxfmt",
         "lint": "oxlint --fix",
         "check": "bun x oxfmt --check && bun x oxlint --deny-warnings && bun x tsc --noEmit",
-        "e2e": "playwright test e2e/admin.e2e.ts && playwright test e2e/support.e2e.ts"
+        "e2e": "playwright test",
+        "e2e:producao": "vite build && FOLLOWW_E2E_PRODUCTION=1 playwright test"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",

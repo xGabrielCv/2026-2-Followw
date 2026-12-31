@@ -121,7 +121,8 @@ Na instalação local, o front consulta a API em `127.0.0.1:8000` (ou `API_PORT`
 
 ```powershell
 .\scripts\run.ps1 -Test
-cd apps\web; bun run e2e
+cd apps\web; bun run e2e            # telas, no modo de desenvolvimento
+cd apps\web; bun run e2e:producao   # compila e repete no servidor compilado
 cd apps\api; uv run --no-sync python loadtest/run.py --workers 4 --levels 100,250,500 --seconds 20
 ```
 
