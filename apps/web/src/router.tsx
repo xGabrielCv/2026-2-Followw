@@ -6,6 +6,7 @@ import { getRequestHeader } from '@tanstack/react-start/server';
 import { ErrorPage } from '#/components/ErrorPage';
 import { PendingPage } from '#/components/PendingPage';
 import { getContext } from '#/integrations/tanstack-query/root-provider';
+import { keepEarlyScroll } from '#/lib/early-scroll';
 import { parseRouterSearch, stringifyRouterSearch } from '#/lib/search-params';
 import { routeTree } from '#/routeTree.gen';
 
@@ -32,7 +33,7 @@ export function getRouter() {
         defaultErrorComponent: ErrorPage,
         defaultPendingComponent: PendingPage,
         defaultPendingMs: 200,
-        scrollRestoration: true,
+        scrollRestoration: keepEarlyScroll(),
         defaultPreload: 'intent',
         defaultPreloadStaleTime: 0
     });
