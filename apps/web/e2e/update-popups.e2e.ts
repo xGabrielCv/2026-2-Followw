@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
 import { onPageError } from './helpers/engine';
-import { login } from './helpers/student';
+import { login, stored } from './helpers/student';
 import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -87,6 +87,7 @@ test('aviso de atualização em modo de teste aparece, leva à tela e pode ser s
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await share.getByRole('button', { name: 'Continuar' }).click();
+    await stored(sharer);
     await sharer.reload();
     await expect(
         sharer.getByRole('dialog', { name: 'Compartilhar índices das minhas turmas' })

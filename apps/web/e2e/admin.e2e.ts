@@ -154,6 +154,7 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     expect(await columns()).toBe(2);
     await materialsToggle.uncheck();
     await saveOrganization.click();
+    await expect(page.locator('#notice')).toContainText('Organização');
     const publicMenu = await page.context().newPage();
     await publicMenu.goto('/mais');
     await expect(publicMenu.getByRole('navigation', { name: 'Comunidade' })).toBeVisible();

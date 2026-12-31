@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resetAdmin, setupOwner } from './helpers/admin';
 import { onPageError } from './helpers/engine';
-import { login, ready } from './helpers/student';
+import { login, ready, stored } from './helpers/student';
 import { expect, test } from './helpers/test';
 
 const artifacts = fileURLToPath(new URL('../../../.local/e2e-artifacts/', import.meta.url));
@@ -40,6 +40,7 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
 
     await dialog.getByRole('button', { name: 'Continuar' }).click();
     await expect(dialog).toBeHidden();
+    await stored(visitor);
     await visitor.reload();
     await ready(visitor);
     await expect(visitor.getByRole('dialog')).toBeVisible();
@@ -48,6 +49,7 @@ test('"O que há de novo" é configurado pelo painel e aparece ao abrir o site',
         .getByRole('dialog')
         .getByRole('button', { name: 'Não mostrar novamente' })
         .click();
+    await stored(visitor);
     await visitor.reload();
     await ready(visitor);
     await expect(visitor.getByRole('dialog')).toBeHidden();

@@ -4,6 +4,19 @@ export async function ready(page: Page) {
     await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true');
 }
 
+/**
+ * Espera o aparelho terminar de guardar o último toque. A gravação é cifrada e leva alguns
+ * milissegundos; o teste troca de página mais depressa do que uma pessoa e a cortaria no meio.
+ */
+export async function stored(page: Page) {
+    await page.evaluate(async () => {
+        await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+        });
+        await navigator.locks.request('followw:encrypted-vault', () => {});
+    });
+}
+
 // lembretes sorteados atrapalhariam as jornadas: começam silenciados, salvo quando a jornada os testa
 export async function muteReminders(page: Page) {
     await page.addInitScript(() => {
