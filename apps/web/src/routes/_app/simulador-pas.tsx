@@ -1609,7 +1609,7 @@ function PasSimulatorContent() {
                                             </p>
                                         </div>
                                         {targetSolver.uniformApNeeded !== null && (
-                                            <div className="text-right">
+                                            <div className="sm:text-right">
                                                 <span className="text-[11px] text-muted-foreground">
                                                     Meta uniforme exata de AP
                                                 </span>
@@ -1688,7 +1688,7 @@ function PasSimulatorContent() {
                                                                     EBP2 ≈{' '}
                                                                     {fixed(req.neededEbp2, 2)} pts
                                                                     {req.netTipoAEquivalent !== null
-                                                                        ? ` (cerca de ${req.netTipoAEquivalent} itens A líquidos, com X = ${fixed(itemX)})`
+                                                                        ? ` (cerca de ${req.netTipoAEquivalent} itens A líquidos, com X\u00a0=\u00a0${fixed(itemX)})`
                                                                         : ''}
                                                                 </p>
                                                                 {!req.feasible && (
