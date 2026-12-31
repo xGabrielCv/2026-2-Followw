@@ -9,6 +9,7 @@ import { SearchField } from '#/components/SearchField';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { courseCampusLabel, searchCourses } from '#/lib/course-search';
+import { titleCase } from '#/lib/profile';
 
 const EMPTY_IDS: number[] = [];
 
@@ -160,7 +161,7 @@ export function CourseSelector({
                                 <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
                                 {value.degree}
                             </span>
-                            {value.shift && <span>· {value.shift}</span>}
+                            {value.shift && <span>· {titleCase(value.shift)}</span>}
                             <span className="inline-flex items-center gap-1">
                                 · <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                                 {value.unit.code} ({courseCampusLabel(value)})
@@ -287,7 +288,9 @@ export function CourseSelector({
                                                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                                                             <span>{course.degree}</span>
                                                             {course.shift && (
-                                                                <span>· {course.shift}</span>
+                                                                <span>
+                                                                    · {titleCase(course.shift)}
+                                                                </span>
                                                             )}
                                                             <span>· {course.unit.code}</span>
                                                             <span>

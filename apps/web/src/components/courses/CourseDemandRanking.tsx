@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { Card } from '#/components/ui/card';
 import { courseCampusLabel } from '#/lib/course-search';
+import { titleCase } from '#/lib/profile';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 
@@ -141,7 +142,11 @@ export function CourseDemandRanking() {
                                         {row.course.name}
                                     </p>
                                     <p className="text-[11px] text-muted-foreground">
-                                        {[row.course.degree, row.course.shift, row.campus]
+                                        {[
+                                            row.course.degree,
+                                            titleCase(row.course.shift ?? ''),
+                                            row.campus
+                                        ]
                                             .filter(Boolean)
                                             .join(' · ')}
                                     </p>

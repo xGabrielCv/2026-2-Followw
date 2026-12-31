@@ -56,6 +56,7 @@ import {
     type PasStageStatus
 } from '#/lib/pas-calculator';
 import { lowestPasCutoff, PAS_QUOTA_CHOICES, pasQuotaLabel, savedPasQuota } from '#/lib/pas-quotas';
+import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
@@ -2131,7 +2132,7 @@ function PasSimulatorContent() {
                             <option value="todos">Todos os turnos</option>
                             {reachableShifts.map((shift) => (
                                 <option key={shift} value={shift}>
-                                    {shift}
+                                    {titleCase(shift)}
                                 </option>
                             ))}
                         </select>
@@ -2199,9 +2200,9 @@ function PasSimulatorContent() {
                                                 <p className="text-[11px] text-muted-foreground">
                                                     {course.degree}
                                                     {course.shift
-                                                        ? ` · ${course.shift}`
-                                                        : ''} ·{' '}
-                                                    {campus}
+                                                        ? ` · ${titleCase(course.shift)}`
+                                                        : ''}{' '}
+                                                    · {campus}
                                                 </p>
                                                 {activeReachableQuota !== 'universal' && (
                                                     <p className="mt-0.5 text-[11px] text-muted-foreground">

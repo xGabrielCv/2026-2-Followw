@@ -46,6 +46,7 @@ import { resolveEffectiveDpoPreliminary, useDpoPreliminaryMode } from '#/lib/dpo
 import { COMPARATOR_HELP_TOPICS, type HelpTopic } from '#/lib/help-topics';
 import { downloadOpenData } from '#/lib/open-data';
 import { PAS_QUOTA_CHOICES, pasQuotaLabel } from '#/lib/pas-quotas';
+import { titleCase } from '#/lib/profile';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions, type PublicCourse } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
@@ -249,7 +250,7 @@ function formatCourseFullName(
     det: CourseIndicatorsDetail | undefined
 ): string {
     if (!c) return det?.pas_history?.[0]?.nome ?? 'Curso não selecionado';
-    return `${c.name} · ${c.degree}${c.shift ? ` · ${c.shift}` : ''} · ${courseCampusLabel(c)}`;
+    return `${c.name} · ${c.degree}${c.shift ? ` · ${titleCase(c.shift)}` : ''} · ${courseCampusLabel(c)}`;
 }
 
 function CompareCoursesPage() {
@@ -538,7 +539,7 @@ function CompareCoursesContent() {
                                 className="min-w-0 font-semibold wrap-anywhere"
                             >
                                 {index === 0 ? 'A' : 'B'} · {course?.name}{' '}
-                                {course?.shift && '· ' + course.shift}
+                                {course?.shift && '· ' + titleCase(course.shift)}
                             </span>
                         ))}
                     </div>
@@ -709,8 +710,8 @@ function CompareCoursesContent() {
                                 <CompareRow
                                     label="Grau e turno"
                                     helpTopic={COMPARATOR_HELP_TOPICS.grau_turno}
-                                    valueA={`${courseA?.degree ?? '—'} · ${courseA?.shift ?? 'N/D'}`}
-                                    valueB={`${courseB?.degree ?? '—'} · ${courseB?.shift ?? 'N/D'}`}
+                                    valueA={`${courseA?.degree ?? '—'} · ${titleCase(courseA?.shift ?? '') || 'N/D'}`}
+                                    valueB={`${courseB?.degree ?? '—'} · ${titleCase(courseB?.shift ?? '') || 'N/D'}`}
                                 />
                                 <CompareRow
                                     label="Campus / Unidade acadêmica"
