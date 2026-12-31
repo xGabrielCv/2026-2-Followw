@@ -77,9 +77,14 @@ def test_erros_sao_somados_por_modulo(roles):
     metrics.observe_request("GET", "/forum/{post_id}", 500, 12.0)
     metrics.observe_request("GET", "/forum", 502, 9.0)
     metrics.observe_request("GET", "/public/subjects", 200, 5.0)
+    metrics.observe_request("GET", "/classrooms", 502, 5.0)
     atividade = metrics.activity()
-    assert atividade["errors_24_hours"] == 2
-    assert atividade["errors_by_module_24_hours"] == {"forum": 2}
+    # 502 é o SIGAA (ou outro site) que não atendeu: não é defeito do Followw
+    assert atividade["errors_24_hours"] == 1
+    assert atividade["errors_by_module_24_hours"] == {"forum": 1}
+    assert atividade["origin_errors_24_hours"] == 2
+    rota = next(r for r in metrics.snapshot()["routes"] if r["route"] == "/classrooms")
+    assert (rota["errors"], rota["origin_errors"]) == (0, 1)
 
 
 def test_limpar_cache_publico_e_auditado_e_exige_operacoes(roles):

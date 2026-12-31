@@ -3,6 +3,7 @@ import { bytes, chart, fmt, hbars, pageHeader, sectionNav, tile } from './dashbo
 
 const ms = (n) => (n === null || n === undefined ? '—' : `${Number(n).toFixed(1).replace('.', ',')} ms`);
 const row = (label, value) => el('div', { class: 'fact' }, el('span', {}, label), el('strong', {}, value));
+const MODULES = { public: 'Dados públicos', classrooms: 'Turmas', me: 'Conta do aluno', support: 'Suporte', materials: 'Materiais', 'lost-items': 'Achados e perdidos', forum: 'Comunidade', auth: 'Entrada', internships: 'Estágios', posts: 'Notícias', groups: 'Grupos', reviews: 'Avaliações', tutorials: 'Guias', reports: 'Denúncias', community: 'Comunidade (regras)', admin: 'Painel', outros: 'Outros' };
 const tableWrap = (table) => el('div', { class: 'table-scroll' }, table);
 const CIRCUIT = { closed: 'Funcionando', open: 'Pausada (usando a cópia)', half_open: 'Testando o site' };
 const ORIGIN_LABELS = { ru: 'Cardápio do RU (UnB)', sigaa_units: 'SIGAA público · Unidades', sigaa_classrooms: 'SIGAA público · Turmas' };
@@ -53,7 +54,8 @@ function bannerPanel(banner, render) {
 export async function operationsView(render) {
     const live = await call('/operations/live');
     const a = live.activity, db = live.database, p = live.process, pool = live.pool, hp = live.http_pool || {}, sl = live.session_lock || {}, rl = live.rate_limit || {}, c = live.cache;
-    const modules = Object.entries(a.errors_by_module_24_hours);
+    const modules = Object.entries(a.errors_by_module_24_hours).map(([key, total]) => [MODULES[key] || key, total]);
+    const outside = a.origin_errors_24_hours ? `${fmt(a.origin_errors_24_hours)} ${a.origin_errors_24_hours === 1 ? 'pedido ficou' : 'pedidos ficaram'} sem resposta porque o SIGAA ou outro site não atendeu` : '';
     const clear = (target, label) => el('button', { onclick: async () => {
         if (!await confirmation('Limpar cache público?', `${label}: a próxima consulta busca de novo na origem (respeita os limites globais).`)) return;
         try { await call('/operations/cache/clear', { method: 'POST', body: JSON.stringify({ target }) }); notice('Cache limpo.'); render(); } catch (error) { notice(error.message, true); }
@@ -72,14 +74,15 @@ export async function operationsView(render) {
     const now = el('div', { class: 'grid g4' },
         tile('Pedidos agora (em andamento)', fmt(a.in_flight)),
         tile('Pedidos por segundo (último minuto)', fmt(a.requests_per_second)),
-        tile('Erros do servidor em 24 h', fmt(a.errors_24_hours), { warn: a.errors_24_hours > 0, hint: a.errors_24_hours ? 'Veja Registros técnicos' : 'Tudo certo' }),
+        tile('Erros do servidor em 24 h', fmt(a.errors_24_hours), { warn: a.errors_24_hours > 0, hint: a.errors_24_hours ? 'Veja Registros técnicos' : outside ? 'Nenhum erro do Followw' : 'Tudo certo' }),
         tile('Tempo de resposta', ms(a.latency_ms.p50), { hint: `95% em até ${ms(a.latency_ms.p95)} · 99% em até ${ms(a.latency_ms.p99)}` }));
     const traffic = el('div', { class: 'grid g2' },
         el('section', { class: 'panel' }, el('h3', {}, 'Volume de pedidos'),
             el('div', { class: 'facts' }, row('Pedidos nos últimos 5 min', fmt(a.last_5_minutes)), row('Pedidos nos últimos 15 min', fmt(a.last_15_minutes)), row('Pedidos na última hora', fmt(a.last_hour)), row('Pedidos em 24 h', fmt(a.last_24_hours))),
             chart(volume.map(([label]) => label), volume.map(([, value]) => value), { unit: 'pedidos', height: 170, types: false, name: 'Volume de pedidos', summary: 'Aponte uma barra para ver o número' })),
         el('section', { class: 'panel' }, el('h3', {}, 'Erros por módulo (24 h)'),
-            modules.length ? hbars(modules) : el('p', { class: 'muted empty' }, 'Nenhum erro do servidor nas últimas 24 horas.')));
+            modules.length ? hbars(modules) : el('p', { class: 'muted empty' }, 'Nenhum erro do Followw nas últimas 24 horas.'),
+            outside ? el('p', { class: 'muted' }, `Fora desta conta: ${outside}.`) : null));
     const infrastructure = el('div', { class: 'grid g2 top' },
         el('section', { class: 'panel' }, el('h3', {}, 'Banco de dados e conexões'),
             el('div', { class: 'facts' },

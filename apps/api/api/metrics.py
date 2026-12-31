@@ -17,8 +17,10 @@ def observe_client_event(name: str) -> None:
 
 
 # Atividade agregada, sem IP, sem identificador e sem parâmetros: só quantos pedidos, quando e se falharam.
-_MINUTES: dict[int, list[int]] = {}  # minuto -> [pedidos, erros 5xx]
-_MODULE_ERRORS: dict[tuple[int, str], int] = {}  # (hora, módulo) -> erros 5xx
+# minuto -> [pedidos, erros do Followw, respostas 502 porque o site de fora não atendeu]
+_MINUTES: dict[int, list[int]] = {}
+_MODULE_ERRORS: dict[tuple[int, str], int] = {}  # (hora, módulo) -> erros do Followw
+_ORIGIN_DOWN = 502
 _LATENCIES: deque[float] = deque(maxlen=3000)
 _INFLIGHT = 0
 _STARTED = time.time()
@@ -52,13 +54,22 @@ def observe_request(method: str, route: str | None, status: int, ms: float) -> N
             key = ("OTHER", "overflow")
         _REQUESTS.setdefault(
             key,
-            {"count": 0, "errors": 0, "samples": deque(maxlen=200), "last_at": None},
+            {
+                "count": 0,
+                "errors": 0,
+                "origin_errors": 0,
+                "samples": deque(maxlen=200),
+                "last_at": None,
+            },
         )
     minute = int(time.time() // 60)
-    bucket = _MINUTES.setdefault(minute, [0, 0])
+    origin_down = status == _ORIGIN_DOWN
+    own_error = status >= 500 and not origin_down
+    bucket = _MINUTES.setdefault(minute, [0, 0, 0])
     bucket[0] += 1
-    bucket[1] += int(status >= 500)
-    if status >= 500:
+    bucket[1] += own_error
+    bucket[2] += origin_down
+    if own_error:
         slot = (minute // 60, _module(route))
         _MODULE_ERRORS[slot] = _MODULE_ERRORS.get(slot, 0) + 1
     _LATENCIES.append(ms)
@@ -69,7 +80,8 @@ def observe_request(method: str, route: str | None, status: int, ms: float) -> N
             del _MODULE_ERRORS[old]
     values = _REQUESTS[key]
     values["count"] += 1
-    values["errors"] += int(status >= 500)
+    values["errors"] += own_error
+    values["origin_errors"] += origin_down
     values["samples"].append(round(ms, 2))
     values["last_at"] = datetime.now(UTC).isoformat()
 
@@ -95,6 +107,7 @@ def snapshot() -> dict:
                 "route": route,
                 "requests": values["count"],
                 "errors": values["errors"],
+                "origin_errors": values["origin_errors"],
                 "samples": len(samples),
                 "p50_ms": samples[max(0, ceil(len(samples) * 0.5) - 1)],
                 "p95_ms": samples[max(0, ceil(len(samples) * 0.95) - 1)],
@@ -109,10 +122,10 @@ def snapshot() -> dict:
     }
 
 
-def _sum(minutes: int) -> tuple[int, int]:
+def _sum(minutes: int) -> tuple[int, int, int]:
     now = int(time.time() // 60)
     rows = [v for m, v in _MINUTES.items() if m > now - minutes]
-    return sum(r[0] for r in rows), sum(r[1] for r in rows)
+    return sum(r[0] for r in rows), sum(r[1] for r in rows), sum(r[2] for r in rows)
 
 
 def activity() -> dict:
@@ -127,19 +140,20 @@ def activity() -> dict:
     def pct(p: float) -> float | None:
         return latencies[max(0, ceil(len(latencies) * p) - 1)] if latencies else None
 
-    last_minute, _ = _sum(1)
-    window, _ = _sum(1)
+    last_minute = _sum(1)[0]
+    last_day, own_errors, origin_errors = _sum(_KEEP_MINUTES)
     return {
         "scope": "current_process",
         "in_flight": _INFLIGHT,
         "uptime_seconds": int(time.time() - _STARTED),
-        "requests_per_second": round(_sum(1)[0] / 60, 2) if window else 0,
+        "requests_per_second": round(last_minute / 60, 2),
         "last_minute": last_minute,
         "last_5_minutes": _sum(5)[0],
         "last_15_minutes": _sum(15)[0],
         "last_hour": _sum(60)[0],
-        "last_24_hours": _sum(_KEEP_MINUTES)[0],
-        "errors_24_hours": _sum(_KEEP_MINUTES)[1],
+        "last_24_hours": last_day,
+        "errors_24_hours": own_errors,
+        "origin_errors_24_hours": origin_errors,
         "errors_by_module_24_hours": dict(
             sorted(per_module.items(), key=lambda i: -i[1])
         ),
