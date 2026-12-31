@@ -91,7 +91,7 @@ export function StorageSetting() {
                 render={
                     <Button
                         variant="ghost"
-                        className="-mx-3 h-auto min-h-12 justify-start gap-3 px-3 py-2.5"
+                        className="-mx-3 h-auto min-h-12 max-w-none justify-start gap-3 px-3 py-2.5"
                     />
                 }
             >

@@ -12,7 +12,15 @@ export function ListCard({
     children: React.ReactNode;
 }) {
     return (
-        <Card as={as} size="sm" className={cn('gap-0 divide-y divide-border px-3 py-0', className)}>
+        <Card
+            as={as}
+            size="sm"
+            // a borda transparente do Button esconderia a linha entre os itens
+            className={cn(
+                'gap-0 divide-y divide-border px-3 py-0 *:not-last:border-b-border',
+                className
+            )}
+        >
             {children}
         </Card>
     );

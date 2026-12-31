@@ -11,6 +11,8 @@ describe('ListCard', () => {
             </ListCard>
         );
         expect(markup).toContain('divide-y');
+        // a borda transparente do Button apagava a linha abaixo dele
+        expect(markup).toContain('*:not-last:border-b-border');
         expect(markup).toContain('mt-2');
         expect(markup).toContain('<p>Item</p>');
     });

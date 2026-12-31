@@ -215,7 +215,7 @@ function LogoutButton() {
                 render={
                     <Button
                         variant="ghost"
-                        className="-mx-3 h-auto min-h-12 justify-start gap-3 rounded-none px-3 py-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        className="-mx-3 h-auto min-h-12 max-w-none justify-start gap-3 rounded-none px-3 py-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     />
                 }
             >

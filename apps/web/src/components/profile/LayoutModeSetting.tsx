@@ -14,7 +14,7 @@ export function LayoutModeSetting() {
     const mode = useSyncExternalStore(subscribeLayoutMode, readLayoutMode, () => 'auto' as const);
 
     return (
-        <div className="flex flex-col gap-2 py-2.5">
+        <div className="-mx-3 flex flex-col gap-2 px-3 py-2.5">
             <div className="flex items-center gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <MonitorSmartphone className="size-4" aria-hidden="true" />

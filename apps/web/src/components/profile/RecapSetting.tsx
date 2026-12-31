@@ -28,7 +28,7 @@ export function RecapSetting() {
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 onClick={() => setOpen(true)}
-                className="-mx-3 h-auto min-h-12 w-[calc(100%+1.5rem)] justify-start gap-3 rounded-none px-3 py-2.5"
+                className="-mx-3 h-auto min-h-12 w-[calc(100%+1.5rem)] max-w-none justify-start gap-3 rounded-none px-3 py-2.5"
             >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <CalendarDays className="size-4" aria-hidden="true" />
