@@ -25,6 +25,8 @@ const megabytes = (bytes: number) =>
 export function StorageSetting() {
     const client = useQueryClient();
     const [days, setDays] = useState(30);
+    // o prazo em vigor; no servidor não há armazenamento para ler
+    const [saved, setSaved] = useState(30);
     const [usage, setUsage] = useState<number>();
     const [message, setMessage] = useState('');
     const [busy, setBusy] = useState(false);
@@ -44,6 +46,7 @@ export function StorageSetting() {
             await localVault(window.localStorage).flush();
             await client.cancelQueries();
             await clearOfflineData();
+            setSaved(days);
             setMessage('Prazo salvo.');
         } catch {
             setMessage('Não foi possível salvar. Seus dados foram mantidos.');
@@ -75,7 +78,9 @@ export function StorageSetting() {
         <Dialog
             onOpenChange={(open) => {
                 if (open) {
-                    setDays(retentionDays(window.localStorage));
+                    const current = retentionDays(window.localStorage);
+                    setDays(current);
+                    setSaved(current);
                     setMessage('');
                     setConfirming(false);
                     measure();
@@ -133,7 +138,7 @@ export function StorageSetting() {
                         O prazo conta da última vez que cada informação foi salva ou alterada.
                         Calendário, marcações e grades que você não mexe nesse tempo são apagados,
                         mesmo se você abrir o app todo dia.
-                        {days < retentionDays(window.localStorage) && (
+                        {days < saved && (
                             <strong className="mt-1 block font-medium text-warning">
                                 Ao reduzir o prazo, o que não mudou nos últimos {days} dias é
                                 apagado ao salvar.

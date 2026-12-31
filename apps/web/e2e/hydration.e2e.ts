@@ -2,6 +2,49 @@ import { expect, test } from '@playwright/test';
 
 import { login, ready } from './helpers/student';
 
+const SCREENS = [
+    '/',
+    '/turmas',
+    '/calendario',
+    '/ru',
+    '/buscar',
+    '/mais',
+    '/perfil',
+    '/perfil/dados',
+    '/perfil/simulador',
+    '/simulador',
+    '/simulador-pas',
+    '/faltas',
+    '/formatura',
+    '/equivalencias',
+    '/comparar-cursos',
+    '/estatisticas',
+    '/grupos',
+    '/avaliacoes',
+    '/materiais',
+    '/comunidade',
+    '/estagios',
+    '/mural-unb',
+    '/guias',
+    '/achados-e-perdidos',
+    '/suporte',
+    '/privacidade'
+];
+
+test('nenhuma tela quebra ao ser montada no servidor', async ({ page }) => {
+    test.setTimeout(180_000);
+    const broken: string[] = [];
+    page.on('pageerror', (error) => broken.push(`${page.url()}: ${error.message}`));
+    await login(page);
+    // oxlint-disable no-await-in-loop -- uma tela de cada vez, para saber de quem é o erro
+    for (const path of SCREENS) {
+        await page.goto(path);
+        await ready(page);
+    }
+    // oxlint-enable no-await-in-loop
+    expect(broken).toEqual([]);
+});
+
 test('reabrir telas com dados salvos no navegador não refaz a página', async ({ page }) => {
     const mismatches: string[] = [];
     page.on('pageerror', (error) => {
