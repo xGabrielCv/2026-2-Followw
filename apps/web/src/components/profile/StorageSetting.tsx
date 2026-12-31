@@ -159,8 +159,8 @@ export function StorageSetting() {
                                 <p>
                                     Apagar o que está salvo neste navegador? Turmas, menções e
                                     frequência voltam quando você entrar de novo. Calendário,
-                                    marcações de presença, grades, simulações e configurações de
-                                    todas as contas usadas aqui são apagados{' '}
+                                    presenças marcadas, notas anotadas, grades, simulações e
+                                    configurações de todas as contas usadas aqui são apagados{' '}
                                     <strong>sem volta</strong>: exporte um backup antes, se quiser
                                     guardar. Suas publicações e chamados não são afetados.
                                 </p>

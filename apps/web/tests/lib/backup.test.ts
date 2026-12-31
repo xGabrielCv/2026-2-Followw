@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { setAuthorSecret } from '#/lib/author';
 import { backupSummary, exportBackup, importBackup, parseBackup } from '#/lib/backup';
+import { scoresStore } from '#/lib/classroom-scores';
 import { marksStore } from '#/lib/lesson-marks';
 import { schedulePlans } from '#/lib/planned-schedule';
 import { badgeFor, badgesStore } from '#/lib/wrapped/badges';
@@ -16,6 +17,7 @@ afterEach(() => {
     entriesStore(REG).clear();
     marksStore(REG).clear();
     badgesStore(REG).clear();
+    scoresStore(REG).clear();
     schedulePlans.clear();
     ownReviews.clear();
 });
@@ -75,7 +77,7 @@ describe('backup do que fica só no aparelho', () => {
         expect(settingsStore(REG).getSnapshot().displayName).toBe('Ana');
         expect(entriesStore(REG).getSnapshot()[0]?.title).toBe('Prova 2');
         expect(marksStore(REG).getSnapshot()).toEqual({ T1: { aula1: 'falta' } });
-        expect(backupSummary(parsed)[0]).toBe('1 lançamentos no calendário');
+        expect(backupSummary(parsed)[0]).toBe('1 lançamento no calendário');
     });
 
     test('emblemas do Wrapped vão e voltam no backup; backup antigo não os apaga', () => {
@@ -187,5 +189,24 @@ describe('backup do que fica só no aparelho', () => {
         });
         expect(schedulePlans.atAccount(REG).getSnapshot().active).toBe('plano-importado');
         expect(schedulePlans.getSnapshot().active).not.toBe('plano-importado');
+    });
+
+    test('leva as notas por turma, e um backup antigo não apaga as que já existem', () => {
+        const scores = { T1: [{ id: 'a', name: 'P1', weight: 2, score: 7.5 }] };
+        scoresStore(REG).set(scores);
+        const text = JSON.stringify(exportBackup(REG));
+        scoresStore(REG).clear();
+        const parsed = parseBackup(text);
+        if (typeof parsed === 'string') throw new Error(parsed);
+        expect(backupSummary(parsed)).toContain('1 turma com notas');
+        importBackup(REG, parsed);
+        expect(scoresStore(REG).getSnapshot()).toEqual(scores);
+
+        const { scores: _scores, ...old } = parsed;
+        importBackup(REG, old);
+        expect(scoresStore(REG).getSnapshot()).toEqual(scores);
+        expect(parseBackup(JSON.stringify({ ...parsed, scores: { T1: [{ score: 99 }] } }))).toBe(
+            'conteudo-invalido'
+        );
     });
 });

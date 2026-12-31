@@ -63,7 +63,7 @@ const DEVICE: Item[] = [
         how: 'No cache cifrado deste navegador, por 30 dias por padrão. Você pode escolher 7, 30, 90 ou 400 dias. As consultas são atualizadas em segundo plano, preservando o dado salvo se a rede falhar.'
     },
     {
-        what: 'Configurações, calendário, marcações de presença e grades do simulador',
+        what: 'Configurações, calendário, marcações de presença, notas anotadas e grades do simulador',
         how: 'Só neste navegador, pelo mesmo prazo escolhido, contado da última alteração de cada um. Dados acadêmicos e preferências ficam cifrados; a chave não exportável fica no IndexedDB. Código do próprio site ainda pode acessá-los. O backup exportado contém dados pessoais em texto aberto: proteja o arquivo.'
     },
     {
@@ -340,10 +340,10 @@ function ClearDevice({ registration }: { registration: string }) {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Apagar os dados deste aparelho?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Some o cache das turmas e, desta matrícula, as configurações, o calendário e
-                        as marcações de presença. Não dá para desfazer, e eles não existem em nenhum
-                        outro lugar: exporte um backup antes, se quiser guardar. Você continua
-                        logado.
+                        Some o cache das turmas e, desta matrícula, as configurações, o calendário,
+                        as presenças marcadas, as notas anotadas e as grades. Não dá para desfazer,
+                        e eles não existem em nenhum outro lugar: exporte um backup antes, se quiser
+                        guardar. Você continua logado.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

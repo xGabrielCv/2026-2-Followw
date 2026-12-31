@@ -10,10 +10,10 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
   cada informação foi salva ou alterada: um calendário ou uma grade sem alteração nesse tempo é apagado, mesmo com uso
   diário. Exporte um backup do que quiser guardar por mais tempo.
 - **Limpeza:** apague os dados do aparelho a qualquer momento. Turmas, menções e frequência voltam quando você entra
-  de novo; calendário, marcações, grades e configurações, não.
+  de novo; calendário, marcações, notas anotadas, grades e configurações, não.
 - **Exportar meus dados:** com a conta aberta, baixe uma cópia legível (JSON) do que o Followw tem sobre você neste
   aparelho. Veja [abaixo](#exportar-os-seus-dados).
-- **Backup:** exporte e importe suas marcações e planos para levar de um aparelho a outro.
+- **Backup:** exporte e importe suas marcações, notas anotadas e planos para levar de um aparelho a outro.
 - **Compartilhamento de índices:** ligue ou desligue a liberação dos percentuais das suas turmas encerradas nas
   estatísticas públicas.
 - **Métricas opcionais:** autorize ou não, a qualquer hora (começam desligadas).
@@ -27,7 +27,7 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 | --- | --- | --- | --- |
 | Sessão do SIGAA | Cookie protegido no navegador | Até 8 horas | Sair da conta |
 | Dados acadêmicos (turmas, notas, frequência) | Cofre cifrado do aparelho | O prazo que você escolheu | Perfil → Uso de dados |
-| Preferências, grades e simulações | Cofre cifrado do aparelho | O prazo que você escolheu | Perfil → Uso de dados |
+| Preferências, grades, simulações e notas anotadas | Cofre cifrado do aparelho | O prazo que você escolheu | Perfil → Uso de dados |
 | Chaves das suas publicações | Aparelho | Até você limpar o navegador | Limpar o navegador (ou pedir remoção por chamado) |
 | Publicações da comunidade | Servidor, cifradas | Até serem apagadas ou removidas | Com a chave da publicação |
 | Percentuais das turmas encerradas | Servidor, sem ligação com você | Enquanto a turma existir no catálogo | Desligar o compartilhamento tira a sua liberação das estatísticas públicas; o percentual da turma continua |
@@ -35,7 +35,7 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 ## Exportar os seus dados
 
 O arquivo traz o perfil, configurações, histórico importado, matriz escolhida, calendário, presenças, grades,
-simulações, checklist de formatura, emblemas e o que foi consultado no SIGAA e continua neste aparelho. Ele é **montado no próprio navegador**: o servidor não guarda dados da sua conta e nada
+notas anotadas, simulações, checklist de formatura, emblemas e o que foi consultado no SIGAA e continua neste aparelho. Ele é **montado no próprio navegador**: o servidor não guarda dados da sua conta e nada
 é enviado a ele.
 
 Ficam de fora senha, sessão, chaves de publicações e de chamados, carteirinha, foto, bio e dados de outras pessoas,

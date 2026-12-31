@@ -6,10 +6,23 @@ semanal (no computador).
 Cada turma mostra:
 
 - horário, sala e professores;
-- **notas** e **frequência**, com calendário das aulas e alerta quando as faltas chegam perto do limite de 25%;
+- **frequência**, com calendário das aulas e alerta quando as faltas chegam perto do limite de 25%;
 - **postagens** da turma e **anexos** para baixar;
 - **plano de ensino**: metodologia, critérios de avaliação, cronograma e referências;
 - participantes da turma.
+
+## Minhas notas
+
+O SIGAA só mostra a menção no fim do semestre. Em **Minhas notas**, dentro da turma, você anota cada avaliação com peso e
+nota e vê a média até aqui e quanto precisa tirar no que falta para cada menção. Os nomes podem vir do plano de ensino.
+
+A conta usa a tabela do [Regimento Geral da UnB](https://unb.br/images/Documentos/Estatuto_e_Regimento_Geral_UnB.pdf)
+(art. 122): SS de 9,0 a 10; MS de 7,0 a 8,9; MM de 5,0 a 6,9; MI de 3,0 a 4,9; II de 0,1 a 2,9; SR, zero. Com menos de
+75% de presença, a menção é SR (art. 123).
+
+!!! note "É uma conta sua"
+    As notas ficam **só no seu aparelho** e entram no backup do Perfil. Vale o critério do professor, inclusive o
+    arredondamento.
 
 ## Marcações pessoais
 

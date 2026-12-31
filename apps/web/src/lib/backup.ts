@@ -4,6 +4,7 @@ import type { OwnReview } from '#/queries/reviews';
 import type { UserSettings } from '#/queries/settings';
 
 import { setAuthorSecret, validAuthor } from '#/lib/author';
+import { type ClassroomScores, scoresStore, validScores } from '#/lib/classroom-scores';
 import { marksStore, validMarks, type LessonMarks } from '#/lib/lesson-marks';
 import { MAX_PLANS, schedulePlans } from '#/lib/planned-schedule';
 import { badgesStore, type ClaimedBadges, validClaimed } from '#/lib/wrapped/badges';
@@ -27,6 +28,8 @@ export interface Backup {
     reviews: Record<string, OwnReview>;
     // emblemas do Wrapped resgatados neste aparelho (opcional: backups antigos não os têm)
     wrappedBadges?: ClaimedBadges;
+    // notas anotadas por turma (opcional: backups antigos não as têm)
+    scores?: ClassroomScores;
     // só em backups antigos: a chave única de quando cada publicação ainda não tinha a sua
     author?: string;
 }
@@ -107,7 +110,8 @@ export function exportBackup(registration: string, now = new Date()): Backup {
                 }))
         },
         reviews: {},
-        wrappedBadges: badgesStore(registration).getSnapshot()
+        wrappedBadges: badgesStore(registration).getSnapshot(),
+        scores: scoresStore(registration).getSnapshot()
     };
 }
 
@@ -236,6 +240,7 @@ export function parseBackup(text: string): Backup | BackupError {
         validPlans(data.plans) &&
         validReviews(data.reviews) &&
         (data.wrappedBadges === undefined || validClaimed(data.wrappedBadges)) &&
+        (data.scores === undefined || validScores(data.scores)) &&
         (data.author === undefined || validAuthor(data.author));
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- cada parte foi conferida acima
     return ok ? (data as unknown as Backup) : 'conteudo-invalido';
@@ -256,13 +261,16 @@ export function importBackup(registration: string, backup: Backup) {
     entriesStore(registration).set(backup.events);
     marksStore(registration).set(backup.marks);
     schedulePlans.atAccount(registration).set(backup.plans);
-    // sem o campo (backup antigo), os emblemas que já estão no aparelho ficam como estão
+    // sem o campo (backup antigo), os emblemas e as notas que já estão no aparelho ficam como estão
     if (backup.wrappedBadges) badgesStore(registration).set(backup.wrappedBadges);
+    if (backup.scores) scoresStore(registration).set(backup.scores);
     if (backup.version === 1) {
         ownReviews.atAccount(registration).set(backup.reviews);
         if (backup.author) setAuthorSecret(backup.author);
     }
 }
+
+const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
 
 export function backupSummary(backup: Backup) {
     const marks = Object.values(backup.marks).reduce(
@@ -270,11 +278,17 @@ export function backupSummary(backup: Backup) {
         0
     );
     const badges = Object.keys(backup.wrappedBadges ?? {}).length;
+    const scores = Object.keys(backup.scores ?? {}).length;
+    const reviews = Object.keys(backup.reviews).length;
     return [
-        `${backup.events.length} lançamentos no calendário`,
-        `${marks} marcações de presença`,
-        `${backup.plans.plans.length} grades no simulador`,
-        `${Object.keys(backup.reviews).length} avaliações que você pode editar`,
-        ...(badges ? [`${badges} ${badges === 1 ? 'emblema' : 'emblemas'} do Wrapped`] : [])
+        count(backup.events.length, 'lançamento no calendário', 'lançamentos no calendário'),
+        count(marks, 'marcação de presença', 'marcações de presença'),
+        count(backup.plans.plans.length, 'grade no simulador', 'grades no simulador'),
+        // só backups antigos levavam avaliações
+        ...(reviews
+            ? [count(reviews, 'avaliação que você pode editar', 'avaliações que você pode editar')]
+            : []),
+        ...(scores ? [count(scores, 'turma com notas', 'turmas com notas')] : []),
+        ...(badges ? [count(badges, 'emblema do Wrapped', 'emblemas do Wrapped')] : [])
     ];
 }

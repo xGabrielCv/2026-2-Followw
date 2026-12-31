@@ -6,6 +6,7 @@ import type { Rating } from '#/queries/reviews';
 import type { components } from '#/queries/schema.gen';
 
 import { ClassroomPosts } from '#/components/classroom/ClassroomPosts';
+import { ClassroomScores } from '#/components/classroom/ClassroomScores';
 import { ClassroomStatistics } from '#/components/classroom/ClassroomStatistics';
 import { ClassroomSummary } from '#/components/classroom/ClassroomSummary';
 import { FrequencyContent } from '#/components/classroom/FrequencyContent';
@@ -30,6 +31,7 @@ import { Card, CardContent } from '#/components/ui/card';
 import { PersonPhoto } from '#/components/ui/person-photo';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs';
 import { automaticColorIndex } from '#/lib/agenda';
+import { plannedAssessments } from '#/lib/classroom-scores';
 import {
     CLASSROOM_TABS,
     classroomTab,
@@ -41,6 +43,7 @@ import {
 import { mailto } from '#/lib/contact';
 import { withMarks } from '#/lib/lesson-marks';
 import { titleCase } from '#/lib/profile';
+import { useAppConfig } from '#/queries/app-config';
 import {
     allClassroomsQueryOptions,
     classroomFrequencyQueryOptions,
@@ -122,6 +125,8 @@ function ClassroomPage() {
         ...classroomTeachingPlanQueryOptions(id),
         enabled: Boolean(user && classroom)
     });
+    const { classroomScores } = useAppConfig();
+    const showScores = classroomScores && Boolean(classroom?.current);
 
     return (
         <>
@@ -173,8 +178,19 @@ function ClassroomPage() {
                         onValueChange={(value: ClassroomTab) => void setSearch({ tab: value })}
                         className="mt-5 gap-4"
                     >
-                        {/* Exibe o atalho somente quando a turma possui plano de ensino cadastrado. */}
-                        {Boolean(teachingPlan.data) && <TeachingPlanLink id={id} />}
+                        {(teachingPlan.data || showScores) && (
+                            <ListCard>
+                                {/* só quando a turma possui plano de ensino cadastrado */}
+                                {teachingPlan.data && <TeachingPlanLink id={id} />}
+                                {showScores && (
+                                    <ClassroomScores
+                                        id={id}
+                                        subject={classroom.subject.name}
+                                        planned={plannedAssessments(teachingPlan.data?.assessments)}
+                                    />
+                                )}
+                            </ListCard>
+                        )}
                         <TabsList
                             variant="line"
                             className="grid w-full grid-cols-4 border-b border-border group-data-horizontal/tabs:h-auto"

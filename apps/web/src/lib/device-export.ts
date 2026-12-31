@@ -60,6 +60,7 @@ export function buildDeviceExport(client: QueryClient, registration: string, now
         calendario: backup.events,
         marcacoes_de_presenca: backup.marks,
         grades: backup.plans,
+        notas_por_turma: backup.scores ?? {},
         simulacao_de_notas: simulatedGrades.getSnapshot(),
         mural_favoritos: localStorageRepository.get(STORAGE_KEYS.MURAL_FAVORITES) ?? [],
         checklist_de_formatura: accountStore<string[]>(
