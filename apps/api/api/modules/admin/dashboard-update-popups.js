@@ -7,7 +7,7 @@ const EVENTS = [
     ['calendar', 'Calendário novo', 'Avisa quando um calendário acadêmico novo é publicado.'],
     ['group', 'Grupo novo na turma', 'Avisa quando alguém cadastra o grupo de uma turma em que o aluno está. O aparelho compara com as turmas dele; o servidor só diz quais matérias tiveram grupo novo.'],
     ['material', 'Material novo na matéria', 'Avisa quando um material novo entra numa matéria que o aluno cursa.'],
-    ['internship', 'Estágio novo', 'Avisa quando aparece um estágio novo no mural. Só dispara depois que o aluno abriu a aba Estágios.'],
+    ['internship', 'Estágio novo', 'Avisa quando aparece um estágio novo no mural. O mural é lido junto com a atualização da conta do aluno, e a primeira leitura só anota o que já existe.'],
     ['guide', 'Guia novo', 'Avisa quando um guia novo é aprovado na comunidade.'],
 ];
 const REMINDERS = [

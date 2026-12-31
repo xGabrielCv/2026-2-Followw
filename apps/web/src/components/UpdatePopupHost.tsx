@@ -58,7 +58,7 @@ export function UpdatePopupHost() {
     const enabled = hydrated && Boolean(popups);
     const updates = useQuery({ ...updatesQueryOptions, enabled });
     const classrooms = useQuery({ ...classroomsQueryOptions, enabled: enabled && Boolean(user) });
-    // só lê o que já está guardado: o mural do SIGAA não é consultado só para avisar
+    // só lê o que a atualização em segundo plano da conta já guardou; este aviso não pede o mural
     const internships = useQuery({ ...internshipsQueryOptions, enabled: false });
     const state = useSyncExternalStore(
         popupState.subscribe,
