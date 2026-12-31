@@ -101,6 +101,23 @@ function applyChanges(values: Values, changes: Change[]) {
     return values;
 }
 
+/**
+ * O cofre é aberto de novo a cada gravação, e tudo nele volta como objeto novo. O que não mudou
+ * continua sendo o mesmo objeto, senão toda tela que o usa acharia que mudou e recomeçaria.
+ */
+function keepUnchanged(next: Values, current: Values) {
+    for (const [key, entry] of Object.entries(next)) {
+        const known = current[key];
+        if (
+            known !== entry &&
+            known?.savedAt === entry.savedAt &&
+            JSON.stringify(known.value) === JSON.stringify(entry.value)
+        )
+            next[key] = known;
+    }
+    return next;
+}
+
 function validValues(value: unknown): value is Values {
     return (
         typeof value === 'object' &&
@@ -285,7 +302,7 @@ export class LocalVault {
             const sealed = await sealLocal(values, 'preferences', this.key);
             this.storage.setItem(VAULT_KEY, sealed);
             this.changes.splice(0, count);
-            this.values = applyChanges(values, this.changes);
+            this.values = applyChanges(keepUnchanged(values, this.values), this.changes);
             this.setError(false);
         };
         if (typeof navigator !== 'undefined' && navigator.locks)
@@ -303,7 +320,7 @@ export class LocalVault {
         if (!this.initialized) return;
         await this.queue;
         try {
-            this.values = applyChanges(await this.read(), this.changes);
+            this.values = applyChanges(keepUnchanged(await this.read(), this.values), this.changes);
         } catch {
             this.setError(true);
         }

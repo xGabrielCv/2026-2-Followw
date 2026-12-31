@@ -37,6 +37,28 @@ test('toques em sequência são gravados juntos, sem refazer o cofre a cada um',
     expect(vault.get('followw:settings:sintetico')).toEqual({ count: 20 });
 });
 
+test('guardar uma coisa não troca as outras: a tela que as usa não recomeça', async () => {
+    const storage = new MemoryStorage();
+    const device = await key();
+    const vault = new LocalVault(storage, async () => device);
+    await vault.initialize();
+    vault.set('followw:schedule-plans:1', { plans: [{ id: 'a' }] });
+    const plans = vault.get('followw:schedule-plans:1');
+    await vault.flush();
+    vault.set('followw:settings:1', { theme: 'dark' });
+    await vault.flush();
+    expect(vault.get('followw:schedule-plans:1')).toBe(plans);
+    await vault.refresh();
+    expect(vault.get('followw:schedule-plans:1')).toBe(plans);
+    // o que outra aba mudou de verdade continua chegando
+    const other = new LocalVault(storage, async () => device);
+    await other.initialize();
+    other.set('followw:schedule-plans:1', { plans: [] });
+    await other.flush();
+    await vault.refresh();
+    expect(vault.get('followw:schedule-plans:1')).toEqual({ plans: [] });
+});
+
 test('duas instâncias preservam e enxergam as alterações distintas ao gravar', async () => {
     const storage = new MemoryStorage();
     const device = await key();
