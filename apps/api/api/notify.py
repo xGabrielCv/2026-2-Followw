@@ -992,6 +992,7 @@ class Notifier:
         client: httpx.AsyncClient | None = None,
         config: NotifyConfig | None = None,
         topic: TopicKey | None = None,
+        now: datetime | None = None,
     ) -> Outcome:
         """Manda um aviso. `manual` (teste feito no painel) ignora desligado, silêncio e limites."""
         definition = CATALOG[event]
@@ -1009,7 +1010,7 @@ class Notifier:
                 message.priority,
                 topic or message.topic,
             )
-        moment = datetime.now(UTC)
+        moment = now or datetime.now(UTC)
         key = f"{event}:{kind}:{dedupe}"
         minutes = setting.cooldown_minutes
 

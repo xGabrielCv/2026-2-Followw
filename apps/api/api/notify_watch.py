@@ -267,6 +267,7 @@ async def tick(
             dedupe=name if mode == "recovered" or ctx.get("reminder") else "",
             client=client,
             config=cfg,
+            now=now,
         )
         if outcome == "falhou" and prev is not None:
             # só marca alertado/voltou/lembrete depois de entregar ao ntfy
@@ -387,7 +388,7 @@ async def watch_files(
         )
     for kind, ctx, dedupe, mark_key, mark_val in checks:
         outcome = await notifier.publish(
-            kind, ctx, dedupe=dedupe, client=client, config=cfg
+            kind, ctx, dedupe=dedupe, client=client, config=cfg, now=now
         )
         if mark_key and mark_val and outcome != "falhou":
 
@@ -538,7 +539,7 @@ async def report_if_due(
             weekly=weekly,  # type: ignore[arg-type]
         )
         outcome = await notifier.publish(
-            kind, ctx, dedupe=today, client=client, config=cfg
+            kind, ctx, dedupe=today, client=client, config=cfg, now=now
         )
         if outcome != "falhou":
 
