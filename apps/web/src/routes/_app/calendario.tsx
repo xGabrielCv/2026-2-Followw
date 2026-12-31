@@ -8,6 +8,7 @@ import type { SubjectOption } from '#/components/calendar/EntryDialog';
 import type { DayMarks } from '#/components/calendar/MonthGrid';
 import type { CalendarEntry } from '#/queries/events';
 
+import { CalendarFileButton } from '#/components/calendar/CalendarFileDialog';
 import { DayDetails } from '#/components/calendar/DayDetails';
 import { EntryDialog } from '#/components/calendar/EntryDialog';
 import { MonthGrid } from '#/components/calendar/MonthGrid';
@@ -31,6 +32,7 @@ import { validDate } from '#/lib/date';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { useAgendaEntries } from '#/queries/agenda';
+import { useAppConfig } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
@@ -76,6 +78,7 @@ function CalendarPage() {
     const classrooms = useMemo(() => classroomsQuery.data ?? [], [classroomsQuery.data]);
     const { entries, outdated } = useAgendaEntries(Boolean(user && classrooms.length));
     const agendaOf = useAgenda(classrooms);
+    const { calendarFile } = useAppConfig();
 
     const [dialog, setDialog] = useState<{ open: boolean; entry?: CalendarEntry }>({ open: false });
 
@@ -122,6 +125,9 @@ function CalendarPage() {
                     onEdit={(entry) => setDialog({ open: true, entry })}
                 />
                 <Upcoming entries={entries} today={today} onSelect={select} />
+                {calendarFile && (
+                    <CalendarFileButton classrooms={classrooms} entries={entries} today={today} />
+                )}
                 <SemesterStats date={selected} today={today} />
             </div>
             <EntryDialog
