@@ -339,6 +339,33 @@ def test_falhas_mfa_bloqueiam_conta_e_nao_vazam_codigo(owner, caplog):
     assert PASSWORD not in caplog.text
 
 
+def test_bloqueio_por_codigo_errado_volta_depois_de_vencer(owner, database):
+    client = owner["client"]
+    client.post(
+        "/admin/api/login",
+        json={"username": "owner-teste", "password": PASSWORD},
+        headers=HEADERS,
+    )
+    wrong = next(
+        code
+        for code in ["000000", "111111", "222222", "333333"]
+        if not pyotp.TOTP(owner["secret"]).verify(code, valid_window=1)
+    )
+
+    def tentar():
+        return client.post(
+            "/admin/api/mfa/verify", json={"code": wrong}, headers=HEADERS
+        ).status_code
+
+    assert [tentar() for _ in range(6)] == [401] * 5 + [429]
+    with database() as session:
+        session.execute(
+            text("UPDATE admin_accounts SET locked_until = now() - interval '1 minute'")
+        )
+        session.commit()
+    assert [tentar() for _ in range(6)] == [401] * 5 + [429]
+
+
 def test_transferencia_owner_exige_verificacao_reforcada_e_revoga_sessoes(
     roles, owner, database
 ):

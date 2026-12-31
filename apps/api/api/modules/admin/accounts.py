@@ -72,7 +72,9 @@ def _locked(account: AdminAccount) -> bool:
 
 async def _failed(session, account: AdminAccount) -> None:
     if account.locked_until and account.locked_until <= datetime.now(UTC):
+        # Sem limpar o prazo vencido, cada erro novo zeraria a conta e o bloqueio nunca voltaria.
         account.failed_attempts = 0
+        account.locked_until = None
     account.failed_attempts += 1
     if account.failed_attempts >= 5:
         account.locked_until = datetime.now(UTC) + timedelta(minutes=15)
