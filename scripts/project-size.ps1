@@ -48,7 +48,10 @@ if ($Compress) {
         if (-not (Test-Path -LiteralPath $target)) { continue }
         $resolved = (Resolve-Path -LiteralPath $target).Path
         if (-not $resolved.StartsWith($Root + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Dependencia fora do projeto.' }
-        & compact.exe /C "/S:$resolved" /I /Q
+        # LZX (WOF) ocupa menos que a compressao da pasta e serve para arquivo so de leitura.
+        # Ele ignora o que ja tem a compressao antiga, entao ela sai primeiro.
+        & compact.exe /U "/S:$resolved" /A /I /Q | Out-Null
+        & compact.exe /C "/S:$resolved" /A /I /Q /EXE:LZX
         if ($LASTEXITCODE -ne 0) { Write-Warning "Compressao incompleta: $relative" }
     }
 }
