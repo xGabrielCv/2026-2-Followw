@@ -220,6 +220,11 @@ def secure(
             text("SELECT quote_literal(:p)"), {"p": password}
         ).scalar_one()
         connection.execute(text(f"ALTER ROLE {role} LOGIN PASSWORD {literal}"))
+    # As tabelas vêm antes de qualquer permissão: a limpeza automática do PostgreSQL segura a tabela
+    # e espera por quem mudou a permissão dela. Na ordem contrária, um esperava o outro.
+    connection.execute(
+        text(f"LOCK TABLE {', '.join(GUARDED)} IN ACCESS EXCLUSIVE MODE")
+    )
     connection.execute(
         text(
             "DO $$ BEGIN EXECUTE format('GRANT CONNECT ON DATABASE %I TO "

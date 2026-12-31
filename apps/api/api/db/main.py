@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from api.core.config import settings
@@ -57,6 +57,19 @@ maintenance_engine = (
 maintenance_session = async_sessionmaker(maintenance_engine, expire_on_commit=False)
 
 _WRITE_ATTEMPTS = 3
+_SCHEMA_ATTEMPTS = 5
+
+
+def _deadlock(error: BaseException) -> bool:
+    """O PostgreSQL desfez esta transação para destravar outra: repetir do começo é seguro."""
+    return (
+        isinstance(error, DBAPIError)
+        and getattr(error.orig, "sqlstate", None) == "40P01"
+    )
+
+
+def _undone(error: BaseException) -> bool:
+    return isinstance(error, IntegrityError) or _deadlock(error)
 
 
 def after_commit(session: AsyncSession, action: Callable[[], Awaitable[None]]) -> None:
@@ -91,7 +104,7 @@ class Database:
 
     async def write[T](self, write: Callable[[AsyncSession], Awaitable[T]]) -> T:
         # Outra requisição pode criar as mesmas linhas ao mesmo tempo: na tentativa
-        # seguinte elas já existem e viram update.
+        # seguinte elas já existem e viram update. Num impasse, a transação inteira foi desfeita.
         attempt = 1
         while True:
             try:
@@ -106,7 +119,7 @@ class Database:
                         await session.rollback()
                         actions = session.info.pop("after_rollback", [])
                         # Perda de conexão durante COMMIT tem resultado incerto: preservar arquivos é mais seguro.
-                        if committing and not isinstance(failure, IntegrityError):
+                        if committing and not _undone(failure):
                             actions = []
                             event(
                                 "storage.cleanup_deferred",
@@ -133,8 +146,8 @@ class Database:
                                 error_type=type(error).__name__,
                             )
                     return result
-            except IntegrityError:
-                if attempt == _WRITE_ATTEMPTS:
+            except DBAPIError as error:
+                if attempt == _WRITE_ATTEMPTS or not _undone(error):
                     raise
                 attempt += 1
 
@@ -181,9 +194,19 @@ async def create_tables() -> None:
 
 
 async def update_schema() -> None:
-    """Atualiza esquema e políticas sem coletar fontes nem recarregar o catálogo."""
-    async with maintenance_engine.begin() as conn:
-        await conn.run_sync(create_schema)
+    """Atualiza esquema e políticas sem coletar fontes nem recarregar o catálogo.
+
+    Roda com a versão anterior ainda no ar: é uma transação só, e num impasse com ela recomeça."""
+    for attempt in range(1, _SCHEMA_ATTEMPTS + 1):
+        try:
+            async with maintenance_engine.begin() as conn:
+                await conn.run_sync(create_schema)
+            return
+        except DBAPIError as error:
+            if attempt == _SCHEMA_ATTEMPTS or not _deadlock(error):
+                raise
+            event("db.schema.retried", level=30, attempt=attempt)
+            await asyncio.sleep(attempt)
 
 
 def db_init() -> None:

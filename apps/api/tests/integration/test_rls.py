@@ -1,9 +1,11 @@
 """Row-Level Security contra o PostgreSQL real, com o papel restrito da aplicação."""
 
+import threading
+import time
 import uuid
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
 
 from api.db.security import APPEND_ONLY, GUARDED
@@ -587,6 +589,31 @@ def test_politica_que_saiu_da_lista_nao_sobrevive_a_atualizacao(postgres):
             text("SELECT policyname FROM pg_policies WHERE tablename = 'tickets'")
         ).scalars()
         assert "sobra" not in set(names)
+
+
+def test_limpeza_automatica_do_banco_nao_trava_a_atualizacao(postgres):
+    """O `ANALYZE` que o PostgreSQL dispara sozinho segura a tabela e espera pela permissão mudada
+    na mesma transação: pedir a tabela só depois disso dava impasse e derrubava a atualização."""
+    from api.db.security import secure
+
+    analises = []
+
+    def analisa():
+        with postgres.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            conn.execute(text("ANALYZE curriculum_equivalences"))
+
+    def depois_da_permissao(conn, cursor, statement, *_):
+        if statement.startswith("GRANT SELECT, INSERT") and not analises:
+            analises.append(threading.Thread(target=analisa))
+            analises[0].start()
+            # passa do `deadlock_timeout` (1 s): daí em diante quem perde é a atualização
+            time.sleep(1.5)
+
+    with postgres.begin() as connection:
+        event.listen(connection, "after_cursor_execute", depois_da_permissao)
+        secure(connection, role=APP_ROLE)
+    analises[0].join(timeout=10)
+    assert not analises[0].is_alive()
 
 
 @pytest.mark.parametrize(
