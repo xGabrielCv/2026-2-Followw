@@ -435,7 +435,13 @@ test('Owner cadastra MFA, administra equipe e moderador só acessa o permitido',
     await page
         .getByRole('searchbox', { name: 'Buscar mensagem, motivo ou ID do conteúdo', exact: true })
         .fill('conferencia');
+    // Com a rede lenta, a lista antiga fica travada: o que se marcasse nela sumiria no redesenho.
+    await page.route(/reports\?.*q=conferencia/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        await route.continue();
+    });
     await page.getByRole('button', { name: 'Buscar', exact: true }).first().click();
+    await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'true');
     await page
         .getByRole('checkbox', { name: /^Selecionar denúncia/ })
         .first()

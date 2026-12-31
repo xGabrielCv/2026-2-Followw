@@ -90,6 +90,9 @@ async function render() {
   }
   const main = $("#main");
   const same = main.dataset.view === state.view;
+  // O que está na tela vai ser trocado: marcar ou digitar ali agora se perderia sem aviso.
+  main.inert = same;
+  main.ariaBusy = "true";
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
     const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), search: searchView, data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: () => securityView(render), support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
@@ -102,6 +105,8 @@ async function render() {
   } catch (error) {
     if (version !== rendering || error.name === 'AbortError') return;
     main.replaceChildren(el('section', { class: 'panel error' }, el('h2', {}, 'Não foi possível carregar'), el('p', {}, error.message), el('button', { onclick: render }, 'Tentar novamente')));
+  } finally {
+    if (version === rendering) { main.inert = false; main.ariaBusy = "false"; }
   }
   void updatePending();
   if (hasPermission('operations')) void updateLinkBadge();
