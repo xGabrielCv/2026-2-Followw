@@ -36,6 +36,11 @@ export const pwaPlugins = (buildId: string) =>
             manifest: false,
             workbox: {
                 globPatterns: ['assets/**/*.{js,css,woff2}'],
+                // dependências opcionais do jsPDF que o app não chama, e a prévia de PDF, que sem
+                // rede não tem o que abrir: continuam sob demanda, sem pesar na primeira visita
+                globIgnores: ['html2canvas', 'index.es', 'purify.es', 'pdf', 'PdfPreview'].map(
+                    (name) => `**/${name}-*.js`
+                ),
                 // public/ só é copiado pelo nitro depois do build do client
                 additionalManifestEntries: ['/favicon.svg', '/manifest.json'].map((url) => ({
                     url,
