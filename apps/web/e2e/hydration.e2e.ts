@@ -46,6 +46,7 @@ test('nenhuma tela quebra ao ser montada no servidor', async ({ page }) => {
 });
 
 test('reabrir telas com dados salvos no navegador não refaz a página', async ({ page }) => {
+    test.setTimeout(240_000);
     const mismatches: string[] = [];
     page.on('pageerror', (error) => {
         if (/hydrat/i.test(error.message)) mismatches.push(`${page.url()}: ${error.message}`);
@@ -54,10 +55,12 @@ test('reabrir telas com dados salvos no navegador não refaz a página', async (
     // a primeira visita grava o cache; a segunda abre com ele já no navegador
     // em sequência de propósito: cada abertura depende do cache deixado pela anterior
     // oxlint-disable no-await-in-loop
-    for (const path of ['/', '/grupos', '/', '/grupos']) {
+    for (const path of SCREENS) {
         await page.goto(path);
         await ready(page);
         await page.waitForLoadState('networkidle');
+        await page.reload();
+        await ready(page);
     }
     expect(mismatches).toEqual([]);
 });
