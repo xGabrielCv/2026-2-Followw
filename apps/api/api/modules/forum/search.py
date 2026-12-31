@@ -21,11 +21,13 @@ _prepared: dict[uuid.UUID, tuple[datetime, str]] = {}
 async def find(session: AsyncSession, candidates: Select, q: str) -> list[uuid.UUID]:
     """Ids de `candidates` (colunas `id` e `updated_at`) que têm todos os termos, na mesma ordem."""
     rows = (await session.execute(candidates)).all()
-    missing = [
-        row.id
+    # Cópia só desta busca: outra busca em andamento pode tirar entradas da memória comum.
+    texts = {
+        row.id: cached[1]
         for row in rows
-        if (cached := _prepared.get(row.id)) is None or cached[0] != row.updated_at
-    ]
+        if (cached := _prepared.get(row.id)) is not None and cached[0] == row.updated_at
+    }
+    missing = [row.id for row in rows if row.id not in texts]
     if missing:
         fetched = (
             await session.execute(
@@ -41,9 +43,10 @@ async def find(session: AsyncSession, candidates: Select, q: str) -> list[uuid.U
         for post in fetched:
             text = f"{lookup_key(post.title)} {lookup_key(post.body)}"
             _prepared[post.id] = (post.updated_at, text)
+            texts[post.id] = text
     terms = lookup_key(q).split()
     return [
         row.id
         for row in rows
-        if row.id in _prepared and all(term in _prepared[row.id][1] for term in terms)
+        if row.id in texts and all(term in texts[row.id] for term in terms)
     ]
