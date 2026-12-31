@@ -872,7 +872,7 @@ function CompareCoursesContent() {
                             <CollapsibleSection
                                 id="curriculo"
                                 title="3. Estrutura curricular (SIGAA)"
-                                subtitle={`Matriz vigente considerando ingresso em ${currentSem}`}
+                                subtitle="Matriz ativa mais recente de cada curso"
                                 openSections={openSections}
                                 onToggle={toggleSection}
                             >
