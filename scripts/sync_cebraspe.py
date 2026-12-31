@@ -20,6 +20,7 @@ import statistics
 import tempfile
 import time
 import unicodedata
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,8 @@ DEFAULT_OUTPUT_DIR = (
     Path(_ENV_DIR) if _ENV_DIR else ROOT / ".local" / "data" / "cebraspe"
 )
 SCHEMA_VERSION = 1
+# Sobe quando a leitura do PDF muda: o boletim já guardado é lido de novo.
+READING_VERSION = 2
 MIN_YEAR = 2018
 MAX_RESPONSE_BYTES = 25 * 1024 * 1024
 ALLOWED_HOSTS = frozenset(
@@ -120,6 +123,7 @@ _SHIFT_PARTIAL_RE = re.compile(
 _DEGREE_RE = re.compile(
     r"\((Bacharelado|Licenciatura|Bacharelados?|Tecn[oó]logo)[^)]*\)", re.IGNORECASE
 )
+_SHIFTS = frozenset({"diurno", "noturno", "integral"})
 _DEGREE_PARTIAL_RE = re.compile(r"\((?:Bach|Licenc|Tecn)", re.IGNORECASE)
 _HEADER_SKIP_PREFIXES = (
     "observac",
@@ -213,8 +217,8 @@ def _clean_score(token: str) -> str | None:
     compact = re.sub(r"\s+", "", token or "")
     if not compact or compact in {"-", "--", "---", "h"}:
         return None
-    # Em células com hífen isolado seguido ou não de quebra numérica já juntado: "-38.327"
-    if m := re.fullmatch(r"-?\d+\.\d+", compact):
+    # Toda nota sai com três casas: "-129.19" é um número cortado na virada da página
+    if m := re.fullmatch(r"-?\d{1,3}\.\d{3}", compact):
         return m.group(0)
     return None
 
@@ -296,8 +300,6 @@ def _detect_layout_columns(lines: list[str], *, mode: str) -> dict[str, Any] | N
             curso_x = m_c.start()
 
     score_start = max(0, col_hits[0] - 12)
-    campus_end: int | None = None
-    curso_col_start: int | None = None
     if curso_x is not None and turno_x is not None and curso_x < turno_x:
         # Em tabelas Curso | Turno, a primeira coluna de nota fica logo após o fim do Turno (~turno_x + 4),
         # bem à esquerda do centro de "Mín." (evitando cortar números como -18.098 ou -49.851).
@@ -311,18 +313,6 @@ def _detect_layout_columns(lines: list[str], *, mode: str) -> dict[str, Any] | N
             score_start = max(0, min(score_start, min(data_starts) - 2))
         else:
             score_start = max(0, min(score_start, turno_x + 8))
-    elif turno_x is not None:
-        # Em tabelas Campus | Turno | Curso, o Curso começa na coluna mais à esquerda entre cabeçalho e fim de turno.
-        s_starts: list[int] = []
-        s_ends: list[int] = []
-        for l in non_empty[hdr_idx + 1 : hdr_idx + 35]:
-            if m_s := _SHIFT_ANY_RE.search(l[:score_start]):
-                s_starts.append(m_s.start())
-                s_ends.append(m_s.end())
-        if s_starts and s_ends:
-            campus_end = max(0, min(s_starts) - 1)
-            end_anchor = min(s_ends) + 1
-            curso_col_start = min(end_anchor, curso_x - 3) if curso_x else end_anchor
     # Calcula intervalos horizontais pelos pontos médios para capturar dígitos partidos mesmo sem colar nos vizinhos.
     bounds: list[tuple[int, int]] = []
     for idx, center in enumerate(col_hits):
@@ -335,10 +325,7 @@ def _detect_layout_columns(lines: list[str], *, mode: str) -> dict[str, Any] | N
         "bounds": bounds,
         "order": order,
         "score_start": score_start,
-        "turno_x": turno_x,
-        "curso_x": curso_x,
-        "campus_end": campus_end,
-        "curso_col_start": curso_col_start,
+        "campus_column": turno_x is not None and (curso_x is None or curso_x > turno_x),
     }
 
 
@@ -373,25 +360,23 @@ def _extract_row_quotas(
             (idx for idx, toks in enumerate(line_tokens) if len(toks) in {20, 22}), None
         )
 
+    # Notas do mesmo curso em alturas diferentes: se juntas dão a linha inteira, a ordem resolve.
+    if anchor_idx is None and sum(map(len, line_tokens)) == expected:
+        line_tokens = [sorted(tok for toks in line_tokens for tok in toks)]
+        anchor_idx = 0
+
+    # Uma nota quebrada na célula ("-", "212.24", "5") só faz sentido lida de cima para baixo.
+    centers: list[float] = (
+        [pos for pos, _ in line_tokens[anchor_idx]]
+        if anchor_idx is not None and len(line_tokens[anchor_idx]) == expected
+        else list(col_hits)
+    )
     buckets: list[list[str]] = [[] for _ in range(expected)]
-    if anchor_idx is not None and len(line_tokens[anchor_idx]) == expected:
-        anchors = [pos for pos, _ in line_tokens[anchor_idx]]
-        for idx, (_, tok) in enumerate(line_tokens[anchor_idx]):
-            buckets[idx].append(tok)
-        for r_idx, toks in enumerate(line_tokens):
-            if r_idx == anchor_idx:
-                continue
-            for pos, tok in toks:
-                nearest = min(range(expected), key=lambda c: abs(pos - anchors[c]))
+    for toks in line_tokens:
+        for pos, tok in toks:
+            nearest = min(range(len(centers)), key=lambda c: abs(pos - centers[c]))
+            if nearest < expected:
                 buckets[nearest].append(tok)
-    else:
-        for toks in line_tokens:
-            for pos, tok in toks:
-                nearest = min(
-                    range(len(col_hits)), key=lambda c: abs(pos - col_hits[c])
-                )
-                if nearest < expected:
-                    buckets[nearest].append(tok)
 
     if sum(1 for b in buckets if b) < len(order):
         # Falha se quase toda a linha veio vazia de tokens de coluna.
@@ -408,79 +393,29 @@ def _extract_row_quotas(
     return quotas if valid_cells > 0 else None
 
 
-def _clean_course_meta(
-    prefix_lines: list[str],
-    *,
-    col_spec: dict[str, Any],
-    mode: str,
-    current_campus: str,
-) -> dict[str, Any] | None:
-    score_start = col_spec["score_start"]
-    turno_x = col_spec["turno_x"]
-    curso_x = col_spec["curso_x"]
-
-    # Separa colunas do lado esquerdo conforme ordem real das colunas (Campus/Turno/Curso ou Curso/Turno).
-    joined_all = " ".join(
-        _split_layout_line(l, score_start)[0].strip() for l in prefix_lines
-    ).strip()
-    joined_all = (
-        re.sub(r"\s+", " ", joined_all)
-        .replace("Noturn o", "Noturno")
-        .replace("Diurn o", "Diurno")
+def _join_course(parts: list[str]) -> str:
+    """Junta o nome quebrado em linhas: "(Bacharelado/Lic" + "enciatura)" é uma palavra só."""
+    text = re.sub(r"\s+", " ", " ".join(parts).replace("(*)", "*")).strip()
+    text = re.sub(
+        r"\(\s*((?:Bach|Lic|Tec)[^()]*)\)",
+        lambda m: "(" + re.sub(r"\s+", "", m.group(1)) + ")",
+        text,
+        flags=re.IGNORECASE,
     )
-    joined_all = (
-        re.sub(r"\b(\w+?)\s*-\s*(\w+)", r"\1-\2", joined_all) if False else joined_all
+    return re.sub(r"(\w)- (?=\w)", r"\1-", text).strip(" *")
+
+
+def _joint_entry(name: str, campus: str) -> bool:
+    """Engenharias do Gama: uma entrada só, com a escolha durante o curso."""
+    low = _norm(name)
+    return (
+        campus == "FCTE"
+        and "engenharia" in low
+        and ("/" in name or "engenharias" in low)
     )
-    low = _norm(joined_all)
-    if not joined_all or low.startswith(("curso ", "campus turn", "sistema ")):
-        return None
 
-    shift = "Diurno"
-    # Tenta achar o turno completo primeiro no prefixo inteiro.
-    if m_shift := _SHIFT_ANY_RE.search(joined_all):
-        shift = m_shift.group(0).capitalize()
 
-    campus = current_campus
-    campus_end = col_spec.get("campus_end")
-    curso_col_start = col_spec.get("curso_col_start")
-    # Quando a tabela tem coluna Curso antes de Turno (ex.: PAS 2022–2024 e 2023–2025):
-    if curso_x is not None and turno_x is not None and curso_x < turno_x:
-        # Remove apenas o marcador de turno da junção completa, mantendo integralmente o nome do curso.
-        course_part = _SHIFT_ANY_RE.sub("", joined_all).strip()
-    elif campus_end is not None and curso_col_start is not None:
-        # Usa as bordas reais das colunas Campus | Turno | Curso em todas as linhas quebradas do bloco.
-        campus_text = " ".join(
-            l[:campus_end].strip() for l in prefix_lines if l[:campus_end].strip()
-        ).strip()
-        if campus_text:
-            campus = _canonical_campus(campus_text)
-        course_part = " ".join(
-            _split_layout_line(l, score_start)[0][curso_col_start:].strip()
-            for l in prefix_lines
-            if _split_layout_line(l, score_start)[0][curso_col_start:].strip()
-        ).strip()
-        # Garante remoção do turno se alguma página seguinte deslocou "Noturno"/"Integral" um caractere à direita.
-        course_part = _SHIFT_ANY_RE.sub("", course_part).strip()
-    elif turno_x is not None and m_shift:
-        # Divide em torno do próprio turno encontrado (evita cortar texto quando o cabeçalho Turno está deslocado).
-        campus_text = joined_all[: m_shift.start()].strip()
-        if campus_text:
-            campus = _canonical_campus(campus_text)
-        course_part = joined_all[m_shift.end() :].strip()
-    else:
-        before = joined_all[: m_shift.start()].strip() if m_shift else joined_all
-        after = joined_all[m_shift.end() :].strip() if m_shift else ""
-        if mode == "vestibular" and m_shift and before:
-            campus = _canonical_campus(before)
-            course_part = after
-        else:
-            course_part = after if (m_shift and before) else before
-
-    course_part = re.sub(r"\s+", " ", course_part).strip(" *")
-    # Corrige quebras típicas de palavra em layout (ex.: "(Bacharelado/Lic enciatura)").
-    course_part = course_part.replace("Lic enciatura", "Licenciatura").replace(
-        "Bachar elado", "Bacharelado"
-    )
+def _course_meta(course_part: str, *, shift: str, campus: str) -> dict[str, Any] | None:
     if not course_part or _norm(course_part).startswith(
         ("campus", "turno", "curso", "sistema")
     ):
@@ -508,18 +443,13 @@ def _clean_course_meta(
     if not nome or len(nome) < 3:
         return None
     graus_sorted = list(dict.fromkeys(graus))
-    joint = bool(
-        campus == "FCTE"
-        and "engenharia" in _norm(nome)
-        and ("/" in nome or "engenharias" in _norm(nome))
-    )
     return {
         "nome": nome.strip(),
         "campus": campus,
         "grau": "/".join(graus_sorted),
         "graus": graus_sorted,
         "turno": shift,
-        "ingressoConjunto": joint,
+        "ingressoConjunto": _joint_entry(nome, campus),
     }
 
 
@@ -563,9 +493,21 @@ def _has_score_tokens(right_part: str) -> bool:
     return bool(re.search(r"-?\d+\.\d+|(?:^|\s)-(?:\s|$)", right_part))
 
 
+def _is_demand_page(lines: list[str]) -> bool:
+    return any(_norm(line) == "demanda" for line in lines[:12])
+
+
+def _starts_notes(line: str) -> bool:
+    """Daqui até o fim da página é rodapé; nome de curso nunca começa por asterisco e espaço."""
+    return bool(re.match(r"\s*(?:\*{1,3}\s+\w|Observa[cç])", line, re.IGNORECASE))
+
+
 def _split_layout_line(line: str, score_start: int) -> tuple[str, str]:
     """Divide uma linha layout sem cortar letras de 'Diurno'/'Noturno'/'Integral' no limite esquerdo."""
     cut = min(score_start, len(line))
+    # a coluna anda de uma página para outra: a nota nunca vem antes do turno
+    if (shift := _SHIFT_ANY_RE.search(line)) and shift.end() > cut:
+        cut = shift.end()
     if 0 < cut < len(line) and (line[cut].isalpha() or line[cut - 1].isalpha()):
         while cut < len(line) and line[cut].isalpha():
             cut += 1
@@ -574,10 +516,155 @@ def _split_layout_line(line: str, score_start: int) -> tuple[str, str]:
 
 def _row_closed_after(block: list[str], score_start: int) -> bool:
     joined_left = " ".join(_split_layout_line(l, score_start)[0].strip() for l in block)
+    # "(Bacharelado /" ainda espera "Licenciatura)" na linha de baixo
+    if joined_left.count("(") > joined_left.count(")"):
+        return False
     return bool(_SHIFT_PARTIAL_RE.search(joined_left)) and bool(
         re.search(
-            r"\b(?:Bacharelado|Licenciatura|Tecn[oó]logo)\b", joined_left, re.IGNORECASE
+            r"\b(?:Bacharelado|Licenciatura|Tecn[oó]logo)", joined_left, re.IGNORECASE
         )
+    )
+
+
+class _CampusTable:
+    """Tabela Campus | Turno | Curso: cada curso começa na linha em que começa o seu campus.
+
+    As células quebram em várias linhas e o nome do curso pode começar acima do campus; a linha
+    que passa de uma página para a outra continua a mesma.
+    """
+
+    def __init__(self, score_start: int) -> None:
+        self.score_start = score_start
+        self.rows: list[dict[str, Any]] = []
+        self._pending: list[tuple[str, str]] = []
+        self._first_word: tuple[str, ...] = ()
+
+    def add_page(self, lines: list[str], page: int) -> None:
+        shifts = [
+            m.start()
+            for line in lines
+            if (m := re.search(r"\b(?:Diurn|Noturn|Integra)", line))
+        ]
+        if not shifts:
+            return
+        shift_col = min(shifts)
+        cells = []
+        for line in lines:
+            if _starts_notes(line):
+                break
+            if not line.strip() or _is_header_or_note_line(line, self.score_start):
+                continue
+            cells.append((line, *self._cells(line, shift_col)))
+        if not self._first_word:
+            names = [_norm(campus) for _, campus, _, _ in cells]
+            self._first_word = (
+                ("campus",)
+                if any(name.startswith("campus") for name in names)
+                else ("ceilandia", "darcy", "gama", "planaltina")
+            )
+        for line, campus, shift, course in cells:
+            self._add(line, campus, shift, course, page)
+
+    def _cells(self, line: str, shift_col: int) -> tuple[str, str, str]:
+        campus, shift, course = [], [], []
+        for cell in re.finditer(r"\S+(?: \S+)*", line):
+            # o nome pode invadir a coluna das notas; nota nunca começa por letra
+            text = re.sub(r"(?: -?\d+\.\d+)+$", "", cell.group(0))
+            if cell.start() >= self.score_start or not re.search(
+                r"[^\W\d]|[/*()—–]", text
+            ):
+                continue
+            if cell.start() < shift_col - 1:
+                campus.append(text)
+            elif _norm(text) in _SHIFTS or (
+                cell.start() <= shift_col + 6
+                and _norm(text) in {"diurn", "noturn", "integra", "o", "no", "l"}
+            ):
+                shift.append(text)
+            else:
+                course.append(text)
+        return " ".join(campus), "".join(shift), " ".join(course)
+
+    def _add(self, line: str, campus: str, shift: str, course: str, page: int) -> None:
+        current = self.rows[-1] if self.rows else None
+        # a célula do campus pode vir vazia: outro turno já é outro curso
+        if _norm(campus).startswith(self._first_word) or (
+            current and current["shift"] and len(shift) > 2
+        ):
+            current = {
+                "page": page,
+                "lines": [],
+                "campus": [],
+                "shift": "",
+                "course": [],
+            }
+            self.rows.append(current)
+            for pending_line, pending_course in self._pending:
+                current["lines"].append(pending_line)
+                current["course"].append(pending_course)
+            self._pending = []
+        elif (
+            course and not campus and not shift and (not current or self._full(current))
+        ):
+            self._pending.append((line, course))
+            return
+        if current is None:
+            return
+        current["lines"].append(line)
+        current["shift"] += shift
+        if campus:
+            current["campus"].append(campus)
+        if course:
+            current["course"].append(course)
+
+    @staticmethod
+    def _full(row: dict[str, Any]) -> bool:
+        course = _join_course(row["course"])
+        return (
+            bool(row["shift"])
+            and course.count("(") == course.count(")")
+            and bool(
+                _DEGREE_RE.search(course)
+                or _norm(course).startswith("licenciatura em ")
+            )
+        )
+
+    def courses(self) -> Iterator[tuple[int, list[str], dict[str, Any]]]:
+        written: dict[str, set[str]] = {}
+        for row in self.rows:
+            row["name"] = _join_course(row["course"])
+            if row["campus"]:
+                row["place"] = _canonical_campus(" ".join(row["campus"]))
+                written.setdefault(row["name"], set()).add(row["place"])
+        for row in self.rows:
+            # sem campus na célula, vale o do mesmo curso em outra linha; na dúvida, fica de fora
+            known = (
+                {row["place"]} if "place" in row else written.get(row["name"], set())
+            )
+            if len(known) != 1:
+                continue
+            meta = _course_meta(
+                row["name"],
+                shift=row["shift"].capitalize() or "Diurno",
+                campus=next(iter(known)),
+            )
+            if meta:
+                yield row["page"], row["lines"], meta
+
+
+def _stacked_course_meta(
+    block: list[str], *, score_start: int, campus: str
+) -> dict[str, Any] | None:
+    """Tabela Curso | Turno, com o campus no título da seção."""
+    joined = " ".join(_split_layout_line(l, score_start)[0].strip() for l in block)
+    joined = joined.replace("Noturn o", "Noturno").replace("Diurn o", "Diurno")
+    if _norm(joined).startswith(("curso ", "campus turn", "sistema ")):
+        return None
+    found = _SHIFT_ANY_RE.search(joined)
+    return _course_meta(
+        _join_course([_SHIFT_ANY_RE.sub("", joined)]),
+        shift=found.group(0).capitalize() if found else "Diurno",
+        campus=campus,
     )
 
 
@@ -605,6 +692,8 @@ def extract_boletim_cutoffs(
     current_campus = "Darcy Ribeiro"
     found_cutoff_section = False
     active_col_spec: dict[str, Any] | None = None
+    campus_table: _CampusTable | None = None
+    rows: list[tuple[int, list[str], dict[str, Any], dict[str, Any]]] = []
 
     for page_num, page in enumerate(reader.pages, start=1):
         txt = page.extract_text() or ""
@@ -653,8 +742,10 @@ def extract_boletim_cutoffs(
         if not is_cutoff_page:
             continue
 
-        found_cutoff_section = True
         layout_lines = (page.extract_text(extraction_mode="layout") or "").splitlines()
+        if found_cutoff_section and _is_demand_page(layout_lines):
+            break
+        found_cutoff_section = True
         detected = _detect_layout_columns(layout_lines, mode=mode)
         if detected is not None:
             active_col_spec = detected
@@ -662,6 +753,11 @@ def extract_boletim_cutoffs(
             continue
 
         score_start = active_col_spec["score_start"]
+        if active_col_spec["campus_column"]:
+            if campus_table is None:
+                campus_table = _CampusTable(score_start)
+            campus_table.add_page(layout_lines, page_num)
+            continue
         groups: list[tuple[str, list[str]]] = []
         current_block: list[str] = []
         block_campus = current_campus
@@ -676,6 +772,8 @@ def extract_boletim_cutoffs(
         for line in layout_lines:
             if not line.strip():
                 continue
+            if _starts_notes(line):
+                break
             full_norm = _norm(line)
             left, right = _split_layout_line(line, score_start)
             left_norm = _norm(left)
@@ -698,8 +796,16 @@ def extract_boletim_cutoffs(
             has_shift = bool(_SHIFT_PARTIAL_RE.search(left_norm))
             has_scores = _has_score_tokens(right)
 
-            # Se a linha traz notas + turno, ela é âncora certa de um novo curso.
-            if has_shift and has_scores:
+            # Se a linha traz notas + turno, ela é âncora certa de um novo curso,
+            # a menos que o nome já tenha começado na linha de cima e ainda falte o turno.
+            if (
+                has_shift
+                and has_scores
+                and current_block
+                and not _SHIFT_PARTIAL_RE.search(" ".join(current_block))
+            ):
+                current_block.append(line)
+            elif has_shift and has_scores:
                 flush_block()
                 block_campus = current_campus
                 current_block = [*pre_buffer, line]
@@ -719,7 +825,10 @@ def extract_boletim_cutoffs(
                 # Só nota/continuação de nota ou linha com nota cujo turno veio na linha acima?
                 if current_block and not (
                     _row_closed_after(current_block, score_start)
-                    and len(re.findall(r"-?\d+\.\d+|-", right)) >= 12
+                    and (
+                        left_norm not in {"", "*"}
+                        or len(re.findall(r"-?\d+\.\d+|-", right)) >= 12
+                    )
                 ):
                     current_block.append(line)
                 else:
@@ -752,34 +861,34 @@ def extract_boletim_cutoffs(
         flush_block()
 
         for row_campus, block in groups:
-            cotas = _extract_row_quotas(block, active_col_spec)
-            if not cotas:
-                continue
-            meta = _clean_course_meta(
-                block,
-                col_spec=active_col_spec,
-                mode=mode,
-                current_campus=row_campus,
+            meta = _stacked_course_meta(
+                block, score_start=score_start, campus=row_campus
             )
-            if not meta:
-                continue
-            for qk in cotas:
-                used_quotas.add(qk)
-            univ = cotas.get("universal") or {}
-            records.append(
-                {
-                    "nome": meta["nome"],
-                    "campus": meta["campus"],
-                    "grau": meta["grau"],
-                    "graus": meta["graus"],
-                    "turno": meta["turno"],
-                    "minimo": univ.get("minimo"),
-                    "maximo": univ.get("maximo"),
-                    "pagina": page_num,
-                    "ingressoConjunto": meta["ingressoConjunto"],
-                    "cotas": cotas,
-                }
-            )
+            if meta:
+                rows.append((page_num, block, meta, active_col_spec))
+
+    if campus_table is not None and active_col_spec is not None:
+        rows.extend((*row, active_col_spec) for row in campus_table.courses())
+    for page_num, block, meta, col_spec in rows:
+        cotas = _extract_row_quotas(block, col_spec)
+        if not cotas:
+            continue
+        used_quotas.update(cotas)
+        univ = cotas.get("universal") or {}
+        records.append(
+            {
+                "nome": meta["nome"],
+                "campus": meta["campus"],
+                "grau": meta["grau"],
+                "graus": meta["graus"],
+                "turno": meta["turno"],
+                "minimo": univ.get("minimo"),
+                "maximo": univ.get("maximo"),
+                "pagina": page_num,
+                "ingressoConjunto": meta["ingressoConjunto"],
+                "cotas": cotas,
+            }
+        )
 
     if not records:
         return {
@@ -920,6 +1029,102 @@ def _match_course_key(nome: str, campus: str, turno: str) -> tuple[str, str, str
     c = _norm(re.sub(r"\([^)]*\)", "", nome)).strip(" -–—*")
     c = re.sub(r"\s+", " ", c)
     return (c, _canonical_campus(campus), _norm(turno))
+
+
+def _campuses_with_vacancies(lines: list[str]) -> Iterator[tuple[str, str]]:
+    """Curso e campus da tabela "Cursos com vagas não preenchidas", sem turno."""
+    campus: list[str] = []
+    course: list[str] = []
+    course_col = 0
+    for line in [*lines, "Campus"]:
+        cells = [
+            (m.start(), m.group(0))
+            for m in re.finditer(r"\S+(?: \S+)*", line)
+            if not re.fullmatch(r"[\d ]+", m.group(0))
+        ]
+        if cells and _norm(cells[0][1]).startswith("campus"):
+            if campus and course:
+                yield _course_key(" ".join(course)), _canonical_campus(" ".join(campus))
+            campus, course = [], []
+            course_col = cells[1][0] if len(cells) > 1 else 0
+        for start, text in cells:
+            (course if course_col and start >= course_col - 2 else campus).append(text)
+
+
+def campuses_by_course(pdf_bytes: bytes) -> dict[tuple[str, str], set[str]]:
+    """Em que campus cada curso aparece nas outras tabelas do próprio boletim.
+
+    A de demanda separa por turno; a de vagas não preenchidas não (turno vazio na chave).
+    """
+    found: dict[tuple[str, str], set[str]] = {}
+    campus = shift = ""
+    name: list[str] = []
+
+    def close() -> None:
+        # a tabela separa sílabas: "Adminis-" + "tração (Bacha-" + "relado)"
+        text = re.sub(r"(\w)- (?=[a-zà-ú])", r"\1", " ".join(name))
+        if name and campus and shift:
+            found.setdefault((_course_key(text), shift), set()).add(campus)
+        name.clear()
+
+    inside = False
+    for page in PdfReader(io.BytesIO(pdf_bytes)).pages:
+        lines = (page.extract_text(extraction_mode="layout") or "").splitlines()
+        if "vagas nao" in _norm(" ".join(lines[:8])):
+            for course, place in _campuses_with_vacancies(lines):
+                found.setdefault((course, ""), set()).add(place)
+        inside = inside or _is_demand_page(lines)
+        if not inside:
+            continue
+        for line in lines:
+            low = _norm(line)
+            if not low:
+                continue
+            if low.startswith("campus unb"):
+                close()
+                campus, shift = "?", ""
+            elif campus == "?" and not shift and low not in _SHIFTS:
+                campus = _canonical_campus(line)
+            elif low in _SHIFTS:
+                close()
+                shift = low
+            elif low.startswith(("total", "curso", "obs", "*")):
+                close()
+            elif (left := re.split(r"\s{2,}", line.strip())[0]) and re.search(
+                r"\d\s*$", line
+            ):
+                close()
+                name.append(left)
+            elif name:
+                name.append(left)
+    close()
+    return found
+
+
+def settle_campuses(
+    records: list[dict[str, Any]], campuses: dict[tuple[str, str], set[str]]
+) -> list[dict[str, Any]]:
+    """No boletim de 2018–2020 as linhas saíram embaralhadas sob os títulos de campus.
+
+    Vale o campus que a tabela de demanda do mesmo documento dá ao curso, quando é um só. O que ela
+    não traz sai da tabela de vagas não preenchidas, que sozinha não prova nada: só lista parte dos cursos.
+    """
+    if not any(shift for _, shift in campuses):
+        return records
+    for record in records:
+        course = _course_key(record["nome"])
+        known = campuses.get((course, _norm(record["turno"]))) or campuses.get(
+            (course, "")
+        )
+        if known and len(known) == 1 and record["campus"] not in known:
+            record["campus"] = next(iter(known))
+            record["ingressoConjunto"] = _joint_entry(record["nome"], record["campus"])
+    return records
+
+
+def _course_key(name: str) -> str:
+    plain = _norm(re.sub(r"\(.*", "", name))
+    return re.sub(r"[^a-z]+", " ", plain).strip()
 
 
 def extract_boletim_vacancies(
@@ -1341,6 +1546,7 @@ def sync(
                 not force
                 and cached
                 and cached.get("url") == url
+                and cached.get("leitura") == READING_VERSION
                 and cached.get("registros")
             ):
                 pas_cycles.append(cached)
@@ -1349,6 +1555,7 @@ def sync(
                 raw_pdf = fetch_bytes(client, url)
                 parsed = extract_boletim_cutoffs(raw_pdf, mode="pas", source_url=url)
                 if parsed["status"] == "ok" and parsed["records"]:
+                    settle_campuses(parsed["records"], campuses_by_course(raw_pdf))
                     vac_map = extract_boletim_vacancies(raw_pdf, mode="pas")
                     dem_map: dict[tuple[str, str, str], dict[str, Any]] = {}
                     sub_info = sub_meta_by_cycle.get(cycle) or {}
@@ -1418,6 +1625,7 @@ def sync(
                             "sistema": "Sistema Universal",
                             "url": url,
                             "fonte_origem": "cebraspe-oficial",
+                            "leitura": READING_VERSION,
                             "status": "ok",
                             "observacao": parsed["observacao"],
                             "modalidades": parsed["modalidades"],
@@ -1487,6 +1695,7 @@ def sync(
                 not force
                 and cached
                 and cached.get("url") == url
+                and cached.get("leitura") == READING_VERSION
                 and cached.get("status") == "ok"
                 and cached.get("registros")
             ):
@@ -1514,6 +1723,7 @@ def sync(
                         "sistema": "Sistema Universal",
                         "url": url,
                         "fonte_origem": "cebraspe-oficial",
+                        "leitura": READING_VERSION,
                         "status": parsed["status"],
                         "observacao": parsed["observacao"],
                         "modalidades": parsed["modalidades"],

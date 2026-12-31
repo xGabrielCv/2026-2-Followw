@@ -1,6 +1,7 @@
 """Coletor do Cebraspe: segurança das URLs, leitura das notas e preservação do que já existe."""
 
 import importlib.util
+import types
 from pathlib import Path
 
 import pytest
@@ -101,3 +102,251 @@ def test_catalogo_ilegivel_e_tratado_como_vazio(coletor, tmp_path):
     assert coletor.load_existing(arquivo) == {}
     arquivo.write_text("[1, 2]", encoding="utf-8")
     assert coletor.load_existing(arquivo) == {}
+
+
+class _Pagina:
+    def __init__(self, linhas):
+        self.texto = "\n".join(linhas)
+
+    def extract_text(self, extraction_mode="plain"):
+        return self.texto
+
+
+@pytest.fixture
+def boletim(coletor, monkeypatch):
+    """Um boletim com o texto já posicionado, como o leitor de PDF devolve."""
+
+    def montar(*paginas: list[str]):
+        leitor = types.SimpleNamespace(pages=[_Pagina(linhas) for linhas in paginas])
+        monkeypatch.setattr(coletor, "PdfReader", lambda _: leitor)
+
+    return montar
+
+
+COLUNAS = 20
+TITULOS = " " * 58 + "Sistema de Cotas para negros".ljust(40) + "Escolas Públicas"
+
+
+def _linha(esquerda, *notas, inicio=60, passo=12):
+    texto = esquerda.ljust(inicio)
+    for nota in notas:
+        texto += nota.center(passo)
+    return texto
+
+
+def _cabecalho(esquerda):
+    titulos = _linha(esquerda, *["Mín.", "Máx."] * (COLUNAS // 2))
+    return ["Argumentos mínimos e máximos", TITULOS, titulos]
+
+
+def _notas(minimo, maximo):
+    return [minimo, maximo, "-", "-", minimo, maximo] + ["-"] * (COLUNAS - 6)
+
+
+def test_curso_com_coluna_de_campus_fica_com_o_proprio_campus(coletor, boletim):
+    """O campus quebra em linhas e escorria para o curso de baixo, que sumia do histórico."""
+    boletim(
+        [
+            *_cabecalho("  Campus         Turno        Curso"),
+            _linha(
+                "  Campus         Diurno       Terapia Ocupacional",
+                *_notas("-8.712", "19.322"),
+            ),
+            "  UnB                         (Bacharelado)",
+            "  Ceilândi",
+            "  a (FCE)",
+            _linha(
+                "  Campus         Diurno       Engenharias –",
+                *_notas("3.555", "62.949"),
+            ),
+            "  UnB                         Aeroespacial / Eletrônica /",
+            "  Gama                        Software",
+            "  (FGA)                       (Bacharelados)**",
+            _linha(
+                "  Campus         Noturn       História", *_notas("4.468", "99.466")
+            ),
+            "  Darcy          o            (Bacharelado/Licenciat",
+            "  Ribeiro                     ura)",
+        ],
+        # a página seguinte vem duas colunas para a esquerda, sem cabeçalho
+        [
+            _linha(
+                "Campus         Diurno       Medicina",
+                *_notas("164.861", "190.742"),
+            ),
+            "Darcy                       (Bacharelado)",
+            "Ribeiro",
+            _linha(
+                "Campus         Noturn       Ciências Naturais",
+                *_notas("-76.854", "-20.469"),
+            ),
+            "UnB            o            (Licenciatura)",
+            "Planalti",
+            "na (FUP)",
+            "* Cursos que exigem a Certificação de Habilidade Específica,",
+            "  obtida no Campus UnB Gama (FGA) Diurno",
+        ],
+    )
+    lido = coletor.extract_boletim_cutoffs(b"", mode="pas", source_url="")
+    assert [
+        (r["nome"], r["campus"], r["turno"], r["grau"], r["pagina"])
+        for r in lido["records"]
+    ] == [
+        ("Terapia Ocupacional", "FCE", "Diurno", "Bacharelado", 1),
+        (
+            "Engenharias – Aeroespacial / Eletrônica / Software",
+            "FCTE",
+            "Diurno",
+            "Bacharelado",
+            1,
+        ),
+        ("História", "Darcy Ribeiro", "Noturno", "Bacharelado/Licenciatura", 1),
+        ("Medicina", "Darcy Ribeiro", "Diurno", "Bacharelado", 2),
+        ("Ciências Naturais", "FUP", "Noturno", "Licenciatura", 2),
+    ]
+    assert lido["records"][1]["ingressoConjunto"] is True
+
+
+def test_nota_quebrada_na_celula_e_lida_de_cima_para_baixo(coletor, boletim):
+    boletim(
+        [
+            *_cabecalho("  Campus             Turno        Curso"),
+            _linha(
+                "  Campus UnB",
+                "-",
+                "",
+                "-",
+                "-",
+                "",
+            ),
+            _linha(
+                "  — Darcy            Diurno       Agronomia",
+                "205.95",
+                "93.755",
+                "12.10",
+                "7.00",
+                *["-"] * 16,
+            ),
+            _linha(
+                "  Ribeiro                         (Bacharelado)", "5", "", "5", "0"
+            ),
+            # a virada da página cortou a última casa
+            _linha(
+                "  Campus UnB         Noturno      Direito",
+                "129.19",
+                "290.640",
+                *["-"] * 18,
+            ),
+            "  — Darcy Ribeiro                 (Bacharelado)",
+        ],
+    )
+    agronomia, direito = coletor.extract_boletim_cutoffs(
+        b"", mode="vestibular", source_url=""
+    )["records"]
+    primeira, segunda = list(agronomia["cotas"].values())
+    assert (primeira["minimo"], primeira["maximo"]) == ("-205.955", "93.755")
+    assert (segunda["minimo"], segunda["maximo"]) == ("-12.105", "-7.000")
+    assert next(iter(direito["cotas"].values())) == {
+        "minimo": None,
+        "maximo": "290.640",
+        "observacao": None,
+    }
+
+
+def test_nome_que_termina_na_linha_de_baixo_nao_suja_o_curso_seguinte(coletor, boletim):
+    """Sem isto o corte de Medicina sumia: o nome virava "enciatura) Medicina"."""
+    boletim(
+        [
+            *_cabecalho("  Curso                              Turno"),
+            " " * 40 + "Campus UnB — Darcy Ribeiro (Plano Piloto) / DF",
+            _linha(
+                "  Psicologia (Bacharelado /          Diurno",
+                *_notas("80.474", "117.229"),
+            ),
+            "  Licenciatura / Psicólogo)",
+            _linha(
+                "  Medicina (Bacharelado)             Diurno",
+                *_notas("164.861", "190.742"),
+            ),
+            "  Língua Espanhola e Literatura",
+            _linha(
+                "  Espanhola e Hispano-Americana      Noturno",
+                *_notas("-55.012", "-5.413"),
+            ),
+            "  (Licenciatura)",
+        ],
+    )
+    lido = coletor.extract_boletim_cutoffs(b"", mode="pas", source_url="")["records"]
+    assert [
+        (
+            r["nome"],
+            r["turno"],
+            r["minimo"] or next(iter(r["cotas"].values()))["minimo"],
+        )
+        for r in lido
+    ] == [
+        ("Psicologia", "Diurno", "80.474"),
+        ("Medicina", "Diurno", "164.861"),
+        (
+            "Língua Espanhola e Literatura Espanhola e Hispano-Americana",
+            "Noturno",
+            "-55.012",
+        ),
+    ]
+
+
+def test_campus_do_titulo_e_conferido_com_as_outras_tabelas(coletor, boletim):
+    """No boletim de 2018–2020 o próprio PDF pôs cursos sob o título do campus errado."""
+    boletim(
+        [
+            "Cursos com vagas não preenchidas",
+            "  Campus                      Curso                        Vagas",
+            "Campus UnB Gama             Engenharias – Eletrônica /",
+            "(FGA)                       Software (Bacharelados)**          280   243   37",
+            "Campus Darcy Ribeiro        Farmácia (Bacharelado)              30    27    3",
+        ],
+        [
+            "Demanda",
+            " Campus UnB —",
+            " Ceilândia / DF",
+            " Diurno",
+            " Farmácia (Bacha-     2      8         4.00",
+            " relado)",
+            " Total - FCE          14     68        4,86",
+            " Campus UnB —",
+            " Darcy Ribeiro",
+            " (Plano Piloto) /",
+            " DF",
+            " Diurno",
+            " Artes Visuais        1      3         3.00",
+            " (Licenciatura)*",
+        ],
+    )
+
+    def registro(nome, campus):
+        return {
+            "nome": nome,
+            "campus": campus,
+            "turno": "Diurno",
+            "ingressoConjunto": False,
+        }
+
+    certos = coletor.settle_campuses(
+        [
+            registro("Artes Visuais", "FCTE"),
+            registro("Engenharias – Eletrônica / Software", "Darcy Ribeiro"),
+            registro("Farmácia", "FCE"),
+            registro("Museologia", "Darcy Ribeiro"),
+        ],
+        coletor.campuses_by_course(b""),
+    )
+    assert [(r["campus"], r["ingressoConjunto"]) for r in certos] == [
+        ("Darcy Ribeiro", False),
+        ("FCTE", True),
+        ("FCE", False),
+        ("Darcy Ribeiro", False),
+    ]
+    # a tabela de vagas sozinha só lista parte dos cursos: não muda nada
+    assert coletor.settle_campuses(
+        [registro("Farmácia", "FCE")], {("farmacia", ""): {"Darcy Ribeiro"}}
+    ) == [registro("Farmácia", "FCE")]
