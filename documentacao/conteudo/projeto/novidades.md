@@ -10,6 +10,12 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Simulador do PAS mais fiel:** respeita os limites do edital em cada item, avisa quando um valor não é possível, usa o
+  fator da sua própria prova e inclui o sistema de cotas para Pessoas Trans.
+  [Como funciona](../recursos/fluxo-e-simuladores.md#simulador-de-notas-do-pas-e-comparador-de-cursos).
+- **Busca mais clara:** quando a matéria existe mas não tem turma no semestre, o app diz isso em vez de "nada encontrado".
+- **Menos espera com o SIGAA fora do ar:** o app para de insistir em segundo plano e tenta de novo quando você abre a tela.
+- **Copiar de verdade:** "Copiado" só aparece quando o texto foi mesmo para a área de transferência.
 - **Calculadora de notas:** dentro da turma, anote cada avaliação com peso e nota e veja quanto falta para cada menção.
   Fica só no seu aparelho. [Como funciona](../recursos/turmas.md#calculadora-de-notas).
 - **Calendário em outra agenda:** baixe um arquivo `.ics` com as suas aulas e compromissos para abrir no Google Agenda,

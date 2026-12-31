@@ -79,7 +79,17 @@ estão no calendário acadêmico, que você encontra no Mural UnB.
 
 O **Simulador de notas do PAS** funciona localmente no seu aparelho em quatro modos: argumentos padronizados
 (`AF = AP1 + 2×AP2 + 3×AP3`), dados do boletim de desempenho, estimativa por questões e **Quanto preciso tirar?**
-contra cortes históricos oficiais do Cebraspe. No **Comparador de cursos e turnos**, você compara notas de corte e
+contra cortes históricos oficiais do Cebraspe.
+
+- **Segue o edital.** Os limites de cada item, o escore da redação e o arredondamento são os do edital do PAS. Se você
+  digitar um valor que o edital não permite, a tela avisa em vez de calcular.
+- **Fator X.** O app não supõe o fator que transforma acertos em escore: usa o que sai das questões que você informa, ou
+  o que você digitar.
+- **Cotas.** Estão os sistemas do edital, incluindo **Pessoas Trans**, que começa no Subprograma 2025–2027 e ainda não
+  tem corte publicado.
+- **É uma estimativa.** Os cortes são de anos anteriores e mudam a cada edição.
+
+No **Comparador de cursos e turnos**, você compara notas de corte e
 séries do Anuário DPO lado a lado (com selo de prévia quando houver edição preliminar habilitada).
 
 ## Wrapped (retrospectiva)

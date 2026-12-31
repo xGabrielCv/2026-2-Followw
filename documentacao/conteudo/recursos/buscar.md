@@ -20,4 +20,5 @@ fluxo do curso e no histórico. O cálculo é feito na hora e nada do seu histó
 ## Semestres
 
 A busca mostra o semestre atual e, quando já divulgada, a oferta do próximo. Matérias sem turma ofertada continuam
-aparecendo no catálogo, com um aviso.
+aparecendo no catálogo, com um aviso. Se a matéria existe mas não tem turma no semestre escolhido, o app diz isso, para
+você não achar que errou o nome.
