@@ -72,6 +72,21 @@ def test_conexao_com_falha_registra_so_o_tipo_da_excecao(client, stub_sigaa, cap
     assert all(r.exc_info is None for r in caplog.records if r.name == "followw")
 
 
+def test_falha_de_rede_registra_o_metodo_sem_o_endereco(caplog):
+    request = httpx.Request("POST", "https://sigaa.unb.br/secret?token=secret")
+    with pytest.raises(httpx.ReadTimeout), operation("sigaa.connect"):
+        raise httpx.ReadTimeout("secret", request=request)
+    # sem requisição associada, o httpx levanta RuntimeError ao lê-la
+    with pytest.raises(httpx.ReadTimeout), operation("sigaa.connect"):
+        raise httpx.ReadTimeout("secret")
+
+    com, sem = (r for r in records(caplog) if r["event"] == "sigaa.connect.failed")
+    assert com["origin_method"] == "POST"
+    assert "origin_status_code" not in com
+    assert "origin_method" not in sem
+    assert "secret" not in caplog.text
+
+
 def test_erro_de_requisicao_e_rota_desconhecida_nao_registram_a_entrada(caplog):
     app = FastAPI()
     app.add_middleware(RequestLoggingMiddleware)

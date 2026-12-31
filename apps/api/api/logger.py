@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -83,9 +83,14 @@ def error_fields(error: BaseException) -> dict:
             error_function=frame.tb_frame.f_code.co_name,
             error_line=frame.tb_lineno,
         )
-    if (http_error := _find_error(error, httpx.HTTPStatusError)) is not None:
+    http_error = _find_error(error, httpx.HTTPError)
+    if isinstance(http_error, httpx.HTTPStatusError):
         fields["origin_status_code"] = http_error.response.status_code
-        fields["origin_method"] = http_error.request.method
+    if http_error is not None:
+        # Falhas de rede também dizem se foi leitura ou escrita; sem a requisição,
+        # o httpx levanta RuntimeError.
+        with suppress(RuntimeError):
+            fields["origin_method"] = http_error.request.method
     return fields
 
 
