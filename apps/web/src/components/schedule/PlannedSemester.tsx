@@ -34,9 +34,11 @@ export function PlannedSemester({ semester }: { semester: string }) {
                     Planejar {semester}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                    {published
-                        ? `A oferta de ${semester} já saiu. Escolha as turmas na Busca (as recomendações já ignoram o que você concluiu); elas aparecem aqui e na agenda do dia como prévia.`
-                        : `A oferta de ${semester} ainda não foi publicada no SIGAA. Quando sair, monte a grade pela Busca.`}
+                    {!offer
+                        ? `Quando a oferta de ${semester} sair, escolha as turmas na Busca: elas aparecem aqui e na agenda do dia como prévia.`
+                        : published
+                          ? `A oferta de ${semester} já saiu. Escolha as turmas na Busca (as recomendações já ignoram o que você concluiu); elas aparecem aqui e na agenda do dia como prévia.`
+                          : `A oferta de ${semester} ainda não foi publicada no SIGAA. Quando sair, monte a grade pela Busca.`}
                     {start &&
                         ` A matrícula começa em ${fullDate.format(new Date(`${start}T00:00:00Z`))}.`}
                 </p>

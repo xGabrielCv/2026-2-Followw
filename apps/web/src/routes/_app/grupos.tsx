@@ -67,9 +67,10 @@ function Groups({ unitId }: { unitId?: number }) {
         history: 'replace',
         scroll: false
     });
-    const { data: offer } = useQuery(offerSemestersQueryOptions);
+    const query = useQuery(offerSemestersQueryOptions);
     // o servidor não traz a oferta: usar o cache salvo antes de hidratar trocaria a tela inteira
-    const semesters = offerChoices((useHydrated() && offer) || [], nowInBrasilia().date)
+    const offer = useHydrated() ? query.data : undefined;
+    const semesters = offerChoices(offer ?? [], nowInBrasilia().date)
         .choices.filter(({ available }) => available)
         .map(({ semester }) => semester);
     const semester =
@@ -120,6 +121,13 @@ function Groups({ unitId }: { unitId?: number }) {
                     campus={campus === ALL ? undefined : campus}
                     withGroups={search.with}
                 />
+            ) : !offer && query.isLoadingError ? (
+                <ErrorCard
+                    message="Não foi possível carregar a oferta de turmas."
+                    onRetry={() => query.refetch()}
+                />
+            ) : !offer ? (
+                <LoadingText>Carregando turmas...</LoadingText>
             ) : (
                 <p className="py-8 text-center text-sm text-muted-foreground">
                     Nenhuma oferta de turmas carregada ainda.

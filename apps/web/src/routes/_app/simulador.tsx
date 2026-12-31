@@ -86,7 +86,8 @@ function SimuladorPage() {
     });
     const { calendar, allowCurrentSchedule } = useAppConfig();
     const today = nowInBrasilia().date;
-    const { data: available = [] } = useQuery(offerSemestersQueryOptions);
+    const { data: offer } = useQuery(offerSemestersQueryOptions);
+    const available = offer ?? [];
     const { choices, resolve, defaultSemester, vacationLabels } = offerChoices(
         available,
         today,
@@ -116,7 +117,7 @@ function SimuladorPage() {
                 Monte até {MAX_PLANS} grades diferentes e compare. A grade escolhida aqui é a que a
                 Busca completa e que aparece em Minhas Turmas.
             </p>
-            {next && !next.available && (
+            {offer && next && !next.available && (
                 <p className="text-sm text-muted-foreground">
                     A oferta do próximo semestre ({next.semester}) ainda não foi coletada.
                 </p>

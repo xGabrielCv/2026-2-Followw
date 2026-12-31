@@ -34,10 +34,10 @@ const planned = (code: string, semester: string, schedule: string): PlannedClass
     professors: [{ name: 'Ana Souza', siape: null, photo: null, email: null }]
 });
 
-async function render(offer: string[]) {
+async function render(offer?: string[]) {
     const client = new QueryClient();
     client.setQueryData(meQueryOptions.queryKey, null);
-    client.setQueryData(offerSemestersQueryOptions.queryKey, offer);
+    if (offer) client.setQueryData(offerSemestersQueryOptions.queryKey, offer);
     const root = createRootRoute({ component: () => <PlannedSemester semester="2027.1" /> });
     const router = createRouter({
         routeTree: root,
@@ -80,4 +80,10 @@ test('antes da oferta sair, avisa e não oferece escolher turmas', async () => {
     expect(await page.findByText(/ainda não foi publicada no SIGAA/)).toBeDefined();
     expect(page.queryByRole('link', { name: /Escolher turmas/ })).toBeNull();
     expect(page.container.textContent).toContain('Nenhuma turma de 2027.1 na sua grade ainda.');
+});
+
+test('sem saber se a oferta saiu, não afirma que ela não foi publicada', async () => {
+    const page = await render();
+    expect(await page.findByText(/Quando a oferta de 2027.1 sair/)).toBeDefined();
+    expect(page.container.textContent).not.toContain('ainda não foi publicada');
 });
