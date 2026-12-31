@@ -2,7 +2,7 @@ import { STORAGE_KEYS, STORAGE_PREFIX, localStorageRepository } from '#/lib/loca
 
 export type Theme = 'system' | 'light' | 'dark';
 
-const THEMES: Theme[] = ['system', 'light', 'dark'];
+export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export const THEME_LABELS: Record<Theme, string> = {

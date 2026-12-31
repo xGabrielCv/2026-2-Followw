@@ -28,6 +28,7 @@ import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { CARD_CLASS, CardBody, MenuCard, useCardGrid } from '#/components/MenuCard';
 import { ScaleSetting } from '#/components/profile/ScaleSetting';
+import { ThemeSetting } from '#/components/profile/ThemeSetting';
 import { TOOLS, ToolDialog, type ToolInfo } from '#/components/tools/ToolDialog';
 import { buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
@@ -296,9 +297,10 @@ function MaisPage() {
                         <MenuGroup key={title} title={title} cards={resolvedCards} order={order} />
                     );
                 })}
-            {/* quem não entrou não tem perfil: o ajuste de tamanho fica aqui */}
+            {/* quem não entrou não tem perfil: os ajustes de exibição ficam aqui */}
             {!user && (
                 <Card className="px-4 py-1">
+                    <ThemeSetting />
                     <ScaleSetting />
                 </Card>
             )}

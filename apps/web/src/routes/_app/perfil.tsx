@@ -24,6 +24,7 @@ import { RecapSetting } from '#/components/profile/RecapSetting';
 import { ScaleSetting } from '#/components/profile/ScaleSetting';
 import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { StatisticsSourceSetting } from '#/components/profile/StatisticsSourceSetting';
+import { ThemeSetting } from '#/components/profile/ThemeSetting';
 import { WhatsNewLink } from '#/components/profile/WhatsNewLink';
 import { WrappedSetting } from '#/components/profile/WrappedSetting';
 import { ThemeToggle } from '#/components/ThemeToggle';
@@ -168,6 +169,7 @@ function AccountSection({
                 <DpoPreliminarySetting />
                 <ShareStatisticsSetting />
                 <StatisticsSourceSetting />
+                <ThemeSetting />
                 <LayoutModeSetting />
                 <ScaleSetting />
                 <BackupSetting registration={registration} />
