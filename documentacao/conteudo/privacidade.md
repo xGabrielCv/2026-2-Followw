@@ -4,12 +4,12 @@ O Followw foi pensado para **não guardar dados pessoais de estudantes no servid
 
 | O quê | Onde fica |
 | --- | --- |
-| Sua matrícula e senha do SIGAA | Só usadas para entrar; a sessão fica cifrada **no seu navegador** |
+| Sua matrícula e senha do SIGAA | Num cookie cifrado **no seu navegador**, por até 8 horas. Não são gravadas no servidor |
 | Perfil, índices, turmas, notas, frequência, plano de ensino e carteirinha | **No seu aparelho**, em um cofre cifrado. O servidor busca no SIGAA e esquece |
 | Configurações, agenda, grades e simulações | No seu aparelho |
 | Histórico, atestado de matrícula, notas e carteirinha em documento | **Não são guardados.** Passam pelo servidor só enquanto são gerados |
 | Avaliações, guias, materiais, grupos, dúvidas e chamados | No servidor, **cifrados e sem nome nem matrícula** |
-| Índices de aprovação das turmas | No servidor, **apenas se você liberar** e só como percentuais agregados |
+| Índices de aprovação das turmas encerradas | No servidor, só como percentuais da turma, sem ligação com ninguém. Entram nas estatísticas públicas **apenas se alguém da turma liberar** |
 
 ## Anonimato
 
@@ -27,10 +27,10 @@ suficiente para você editar ou apagar o que publicou, e **não uma ligação co
 
 - Não vende dados nem exibe anúncios.
 - Não envia sua senha para ninguém além do SIGAA.
-- Não liga uma publicação ao seu nome: nem a equipe consegue fazer isso.
+- Não grava ligação entre uma publicação e seu nome ou sua matrícula.
 
 !!! note "Limites"
     A cifra do aparelho protege cópias em disco, mas não substitui a senha de bloqueio do celular ou do
-    computador. O texto que você escreve pode te identificar: veja [Como funciona a comunidade](comunidade/visao-geral.md).
+    computador. O anonimato não é absoluto: o texto que você escreve pode te identificar. Veja [Como funciona a comunidade](comunidade/visao-geral.md).
 
 A página **Privacidade** dentro do app traz o texto completo e atualizado.

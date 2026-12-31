@@ -39,8 +39,10 @@ prolonga o seu login.
 
 ## Compartilhar índices (opcional)
 
-Se você autorizar, o Followw salva **estatísticas agregadas de turmas já encerradas**, como percentuais de aprovação da
-turma, sem a sua menção individual. É opcional e você pode desligar quando quiser.
+Quando alguém consulta uma turma **já encerrada**, o Followw pode guardar os percentuais de aprovação dela, sem menção
+individual e sem registro de quem consultou. Esses números só entram nas estatísticas públicas se alguém da turma
+**liberar**. É opcional e você pode desligar quando quiser: a sua liberação é retirada, e o percentual da turma continua
+guardado.
 
 ## O que você publica
 
@@ -53,7 +55,8 @@ Os textos e arquivos ficam cifrados no armazenamento, mas o sistema e a moderaç
 isso:
 
 - **não envie** nomes, contatos, documentos, rostos ou credenciais, seus ou de outras pessoas;
-- o app bloqueia automaticamente CPF, matrícula, e-mail e telefone nos textos e nos arquivos;
+- nos textos, o app barra CPF, matrícula, e-mail e telefone; nos arquivos, ele só reconhece parte dos casos de CPF e
+  matrícula escritos em texto e **não lê imagens nem páginas escaneadas**: confira antes de enviar;
 - a limpeza de metadados dos arquivos **não remove** o que estiver visível no próprio conteúdo.
 
 Isso reduz o risco, mas **não garante anonimato absoluto**: o que você escreve pode, por si só, revelar quem é você.

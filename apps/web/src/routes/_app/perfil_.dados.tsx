@@ -97,8 +97,8 @@ const CLOUD: Item[] = [
         how: 'Leitura pública, sem associar nome ou matrícula à autoria. Texto e arquivos ficam cifrados em repouso (AES-256-GCM); a API e a moderação conseguem decifrá-los. Metadados são removidos, mas o próprio conteúdo pode identificar pessoas: revise antes de publicar.'
     },
     {
-        what: 'Índices de aprovação das turmas (só se você liberar)',
-        how: 'Só a porcentagem de aprovados e reprovados da turma, que o SIGAA mostra a todos dela. Nunca a sua menção. É deles que saem as médias das estatísticas comparadas: com a liberação desligada, suas turmas ficam de fora.'
+        what: 'Índices de aprovação das turmas encerradas',
+        how: 'Só a porcentagem de aprovados e reprovados, que o SIGAA mostra a todos da turma. Nunca a sua menção, nem quem consultou. Só entram nas estatísticas públicas se alguém da turma liberar; desligar retira a sua liberação, e o percentual da turma continua guardado.'
     },
     {
         what: 'Dados públicos das turmas',

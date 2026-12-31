@@ -14,7 +14,8 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 - **Exportar meus dados:** com a conta aberta, baixe uma cópia legível (JSON) do que o Followw tem sobre você neste
   aparelho. Veja [abaixo](#exportar-os-seus-dados).
 - **Backup:** exporte e importe suas marcações e planos para levar de um aparelho a outro.
-- **Compartilhamento de índices:** ligue ou desligue o envio de estatísticas agregadas das turmas encerradas.
+- **Compartilhamento de índices:** ligue ou desligue a liberação dos percentuais das suas turmas encerradas nas
+  estatísticas públicas.
 - **Métricas opcionais:** autorize ou não, a qualquer hora (começam desligadas).
 
 !!! note "O servidor não tem uma lista de usuários"
@@ -29,7 +30,7 @@ Em **Perfil → Uso de dados**, o app mostra, em linguagem simples, o que existe
 | Preferências, grades e simulações | Cofre cifrado do aparelho | O prazo que você escolheu | Perfil → Uso de dados |
 | Chaves das suas publicações | Aparelho | Até você limpar o navegador | Limpar o navegador (ou pedir remoção por chamado) |
 | Publicações da comunidade | Servidor, cifradas | Até serem apagadas ou removidas | Com a chave da publicação |
-| Índices agregados de turmas | Servidor | Enquanto você autorizar | Desligar o compartilhamento |
+| Percentuais das turmas encerradas | Servidor, sem ligação com você | Enquanto a turma existir no catálogo | Desligar o compartilhamento tira a sua liberação das estatísticas públicas; o percentual da turma continua |
 
 ## Exportar os seus dados
 
@@ -44,5 +45,7 @@ outro aparelho, use o **Backup**. A opção pode não estar disponível em todos
 ## Antes de limpar o navegador
 
 Limpar os dados do navegador apaga também as **chaves das suas publicações**. Sem elas, você não consegue mais editar ou
-apagar o que publicou. Faça o backup pelo Perfil antes, ou, se for o caso, peça a remoção por [chamado de
-suporte](comunidade/suporte.md).
+apagar o que publicou, e o backup não as leva, por segurança: quem tivesse o arquivo poderia agir no seu lugar. Edite ou
+apague antes o que não quiser deixar no ar. Depois disso, só por [chamado de suporte](comunidade/suporte.md).
+
+Para planos, marcações e configurações, faça o **Backup** pelo Perfil antes de limpar.

@@ -40,7 +40,7 @@ function PrivacyPage() {
                         <h1 className="text-2xl font-bold tracking-tight">Privacidade e termos</h1>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Atualizado em <time dateTime="2026-12-29">29 de dezembro de 2026</time>
+                        Atualizado em <time dateTime="2026-12-31">31 de dezembro de 2026</time>
                     </p>
                     <nav
                         aria-label="Nesta página"
@@ -73,9 +73,11 @@ function PrivacyPage() {
                             acadêmico não ficam no banco nem nos logs do Followw.
                         </p>
                         <p>
-                            A API consulta o SIGAA para responder ao seu pedido. Se você autorizar o
-                            compartilhamento de índices, o Followw salva estatísticas agregadas de
-                            turmas encerradas, sem a sua menção individual.
+                            A API consulta o SIGAA para responder ao seu pedido. Ao consultar uma
+                            turma encerrada, o Followw pode guardar os percentuais de aprovação
+                            dela, sem menção individual nem registro de quem consultou. Eles só
+                            entram nas estatísticas públicas se alguém da turma liberar em
+                            Compartilhar índices, que é opcional.
                         </p>
                     </PolicyCard>
                     <PolicyCard icon={KeyRound} title="Por que pedimos a senha do SIGAA">

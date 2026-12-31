@@ -2,12 +2,15 @@
 
 ## O Followw guarda minha senha do SIGAA?
 
-Não. A senha é usada apenas para entrar e a sessão fica cifrada no seu próprio navegador.
+Não no servidor. Ela fica num cookie cifrado no seu próprio navegador, por até 8 horas, para o app conseguir consultar o
+SIGAA enquanto você usa. Sair da conta apaga esse cookie. Veja
+[por que pedimos a senha](politica-de-privacidade.md#por-que-pedimos-a-senha-do-sigaa).
 
 ## Alguém consegue descobrir quem escreveu uma avaliação?
 
-Não. As publicações da comunidade não têm ligação com seu nome nem com sua matrícula. Só o seu navegador guarda a
-chave que permite editar ou apagar o que você publicou.
+O Followw não grava ligação entre a publicação e seu nome ou sua matrícula, e só o seu navegador guarda a chave que
+permite editar ou apagar o que você publicou. Mesmo assim, o anonimato não é absoluto: o que você escreve pode revelar
+quem é você, e nenhum serviço consegue provar o que faz quem o opera. O código é aberto para qualquer pessoa conferir.
 
 ## Meu texto foi barrado por "dado pessoal". E agora?
 
@@ -20,8 +23,8 @@ Guias passam por uma aprovação rápida. O app mostra o tempo previsto; quando 
 
 ## Perdi a chave das minhas publicações. Posso recuperar?
 
-As chaves ficam no navegador. Se você limpou os dados do navegador sem fazer o backup do Perfil, elas não podem ser
-recuperadas, e é preciso pedir a remoção por [chamado](comunidade/suporte.md).
+Não. As chaves ficam só no navegador onde você publicou e não vão no backup do Perfil. Se você limpou os dados do
+navegador, peça a remoção por [chamado](comunidade/suporte.md).
 
 ## Funciona sem internet?
 
