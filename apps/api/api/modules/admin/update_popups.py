@@ -26,11 +26,10 @@ async def put_update_popups(
             text("SELECT pg_advisory_xact_lock(hashtext('config:update-popups'))")
         )
         saved = await update_popups.save_config(session, body)
-        modes = [f"{name} {rule.mode}" for name, rule in saved if hasattr(rule, "mode")]
         await log(
             session,
             "community.update_popups",
-            detail="; ".join(modes),
+            detail=saved.model_dump_json(),
             actor=request.state.admin,
         )
         return saved

@@ -482,7 +482,7 @@ export const HELP_BY_PAGE = {
         'Até (UTC)': 'Data final do filtro.',
         'Conta / cargo': 'Quem fez.',
         'Alvo': 'Onde a ação foi feita.',
-        'Justificativa': 'Motivo ou detalhe registrado.',
+        'Justificativa ou mudança': 'O motivo que a pessoa escreveu ou, nas configurações, cada opção que mudou e o valor de antes.',
     },
     logs: {
         'Registros técnicos': 'Avisos e erros do servidor, sem dados de alunos.',

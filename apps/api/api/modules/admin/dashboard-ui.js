@@ -341,8 +341,18 @@ const ACTIONS = {
     'sync.cancel': 'Atualização cancelada', 'sync.finish': 'Atualização terminada', 'sync.run': 'Atualização pedida', 'sync.settings': 'Horários de atualização alterados',
     'sync.start': 'Atualização iniciada', 'text.set': 'Link alterado', 'tutorial.accept': 'Guia aprovado', 'tutorial.approve': 'Guia aprovado',
     'tutorial.edit': 'Guia editado', 'tutorial.reject': 'Guia recusado',
+    'admin.legacy_owner_imported': 'Owner antigo importado', 'app_entry.change': 'Início do app alterado', 'app_entry.wrapped': 'Janela do Wrapped alterada',
+    'links.change': 'Regras de vínculo alteradas', 'materials.rejections.clear': 'Envios barrados apagados da lista', 'menu.layout': 'Grupos de cartões reorganizados',
+    'notice.photos.cleanup': 'Fotos antigas de achados apagadas', 'operations.shutdown': 'Parada do Followw pedida', 'recap.change': 'Recap mensal alterado',
+    'remote_access.admin': 'Painel em outros aparelhos alterado', 'remote_access.autostart': 'Início com o computador alterado', 'remote_access.change': 'Acesso de outros aparelhos alterado',
+    'remote_access.devices_cleared': 'Aparelhos de teste apagados', 'remote_access.notify': 'Aviso de teste enviado', 'seat_monitor.purge': 'Aparelhos do monitor apagados',
+    'seat_monitor.run': 'Leitura de vagas pedida', 'seat_monitor.settings': 'Monitor de vagas alterado', 'seat_monitor.simulate': 'Vaga de teste simulada',
+    'sync.cebraspe_sources': 'Fontes do Cebraspe alteradas', 'sync.scheduler': 'Atualização automática ligada ou desligada', 'unb_channels.set': 'Canal da UnB alterado',
 };
 export const actionName = (code) => ACTIONS[code] || code;
+const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** As ações cujo nome na tela (ou código) contém o texto digitado. */
+export const actionCodes = (text) => Object.entries(ACTIONS).filter(([code, name]) => plain(`${name} ${code}`).includes(plain(text.trim()))).map(([code]) => code);
 
 const FIELDS = {
     id: 'Código', title: 'Título', name: 'Nome', body: 'Texto', description: 'Descrição', summary: 'Resumo', category: 'Categoria', status: 'Situação',

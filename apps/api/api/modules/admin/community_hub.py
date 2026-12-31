@@ -991,10 +991,7 @@ async def put_settings(
         await log(
             session,
             "community.settings",
-            detail=(
-                f"spam: {body.spam.mode}; segura a partir de {body.spam.hold_score}; "
-                f"denúncias fortes: {body.hub.strong_reports}"
-            ),
+            detail=body.model_dump_json(),
             actor=request.state.admin,
         )
 
@@ -1092,7 +1089,7 @@ async def put_quotas(
         await log(
             session,
             "community.quotas",
-            detail=f"{len(body.overrides)} limite(s) personalizado(s)",
+            detail=value.model_dump_json(),
             actor=request.state.admin,
         )
 

@@ -1,8 +1,22 @@
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import get_args
 
 import pytest
+from pydantic import BaseModel
 
+from api.community_limits import CommunityLimits, PublishQuotas
 from api.db.models import AdminLog
+from api.deploy_watch import DeployWatchConfig
+from api.link_config import LinkConfig
+from api.modules.admin import audit, community_hub, entry, remote, sync
+from api.modules.admin.audit import compare
+from api.modules.seat_monitor.settings import MonitorSettings
+from api.notify import NotifyConfig
+from api.recap_config import RecapConfig
+from api.semester_alert import SemesterAlertConfig
+from api.update_popups import UpdatePopupsConfig
 
 from . import test_admin_security as fixtures
 
@@ -80,6 +94,115 @@ def test_auditoria_filtra_ordena_e_pagina_sem_perder_registros(roles, database):
         ).json()["total"]
         == 0
     )
+
+
+def test_auditoria_mostra_o_que_mudou_desde_a_gravacao_anterior(owner, client):
+    def salvar(**novo):
+        atual = client.get("/admin/api/limits", headers=HEADERS).json()
+        corpo = {k: v for k, v in atual.items() if k in CommunityLimits.model_fields}
+        resposta = client.put(
+            "/admin/api/limits", headers=HEADERS, json={**corpo, **novo}
+        )
+        assert resposta.status_code == 200, resposta.text
+
+    def registros(**params):
+        return client.get("/admin/api/log", headers=HEADERS, params=params).json()[
+            "items"
+        ]
+
+    salvar(lost_photos=3)
+    assert registros(action="community.limits")[0]["changes"] is None
+
+    salvar(lost_photos=4)
+    salvar(lost_photos=4)
+    # o filtro da página não pode esconder a gravação com que se compara
+    igual, mudou, _ = registros(action="community.limits", page_size=10)
+    assert igual["changes"] == []
+    assert mudou["changes"] == [{"path": ["lost_photos"], "before": 3, "after": 4}]
+    assert {
+        item["action"] for item in registros(action="community.limits,recap.change")
+    } == {"community.limits"}
+    texto = registros(action="admin.login") or registros(action="admin")
+    assert all(item["changes"] is None for item in texto)
+
+
+def test_compara_configuracao_aninhada():
+    antes = {"a": {"b": 1, "c": [1]}, "d": True, "fora": 1}
+    depois = {"a": {"b": 2, "c": [1]}, "d": True, "novo": None}
+    assert [m.model_dump() for m in compare(antes, depois)] == [
+        {"path": ["a", "b"], "before": 1, "after": 2},
+        {"path": ["fora"], "before": 1, "after": None},
+    ]
+
+
+def _opcoes(modelo) -> set[str]:
+    nomes = set()
+    for nome, campo in modelo.model_fields.items():
+        nomes.add(nome)
+        for interno in _modelos(campo.annotation):
+            nomes |= _opcoes(interno)
+    return nomes
+
+
+def _modelos(tipo):
+    if isinstance(tipo, type) and issubclass(tipo, BaseModel):
+        yield tipo
+    for parte in get_args(tipo):
+        yield from _modelos(parte)
+
+
+def test_toda_acao_registrada_tem_nome_em_portugues():
+    painel = Path(audit.__file__).parent
+    nomes = set(
+        re.findall(
+            r"'([a-z_]+\.[a-z_.]+)': '",
+            (painel / "dashboard-ui.js").read_text(encoding="utf-8"),
+        )
+    )
+    registradas = {
+        acao
+        for arquivo in painel.parents[1].rglob("*.py")
+        for chamada in re.findall(
+            r"\b_?(?:log|audit)\(\s*(?:db, request|[\w.]*session),([^)]{0,160})",
+            arquivo.read_text(encoding="utf-8"),
+        )
+        for acao in re.findall(r'"([a-z_]+\.[a-z_.]+)"', chamada)
+    }
+    assert len(registradas) > 60
+    assert registradas - nomes == set()
+
+
+def test_toda_opcao_da_auditoria_tem_nome_em_portugues():
+    painel = Path(audit.__file__).parent
+    nomes = set(
+        re.findall(
+            r"(\w+): '",
+            (painel / "dashboard-audit-names.js").read_text(encoding="utf-8"),
+        )
+    )
+    modelos = [
+        entry.AppEntry,
+        entry.WrappedWindow,
+        CommunityLimits,
+        NotifyConfig,
+        RecapConfig,
+        DeployWatchConfig,
+        sync.SyncSettings,
+        LinkConfig,
+        MonitorSettings,
+        UpdatePopupsConfig,
+        SemesterAlertConfig,
+        PublishQuotas,
+        community_hub.SettingsBody,
+        remote.Change,
+    ]
+    faltando = {
+        opcao
+        for modelo in modelos
+        for opcao in _opcoes(modelo) - {"trigger_id", "triggered_at"}
+        if opcao not in nomes
+    }
+    assert faltando | (set(NotifyConfig().events) - nomes) == set()
 
 
 @pytest.mark.parametrize(

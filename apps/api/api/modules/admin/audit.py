@@ -1,11 +1,13 @@
 """Consulta paginada do registro imutável, sem decifrar nem pesquisar conteúdo de estudantes."""
 
+import json
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import DatabaseDep
 from api.db.models import AdminLog
@@ -15,7 +17,8 @@ from api.modules.admin.permissions import Role
 
 class AuditQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: str = Field(default="", max_length=80)
+    # um pedaço do código ou vários códigos separados por vírgula
+    action: str = Field(default="", max_length=6000)
     actor: str = Field(default="", max_length=64)
     role: Role | None = None
     target: str = Field(default="", max_length=32)
@@ -32,6 +35,12 @@ class AuditQuery(BaseModel):
         return self
 
 
+class Change(BaseModel):
+    path: list[str]
+    before: JsonValue
+    after: JsonValue
+
+
 class LogEntry(BaseModel):
     action: str
     target_type: str | None
@@ -40,6 +49,8 @@ class LogEntry(BaseModel):
     created_at: datetime
     actor: str | None = None
     actor_role: str | None = None
+    # só nas ações que guardam a configuração inteira, comparada com a gravação anterior
+    changes: list[Change] | None = None
 
 
 class LogPage(BaseModel):
@@ -47,6 +58,61 @@ class LogPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+def _saved_settings(detail: str | None) -> dict | None:
+    if not detail or not detail.startswith("{"):
+        return None
+    try:
+        value = json.loads(detail)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def compare(before: dict, after: dict, path: tuple[str, ...] = ()) -> list[Change]:
+    changes = []
+    for key in dict.fromkeys([*after, *before]):
+        old, new = before.get(key), after.get(key)
+        if old == new:
+            continue
+        if isinstance(old, dict) and isinstance(new, dict):
+            changes += compare(old, new, (*path, key))
+        else:
+            changes.append(Change(path=[*path, key], before=old, after=new))
+    return changes
+
+
+async def _previous_details(
+    session: AsyncSession, rows: list[AdminLog]
+) -> dict[object, str | None]:
+    """O que a mesma ação tinha gravado, no mesmo alvo, antes de cada registro."""
+    if not rows:
+        return {}
+    history = (
+        select(
+            AdminLog.id,
+            func.lag(AdminLog.detail, type_=AdminLog.detail.type)
+            .over(
+                partition_by=(
+                    AdminLog.action,
+                    AdminLog.target_type,
+                    AdminLog.target_id,
+                ),
+                order_by=(AdminLog.created_at, AdminLog.id),
+            )
+            .label("previous"),
+        )
+        .where(
+            AdminLog.action.in_({row.action for row in rows}),
+            AdminLog.created_at <= max(row.created_at for row in rows),
+        )
+        .subquery()
+    )
+    found = await session.execute(
+        select(history).where(history.c.id.in_([row.id for row in rows]))
+    )
+    return {row_id: previous for row_id, previous in found}
 
 
 class AuditService:
@@ -58,15 +124,19 @@ class AuditService:
             query = select(AdminLog, AdminAccount.username).outerjoin(
                 AdminAccount, AdminAccount.id == AdminLog.actor_id
             )
-            for value, column in [
-                (filters.action, AdminLog.action),
-                (filters.actor, AdminAccount.username),
-                (filters.target, AdminLog.target_type),
-            ]:
-                if value:
-                    query = query.where(
-                        column.icontains(value.strip(), autoescape=True)
+            action = filters.action.strip()
+            if "," in action:
+                query = query.where(AdminLog.action.in_(action.split(",")))
+            elif action:
+                query = query.where(AdminLog.action.icontains(action, autoescape=True))
+            if filters.actor:
+                query = query.where(
+                    AdminAccount.username.icontains(
+                        filters.actor.strip(), autoescape=True
                     )
+                )
+            if filters.target:
+                query = query.where(AdminLog.target_type == filters.target)
             if filters.role:
                 query = query.where(AdminLog.actor_role == filters.role)
             if filters.since:
@@ -85,11 +155,22 @@ class AuditService:
             order = (AdminLog.created_at, AdminLog.id)
             if filters.order == "newest":
                 order = tuple(column.desc() for column in order)
-            rows = await session.execute(
-                query.order_by(*order)
-                .offset((filters.page - 1) * filters.page_size)
-                .limit(filters.page_size)
-            )
+            rows = (
+                await session.execute(
+                    query.order_by(*order)
+                    .offset((filters.page - 1) * filters.page_size)
+                    .limit(filters.page_size)
+                )
+            ).all()
+            settings = {row.id: _saved_settings(row.detail) for row, _ in rows}
+            previous = {
+                row_id: _saved_settings(detail)
+                for row_id, detail in (
+                    await _previous_details(
+                        session, [row for row, _ in rows if settings[row.id]]
+                    )
+                ).items()
+            }
             return LogPage(
                 items=[
                     LogEntry(
@@ -100,6 +181,10 @@ class AuditService:
                         created_at=row.created_at,
                         actor=name,
                         actor_role=row.actor_role,
+                        changes=compare(before, after)
+                        if (after := settings[row.id])
+                        and (before := previous.get(row.id))
+                        else None,
                     )
                     for row, name in rows
                 ],

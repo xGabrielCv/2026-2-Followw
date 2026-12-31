@@ -503,3 +503,8 @@ form h4 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transfo
 /* Respiro entre blocos: páginas sem classe própria e botões seguidos de conteúdo */
 main > div:not([class]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .toolbar + label, .toolbar + .form-field, .toolbar + .grid, .toolbar + .table-scroll, .scale-row + .scale-row, .grid + p, .tabs + .grid { margin-top: 12px; }
+
+/* Auditoria: o que mudou em cada gravação */
+.audit-changes { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.audit-changes strong { font-weight: 600; }
+.audit-changes + details, td details > .audit-changes { margin-top: 6px; }

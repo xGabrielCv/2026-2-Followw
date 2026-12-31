@@ -113,6 +113,7 @@ async def dashboard_asset(
         "dashboard-statistics.js",
         "dashboard-operations.js",
         "dashboard-audit.js",
+        "dashboard-audit-names.js",
         "dashboard-limits.js",
         "dashboard-moderation.js",
         "dashboard-sync.js",

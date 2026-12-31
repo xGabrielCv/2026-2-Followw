@@ -286,7 +286,7 @@ async def update_alert_admin(
         await log(
             session,
             "community.alert",
-            detail=f"enabled={saved.enabled} always_on={saved.always_on} target={saved.target_semester} post={saved.post_semester_enabled} mid={saved.mid_semester_enabled}:{saved.mid_semester_every_n}x",
+            detail=saved.model_dump_json(exclude={"trigger_id", "triggered_at"}),
             actor=request.state.admin,
         )
         return saved
@@ -379,7 +379,7 @@ async def update_sharing_policy_admin(
         await log(
             session,
             "community.sharing_policy",
-            detail=f"semester_percent={saved.semester_percent} interval_days={saved.interval_days}",
+            detail=saved.model_dump_json(include={"semester_percent", "interval_days"}),
             actor=request.state.admin,
         )
         return saved
