@@ -43,3 +43,12 @@ def test_vps_nao_permite_ler_a_memoria_de_outro_processo() -> None:
 def test_producao_barra_fora_do_brasil_por_padrao() -> None:
     ambiente = _compose()["services"]["api"]["environment"]
     assert ambiente["BRAZIL_ONLY"] == "${BRAZIL_ONLY:-true}"
+
+
+def test_restricao_por_ip_do_painel_vem_antes_das_rotas() -> None:
+    caddy = (RAIZ / "deploy/caddy/followw.caddy").read_text(encoding="utf-8")
+    linhas = [linha.strip() for linha in caddy.splitlines()]
+    # `respond` avulso nunca roda depois de um `handle`, e `handle_path` deixaria passar /api/api/admin.
+    assert "respond @admin_blocked 404" not in linhas
+    assert not any(linha.startswith("handle_path") for linha in linhas)
+    assert linhas.index("handle @admin_blocked {") < linhas.index("handle /api/* {")

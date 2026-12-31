@@ -19,7 +19,11 @@
 		path /api/admin /api/admin/*
 		not client_ip {$ADMIN_ALLOWED_IPS}
 	}
-	respond @admin_blocked 404
+	# `handle`, e não `respond` solto: o Caddy executa os blocos `handle` antes de um `respond` avulso,
+	# que nunca seria alcançado.
+	handle @admin_blocked {
+		respond 404
+	}
 
 	# Endereços que só varredores pedem vão para a API, que pode bloquear a origem (aba "Rede").
 	@armadilhas path /.env /.env.* /.git/* /.aws/* /.ssh/* /.svn* /.htpasswd* /.DS_Store /wp-login.php /wp-admin* /wp-content/* /wp-includes/* /xmlrpc.php /phpmyadmin* /pma* /vendor/phpunit/* /cgi-bin/* /actuator* /server-status /boaform* /HNAP1*
@@ -30,7 +34,9 @@
 		}
 	}
 
-	handle_path /api/* {
+	# Sem cortar o prefixo: a API já reconhece `/api` como raiz. Cortar aqui deixaria `/api/api/admin`
+	# chegar ao painel por fora da restrição acima.
+	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:api:8000} {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Forwarded-Proto {args[0]}
