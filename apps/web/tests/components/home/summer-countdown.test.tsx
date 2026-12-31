@@ -5,20 +5,33 @@ import {
     createRootRoute,
     createRouter
 } from '@tanstack/react-router';
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
+
+import type { Classroom } from '#/queries/classrooms';
 
 import { SemesterOverview } from '#/components/home/SemesterOverview';
 
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+afterEach(() => dom.testing.cleanup());
 
-function mount(countSummer: boolean) {
+const classroom = (semester: string): Classroom => ({
+    id: semester,
+    number: '01',
+    semester,
+    current: true,
+    schedule: '24M12',
+    professors: [],
+    subject: { code: 'FGA0001', name: 'Cálculo' }
+});
+
+function mount(countSummer: boolean, classrooms?: Classroom[], date = '2026-12-23') {
     const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
     return dom.testing.render(
         <QueryClientProvider client={new QueryClient()}>
             <RouterContextProvider router={router}>
-                <SemesterOverview date="2026-12-23" countSummer={countSummer} />
+                <SemesterOverview date={date} countSummer={countSummer} classrooms={classrooms} />
             </RouterContextProvider>
         </QueryClientProvider>
     );
@@ -33,4 +46,11 @@ test('desligada, o cartão segue mostrando só as datas', () => {
     const view = mount(false);
     expect(view.queryByText(/até o início/)).toBeNull();
     expect(view.queryByText(/Aulas de 11\/01 a 17\/02/)).not.toBeNull();
+});
+
+test('nas férias, as turmas do semestre que acabou não contam no próximo', () => {
+    const previous = [classroom('2026.2')];
+    expect(mount(false, previous).queryByText('Turmas no semestre')).toBeNull();
+    dom.testing.cleanup();
+    expect(mount(false, previous, '2026-11-09').queryByText('Turmas no semestre')).not.toBeNull();
 });

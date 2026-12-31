@@ -18,7 +18,7 @@ const formatDay = (date: string) => dayMonth.format(new Date(`${date}T00:00:00Z`
 
 interface SemesterOverviewProps {
     date: string;
-    // turmas do semestre atual; ausentes sem login
+    // turmas que o SIGAA dá como atuais; ausentes sem login
     classrooms?: Classroom[];
     action?: React.ReactNode;
     // conta os dias até as aulas de verão (opção do painel)
@@ -36,7 +36,10 @@ export function SemesterOverview({
     const next = upcomingClasses(date, listSemesters());
     const countdown = next && (countSummer || !next.summer) ? next : undefined;
     const events = upcomingEvents(date);
-    const load = classrooms && weeklyMinutes(classrooms);
+    // entre um semestre e outro o SIGAA ainda lista as turmas do que acabou: elas não são deste
+    const shown = countdown?.semester ?? progress?.semester;
+    const own = classrooms?.filter(({ semester }) => !shown || semester === shown);
+    const load = own && weeklyMinutes(own);
     return (
         <ListCard className="min-w-0 px-4">
             {countdown && (
@@ -57,11 +60,11 @@ export function SemesterOverview({
                     }
                 />
             )}
-            {classrooms && classrooms.length > 0 && (
+            {own && own.length > 0 && (
                 <dl className="flex flex-col gap-2 py-3 text-sm">
                     <div className="flex items-baseline justify-between gap-2">
                         <dt className="text-muted-foreground">Turmas no semestre</dt>
-                        <dd className="font-medium tabular-nums">{classrooms.length}</dd>
+                        <dd className="font-medium tabular-nums">{own.length}</dd>
                     </div>
                     {load ? (
                         <div className="flex items-baseline justify-between gap-2">
