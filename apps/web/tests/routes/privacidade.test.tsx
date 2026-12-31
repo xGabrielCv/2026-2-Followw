@@ -54,6 +54,8 @@ describe('privacidade e termos', () => {
             expect(markup).toContain('Política de privacidade');
             expect(markup).toContain('Termos de serviço');
             expect(markup).toContain('href="/login"');
+            // chega-se aqui também de Uso de dados, já com a conta aberta
+            expect(markup).not.toContain('Voltar ao login');
         }
     );
 

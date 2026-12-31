@@ -17,6 +17,7 @@ import {
 import { PasswordReasons } from '#/components/auth/PasswordExplainer';
 import { FollowwLogo } from '#/components/FollowwLogo';
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
+import { useGoBack } from '#/components/useGoBack';
 
 export const Route = createFileRoute('/privacidade')({
     head: () => ({ meta: [{ title: 'Privacidade e termos | Followw' }] }),
@@ -24,16 +25,18 @@ export const Route = createFileRoute('/privacidade')({
 });
 
 function PrivacyPage() {
+    const goBack = useGoBack();
     return (
         <main className="min-h-dvh bg-background px-4 py-8 text-foreground desk:px-6 desk:py-10">
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-10 forced-mobile:max-w-md">
                 <header className="flex flex-col gap-6">
                     <Link
                         to="/login"
+                        onClick={goBack}
                         className="flex w-fit items-center gap-2 text-sm text-primary underline-offset-4 hover:underline"
                     >
                         <ArrowLeft className="size-4" aria-hidden="true" />
-                        Voltar ao login
+                        Voltar
                     </Link>
                     <div className="flex items-center gap-3">
                         <FollowwLogo className="size-10" />
@@ -46,18 +49,23 @@ function PrivacyPage() {
                         aria-label="Nesta página"
                         className="flex flex-wrap gap-x-6 gap-y-3 text-sm"
                     >
-                        <a
+                        {/* replace: pular de seção não pode virar um passo do "Voltar" */}
+                        <Link
+                            to="/privacidade"
+                            hash="politica-de-privacidade"
+                            replace
                             className="text-primary underline underline-offset-4"
-                            href="#politica-de-privacidade"
                         >
                             Política de privacidade
-                        </a>
-                        <a
+                        </Link>
+                        <Link
+                            to="/privacidade"
+                            hash="termos-de-servico"
+                            replace
                             className="text-primary underline underline-offset-4"
-                            href="#termos-de-servico"
                         >
                             Termos de serviço
-                        </a>
+                        </Link>
                     </nav>
                 </header>
 
