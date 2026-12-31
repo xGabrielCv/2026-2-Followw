@@ -162,7 +162,7 @@ test('lembrete de compartilhar usa a própria chance e nunca aparece para quem j
 test('o lembrete de backup não promete as chaves das publicações, que nunca vão no arquivo', () => {
     const off = { mode: 'off' as const, chance: 0 };
     const only = { ...config, remind_review: off, remind_group: off, remind_material: off };
-    const message = reminderCandidate(input({ config: { ...only, remind_share: off } }))?.message;
+    const message = reminderCandidate(input({ config: { ...only, remind_share: off } }))?.body;
     expect(message).toContain('backup');
     expect(message).toContain('chaves das suas publicações não vão no arquivo');
 });
