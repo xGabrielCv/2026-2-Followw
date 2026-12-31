@@ -10,6 +10,10 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Melhor no iPhone:** o atestado e as notas, que podiam abrir em branco no Safari, agora aparecem. Tocar num campo não
+  amplia mais a página, e trocar de tela depressa não deixa a página vazia.
+- **Internet lenta sem perder nada:** o que você digita ou rola antes de a tela terminar de carregar fica como estava.
+- **Início mais estável:** as notícias e os cartões entram no lugar já reservado, sem empurrar a agenda enquanto você lê.
 - **Simulador do PAS mais fiel:** respeita os limites do edital em cada item, avisa quando um valor não é possível, usa o
   fator da sua própria prova e inclui o sistema de cotas para Pessoas Trans.
   [Como funciona](../recursos/fluxo-e-simuladores.md#simulador-de-notas-do-pas-e-comparador-de-cursos).
