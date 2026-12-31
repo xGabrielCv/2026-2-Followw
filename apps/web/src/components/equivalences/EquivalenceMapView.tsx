@@ -129,7 +129,9 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
         () => [...credits.values()].filter((credit) => credit.depth >= 2).length,
         [credits]
     );
-    const best = matches.find((match) => match.course.id !== ownCourse) ?? matches[0] ?? null;
+    // o próprio curso sempre aproveita o histórico: aqui só contam os outros
+    const others = matches.filter((match) => match.course.id !== ownCourse);
+    const best = others[0] ?? null;
     const byCode = useMemo(
         () => new Map(graph.subjects.map((subject) => [subject.code, subject])),
         [graph]
@@ -179,7 +181,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     },
                     {
                         label: 'Cursos que aproveitam',
-                        value: String(matches.length),
+                        value: String(others.length),
                         hint: 'com ao menos uma matéria coberta'
                     },
                     {
