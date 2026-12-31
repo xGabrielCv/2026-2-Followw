@@ -9,6 +9,9 @@ async function remember(entry) {
     const list = saved ? await saved.json() : [];
     await cache.put(HISTORY_URL, Response.json([entry, ...list].slice(0, 30)));
 }
+// cada turma tem o seu service worker: a trava é o que impede dois avisos juntos de se sobrescreverem
+const serialized = (task) =>
+    self.navigator.locks ? self.navigator.locks.request('followw-monitor-avisos', task) : task();
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('push', (event) => {
@@ -21,7 +24,9 @@ self.addEventListener('push', (event) => {
     // só vagas de verdade entram no histórico; testes, não
     const log =
         data.tag && data.tag.startsWith('vaga-')
-            ? remember({ title: data.title, body: data.body, at: Date.now() }).catch(() => {})
+            ? serialized(() =>
+                  remember({ title: data.title, body: data.body, at: Date.now() })
+              ).catch(() => {})
             : Promise.resolve();
     event.waitUntil(log);
     event.waitUntil(
