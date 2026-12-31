@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { ErrorCard } from '#/components/ErrorState';
-import { type Ready, hours, Note, plural } from '#/components/graduation/Sections';
+import { type Ready, hours, Note } from '#/components/graduation/Sections';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
@@ -18,6 +18,7 @@ import {
 } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import { progressOf } from '#/lib/graduation-plan';
+import { plural } from '#/lib/plural';
 import { cn } from '#/lib/shadcn';
 import { comparisonQueryOptions } from '#/queries/comparison';
 import {

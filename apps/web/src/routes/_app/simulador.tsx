@@ -29,6 +29,7 @@ import {
     selectPlan,
     weeklyGrid
 } from '#/lib/planned-schedule';
+import { plural } from '#/lib/plural';
 import { formatRating, ratingTone } from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { averageRating, planMetrics } from '#/lib/schedule-compare';
@@ -157,7 +158,11 @@ function SimuladorPage() {
                     >
                         <span className="text-sm font-semibold">{plan.name}</span>
                         <span className="text-xs text-muted-foreground">
-                            {plan.items.filter((item) => item.semester === semester).length} turmas
+                            {plural(
+                                plan.items.filter((item) => item.semester === semester).length,
+                                'turma',
+                                'turmas'
+                            )}
                         </span>
                     </button>
                 ))}

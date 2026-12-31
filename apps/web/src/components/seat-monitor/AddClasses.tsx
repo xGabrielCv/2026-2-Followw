@@ -19,6 +19,7 @@ import { Card } from '#/components/ui/card';
 import { Checkbox } from '#/components/ui/checkbox';
 import { flowTarget } from '#/lib/curriculum/target';
 import { schedulePlans } from '#/lib/planned-schedule';
+import { plural } from '#/lib/plural';
 import { WEEKDAYS_SHORT, describeSchedule, parseSchedule } from '#/lib/schedule';
 import { classId, request } from '#/lib/seat-monitor';
 import { cn } from '#/lib/shadcn';
@@ -445,7 +446,7 @@ function SearchList({
             <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
                 {results.length === 0
                     ? 'Nenhuma matéria com esses filtros.'
-                    : `${results.length.toLocaleString('pt-BR')} matérias`}
+                    : plural(results.length, 'matéria', 'matérias')}
             </p>
             <ul className="flex flex-col gap-3">
                 {results.slice(0, limit).map((entry) => (

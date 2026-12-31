@@ -3,12 +3,13 @@ import { useMemo, useState } from 'react';
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
 import { Disclosure } from '#/components/Disclosure';
-import { BlockedNote, hours, Note, plural, type Ready } from '#/components/graduation/Sections';
+import { BlockedNote, hours, Note, type Ready } from '#/components/graduation/Sections';
 import { TabFilter } from '#/components/TabFilter';
 import { Card } from '#/components/ui/card';
 import { semestersBetween } from '#/lib/cohort';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import { forecastText, paceFor, planFor, SCENARIOS, subjectStatus } from '#/lib/graduation-plan';
+import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 

@@ -8,6 +8,7 @@ import { buildRecapStories } from '#/components/recap/stories';
 import { WRAPPED_TRANSITION_MS, useCardTransition } from '#/components/wrapped/card-transition';
 import { WrappedMotion } from '#/components/wrapped/WrappedMotion';
 import { WrappedPlayer } from '#/components/wrapped/WrappedPlayer';
+import { plural } from '#/lib/plural';
 import { useRecap } from '#/lib/recap/use-recap';
 import { useAppConfig } from '#/queries/app-config';
 import { meQueryOptions } from '#/queries/me';
@@ -65,7 +66,7 @@ function SkipAttendance({ onSkip }: { onSkip: () => void }) {
         <button
             type="button"
             onClick={onSkip}
-            className="focus-visible:focus-ring rounded-full border border-white/60 px-5 py-2 font-bold"
+            className="rounded-full border border-white/60 px-5 py-2 font-bold focus-visible:focus-ring"
         >
             Ver agora, sem a presença
         </button>
@@ -100,7 +101,7 @@ function RecapPage() {
 
     const checking = loading && progress.total > 0;
     let message = checking
-        ? `Conferindo a sua frequência: ${progress.answered} de ${progress.total} turmas...`
+        ? `Conferindo a sua frequência: ${progress.answered} de ${plural(progress.total, 'turma', 'turmas')}...`
         : 'Montando o seu recap...';
     if (failed) message = 'Não foi possível carregar as suas turmas. Tente de novo.';
     else if (config && !loading && !profile.isPending) {
@@ -114,7 +115,7 @@ function RecapPage() {
             {checking && <SkipAttendance onSkip={() => setSkipped(true)} />}
             <Link
                 to="/"
-                className="focus-visible:focus-ring rounded-full bg-white px-5 py-2 font-bold text-wrapped-ink"
+                className="rounded-full bg-white px-5 py-2 font-bold text-wrapped-ink focus-visible:focus-ring"
             >
                 Voltar ao início
             </Link>

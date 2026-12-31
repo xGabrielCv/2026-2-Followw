@@ -5,6 +5,7 @@ import type { CalendarEntry } from '#/queries/events';
 
 import { Button } from '#/components/ui/button';
 import { ENTRY_KINDS, isNoClass, monthLabel, monthWeeks } from '#/lib/agenda';
+import { plural } from '#/lib/plural';
 import { cn } from '#/lib/shadcn';
 
 const WEEKDAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
@@ -115,7 +116,10 @@ function DayCell({
         }))
     ];
     const hidden = chips.length - MAX_CHIPS;
-    const summary = [marks.entries.length && `${marks.entries.length} lançamentos`, holiday?.name]
+    const summary = [
+        marks.entries.length && plural(marks.entries.length, 'lançamento', 'lançamentos'),
+        holiday?.name
+    ]
         .filter(Boolean)
         .join(', ');
 

@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { Disclosure } from '#/components/Disclosure';
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
-import { type Ready, fold, hours, Note, plural } from '#/components/graduation/Sections';
+import { type Ready, fold, hours, Note } from '#/components/graduation/Sections';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { ListCard } from '#/components/ListCard';
@@ -22,6 +22,7 @@ import {
     courseCredit,
     matchCourses
 } from '#/lib/equivalences';
+import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 import { equivalencesQueryOptions } from '#/queries/equivalences';

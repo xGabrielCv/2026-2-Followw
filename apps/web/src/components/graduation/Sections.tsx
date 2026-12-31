@@ -33,6 +33,7 @@ import {
     subjectStatus,
     unlockedByEnrolled
 } from '#/lib/graduation-plan';
+import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 
@@ -42,7 +43,6 @@ export type Ready = GraduationData & {
 };
 
 export const hours = (value: number) => `${value.toLocaleString('pt-BR')}h`;
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const name = (subject: FlowSubject) => titleCase(subject.name);
 export const fold = (text: string) =>
     text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();

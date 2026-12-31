@@ -14,7 +14,6 @@ import {
     name,
     Note,
     PENDING,
-    plural,
     SubjectList,
     type Ready
 } from '#/components/graduation/Sections';
@@ -44,6 +43,7 @@ import {
     type ChecklistAuto
 } from '#/lib/graduation-plan';
 import { accountStore, flushLocalStorage } from '#/lib/local-storage';
+import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 import {

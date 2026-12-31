@@ -218,7 +218,9 @@ export function AbsenceReportView({
                                 size="xs"
                                 onClick={() => apply(unregistered, 'presente')}
                             >
-                                Marcar as {unregistered.length} aulas sem registro como presença
+                                {unregistered.length === 1
+                                    ? 'Marcar a aula sem registro como presença'
+                                    : `Marcar as ${unregistered.length} aulas sem registro como presença`}
                             </Button>
                         )}
                         {Object.keys(current).length > 0 && (
