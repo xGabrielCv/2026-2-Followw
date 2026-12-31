@@ -2,6 +2,7 @@ import { CalendarClock } from 'lucide-react';
 
 import { SectionHeader } from '#/components/SectionHeader';
 import { Card } from '#/components/ui/card';
+import { Progress } from '#/components/ui/progress';
 import { relativeDays } from '#/lib/agenda';
 import { semesterStats } from '#/lib/semester-stats';
 
@@ -39,12 +40,7 @@ export function SemesterStats({ date, today }: { date: string; today: string }) 
                 </div>
                 {!stats.upcoming && (
                     <div className="px-3">
-                        <progress
-                            aria-label="Andamento do semestre"
-                            value={stats.percent}
-                            max={100}
-                            className="h-1.5 w-full overflow-hidden rounded-full bg-muted accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
-                        />
+                        <Progress aria-label="Andamento do semestre" value={stats.percent} />
                         <p className="mt-1 text-xs text-muted-foreground">
                             {stats.percent}% do período de aulas
                         </p>

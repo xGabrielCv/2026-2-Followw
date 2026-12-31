@@ -23,6 +23,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
+import { Progress } from '#/components/ui/progress';
 import { areaOf, entryUnreliable } from '#/lib/cohort';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
@@ -365,10 +366,8 @@ export function ProgressSection({ data }: { data: Ready }) {
                             <span className="text-2xl font-semibold text-primary tabular-nums">
                                 {item.percent === null ? '—' : `${item.percent}%`}
                             </span>
-                            <progress
-                                className="h-1.5 w-full overflow-hidden rounded-full accent-primary"
+                            <Progress
                                 value={item.percent ?? 0}
-                                max={100}
                                 aria-label={`${GROUP_LABEL[id]} concluídas`}
                             />
                             <span className="text-xs text-muted-foreground">{item.detail}</span>
@@ -411,8 +410,8 @@ export function ProgressSection({ data }: { data: Ready }) {
                                     <h3 className="w-20 shrink-0 text-sm font-semibold">
                                         {item.period}º período
                                     </h3>
-                                    <progress
-                                        className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full accent-primary"
+                                    <Progress
+                                        className="min-w-0 flex-1"
                                         value={item.done}
                                         max={item.items.length || 1}
                                         aria-label={`${item.period}º período`}
@@ -753,12 +752,7 @@ export function ChecklistSection({ data }: { data: Ready }) {
                     <GraduationCap className="size-6" aria-hidden="true" />
                     {doneCount}/{items.length}
                 </p>
-                <progress
-                    className="h-2 w-full overflow-hidden rounded-full accent-primary"
-                    value={doneCount}
-                    max={items.length}
-                    aria-label="Passos concluídos"
-                />
+                <Progress value={doneCount} max={items.length} aria-label="Passos concluídos" />
             </Card>
             {CHECKLIST.map((group) => (
                 <section key={group.id} className="flex flex-col gap-1">
