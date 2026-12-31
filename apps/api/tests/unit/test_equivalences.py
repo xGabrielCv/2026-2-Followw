@@ -156,3 +156,25 @@ def test_requisitos_exibidos_separam_oferta_recente_especificas_e_homonimos():
     ] == [["ESP0001"]]
     dumped = refs["OLD0001"].model_dump()
     assert dumped["same_name_equivalents"] == ["CIC0004"]
+
+
+def test_fim_das_equivalencias_acompanha_o_arquivo_e_o_dia(tmp_path, monkeypatch, hoje):
+    from datetime import date
+
+    from api import equivalences
+
+    arquivo = tmp_path / "curriculum_equivalences.csv"
+    monkeypatch.setattr(equivalences, "_CURRICULUM_EQUIVALENCES_CSV", arquivo)
+    assert equivalences.specific_equivalence_end_semesters() == {}
+    arquivo.write_text("curriculum_sigaa_id,subject_code,end_semester\n", "utf-8")
+    assert equivalences.specific_equivalence_end_semesters() == {}
+    # a coleta troca o arquivo com a API no ar
+    arquivo.write_text(
+        "curriculum_sigaa_id,subject_code,end_semester\n42,FGA0001,2026.2\n", "utf-8"
+    )
+    assert equivalences.specific_equivalence_end_semesters() == {
+        (42, "FGA0001"): "2026.2"
+    }
+    # a regra vence com a virada do semestre, sem reiniciar nada
+    hoje(date(2027, 4, 1))
+    assert equivalences.specific_equivalence_end_semesters() == {}

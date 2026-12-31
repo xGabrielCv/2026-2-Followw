@@ -1,5 +1,6 @@
 import csv
 from collections.abc import Collection, Mapping
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
@@ -15,7 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.academic_calendar import equivalence_ended, parse_semester
+from api.academic_calendar import equivalence_ended, parse_semester, today
 from api.db.models import CurriculumEquivalence, Requirements, Subject
 from api.schemas import normalize
 
@@ -28,12 +29,21 @@ _CURRICULUM_EQUIVALENCES_CSV = (
 )
 
 
-@lru_cache(maxsize=1)
 def specific_equivalence_end_semesters() -> dict[tuple[int, str], str]:
     """Semestre limite (ex.: `2026.2`) de equivalências específicas por `(curriculum_sigaa_id, subject_code)`."""
+    try:
+        file = _CURRICULUM_EQUIVALENCES_CSV.stat()
+    except OSError:
+        return {}
+    # A coleta troca o arquivo com a API no ar, e uma regra vence na virada do dia.
+    return _read_end_semesters(file.st_mtime_ns, file.st_size, today())
+
+
+@lru_cache(maxsize=1)
+def _read_end_semesters(
+    _modified: int, _size: int, _day: date
+) -> dict[tuple[int, str], str]:
     result: dict[tuple[int, str], str] = {}
-    if not _CURRICULUM_EQUIVALENCES_CSV.exists():
-        return result
     try:
         with _CURRICULUM_EQUIVALENCES_CSV.open(encoding="utf-8", newline="") as file:
             for row in csv.DictReader(file):
