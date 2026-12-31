@@ -466,3 +466,51 @@ def test_sanitizacao_remove_exif_gps_e_comentarios_de_autoria_em_docx_e_pdf():
     assert b"AutorSecretoGPS" not in pdf_limpo
     assert b"GabrielAutorPDF" not in pdf_limpo
     assert len(PdfReader(BytesIO(pdf_limpo)).pages) == 1
+
+
+def _planilha(celulas: str, textos: tuple[str, ...] = ()) -> bytes:
+    compartilhados = "".join(f"<si><t>{texto}</t></si>" for texto in textos)
+    return pacote(
+        office.XLSX,
+        {
+            "xl/worksheets/sheet1.xml": f"<worksheet><sheetData>{celulas}</sheetData></worksheet>",
+            "xl/sharedStrings.xml": f"<sst>{compartilhados}</sst>",
+        },
+    )
+
+
+def _achados(dados: bytes) -> list[str]:
+    from api.modules.community.personal_data import (
+        PersonalDataRules,
+        find_personal_data,
+    )
+    from api.modules.materials.text import extract
+
+    limpo = sanitize(dados, office.XLSX)
+    return find_personal_data(
+        PersonalDataRules().for_files(), extract(limpo, office.XLSX)
+    ).formats
+
+
+def test_planilha_com_matricula_nas_celulas_e_barrada():
+    lista = _planilha(
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c></row>'
+        '<row r="2"><c r="A2" t="s"><v>3</v></c><c r="B2"><v>251000000</v></c><c r="C2"><v>8.5</v></c></row>',
+        ("Nome do estudante da turma", "Matrícula", "Nota final", "Fulana de Tal"),
+    )
+    assert _achados(lista) == ["reg_labeled"]
+    embutido = _planilha(
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>CPF: 123.456.789-09</t></is></c></row>'
+    )
+    assert "cpf_formatted" in _achados(embutido)
+
+
+def test_planilha_de_notas_sem_identificacao_passa():
+    notas = _planilha(
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+        '<row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>7.5</v></c></row>'
+        '<row r="3"><c r="A3"><v>2</v></c><c r="B3"><v>8.0</v></c></row>'
+        '<row r="4"><c r="A4"><v>3</v></c><c r="B4"><v>9.5</v></c></row>',
+        ("Matrícula", "Nota"),
+    )
+    assert _achados(notas) == []
