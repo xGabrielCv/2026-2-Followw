@@ -154,7 +154,7 @@ test('lembrete de compartilhar usa a própria chance e nunca aparece para quem j
     };
     const item = reminderCandidate(input({ config: only, roll: 0.5 }));
     expect(item?.kind).toBe('remind_share');
-    expect(item?.body).toContain('Nenhum nome ou dado pessoal');
+    expect(item?.body).toContain('Nenhum dado pessoal vai junto');
     expect(reminderCandidate(input({ config: only, roll: 0.5, sharing: true }))).toBeNull();
     expect(reminderCandidate(input({ config: only, roll: 0.7 }))).toBeNull();
 });

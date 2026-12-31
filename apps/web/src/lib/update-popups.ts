@@ -243,7 +243,7 @@ const REMINDERS = [
     [
         'remind_share',
         'Compartilhar índices das minhas turmas',
-        'As aprovações e reprovações das suas turmas ajudam os outros. Nenhum nome ou dado pessoal vai junto, nem seu nome, matrícula e frequência: só as estatísticas gerais das turmas que você cursou.',
+        'As aprovações e reprovações das suas turmas ajudam os outros. Nenhum dado pessoal vai junto (nome, matrícula ou frequência): só as estatísticas gerais das turmas que você cursou.',
         'Compartilhar',
         '/perfil'
     ],
