@@ -131,11 +131,25 @@ def test_rotas_removidas_ou_privadas_nao_existem_no_cardapio_publico(client, pat
     assert client.get(path).status_code == 404
 
 
-def test_menu_vazio_nao_fica_em_cache(client, browser, database):
+def _passar(minutos):
+    from api.modules.public_restaurant import service
+
+    for campus in service._CHECKED:
+        service._CHECKED[campus] -= timedelta(minutes=minutos)
+
+
+def test_menu_vazio_so_volta_a_unb_depois_de_alguns_minutos(client, browser, database):
     browser.restaurant.get_menu.return_value = ()
     assert client.get("/public/restaurant").json() == []
-    assert client.get("/public/restaurant").json() == []
+    segunda = client.get("/public/restaurant")
+    assert segunda.json() == [] and "age" in segunda.headers
+    browser.restaurant.get_menu.assert_awaited_once()
+    # quem pede para atualizar vai à UnB na hora
+    client.get("/public/restaurant", headers=NO_CACHE)
     assert browser.restaurant.get_menu.await_count == 2
+    _passar(11)
+    client.get("/public/restaurant")
+    assert browser.restaurant.get_menu.await_count == 3
     with database() as session:
         assert session.scalar(select(RestaurantMenu)) is None
 
@@ -233,12 +247,13 @@ def test_ru_fora_do_ar_com_cache_so_de_outras_datas_retorna_502(
     )
     client.get("/public/restaurant?date=2026-09-18")
     _age_cache(database, 121)
+    _passar(11)
     browser.restaurant.get_menu.side_effect = UnbParseError("fora")
     assert client.get("/public/restaurant").status_code == 502
     assert client.get("/public/restaurant?date=2026-09-18").status_code == 200
 
 
-def test_cache_fresco_sem_dias_no_intervalo_sempre_consulta_o_ru(client, browser):
+def test_semana_sem_dias_consulta_o_ru_uma_vez_por_prazo(client, browser):
     browser.restaurant.get_menu.return_value = (
         DAY.model_copy(update={"date": date(2026, 9, 18)}),
     )
@@ -246,8 +261,11 @@ def test_cache_fresco_sem_dias_no_intervalo_sempre_consulta_o_ru(client, browser
     only_if_cached = {"Cache-Control": "only-if-cached"}
     assert client.get("/public/restaurant", headers=only_if_cached).status_code == 504
     assert client.get("/public/restaurant").json() == []
+    browser.restaurant.get_menu.assert_awaited_once()
+    _passar(11)
     assert client.get("/public/restaurant").json() == []
-    assert browser.restaurant.get_menu.await_count == 3
+    assert client.get("/public/restaurant").json() == []
+    assert browser.restaurant.get_menu.await_count == 2
 
 
 def test_cache_le_so_o_intervalo_pedido(client, browser, monkeypatch):
@@ -591,8 +609,7 @@ def test_filtros_de_datas_preservam_cache_completo(
     assert len(client.get("/public/restaurant").json()) == 3
     with database() as session:
         assert len(_cached_days(session)) == 3
-    # Intervalo sem dias no cache não vale: as duas requisições consultam o RU.
-    assert browser.restaurant.get_menu.await_count == (1 if expected else 2)
+    browser.restaurant.get_menu.assert_awaited_once()
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,9 @@ from api.resilience import CircuitOpenError, OriginGuard, count
 _REAL_UNB_BROWSER = UnbBrowser
 
 RESTAURANT_MENU_TTL = timedelta(days=5)
+EMPTY_MENU_TTL = timedelta(minutes=10)
+# Última leitura bem-sucedida de cada campus neste processo.
+_CHECKED: dict[str, datetime] = {}
 BRASILIA = timezone(timedelta(hours=-3))
 _MENU = TypeAdapter(tuple[DailyMenu, ...])
 Meal = Literal["breakfast", "lunch", "dinner"]
@@ -75,12 +78,15 @@ class RestaurantService:
     ) -> tuple[DailyMenu, ...]:
         cached: tuple[DailyMenu, ...] = ()
         synced_at: datetime | None = None
+        checked: datetime | None = None
         try:
             async with self._sessionmaker() as session:
                 repository = RestaurantRepository(session)
                 rows = await repository.get(campus, start, end)
                 cached = _MENU.validate_python(rows, from_attributes=True)
                 synced_at = await repository.synced_at(campus)
+                # Semana ainda sem cardápio: por alguns minutos, vale o que a última leitura disse.
+                checked = _CHECKED.get(campus)
         except SQLAlchemyError, OSError, TimeoutError, ValidationError:
             event("restaurant.cache_read_failed", level=logging.WARNING)
 
@@ -97,6 +103,15 @@ class RestaurantService:
         ):
             cache.served(synced_at)
             return cached
+        if (
+            not cached
+            and not cache.only_if_cached
+            and checked is not None
+            and not is_stale(checked, EMPTY_MENU_TTL)
+            and not cache.revalidate(checked)
+        ):
+            cache.served(checked)
+            return ()
         if cache.only_if_cached:
             raise HTTPException(
                 status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="Not cached"
@@ -161,6 +176,7 @@ class RestaurantService:
         except SQLAlchemyError, OSError, TimeoutError, ValidationError:
             event("restaurant.cache_write_failed", level=logging.WARNING)
             return tuple(days), now, False
+        _CHECKED[campus] = now
         return tuple(days), now, True
 
 

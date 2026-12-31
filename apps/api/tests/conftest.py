@@ -573,12 +573,16 @@ def stub_sigaa(monkeypatch):
 def estado_de_resiliencia_limpo():
     """Cache e circuitos são por processo: cada teste começa do zero."""
     from api import rate_limit, resilience
+    from api.modules.public_restaurant import service as restaurant
 
-    resilience.reset_all()
-    rate_limit.reset_memory()
+    def zerar():
+        resilience.reset_all()
+        rate_limit.reset_memory()
+        restaurant._CHECKED.clear()
+
+    zerar()
     yield
-    resilience.reset_all()
-    rate_limit.reset_memory()
+    zerar()
 
 
 # O lado do navegador dos documentos cifrados (ver `api/sealed.py`).
