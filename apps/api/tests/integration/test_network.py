@@ -75,6 +75,19 @@ def test_regras_perigosas_sao_recusadas(rede):
     assert rede.como(EU).status_code == 200
 
 
+def test_painel_explica_o_valor_recusado_e_o_app_nao_repete_o_que_o_aluno_mandou(
+    rede, client
+):
+    recusa = salvar(rede, honeypot={"custom_paths": ["sem barra"]}).json()["detail"][0]
+    assert recusa["loc"][-2:] == ["honeypot", "custom_paths"]
+    assert recusa["msg"] == "Cada caminho começa com / e não tem espaços."
+
+    publica = client.get("/public/search", params={"q": "x" * 5000, "types": "segredo"})
+    assert publica.status_code == 422
+    assert {item["msg"] for item in publica.json()["detail"]} == {"Entrada inválida."}
+    assert "segredo" not in publica.text
+
+
 def test_armadilha_bloqueia_sem_guardar_o_endereco(rede, database):
     ligada = {"enabled": True, "hits": 2, "ban_hours": 1}
     assert salvar(rede, honeypot=ligada).status_code == 200

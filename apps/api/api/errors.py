@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import httpx
 from fastapi import Request
@@ -30,11 +31,26 @@ from api.modules.community.personal_data import PersonalDataFound
 Handler = Callable[[Request, Exception], Awaitable[JSONResponse]]
 
 
-async def _invalid_input(_: Request, error: RequestValidationError) -> JSONResponse:
+def _reason(item: dict[str, Any], explain: bool) -> str:
+    """No painel, a regra escrita no próprio código; para o aluno, um texto fixo que não repete o que ele enviou."""
+    cause = item.get("ctx", {}).get("error")
+    if explain and item["type"] == "value_error" and cause is not None:
+        return str(cause)
+    return "Entrada inválida."
+
+
+async def _invalid_input(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    explain = "/admin/api/" in request.url.path
     return JSONResponse(
         {
             "detail": [
-                {"loc": item["loc"], "type": item["type"], "msg": "Entrada inválida."}
+                {
+                    "loc": item["loc"],
+                    "type": item["type"],
+                    "msg": _reason(item, explain),
+                }
                 for item in error.errors()
             ]
         },

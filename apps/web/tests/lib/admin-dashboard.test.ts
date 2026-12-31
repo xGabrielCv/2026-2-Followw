@@ -289,3 +289,25 @@ test('#vinculos tem as opções, a conta de teste explicada e um botão de salva
         await browser.happyDOM.close();
     }
 });
+
+test('valor recusado aparece com o nome da opção e a explicação do servidor', async () => {
+    const names = new URL(
+        '../../../api/api/modules/admin/dashboard-audit-names.js',
+        import.meta.url
+    );
+    const { refusedFields } = await import(names.href);
+    expect(
+        refusedFields([
+            {
+                loc: ['body', 'honeypot', 'custom_paths'],
+                msg: 'Cada caminho começa com / e não tem espaços.'
+            },
+            { loc: ['body', 'spam', 'blocked_domains', 0], msg: 'Entrada inválida.' },
+            { loc: ['body', 'spam', 'blocked_domains', 3], msg: 'Entrada inválida.' },
+            { loc: ['body', 'campo_sem_nome'], msg: 'Entrada inválida.' }
+        ])
+    ).toEqual([
+        'Armadilhas › armadilhas suas (caminhos) (Cada caminho começa com / e não tem espaços.)',
+        'Spam › sites barrados'
+    ]);
+});

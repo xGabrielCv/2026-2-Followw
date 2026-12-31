@@ -1,3 +1,5 @@
+import { refusedFields } from './dashboard-audit-names.js';
+
 export const $ = (selector) => document.querySelector(selector);
 export const base = location.pathname.replace(/\/+$/, '') + '/api';
 let readSignal;
@@ -29,6 +31,13 @@ export function el(tag, attrs = {}, ...children) {
 /** Pedaços vazios de uma tela nunca podem virar o texto "null" ou "false". */
 export const present = (children) => children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false);
 
+/** O servidor diz só o código dos campos recusados; aqui eles viram os nomes que aparecem na tela. */
+function refusal(status, detail) {
+    const fields = Array.isArray(detail) ? refusedFields(detail) : [];
+    if (!fields.length) return `Não foi possível concluir (${status}). Confira os campos e tente novamente.`;
+    return `Nada foi salvo. ${fields.length === 1 ? 'Confira o campo' : 'Confira os campos'}: ${fields.join('; ')}.`;
+}
+
 export async function call(path, options = {}, _retried = false) {
     const headers = { ...options.headers, 'X-Admin-Request': '1' };
     if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
@@ -40,7 +49,7 @@ export async function call(path, options = {}, _retried = false) {
     }
     if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw new Error(typeof body?.detail === 'string' ? body.detail : `Não foi possível concluir (${response.status}). Confira os campos e tente novamente.`);
+        throw new Error(typeof body?.detail === 'string' ? body.detail : refusal(response.status, body?.detail));
     }
     return response.status === 204 ? null : response.json();
 }

@@ -68,6 +68,12 @@ const OPTIONS = {
     flag_shorteners: 'marca encurtadores', flag_commercial: 'marca propaganda', flag_repetition: 'marca repetição', flag_caps: 'marca caixa alta',
     blocked_domains: 'sites barrados', blocked_extensions: 'extensões barradas', flag_file_names: 'marca nomes de arquivo', duplicate_limit: 'cópias iguais',
     flood_threshold: 'envios em sequência',
+    // Aprovação e dados pessoais
+    kinds: 'O que espera aprovação', review_hours: 'Tempo médio de análise', max_pending_per_kind: 'Máximo de envios pendentes', blocked_terms: 'Palavras que pedem aprovação',
+    expire_days: 'Descartar envios parados (dias)', personal_data: 'Dados pessoais', exceptions: 'exceções que nunca são bloqueadas',
+    // Rede
+    allow: 'Endereços sempre liberados', block: 'Endereços bloqueados', blocked_agents: 'Programas recusados', honeypot: 'Armadilhas', custom_paths: 'armadilhas suas (caminhos)', hits: 'tentativas até bloquear',
+    window_minutes: 'janela (minutos)', ban_hours: 'bloqueio (horas)', flood: 'Excesso de pedidos', passwords: 'Senha errada repetida', amount: 'quantidade',
     // Outros aparelhos
     allow_admin: 'Painel em outros aparelhos', port: 'Porta', new_link: 'Endereço novo',
 };
@@ -90,3 +96,9 @@ const translate = (value) => (Array.isArray(value) ? value.map(translate) : (typ
 /** Os códigos que as opções guardam viram texto; o que a pessoa digitou (títulos, sites) fica como está. */
 export const optionValue = (path, value) => (/title|message|body|text|domains|repo|branch/.test(path.at(-1)) ? value : translate(value));
 export const optionName = (path) => path.map((part) => OPTIONS[part] || part).join(' › ');
+/** Campos que o servidor recusou, com o nome da tela e a explicação, quando ele manda uma. */
+export const refusedFields = (detail) => [...new Set(detail.map(({ loc, msg }) => {
+    const name = loc.slice(1).filter((part) => OPTIONS[part]).map((part) => OPTIONS[part]).join(' › ');
+    if (!name) return '';
+    return `${name[0].toUpperCase()}${name.slice(1)}${msg && msg !== 'Entrada inválida.' ? ` (${msg})` : ''}`;
+}).filter(Boolean))];
