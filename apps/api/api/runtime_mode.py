@@ -19,8 +19,9 @@ import psutil
 
 ROOT = Path(__file__).resolve().parents[3]
 _WINDOWS = sys.platform == "win32"
-# CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW | DETACHED_PROCESS
-_DETACHED = 0x00000200 | 0x08000000 | 0x00000008
+# CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW. Com DETACHED_PROCESS o PowerShell sai com
+# código 0 sem executar nada.
+_WINDOWS_FLAGS = 0x00000200 | 0x08000000
 
 
 def runtime_dir() -> Path:
@@ -77,13 +78,20 @@ def status() -> dict[str, Any]:
 
 def _stop_command() -> list[str]:
     if _WINDOWS:
+        # O `start` deixa a parada fora da árvore da API, que ela mesma encerra (taskkill /T).
+        # Caminho relativo ao cwd: o cmd interpretaria um "&" no nome da pasta.
         return [
+            "cmd",
+            "/c",
+            "start",
+            "",
+            "/b",
             "powershell",
             "-NoProfile",
             "-ExecutionPolicy",
             "Bypass",
             "-File",
-            str(ROOT / "scripts" / "stop.ps1"),
+            r"scripts\stop.ps1",
         ]
     return ["bash", str(ROOT / "scripts" / "linux" / "stop.sh")]
 
@@ -103,7 +111,7 @@ def request_stop() -> str:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        creationflags=_DETACHED if _WINDOWS else 0,
+        creationflags=_WINDOWS_FLAGS if _WINDOWS else 0,
         start_new_session=not _WINDOWS,
         close_fds=True,
     )
