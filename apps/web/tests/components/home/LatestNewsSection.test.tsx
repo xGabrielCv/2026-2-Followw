@@ -13,6 +13,7 @@ import type { Classroom, ClassroomPost } from '#/queries/classrooms';
 import { LatestNewsSection } from '#/components/home/LatestNewsSection';
 import { classroomSearchParsers, validateClassroomSearch } from '#/lib/classroom-search';
 import { parseRouterSearch, stringifyRouterSearch } from '#/lib/search-params';
+import { seenNewsStore } from '#/lib/seen-news';
 import { latestNewsQueryOptions } from '#/queries/posts';
 import { Route as ClassroomRoute } from '#/routes/_app/turmas_.$id';
 
@@ -41,7 +42,7 @@ function news(id: number, date?: string): ClassroomPost {
 function renderSection(client: QueryClient) {
     const markup = renderWithRouter(
         <QueryClientProvider client={client}>
-            <LatestNewsSection />
+            <LatestNewsSection registration="251000000" />
         </QueryClientProvider>
     );
     client.clear();
@@ -147,7 +148,7 @@ describe('últimas notícias da home', () => {
         const client = clientWith([news(1)]);
         renderWithRouter(
             <QueryClientProvider client={client}>
-                <LatestNewsSection />
+                <LatestNewsSection registration="251000000" />
             </QueryClientProvider>
         );
         expect(
@@ -196,7 +197,7 @@ describe('card rotativo de notícias', () => {
         return dom.testing.render(
             <RouterContextProvider router={router}>
                 <QueryClientProvider client={client}>
-                    <LatestNewsSection />
+                    <LatestNewsSection registration="251000000" />
                 </QueryClientProvider>
             </RouterContextProvider>
         );
@@ -215,6 +216,27 @@ describe('card rotativo de notícias', () => {
         expect(view.getByRole('heading', { name: 'Notícia 1' })).toBeTruthy();
         expect(view.container.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
         expect(view.getByRole('link').getAttribute('href')).toBe('/turmas/AAA?tab=posts');
+    });
+
+    test('marca como nova só a notícia que ainda não tinha passado na tela', () => {
+        const store = seenNewsStore('251000000');
+        store.set(['AAA:news:2']);
+        try {
+            const view = mount(2);
+            const next = () =>
+                dom.testing.fireEvent.click(view.getByRole('button', { name: 'Próxima notícia' }));
+            expect(view.getByText('Nova')).toBeTruthy();
+            next();
+            expect(view.queryByText('Nova')).toBeNull();
+            // a marca vale a visita inteira, e a próxima visita já não a mostra
+            next();
+            expect(view.getByText('Nova')).toBeTruthy();
+            expect(store.getSnapshot().toSorted()).toEqual(['AAA:news:1', 'AAA:news:2']);
+            dom.testing.cleanup();
+            expect(mount(2).queryByText('Nova')).toBeNull();
+        } finally {
+            store.clear();
+        }
     });
 
     test('alterna automaticamente a cada cinco segundos', () => {

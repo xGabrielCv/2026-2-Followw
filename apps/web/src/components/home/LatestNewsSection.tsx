@@ -11,25 +11,27 @@ import type { ClassroomNews } from '#/queries/posts';
 import { ErrorCard, SIGAA_DOWN_MESSAGE, StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { SectionHeader } from '#/components/SectionHeader';
+import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card, CardContent } from '#/components/ui/card';
 import { postDateLabel } from '#/lib/classroom-posts';
+import { afterShowing, seenNewsStore } from '#/lib/seen-news';
 import { latestNewsQueryOptions } from '#/queries/posts';
 
 const previewComponents: Components = { p: ({ children }) => <span>{children} </span> };
 
-export function LatestNewsSection() {
+export function LatestNewsSection({ registration }: { registration: string }) {
     return (
         <section aria-label="Últimas notícias">
             <SectionHeader title="Últimas notícias" />
             <div className="flex flex-col gap-2">
-                <LatestNews />
+                <LatestNews registration={registration} />
             </div>
         </section>
     );
 }
 
-function LatestNews() {
+function LatestNews({ registration }: { registration: string }) {
     const feed = useQuery(latestNewsQueryOptions);
 
     if (feed.isPending)
@@ -54,7 +56,7 @@ function LatestNews() {
                 )
             )}
             {items.length > 0 ? (
-                <NewsCarousel news={items} />
+                <NewsCarousel registration={registration} news={items} />
             ) : (
                 <NewsMessage>
                     {feed.isFetching ? (
@@ -76,12 +78,31 @@ function NewsMessage({ children }: { children: React.ReactNode }) {
     );
 }
 
-function NewsCarousel({ news }: { news: ClassroomNews[] }) {
+const newsKey = ({ classroom, post }: ClassroomNews) => `${classroom.id}:${post.id}`;
+
+/** As notícias que ainda não tinham passado na tela quando a Início abriu. */
+function useUnseenNews(registration: string, news: ClassroomNews[], shown: ClassroomNews) {
+    const store = seenNewsStore(registration);
+    // a foto do começo: a marca não some no meio da leitura
+    const [seen] = useState(() => store.getSnapshot());
+    const current = news.map(newsKey);
+    const shownKey = newsKey(shown);
+    const list = current.join('\n');
+    useEffect(() => {
+        const before = store.getSnapshot();
+        const next = afterShowing(before, list.split('\n'), shownKey);
+        if (next !== before) store.set(next);
+    }, [store, list, shownKey]);
+    return seen.length > 0 && !seen.includes(shownKey);
+}
+
+function NewsCarousel({ registration, news }: { registration: string; news: ClassroomNews[] }) {
     const [index, setIndex] = useState(0);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const count = news.length;
     const active = index % count;
+    const unseen = useUnseenNews(registration, news, news[active]);
 
     useEffect(() => {
         if (count < 2 || hovered || focused) return undefined;
@@ -104,10 +125,7 @@ function NewsCarousel({ news }: { news: ClassroomNews[] }) {
             }}
         >
             <div aria-live={hovered || focused ? 'polite' : 'off'} aria-atomic="true">
-                <NewsContent
-                    key={`${news[active].classroom.id}-${news[active].post.id}`}
-                    item={news[active]}
-                />
+                <NewsContent key={newsKey(news[active])} item={news[active]} unseen={unseen} />
             </div>
             {count > 1 && (
                 <div className="flex items-center justify-end border-t border-border bg-muted/40 px-4 py-1">
@@ -138,7 +156,13 @@ function NewsCarousel({ news }: { news: ClassroomNews[] }) {
     );
 }
 
-function NewsContent({ item: { classroom, post } }: { item: ClassroomNews }) {
+function NewsContent({
+    item: { classroom, post },
+    unseen
+}: {
+    item: ClassroomNews;
+    unseen: boolean;
+}) {
     const date = postDateLabel(post);
     return (
         <div className="relative flex h-32 flex-col gap-2 overflow-hidden px-4 py-3">
@@ -150,9 +174,10 @@ function NewsContent({ item: { classroom, post } }: { item: ClassroomNews }) {
                 className="absolute inset-0 transition-colors hover:bg-primary/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             />
             <div className="pointer-events-none relative flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-                <span className="min-w-0 truncate font-medium text-primary">
+                <span className="min-w-0 flex-1 truncate font-medium text-primary">
                     {classroom.subject.name}
                 </span>
+                {unseen && <Badge className="shrink-0">Nova</Badge>}
                 {date && <span className="shrink-0 tabular-nums">{date}</span>}
             </div>
             <h3 className="pointer-events-none relative line-clamp-1 text-sm font-semibold wrap-anywhere">

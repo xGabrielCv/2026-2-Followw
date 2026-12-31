@@ -184,7 +184,7 @@ function HomePage() {
                 )}
                 {user && (
                     <Suspense fallback={null}>
-                        <LatestNewsSection />
+                        <LatestNewsSection registration={user.registration} />
                     </Suspense>
                 )}
                 <DayAgenda
