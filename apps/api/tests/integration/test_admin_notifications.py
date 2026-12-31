@@ -2,6 +2,7 @@
 
 import importlib.util
 import pathlib
+import re
 
 import pytest
 
@@ -165,6 +166,18 @@ def test_o_painel_serve_a_aba_nova_e_o_deploy_tem_nome_claro(roles):
     pagina = client.get("/admin").text
     assert 'data-view="notify"' in pagina and ">Notificações<" in pagina
     assert 'data-view="deploy"' in pagina and ">Deploy<" in pagina
+
+
+def test_todo_intervalo_de_partida_pode_ser_escolhido_de_novo_no_painel():
+    pagina = (
+        pathlib.Path(notify.__file__).parent / "modules/admin/dashboard-notify.js"
+    ).read_text(encoding="utf-8")
+    lista = re.search(r"const COOLDOWNS = (\[\[.*?\]\]);", pagina).group(1)
+    opcoes = {int(minutos) for minutos in re.findall(r"\[(\d+),", lista)}
+    padroes = {
+        aviso.cooldown_minutes for aviso in notify.CATALOG.values() if not aviso.report
+    }
+    assert padroes - opcoes == set()
 
 
 def test_ligar_tudo_e_pausar_pelo_painel(roles, servidor):

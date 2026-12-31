@@ -1,7 +1,7 @@
 import { call, el, hasPermission, notice, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
-const COOLDOWNS = [[0, 'Sempre que acontecer'], [5, '5 minutos'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [180, '3 horas'], [360, '6 horas'], [720, '12 horas'], [1440, '1 dia'], [10080, '1 semana']];
+const COOLDOWNS = [[0, 'Sempre que acontecer'], [5, '5 minutos'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [180, '3 horas'], [360, '6 horas'], [720, '12 horas'], [1440, '1 dia'], [10080, '1 semana']];
 const OUTCOME = {
     enviada: ['Enviada', 'ok'], falhou: ['Não saiu', 'warn'], guardada: ['Guardada (horário de silêncio)', ''],
     agrupada: ['Guardada (excesso)', ''], limite: ['Guardada (limite)', ''], pausada: ['Em pausa', ''],
