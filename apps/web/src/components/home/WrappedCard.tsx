@@ -38,7 +38,7 @@ export function WrappedCard({
                     <h2 className="max-w-xl text-3xl leading-none font-black tracking-tighter text-balance @xl:text-5xl">
                         Seu Wrapped {year} já tá te esperando.
                     </h2>
-                    <p className="max-w-md text-base text-white/80 @xl:text-lg">
+                    <p className="max-w-md text-base text-white/95 @xl:text-lg">
                         Relembre os números que marcaram suas aulas no campus
                     </p>
                 </div>

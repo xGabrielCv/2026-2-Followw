@@ -346,7 +346,7 @@ function LessonRow({
     const days = daysFrom(nowInBrasilia().date, lesson.occurred_on);
     const relativeDay = days === 0 || days === -1 ? formatRelativeDay(days) : null;
     const struck = lesson.status === 'cancelada' ? 'line-through' : undefined;
-    const secondary = tinted ? 'text-xs opacity-70' : 'text-xs text-muted-foreground';
+    const secondary = tinted ? 'text-xs opacity-90' : 'text-xs text-muted-foreground';
 
     return (
         <div

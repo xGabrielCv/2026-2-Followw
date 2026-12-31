@@ -32,7 +32,7 @@ export function RecapHomeCard() {
                     <h2 className="max-w-xl text-3xl leading-none font-black tracking-tighter text-balance @xl:text-5xl">
                         {title}
                     </h2>
-                    <p className="max-w-md text-base text-white/80 @xl:text-lg">
+                    <p className="max-w-md text-base text-white/95 @xl:text-lg">
                         {recapConfig?.message || 'O seu mês em aula, em poucas cartas'}
                     </p>
                 </div>

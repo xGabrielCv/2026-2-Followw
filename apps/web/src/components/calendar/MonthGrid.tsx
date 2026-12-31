@@ -145,11 +145,16 @@ function DayCell({
                 {Number(date.slice(8))}
             </span>
             {chips.slice(0, MAX_CHIPS).map((chip) => (
-                <span
-                    key={chip.key}
-                    className={cn('truncate rounded px-1 text-xs leading-5', chip.className)}
-                >
-                    {chip.label}
+                // fundo opaco: no dia selecionado, o tom do marcador não se soma ao da seleção
+                <span key={chip.key} className="flex min-w-0 rounded bg-card">
+                    <span
+                        className={cn(
+                            'min-w-0 flex-1 truncate rounded px-1 text-xs leading-5',
+                            chip.className
+                        )}
+                    >
+                        {chip.label}
+                    </span>
                 </span>
             ))}
             {hidden > 0 && <span className="px-1 text-xs text-muted-foreground">+{hidden}</span>}
