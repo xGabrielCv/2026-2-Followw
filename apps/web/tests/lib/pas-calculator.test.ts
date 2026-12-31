@@ -9,6 +9,7 @@ import {
     calculateStage,
     computeEssayNote,
     computeItemsScore,
+    computeStageX,
     fieldIssue,
     roundHalfUp,
     solveTargetScenarios,
@@ -69,16 +70,16 @@ describe('motor oficial de cálculo do PAS', () => {
 
     test('deixa escore em aberto com contagens incompletas e rejeita quantidades inválidas', () => {
         const input = { ...DEFAULT_PART1_ITEMS, naCorrect: '', naWrong: '2', naBlank: '2' };
-        expect(computeItemsScore(input)).toMatchObject({ rawScore: null });
+        expect(computeItemsScore(input, 10)).toMatchObject({ rawScore: null });
         for (const value of ['-1', '2,5', 'abc']) {
-            const invalid = computeItemsScore({ ...input, naCorrect: value });
+            const invalid = computeItemsScore({ ...input, naCorrect: value }, 10);
             expect(invalid.rawScore).toBeNull();
             expect(invalid.errors).toContain('Informe quantidades inteiras e não negativas.');
         }
-        expect(computeItemsScore({ ...input, naCorrect: '6' }).rawScore).toBe(40);
+        expect(computeItemsScore({ ...input, naCorrect: '6' }, 10).rawScore).toBe(40);
     });
 
-    test('arredonda corretamente em 3 casas e trava apenas AP1 negativo em zero', () => {
+    test('arredonda em 3 casas e mantém o sinal do AP1 no argumento final', () => {
         expect(roundHalfUp(10.1235, 3)).toBe(10.124);
         expect(roundHalfUp(-5.6785, 3)).toBe(-5.679);
 
@@ -91,11 +92,10 @@ describe('motor oficial de cálculo do PAS', () => {
             PARAMS_MAP
         );
         expect(total.stages[0].apRaw).toBe(-4.5);
-        expect(total.stages[0].apEffective).toBe(0);
-        expect(total.stages[0].clampedStage1).toBe(true);
+        expect(total.stages[0].apEffective).toBe(-4.5);
         expect(total.stages[1].apEffective).toBe(-3.25);
-        // AF = 0 + 2*(-3.25) + 3*(10.5) = 25.000
-        expect(total.af).toBe(25);
+        // AF = -4.5 + 2*(-3.25) + 3*(10.5) = 20.500
+        expect(total.af).toBe(20.5);
     });
 
     test('calcula boletim oficial com APP1, APP2 e APNR seguindo edital Anexo V', () => {
@@ -185,29 +185,141 @@ describe('motor oficial de cálculo do PAS', () => {
         // NR = 8.0 - 2*(4/20) = 7.600
         expect(essay.nr).toBe(7.6);
 
-        const items = computeItemsScore({
-            naTotal: '10',
-            naCorrect: '6',
-            naWrong: '2',
-            naBlank: '1',
-            naAnnulled: '1',
-            nbTotal: '0',
-            nbCorrect: '0',
-            nbBlank: '0',
-            nbAnnulled: '0',
-            ncTotal: '0',
-            ncCorrect: '0',
-            ncWrong: '0',
-            ncBlank: '0',
-            ncAnnulled: '0',
-            ndTotal: '0',
-            ndScore: '0',
-            customX: ''
-        });
+        const items = computeItemsScore(
+            {
+                naTotal: '10',
+                naCorrect: '6',
+                naWrong: '2',
+                naBlank: '1',
+                naAnnulled: '1',
+                nbTotal: '0',
+                nbCorrect: '0',
+                nbBlank: '0',
+                nbAnnulled: '0',
+                ncTotal: '0',
+                ncCorrect: '0',
+                ncWrong: '0',
+                ncBlank: '0',
+                ncAnnulled: '0',
+                ndTotal: '0',
+                ndScore: '0',
+                customX: ''
+            },
+            10
+        );
         expect(items.errors).toEqual([]);
-        expect(items.x).toBe(10);
         // (6 certas + 1 anulada - 2 erradas) * 10 = 50,000
         expect(items.rawScore).toBe(50);
+    });
+
+    // Prova de 124 pontos de peso: 10 A na Parte 1; 69 A, 3 B, 15 C e 3 D na Parte 2.
+    const PARTE_1 = { ...DEFAULT_PART1_ITEMS };
+    const PARTE_2 = {
+        ...DEFAULT_PART2_ITEMS,
+        naTotal: '69',
+        naCorrect: '39',
+        naWrong: '15',
+        naBlank: '15',
+        nbTotal: '3',
+        nbCorrect: '1',
+        nbBlank: '2',
+        ncTotal: '15',
+        ncCorrect: '7',
+        ncWrong: '4',
+        ncBlank: '4',
+        ndTotal: '3',
+        ndScore: '4'
+    };
+
+    test('usa um só X, de três casas, para as duas partes da prova', () => {
+        expect(computeStageX(PARTE_1, PARTE_2)).toEqual({ x: 0.806, error: null });
+        const res = calculateStage(
+            stage(2, {
+                mode: 'questoes',
+                part1Items: PARTE_1,
+                part2Items: PARTE_2,
+                nrInput: '7'
+            }),
+            PARAMS_MAP
+        );
+        expect(res).toMatchObject({ x: 0.806, ebp1: 3.224, ebp2: 34.09, apEffective: 2.652 });
+    });
+
+    test('sem os itens das duas partes, não inventa o X', () => {
+        const vazia = { ...DEFAULT_PART1_ITEMS, naTotal: '', naCorrect: '', naWrong: '' };
+        const semItens = { ...vazia, naBlank: '', naAnnulled: '' };
+        expect(computeStageX(semItens, PARTE_2).x).toBeNull();
+        expect(computeStageX(semItens, PARTE_2).error).toContain('duas partes');
+        expect(computeStageX(semItens, semItens)).toEqual({ x: null, error: null });
+        // o X digitado vale para a prova toda, também no rascunho antigo que o guardava na Parte 1
+        expect(computeStageX({ ...PARTE_1, customX: '0,8926' }, PARTE_2).x).toBe(0.893);
+        expect(computeStageX(PARTE_1, { ...PARTE_2, customX: '0' }).error).toContain('positivo');
+    });
+
+    test('na 1ª etapa o escore bruto negativo vale zero; na 2ª, não', () => {
+        const boletim = {
+            mode: 'boletim',
+            ebp1Input: '-2',
+            ebp2Input: '-5',
+            nrInput: '6,076'
+        } as const;
+        const primeira = calculateStage(stage(1, boletim), PARAMS_MAP);
+        expect(primeira).toMatchObject({ ebp1: 0, ebp2: 0, app1: -9.544 });
+        expect(primeira.warnings.join(' ')).toContain('0,000');
+        expect(calculateStage(stage(2, boletim), PARAMS_MAP)).toMatchObject({
+            ebp1: -2,
+            ebp2: -5
+        });
+    });
+
+    test('faltar à 1ª etapa dá zero nos escores e na redação, não zero no AP1', () => {
+        const falta = calculateStage(stage(1, { absent: true }), PARAMS_MAP);
+        expect(falta).toMatchObject({ ebp1: 0, ebp2: 0, nr: 0, apEffective: -17.128 });
+        expect(falta.eliminationReasons).toEqual([]);
+
+        const total = calculatePasTotal(
+            [
+                stage(1, { absent: true, status: 'nao_realizada' }),
+                stage(2, { mode: 'boletim', ebp1Input: '5', ebp2Input: '30', nrInput: '3' }),
+                stage(3, { mode: 'boletim', ebp1Input: '5', ebp2Input: '30', nrInput: '4' })
+            ],
+            PARAMS_MAP
+        );
+        // 0 + 2×3 + 3×4 = 18: abaixo do mínimo de 20
+        expect(total.nrWeightedSum).toBe(18);
+        expect(total.eliminated).toBe(true);
+        expect(total.hasAllStages).toBe(true);
+
+        const semMedias = calculateStage(stage(1, { absent: true }), new Map());
+        expect(semMedias).toMatchObject({ nr: 0, apEffective: null });
+    });
+
+    test('a meta conta a falta da 1ª etapa e recusa escore acima dos 100 pontos da prova', () => {
+        const falta = calculatePasTotal(
+            [
+                stage(1, { absent: true, status: 'nao_realizada' }),
+                stage(2, { apInput: '0' }),
+                stage(3, { status: 'nao_realizada' })
+            ],
+            PARAMS_MAP
+        );
+        const meta = solveTargetScenarios(falta.stages, 12.872, SAMPLE_PROGRAM, 'ingles');
+        expect(meta.remainingStages).toEqual([3]);
+        expect(meta.uniformApNeeded).toBe(10);
+
+        const zerado = calculatePasTotal(
+            [
+                stage(1, { apInput: '0' }),
+                stage(2, { apInput: '0' }),
+                stage(3, { status: 'nao_realizada' })
+            ],
+            PARAMS_MAP
+        );
+        const impossivel = solveTargetScenarios(zerado.stages, 132, SAMPLE_PROGRAM, 'ingles');
+        for (const { estimatedRequirements } of impossivel.scenarios) {
+            expect(estimatedRequirements[3].feasible).toBe(false);
+            expect(estimatedRequirements[3].note).toContain('100 pontos');
+        }
     });
 
     test('estima metas de argumento e cenários realistas para etapas restantes', () => {

@@ -53,7 +53,6 @@ export interface PasStageState {
 }
 
 export interface PasItemCalcResult {
-    x: number | null;
     rawScore: number | null;
     errors: string[];
     totalWeight: number;
@@ -67,15 +66,14 @@ export interface PasStageCalcResult {
     absent: boolean;
     apRaw: number | null;
     apEffective: number | null;
-    clampedStage1: boolean;
     app1: number | null;
     app2: number | null;
     apnr: number | null;
     ebp1: number | null;
     ebp2: number | null;
     nr: number | null;
-    xPart1: number | null;
-    xPart2: number | null;
+    /** Parâmetro X da prova inteira, no modo por questões. */
+    x: number | null;
     eliminationReasons: string[];
     warnings: string[];
     usedFallbackParams: boolean;
@@ -234,9 +232,50 @@ function intNonNeg(raw: string): number {
     return Math.max(0, Math.trunc(parsed));
 }
 
-export function computeItemsScore(input: PasPartItemsInput): PasItemCalcResult {
+/** Peso dos itens de uma parte: 1 para o tipo A, 2 para B e C e 3 para D. */
+function partWeight(input: PasPartItemsInput): number {
+    return (
+        intNonNeg(input.naTotal) +
+        2 * intNonNeg(input.nbTotal) +
+        2 * intNonNeg(input.ncTotal) +
+        3 * intNonNeg(input.ndTotal)
+    );
+}
+
+/** O X digitado à mão vale para a prova inteira; rascunhos antigos o guardavam em cada parte. */
+export function manualX(part1: PasPartItemsInput, part2: PasPartItemsInput): string {
+    return part2.customX.trim() || part1.customX.trim();
+}
+
+/**
+ * O parâmetro X é um só por etapa: 100 dividido pelo peso das duas partes juntas, com três casas,
+ * como manda o edital. Com uma parte só, ele não pode ser calculado.
+ */
+export function computeStageX(
+    part1: PasPartItemsInput,
+    part2: PasPartItemsInput
+): { x: number | null; error: string | null } {
+    const typed = manualX(part1, part2);
+    if (typed) {
+        const custom = parseDecimal(typed);
+        if (custom === null) return { x: null, error: 'Informe um valor válido para X.' };
+        if (custom <= 0) return { x: null, error: 'Parâmetro X manual deve ser positivo.' };
+        return { x: roundHalfUp(custom, 3), error: null };
+    }
+    const [first, second] = [partWeight(part1), partWeight(part2)];
+    if (first > 0 && second > 0) return { x: roundHalfUp(100 / (first + second), 3), error: null };
+    return {
+        x: null,
+        error:
+            first > 0 || second > 0
+                ? 'Informe os itens das duas partes: o X é calculado com a prova inteira.'
+                : null
+    };
+}
+
+export function computeItemsScore(input: PasPartItemsInput, x: number | null): PasItemCalcResult {
     const errors: string[] = [];
-    const { ndScore: rawNdScore, customX: rawX, ...counts } = input;
+    const { ndScore: rawNdScore, customX: _, ...counts } = input;
     if (
         Object.values(counts).some((raw) => {
             if (!raw.trim()) return false;
@@ -286,24 +325,14 @@ export function computeItemsScore(input: PasPartItemsInput): PasItemCalcResult {
         errors.push('Informe uma pontuação não negativa para o tipo D.');
     }
 
-    const totalWeight = naTotal + 2 * nbTotal + 2 * ncTotal + 3 * ndTotal;
-    const customX = parseDecimal(rawX);
-    if (rawX.trim() && customX === null) errors.push('Informe um valor válido para X.');
-    let x: number | null = null;
-    if (customX !== null) {
-        if (customX <= 0) errors.push('Parâmetro X manual deve ser positivo.');
-        else x = roundHalfUp(customX, 4);
-    } else if (totalWeight > 0) {
-        x = roundHalfUp(100 / totalWeight, 4);
-    }
-
+    const totalWeight = partWeight(input);
     if (totalWeight === 0 || x === null || errors.length > 0) {
-        return { x, rawScore: null, errors, totalWeight };
+        return { rawScore: null, errors, totalWeight };
     }
 
     const rawObjective = (naC + naA - naW + 2 * (nbC + nbA) + 2 * (ncC + ncA) - 0.667 * ncW) * x;
     const rawTotal = roundHalfUp(rawObjective + (ndScore ?? 0), 3);
-    return { x, rawScore: rawTotal, errors: [], totalWeight };
+    return { rawScore: rawTotal, errors: [], totalWeight };
 }
 
 export function resolvePart1Stats(
@@ -327,49 +356,34 @@ export function calculateStage(
         absent: stageState.absent,
         apRaw: null,
         apEffective: null,
-        clampedStage1: false,
         app1: null,
         app2: null,
         apnr: null,
         ebp1: null,
         ebp2: null,
         nr: null,
-        xPart1: null,
-        xPart2: null,
+        x: null,
         eliminationReasons: [],
         warnings: [],
         usedFallbackParams: false
     };
 
-    if (stageState.absent) {
-        if (stageState.stage >= 2) {
-            base.eliminationReasons.push(
-                `Falta na ${stageState.stage}ª etapa elimina o candidato no PAS.`
-            );
-        } else {
-            base.warnings.push('Falta na 1ª etapa zera AP1 (não elimina isoladamente).');
-            base.apRaw = 0;
-            base.apEffective = 0;
-        }
+    if (stageState.absent && stageState.stage >= 2) {
+        base.eliminationReasons.push(
+            `Falta na ${stageState.stage}ª etapa elimina o candidato no PAS.`
+        );
         return base;
     }
 
-    if (stageState.status === 'nao_realizada') {
+    if (!stageState.absent && stageState.status === 'nao_realizada') {
         return base;
     }
 
-    if (stageState.mode === 'argumento') {
+    if (!stageState.absent && stageState.mode === 'argumento') {
         const apVal = parseDecimal(stageState.apInput);
         if (apVal === null) return base;
-        const apRounded = roundHalfUp(apVal, 3);
-        base.apRaw = apRounded;
-        if (stageState.stage === 1 && apRounded < 0) {
-            base.apEffective = 0;
-            base.clampedStage1 = true;
-            base.warnings.push('Na 1ª etapa, AP1 < 0 é ajustado automaticamente para 0,000.');
-        } else {
-            base.apEffective = apRounded;
-        }
+        base.apRaw = roundHalfUp(apVal, 3);
+        base.apEffective = base.apRaw;
         return base;
     }
 
@@ -377,16 +391,24 @@ export function calculateStage(
     let ebp2: number | null = null;
     let nr: number | null = null;
 
-    if (stageState.mode === 'boletim') {
+    if (stageState.absent) {
+        // Quem entra na 2ª etapa sem ter feito a 1ª recebe zero nos escores e na redação.
+        base.warnings.push(
+            'Falta na 1ª etapa não elimina: EBP1, EBP2 e redação valem 0,000 e o AP1 costuma ficar negativo.'
+        );
+        ebp1 = 0;
+        ebp2 = 0;
+        nr = 0;
+    } else if (stageState.mode === 'boletim') {
         ebp1 = parseDecimal(stageState.ebp1Input);
         ebp2 = parseDecimal(stageState.ebp2Input);
         nr = parseDecimal(stageState.nrInput);
     } else {
-        const p1Res = computeItemsScore(stageState.part1Items);
-        const p2Res = computeItemsScore(stageState.part2Items);
-        base.xPart1 = p1Res.x;
-        base.xPart2 = p2Res.x;
-        base.warnings.push(...p1Res.errors, ...p2Res.errors);
+        const { x, error } = computeStageX(stageState.part1Items, stageState.part2Items);
+        const p1Res = computeItemsScore(stageState.part1Items, x);
+        const p2Res = computeItemsScore(stageState.part2Items, x);
+        base.x = x;
+        base.warnings.push(...(error ? [error] : []), ...p1Res.errors, ...p2Res.errors);
         ebp1 = p1Res.rawScore;
         ebp2 = p2Res.rawScore;
         if (stageState.essayMode === 'auxiliar') {
@@ -406,6 +428,13 @@ export function calculateStage(
     base.ebp1 = ebp1 !== null ? roundHalfUp(ebp1, 3) : null;
     base.ebp2 = ebp2 !== null ? roundHalfUp(ebp2, 3) : null;
     base.nr = nr !== null ? roundHalfUp(nr, 3) : null;
+
+    // Só na 1ª etapa o edital troca o escore bruto negativo por zero. O AP1 pode ser negativo.
+    if (stageState.stage === 1 && ((base.ebp1 ?? 0) < 0 || (base.ebp2 ?? 0) < 0)) {
+        if (base.ebp1 !== null) base.ebp1 = Math.max(0, base.ebp1);
+        if (base.ebp2 !== null) base.ebp2 = Math.max(0, base.ebp2);
+        base.warnings.push('Na 1ª etapa, EBP1 ou EBP2 negativo vale 0,000 pelo edital.');
+    }
 
     if (stageState.stage === 3) {
         if (base.ebp1 !== null && base.ebp1 <= 0) {
@@ -447,15 +476,7 @@ export function calculateStage(
     base.app2 = app2;
     base.apnr = apnr;
     base.apRaw = apRaw;
-    if (stageState.stage === 1 && apRaw < 0) {
-        base.apEffective = 0;
-        base.clampedStage1 = true;
-        base.warnings.push(
-            'Na 1ª etapa, AP1 calculado < 0 foi ajustado para 0,000 conforme o edital.'
-        );
-    } else {
-        base.apEffective = apRaw;
-    }
+    base.apEffective = apRaw;
     return base;
 }
 
@@ -528,7 +549,7 @@ export function solveTargetScenarios(
     let remainingWeights = 0;
 
     for (const st of knownStages) {
-        if (st.apEffective !== null && st.status === 'realizada') {
+        if (st.apEffective !== null && (st.absent || st.status === 'realizada')) {
             knownWeighted += st.weight * st.apEffective;
         } else {
             remaining.push(st.stage);
@@ -585,10 +606,9 @@ export function solveTargetScenarios(
         const app1 = (10 * (assumedEbp1 - p1Stats.media)) / p1Stats.desvio_padrao;
         const apnr = (10 * (assumedNr - nrStats.media)) / nrStats.desvio_padrao;
         const neededApp2 = (neededAp - 0.072 * app1 - 0.1 * apnr) / 0.828;
-        const neededEbp2 = roundHalfUp(
-            p2Stats.media + (neededApp2 / 10) * p2Stats.desvio_padrao,
-            2
-        );
+        const exactEbp2 = roundHalfUp(p2Stats.media + (neededApp2 / 10) * p2Stats.desvio_padrao, 2);
+        // O escore da 1ª etapa nunca fica abaixo de zero.
+        const neededEbp2 = stage === 1 ? Math.max(0, exactEbp2) : exactEbp2;
         const netTipoAEquivalent = approxXPart2 > 0 ? Math.ceil(neededEbp2 / approxXPart2) : null;
 
         let feasible = true;
@@ -596,9 +616,11 @@ export function solveTargetScenarios(
         if (stage === 3 && neededEbp2 <= 0) {
             feasible = false;
             note = 'Atenção: embora o AF aceitasse escore menor, EBP2 <= 0 na 3ª etapa elimina.';
-        } else if (neededEbp2 > 105) {
+        } else if (assumedEbp1 + neededEbp2 > 100) {
             feasible = false;
-            note = 'Escore bruto exigido ultrapassa o teto usual de 100 pontos da Parte 2.';
+            note = 'O escore exigido passa dos 100 pontos da prova.';
+        } else if (stage === 1 && exactEbp2 <= 0) {
+            note = 'Qualquer escore na Parte 2 já alcança esta divisão da meta.';
         }
 
         return {
@@ -615,27 +637,13 @@ export function solveTargetScenarios(
 
     const makeSplit = (multipliers: Record<PasStageNumber, number>) => {
         if (remaining.length === 1) {
-            const st = remaining[0];
-            const val = st === 1 && uniformApNeeded < 0 ? 0 : uniformApNeeded;
-            return { [st]: val };
+            return { [remaining[0]]: uniformApNeeded };
         }
-        let active = [...remaining];
         const out: Record<number, number> = {};
-        let remainingSum = neededWeighted;
-        if (active.includes(1)) {
-            let weightedRatio = 0;
-            for (const st of active) weightedRatio += PAS_STAGE_WEIGHTS[st] * multipliers[st];
-            const ap1Test =
-                weightedRatio !== 0 ? (remainingSum / weightedRatio) * multipliers[1] : 0;
-            if (ap1Test < 0) {
-                out[1] = 0;
-                active = active.filter((st) => st !== 1);
-            }
-        }
         let weightedRatio = 0;
-        for (const st of active) weightedRatio += PAS_STAGE_WEIGHTS[st] * multipliers[st];
-        const scale = weightedRatio !== 0 ? remainingSum / weightedRatio : 0;
-        for (const st of active) {
+        for (const st of remaining) weightedRatio += PAS_STAGE_WEIGHTS[st] * multipliers[st];
+        const scale = weightedRatio !== 0 ? neededWeighted / weightedRatio : 0;
+        for (const st of remaining) {
             out[st] = roundHalfUp(scale * multipliers[st], 3);
         }
         return out;

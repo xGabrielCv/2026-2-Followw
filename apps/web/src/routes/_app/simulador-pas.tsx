@@ -40,6 +40,7 @@ import {
     calculatePasTotal,
     computeEssayNote,
     computeItemsScore,
+    manualX,
     fieldIssue,
     parseDecimal,
     resolvePart1Stats,
@@ -52,6 +53,7 @@ import {
     type PasStageState,
     type PasStageStatus
 } from '#/lib/pas-calculator';
+import { lowestPasCutoff, PAS_QUOTA_CHOICES, pasQuotaLabel } from '#/lib/pas-quotas';
 import { cn } from '#/lib/shadcn';
 import { useAppConfig } from '#/queries/app-config';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
@@ -222,19 +224,6 @@ function LabeledNumberInput({
         </div>
     );
 }
-
-const QUOTA_CHOICES: ReadonlyArray<readonly [string, string]> = [
-    ['universal', 'Sistema Universal'],
-    ['negros', 'Cotas para Negros'],
-    ['ep_baixa_ppi', 'Escolas Públicas · Renda ≤ SM · PPIQ'],
-    ['ep_baixa_ppi_pcd', 'EP · Renda ≤ SM · PPIQ + PcD'],
-    ['ep_baixa_nao_ppi', 'Escolas Públicas · Renda ≤ SM · Não PPIQ'],
-    ['ep_baixa_nao_ppi_pcd', 'EP · Renda ≤ SM · Não PPIQ + PcD'],
-    ['ep_alta_ppi', 'Escolas Públicas · Renda > SM · PPIQ'],
-    ['ep_alta_ppi_pcd', 'EP · Renda > SM · PPIQ + PcD'],
-    ['ep_alta_nao_ppi', 'Escolas Públicas · Renda > SM · Não PPIQ'],
-    ['ep_alta_nao_ppi_pcd', 'EP · Renda > SM · Não PPIQ + PcD']
-];
 
 function createDefaultStage(stage: PasStageNumber, subprograma: string): PasStageState {
     const emptyItems = Object.fromEntries(Object.keys(DEFAULT_PART1_ITEMS).map((key) => [key, '']));
@@ -499,17 +488,16 @@ function PasSimulatorContent() {
         const list = courses
             .map((course) => {
                 const summary = indicatorsMap[String(course.id)];
-                const cutoff =
-                    activeReachableQuota === 'universal'
-                        ? (summary?.pas_cotas_latest?.universal ?? summary?.pas_latest)
-                        : summary?.pas_cotas_latest?.[activeReachableQuota];
-                if (cutoff == null) return null;
+                const lowest = lowestPasCutoff(summary, activeReachableQuota);
+                if (!lowest) return null;
+                const { cutoff } = lowest;
                 const margin = roundHalfUp(total.af! - cutoff, 3);
                 if (margin < 0) return null;
                 return {
                     course,
                     cutoff,
-                    cycle: summary?.pas_cycle ?? 'Último ciclo',
+                    cycle: lowest.cycle ?? 'Último ciclo',
+                    system: lowest.quota,
                     margin,
                     campus: courseCampusLabel(course),
                     vacancies: summary?.vagas_nao_preenchidas_pas ?? 0
@@ -1280,8 +1268,29 @@ function PasSimulatorContent() {
                             {!activeQStage.absent && activeQStage.status !== 'nao_realizada' && (
                                 <>
                                     <div className="grid grid-cols-1 gap-4">
+                                        <StageXField
+                                            x={activeQResult.x}
+                                            value={manualX(
+                                                activeQStage.part1Items,
+                                                activeQStage.part2Items
+                                            )}
+                                            onChange={(customX) =>
+                                                updateStage(activeQIdx, {
+                                                    mode: 'questoes',
+                                                    part1Items: {
+                                                        ...activeQStage.part1Items,
+                                                        customX: ''
+                                                    },
+                                                    part2Items: {
+                                                        ...activeQStage.part2Items,
+                                                        customX
+                                                    }
+                                                })
+                                            }
+                                        />
                                         <PartItemsEditor
                                             title="Parte 1 · Língua Estrangeira (EBP1)"
+                                            x={activeQResult.x}
                                             value={activeQStage.part1Items}
                                             onChange={(next) =>
                                                 updateStage(activeQIdx, {
@@ -1293,6 +1302,7 @@ function PasSimulatorContent() {
                                         />
                                         <PartItemsEditor
                                             title="Parte 2 · Conhecimentos Gerais (EBP2)"
+                                            x={activeQResult.x}
                                             value={activeQStage.part2Items}
                                             onChange={(next) =>
                                                 updateStage(activeQIdx, {
@@ -1520,7 +1530,7 @@ function PasSimulatorContent() {
                                     className="self-center text-sm font-medium text-primary hover:underline"
                                 >
                                     {selectedCourse?.name ?? 'Selecionar curso desejado'} ·{' '}
-                                    {QUOTA_CHOICES.find(
+                                    {PAS_QUOTA_CHOICES.find(
                                         ([id]) => id === draft.targetQuotaId
                                     )?.[1] ?? 'Modalidade'}
                                 </a>
@@ -1857,7 +1867,7 @@ function PasSimulatorContent() {
                             }
                             className="h-10 rounded-xl border border-border bg-background px-2.5 text-xs text-foreground"
                         >
-                            {QUOTA_CHOICES.map(([qid, qlabel]) => (
+                            {PAS_QUOTA_CHOICES.map(([qid, qlabel]) => (
                                 <option key={qid} value={qid}>
                                     {qlabel}
                                 </option>
@@ -2050,9 +2060,10 @@ function PasSimulatorContent() {
                                 </h2>
                             </div>
                             <p className="text-[11px] text-muted-foreground">
-                                Cursos cujo corte mínimo, na modalidade escolhida, fica igual ou
-                                abaixo do seu AF. Usa o último ciclo com dado de cada curso e não
-                                substitui a apuração oficial de chamadas.
+                                Cursos em que seu AF alcança o corte de algum sistema em que você
+                                concorre: a modalidade escolhida, as menos restritivas e o
+                                Universal. Usa o último ciclo com dado de cada um e não substitui a
+                                apuração oficial.
                             </p>
                         </div>
                     </div>
@@ -2063,7 +2074,7 @@ function PasSimulatorContent() {
                             onChange={(e) => setReachableQuota(e.target.value)}
                             className="col-span-2 h-9 rounded-lg border border-border bg-background px-2 text-xs sm:col-span-3 desk:col-span-2"
                         >
-                            {QUOTA_CHOICES.map(([id, label]) => (
+                            {PAS_QUOTA_CHOICES.map(([id, label]) => (
                                 <option key={id} value={id}>
                                     {label}
                                 </option>
@@ -2120,8 +2131,8 @@ function PasSimulatorContent() {
 
                     {reachableCourses.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
-                            Nenhum curso com registro no Sistema Universal ficou abaixo do AF atual
-                            nesse filtro de campus.
+                            Nenhum curso com nota de corte publicada fica igual ou abaixo do seu AF
+                            com essa modalidade e esses filtros.
                         </p>
                     ) : (
                         <>
@@ -2129,54 +2140,71 @@ function PasSimulatorContent() {
                                 {(showAllReachable
                                     ? reachableCourses
                                     : reachableCourses.slice(0, 9)
-                                ).map(({ course, cutoff, cycle, margin, campus, vacancies }) => (
-                                    <button
-                                        key={course.id}
-                                        type="button"
-                                        aria-label={`Selecionar ${course.name} (${course.degree})`}
-                                        onClick={() =>
-                                            updateDraft((p) => ({
-                                                ...p,
-                                                targetCourseId: course.id
-                                            }))
-                                        }
-                                        className="flex flex-col justify-between gap-1.5 rounded-xl border border-border/70 p-3 text-left text-xs transition-colors hover:border-primary/50 hover:bg-muted/30"
-                                    >
-                                        <div>
-                                            <p className="leading-snug font-semibold break-words text-foreground">
-                                                {course.name}
-                                            </p>
-                                            <p className="text-[11px] text-muted-foreground">
-                                                {course.degree}
-                                                {course.shift ? ` · ${course.shift}` : ''} ·{' '}
-                                                {campus}
-                                            </p>
-                                            {vacancies > 0 && (
-                                                <p className="mt-0.5 text-[11px] font-medium text-info">
-                                                    {vacancies}{' '}
-                                                    {vacancies === 1
-                                                        ? 'vaga ficou sem preencher'
-                                                        : 'vagas ficaram sem preencher'}
+                                ).map(
+                                    ({
+                                        course,
+                                        cutoff,
+                                        cycle,
+                                        system,
+                                        margin,
+                                        campus,
+                                        vacancies
+                                    }) => (
+                                        <button
+                                            key={course.id}
+                                            type="button"
+                                            aria-label={`Selecionar ${course.name} (${course.degree})`}
+                                            onClick={() =>
+                                                updateDraft((p) => ({
+                                                    ...p,
+                                                    targetCourseId: course.id
+                                                }))
+                                            }
+                                            className="flex flex-col justify-between gap-1.5 rounded-xl border border-border/70 p-3 text-left text-xs transition-colors hover:border-primary/50 hover:bg-muted/30"
+                                        >
+                                            <div>
+                                                <p className="leading-snug font-semibold break-words text-foreground">
+                                                    {course.name}
                                                 </p>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
-                                            <span className="text-muted-foreground">
-                                                {cycle}:{' '}
-                                                <strong className="font-mono text-foreground">
-                                                    {formatPasScore(cutoff)}
-                                                </strong>
-                                            </span>
-                                            <span className="inline-flex items-center gap-0.5 font-mono font-semibold text-success">
-                                                <CheckCircle2
-                                                    className="size-3"
-                                                    aria-hidden="true"
-                                                />
-                                                +{formatPasScore(margin)}
-                                            </span>
-                                        </div>
-                                    </button>
-                                ))}
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    {course.degree}
+                                                    {course.shift
+                                                        ? ` · ${course.shift}`
+                                                        : ''} ·{' '}
+                                                    {campus}
+                                                </p>
+                                                {activeReachableQuota !== 'universal' && (
+                                                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                                        Pelo corte de: {pasQuotaLabel(system)}
+                                                    </p>
+                                                )}
+                                                {vacancies > 0 && (
+                                                    <p className="mt-0.5 text-[11px] font-medium text-info">
+                                                        {vacancies}{' '}
+                                                        {vacancies === 1
+                                                            ? 'vaga ficou sem preencher'
+                                                            : 'vagas ficaram sem preencher'}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
+                                                <span className="text-muted-foreground">
+                                                    {cycle}:{' '}
+                                                    <strong className="font-mono text-foreground">
+                                                        {formatPasScore(cutoff)}
+                                                    </strong>
+                                                </span>
+                                                <span className="inline-flex items-center gap-0.5 font-mono font-semibold text-success">
+                                                    <CheckCircle2
+                                                        className="size-3"
+                                                        aria-hidden="true"
+                                                    />
+                                                    +{formatPasScore(margin)}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    )
+                                )}
                             </div>
                             {reachableCourses.length > 9 && (
                                 <Button
@@ -2208,19 +2236,61 @@ function PasSimulatorContent() {
     );
 }
 
+/** O X vale para a prova inteira da etapa, por isso fica fora das duas partes. */
+function StageXField({
+    x,
+    value,
+    onChange
+}: {
+    x: number | null;
+    value: string;
+    onChange: (next: string) => void;
+}) {
+    return (
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border/70 p-3 text-xs">
+            <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-foreground">
+                        X da prova ={' '}
+                        <span className="font-mono">
+                            {x === null ? '—' : x.toFixed(3).replace('.', ',')}
+                        </span>
+                    </span>
+                    <HelpHint topic={PAS_HELP_TOPICS.parametro_x} compact />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                    Um só para as duas partes, calculado com o total de itens.
+                </p>
+            </div>
+            <LabeledNumberInput
+                label="X manual (opcional)"
+                type="number"
+                step="0.001"
+                placeholder="Automático"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                className="w-36"
+                inputClassName="h-10 px-2 text-sm"
+            />
+        </div>
+    );
+}
+
 function PartItemsEditor({
     title,
+    x,
     value,
     onChange,
     compact = false
 }: {
     title: string;
+    x: number | null;
     value: PasPartItemsInput;
     onChange: (next: PasPartItemsInput) => void;
     compact?: boolean;
 }) {
     const [showAdvanced, setShowAdvanced] = useState(!compact);
-    const calc = computeItemsScore(value);
+    const calc = computeItemsScore(value, x);
 
     const setField = (field: keyof PasPartItemsInput, next: string) =>
         onChange({ ...value, [field]: next });
@@ -2229,12 +2299,6 @@ function PartItemsEditor({
         <div className="flex flex-col gap-2.5 rounded-xl border border-border/70 p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">{title}</span>
-                <div className="flex items-center gap-1.5">
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                        X = {calc.x !== null ? calc.x.toFixed(4) : '—'}
-                    </Badge>
-                    <HelpHint topic={PAS_HELP_TOPICS.parametro_x} compact />
-                </div>
             </div>
 
             {calc.errors.length > 0 && (
@@ -2283,8 +2347,8 @@ function PartItemsEditor({
                 className="self-start text-[11px] font-medium text-primary hover:underline"
             >
                 {showAdvanced
-                    ? 'Ocultar itens Tipo B, C, D e parâmetro X manual'
-                    : 'Configurar Tipo B, Tipo C, Discursiva (Tipo D) e X manual'}
+                    ? 'Ocultar itens Tipo B, C e D'
+                    : 'Configurar Tipo B, Tipo C e Discursiva (Tipo D)'}
             </button>
 
             {showAdvanced && (
@@ -2344,7 +2408,7 @@ function PartItemsEditor({
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
                         <LabeledNumberInput
                             label="Itens Tipo D (qtd)"
                             type="number"
@@ -2360,15 +2424,6 @@ function PartItemsEditor({
                             placeholder="Ex.: 3,5"
                             value={value.ndScore}
                             onChange={(e) => setField('ndScore', e.target.value)}
-                            inputClassName="h-10 px-2 text-sm"
-                        />
-                        <LabeledNumberInput
-                            label="X manual (opc.)"
-                            type="number"
-                            step="0.0001"
-                            placeholder="Auto"
-                            value={value.customX}
-                            onChange={(e) => setField('customX', e.target.value)}
                             inputClassName="h-10 px-2 text-sm"
                         />
                     </div>

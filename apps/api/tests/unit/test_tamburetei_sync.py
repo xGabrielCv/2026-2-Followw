@@ -427,3 +427,31 @@ def test_tamburetei_fora_do_ar_vira_mensagem_clara_no_painel():
     assert sources._failure("Traceback: boom", "Tamburetei").startswith(
         "Falha na sincronização Tamburetei"
     )
+
+
+def test_corte_da_cota_diz_de_qual_ciclo_veio():
+    """Cota sem selecionados no ciclo mais novo usa um corte antigo, e a tela precisa dizer isso."""
+    from api.tamburetei import PasCycleEntry, PasQuotaScore, _latest_quota_cutoffs
+
+    base = {
+        "sistema": "Universal",
+        "url": "https://exemplo.invalid/pas",
+        "nome": "ADMINISTRAÇÃO",
+        "campus": "Darcy Ribeiro",
+        "grau": "Bacharelado",
+        "turno": "DIURNO",
+        "pagina": 1,
+    }
+    history = [
+        PasCycleEntry(ciclo="2023-2025", minimo="40.1", **base),
+        PasCycleEntry(
+            ciclo="2021-2023",
+            minimo="38",
+            cotas={"negros": PasQuotaScore(minimo="12.5")},
+            **base,
+        ),
+    ]
+    assert _latest_quota_cutoffs(history) == {
+        "universal": (40.1, "2023-2025"),
+        "negros": (12.5, "2021-2023"),
+    }

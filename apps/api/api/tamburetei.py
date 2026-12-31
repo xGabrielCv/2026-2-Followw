@@ -250,6 +250,8 @@ class CourseIndicatorSummary(BaseModel):
     vagas_pas: int | None = None
     # corte mínimo do ciclo mais recente por cota (id da cota -> nota); só valores numéricos
     pas_cotas_latest: dict[str, float] = {}
+    # de qual ciclo é o corte de cada cota: numa cota sem selecionados recentes, é um mais antigo
+    pas_cotas_cycle: dict[str, str] = {}
     vagas_nao_preenchidas_pas: int | None = None
     latest_metrics: CourseYearMetrics | None = None
 
@@ -543,17 +545,19 @@ def _compute_pas_stats(
     return latest_score, average, latest_cycle
 
 
-def _latest_quota_cutoffs(history: list[PasCycleEntry]) -> dict[str, float]:
-    """Para cada cota, o corte mínimo do ciclo mais recente em que ela tem valor numérico."""
-    out: dict[str, float] = {}
+def _latest_quota_cutoffs(
+    history: list[PasCycleEntry],
+) -> dict[str, tuple[float, str]]:
+    """Para cada cota, o corte mínimo e o ciclo mais recente em que ela tem valor numérico."""
+    out: dict[str, tuple[float, str]] = {}
     for entry in history:  # já ordenado do ciclo mais novo para o mais antigo
         universal = _parse_float(entry.minimo)
         if universal is not None:
-            out.setdefault("universal", round(universal, 3))
+            out.setdefault("universal", (round(universal, 3), entry.ciclo))
         for quota_id, score in entry.cotas.items():
             value = _parse_float(score.minimo)
             if value is not None:
-                out.setdefault(quota_id, round(value, 3))
+                out.setdefault(quota_id, (round(value, 3), entry.ciclo))
     return out
 
 
@@ -910,6 +914,7 @@ def course_indicator_summary(
         modality=modality,
         include_preliminary=include_preliminary,
     )
+    cutoffs = _latest_quota_cutoffs(detail.pas_history)
     return CourseIndicatorSummary(
         pas_latest=detail.pas_latest,
         pas_average=detail.pas_average,
@@ -941,7 +946,8 @@ def course_indicator_summary(
             ),
             None,
         ),
-        pas_cotas_latest=_latest_quota_cutoffs(detail.pas_history),
+        pas_cotas_latest={key: value for key, (value, _) in cutoffs.items()},
+        pas_cotas_cycle={key: cycle for key, (_, cycle) in cutoffs.items()},
         vagas_nao_preenchidas_pas=next(
             (
                 e.vagas_nao_preenchidas

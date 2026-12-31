@@ -2150,6 +2150,13 @@ export interface components {
             pas_cotas_latest?: {
                 [key: string]: number;
             };
+            /**
+             * Pas Cotas Cycle
+             * @default {}
+             */
+            pas_cotas_cycle?: {
+                [key: string]: string;
+            };
             vagas_nao_preenchidas_pas?: number | null;
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
         };

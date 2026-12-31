@@ -18,10 +18,10 @@ export const PAS_HELP_TOPICS: Record<string, HelpTopic> = {
             'Representam seu desempenho padronizado em cada uma das três etapas do PAS (1º, 2º e 3º anos do Ensino Médio) em relação à média e ao desvio-padrão dos candidatos não eliminados daquela etapa.',
         formula:
             'AP_j = 0,072 × APP1 + 0,828 × APP2 + 0,1 × APNR (arredondado em 3 casas decimais)',
-        unit: 'Escala padronizada Z × 10 (aceita valores negativos na 2ª e 3ª etapas)',
+        unit: 'Escala padronizada Z × 10 (aceita valores negativos)',
         source: 'Edital PAS/UnB — Anexo V (Cebraspe)',
         limitations:
-            'Na 1ª etapa, se o AP1 calculado resultar em número menor que zero, o edital converte AP1 para 0,000. Na 2ª e 3ª etapas, valores negativos permanecem válidos.',
+            'Um argumento negativo é válido nas três etapas e entra com o sinal no AF. O piso de 0,000 da 1ª etapa vale para os escores brutos EBP1 e EBP2, não para o AP1.',
         officialUrl: 'https://pas.unb.br/calculo-da-nota',
         officialLabel: 'Cálculo oficial da nota — PAS/UnB'
     },
@@ -89,7 +89,8 @@ export const PAS_HELP_TOPICS: Record<string, HelpTopic> = {
         title: 'Parâmetro X e Pesos da Prova',
         summary:
             'Multiplicador que equaliza a pontuação máxima objetiva da prova para exatamente 100 pontos independentemente de pequenas variações ou questões anuladas.',
-        formula: 'X = 100 / (NA + 2×NB + 2×NC + 3×ND)',
+        formula:
+            'X = 100 / (NA + 2×NB + 2×NC + 3×ND), com os itens das duas partes e 3 casas decimais',
         unit: 'Fator multiplicador adimensional',
         limitations:
             'Quando uma questão objetiva é anulada em favor de todos, a pontuação integral daquele item é atribuída a todos os candidatos presentes; itens em branco sempre pontuam zero.'
@@ -104,10 +105,12 @@ export const PAS_HELP_TOPICS: Record<string, HelpTopic> = {
     },
     etapa1_clamping: {
         id: 'etapa1_clamping',
-        title: 'Trava de Mínimo na 1ª Etapa (AP1 >= 0)',
+        title: 'Regras só da 1ª Etapa',
         summary:
-            'Pelo regimento do PAS/UnB, se o Argumento Padronizado da 1ª etapa (AP1) for negativo, ele é ajustado para 0,000. Já AP2 e AP3 mantêm eventuais sinais negativos no cálculo do AF.',
-        unit: 'Regra de arredondamento e piso oficial da Etapa 1'
+            'Na 1ª etapa, EBP1 ou EBP2 negativo é trocado por 0,000. Quem faltou recebe 0,000 em EBP1, EBP2 e na redação, e não é eliminado por isso. O AP1 é calculado com esses valores e pode ser negativo.',
+        unit: 'Piso oficial dos escores brutos da Etapa 1',
+        officialUrl: 'https://pas.unb.br/calculo-da-nota',
+        officialLabel: 'Cálculo oficial da nota — PAS/UnB'
     },
     subprograma_media_dp: {
         id: 'subprograma_media_dp',
