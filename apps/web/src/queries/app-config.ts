@@ -31,7 +31,6 @@ export function useAppConfig() {
     }, [calendar]);
     return {
         config: data,
-        refreshing: query.isFetching,
         calendar: data?.calendar,
         allowCurrentSchedule: Boolean(data?.flags?.current_plan),
         absenceUnit: data?.flags?.absence_hours ? ('hora' as const) : ('dia' as const),

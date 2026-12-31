@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Bell, Check, ChevronRight, Circle, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
@@ -25,7 +25,7 @@ import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { previousRegularSemester } from '#/lib/materials';
 import { blocked, popupSlot } from '#/lib/popup-slot';
 import { cn } from '#/lib/shadcn';
-import { useAppConfig } from '#/queries/app-config';
+import { appConfigQueryOptions, useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/classrooms';
 import { meQueryOptions } from '#/queries/me';
 import { findOwnReview, ownReviews } from '#/queries/reviews';
@@ -569,7 +569,8 @@ export function SemesterAlertPrompt() {
 function AccountSemesterAlert() {
     const hydrated = useSyncExternalStore(subscribeNothing, isClient, isServer);
     const { data: user } = useQuery(meQueryOptions);
-    const { alert, calendar, refreshing } = useAppConfig();
+    const { alert, calendar } = useAppConfig();
+    const refreshing = useIsFetching({ queryKey: appConfigQueryOptions.queryKey }) > 0;
     const [today, setToday] = useState(brasiliaToday);
     useEffect(() => {
         const update = () => setToday(brasiliaToday());
