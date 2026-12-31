@@ -10,14 +10,24 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Calculadora de notas:** dentro da turma, anote cada avaliação com peso e nota e veja quanto falta para cada menção.
+  Fica só no seu aparelho. [Como funciona](../recursos/turmas.md#calculadora-de-notas).
+- **Calendário em outra agenda:** baixe um arquivo `.ics` com as suas aulas e compromissos para abrir no Google Agenda,
+  no Outlook ou no calendário do celular. [Como funciona](../recursos/calendario.md#levar-para-outra-agenda).
+- **Provas e entregas na Início:** o que os professores publicaram no SIGAA aparece junto dos seus lembretes.
+- **Notícias novas marcadas:** na **Início**, um selo mostra as notícias das turmas que você ainda não viu.
+- **Tema à vista:** escolha entre **Sistema**, **Claro** e **Escuro** no **Perfil** ou, sem entrar na conta, na aba **Mais**.
+- **Contas revistas:** o simulador do PAS, o IRA com trancamento e o plano de formatura foram conferidos com os
+  documentos oficiais e corrigidos onde divergiam.
+- **Perfil no SIGAA:** acentos e emojis deixam de sair trocados quando você edita a sua descrição.
+- **Mais rápido:** a primeira visita baixa menos código e a busca de matérias responde em menos tempo.
 - **Exportar meus dados:** em **Perfil → Uso de dados**, baixe uma cópia legível do que o Followw tem sobre você. O
   arquivo é montado no seu aparelho.
 - **Por que pedimos a senha:** a tela de entrada e a política de privacidade explicam o motivo e como ela é protegida.
 - **Fluxo de outros cursos:** passa a mostrar a matriz ativa mais recente. O do seu curso continua o do seu ingresso.
 - **Atestado de matrícula e notas:** agora ficam no **Perfil**, junto da carteirinha e do histórico, com prévia e
   opção de imprimir ou salvar em PDF. O app não guarda esses documentos.
-- **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão (opção do painel,
-  desligada por padrão). Nas férias, a contagem até o semestre regular aparece sempre.
+- **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão. Nas férias, a contagem até o semestre regular aparece sempre.
 - **Turmas sem aula ministrada:** a frequência agora aparece como 0% de andamento em vez de falhar quando o SIGAA
   ainda deixa a barra vazia.
 - **Matrizes e disciplinas atualizadas:** o catálogo público acompanha a versão mais recente do projeto original.

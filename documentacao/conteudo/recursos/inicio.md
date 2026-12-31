@@ -5,7 +5,7 @@ A tela inicial mostra o seu dia em um só lugar:
 - **aula atual e próxima aula**, com o tempo que falta;
 - as **turmas de hoje**, com horário e sala;
 - o **cardápio do RU** da refeição em andamento (ou da próxima);
-- avisos do calendário acadêmico e das suas turmas;
+- avisos do calendário acadêmico e das suas turmas, com um selo nas notícias que você ainda não viu;
 - **lembretes** do que você lançou e das provas e entregas que os professores publicaram no SIGAA.
 
 No computador, o espaço lateral mostra estatísticas do semestre. No celular, os cartões são compactos e a navegação

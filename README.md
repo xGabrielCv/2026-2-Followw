@@ -54,8 +54,9 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 
 ### 🎓 Com a conta do SIGAA (stateless)
 
-* 📅 **Agenda do dia**, com aula atual, próxima aula e tempo restante;
-* 🏫 **Minhas turmas**: notas, postagens, downloads de anexos, **plano de ensino** e **frequência** com calendário e alerta de 25%;
+* 📅 **Agenda do dia**, com aula atual, próxima aula, tempo restante e as provas e entregas publicadas no SIGAA;
+* 🗓️ **Calendário** do semestre com os seus compromissos e cópia em `.ics` para outra agenda;
+* 🏫 **Minhas turmas**: notas, postagens, downloads de anexos, **plano de ensino**, **frequência** com calendário e alerta de 25% e **calculadora de notas** (quanto falta para cada menção);
 * 🧪 **Simulador de grades** (otimizador em Web Worker e exportação em **PDF da grade**), **simulador de IRA e MP**, **faltas e trancamento** e **projeção de formatura / integralização**;
 * 🎉 **Wrapped**: retrospectiva do período calculada 100% no seu aparelho (com tela de conferência opcional);
 * 🧠 **Recomendações** de matérias pelo fluxo e **estatísticas comparadas** (calculadas no aparelho, com exportação em Dados Abertos CSV/JSON e opção de prévia preliminar do Anuário DPO);
@@ -66,7 +67,7 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 ### 🤝 Comunidade anônima & 🛠️ Administração
 
 * ⭐ Avaliações de professores, 💬 grupos das turmas, 📁 materiais (varredura `YARA-X`, inspetor PDF/OLE2, ClamAV opcional e reconstrução), ❓ fórum e 📘 guias;
-* 🖥️ Painel em `/api/admin` com RBAC (`moderator`, `administrator`, `owner`), MFA TOTP com step-up de 15 min, **Central da comunidade** (conferência, edição, fila de aprovação, filtro de spam e cotas), **verificador diário de links**, **acompanhamento de deploy**, **notificações `ntfy` sem dados pessoais**, operação de pools/circuitos, sincronização agendada, suporte, aviso operacional público, auditoria imutável e gateway isolado do CloudBeaver Community para o Owner.
+* 🖥️ Painel em `/api/admin` com RBAC (`moderator`, `administrator`, `owner`), MFA TOTP com step-up de 15 min, **Central da comunidade** (conferência, edição, fila de aprovação, filtro de spam e cotas), **verificador diário de links**, **acompanhamento de deploy**, **notificações `ntfy` sem dados pessoais**, operação de pools/circuitos, sincronização agendada, suporte, aviso operacional público, auditoria imutável que diz o que mudou em cada configuração e gateway isolado do CloudBeaver Community para o Owner.
 
 ---
 
