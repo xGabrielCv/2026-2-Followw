@@ -86,6 +86,7 @@ describe('BottomNavigation', () => {
         );
         expect(pages.size).toBeGreaterThan(15);
         for (const page of pages) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- cada página usa o mesmo roteador, uma por vez
             const active = (await renderNavigation(page)).match(
                 /<a\b[^>]*aria-current="page"[^>]*>/
             );
