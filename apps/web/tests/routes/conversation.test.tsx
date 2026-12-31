@@ -9,9 +9,9 @@ import { afterEach, expect, spyOn, test } from 'bun:test';
 
 import type { PostDetails } from '#/queries/community';
 
+import { Conversation } from '#/components/community/Conversation';
 import { apiClient } from '#/queries/client';
 import { meQueryOptions } from '#/queries/me';
-import { Conversation } from '#/routes/_app/comunidade_.$id';
 
 import { useDom } from '../helpers/dom';
 

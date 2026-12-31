@@ -20,9 +20,7 @@ import {
     LostItemDialog,
     Options,
     Guidance,
-    handoffs,
-    sites,
-    siteLabels
+    handoffs
 } from '#/components/community/LostItemDialog';
 import { LostItemPhotos } from '#/components/community/LostItemPhotos';
 import { ReportButton, CommunitySupport } from '#/components/community/ReportButton';
@@ -38,6 +36,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { useIsOwn } from '#/lib/author';
+import { siteLabels, sites } from '#/lib/lost-item-sites';
 import { menuVisible, appConfigQueryOptions } from '#/queries/app-config';
 import {
     type Notice,

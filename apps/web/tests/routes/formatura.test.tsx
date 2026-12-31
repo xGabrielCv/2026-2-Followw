@@ -21,7 +21,7 @@ import { useDom } from '../helpers/dom';
 
 const dom = useDom();
 let HubRoute: typeof import('#/routes/_app/formatura').Route;
-let GraduationSection: typeof import('#/routes/_app/formatura_.$secao').GraduationSection;
+let GraduationSection: typeof import('#/components/graduation/GraduationSection').GraduationSection;
 let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
@@ -33,7 +33,7 @@ beforeAll(async () => {
         await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
     };
     ({ Route: HubRoute } = await import('#/routes/_app/formatura'));
-    ({ GraduationSection } = await import('#/routes/_app/formatura_.$secao'));
+    ({ GraduationSection } = await import('#/components/graduation/GraduationSection'));
 });
 
 afterAll(() => restoreLayoutEffect?.());

@@ -9,15 +9,15 @@ import {
 import { afterEach, describe, expect, test } from 'bun:test';
 import { useState } from 'react';
 
-import { Dialog } from '#/components/ui/dialog';
-import { MURAL_CARDS } from '#/lib/mural-unb';
-import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
 import {
     MuralCardDialogBody,
     resolveDestinations,
-    Route,
     type MuralCardKey
-} from '#/routes/_app/mural-unb';
+} from '#/components/mural/MuralPage';
+import { Dialog } from '#/components/ui/dialog';
+import { MURAL_CARDS } from '#/lib/mural-unb';
+import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
+import { Route } from '#/routes/_app/mural-unb';
 
 import { useDom } from '../helpers/dom';
 

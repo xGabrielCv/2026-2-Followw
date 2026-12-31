@@ -149,7 +149,7 @@ function SimuladorPage() {
                             setEditing(false);
                         }}
                         className={cn(
-                            'focus-visible:focus-ring flex shrink-0 flex-col items-start rounded-2xl px-3 py-2 text-left ring-1 transition-colors',
+                            'flex shrink-0 flex-col items-start rounded-2xl px-3 py-2 text-left ring-1 transition-colors focus-visible:focus-ring',
                             plan.id === active?.id
                                 ? 'bg-primary/10 ring-primary/50'
                                 : 'bg-card ring-foreground/8 hover:ring-primary/30'
@@ -293,7 +293,7 @@ function RenameForm({ plan, onDone }: { plan: SchedulePlan; onDone: () => void }
 const hours = (minutes: number) => `${Math.round(minutes / 6) / 10}h`.replace('.', ',');
 
 /** Uma coluna por grade: o que muda entre elas no semestre escolhido. */
-export function Comparison({
+function Comparison({
     plans,
     semester,
     activeId

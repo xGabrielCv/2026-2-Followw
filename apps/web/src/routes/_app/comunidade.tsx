@@ -306,7 +306,7 @@ function PostList({
     );
 }
 
-export function PostCard({ post }: { post: PostItem }) {
+function PostCard({ post }: { post: PostItem }) {
     const isOwn = useIsOwn();
     return (
         <Link

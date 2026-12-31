@@ -40,7 +40,7 @@ function NovoGuiaPage() {
     return user ? <TutorialForm /> : <LoginPromptCard />;
 }
 
-export function TutorialForm() {
+function TutorialForm() {
     const [title, setTitle] = useState('');
     const [summary, setSummary] = useState('');
     const [body, setBody] = useState('');

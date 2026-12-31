@@ -12,7 +12,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
-import { CAMPUSES, CAMPUS_LABELS } from '#/lib/campus';
+import { siteLabels, sites } from '#/lib/lost-item-sites';
 import { addDays, nowInBrasilia } from '#/lib/schedule';
 import { ApiError } from '#/queries/errors';
 import {
@@ -22,8 +22,6 @@ import {
     photoExtension
 } from '#/queries/lost-items';
 
-export const sites = [...CAMPUSES, 'other'] as const;
-export const siteLabels = { ...CAMPUS_LABELS, other: 'Outro campus' };
 const items = [
     'Bolsa',
     'Caderno',
