@@ -78,6 +78,8 @@ export function useAppConfig() {
         recap: data?.flags?.recap === true,
         recapConfig: data?.recap,
         // contagem até o verão na Início: nasce desligada
+        classroomScores: data?.flags?.classroom_scores !== false,
+        calendarFile: data?.flags?.calendar_file !== false,
         dataExport: data?.flags?.data_export !== false,
         passwordExplainer: data?.flags?.password_explainer !== false,
         summerCountdown: data?.entry?.home_summer_countdown ?? ('desligado' as const),

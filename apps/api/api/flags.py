@@ -26,6 +26,8 @@ FlagKey = Literal[
     "doc_grades",
     "data_export",
     "password_explainer",
+    "classroom_scores",
+    "calendar_file",
 ]
 
 # Escritas da comunidade (ligadas por padrão): desligar para conter spam ou manutenção.
@@ -46,6 +48,8 @@ FLAGS: dict[str, str] = {
     "doc_enrollment": "Emitir o atestado de matrícula",
     "doc_grades": "Emitir o relatório de notas",
     "data_export": "Botão Exportar meus dados (Uso de dados)",
+    "classroom_scores": "Minhas notas na página da turma (conta no aparelho)",
+    "calendar_file": "Calendário: baixar arquivo para outra agenda (.ics)",
     "password_explainer": "Explicação 'Por que pedimos a senha do SIGAA?' no login",
     "telemetry": "Contagem de uso com consentimento",
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
