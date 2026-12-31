@@ -103,7 +103,9 @@ describe('simulador 2.0', () => {
             })
         ).suggestions;
         expect(first.items.find((item) => item.code === 'B')?.number).toBe('01');
-        expect(first.metrics.gapMinutes).toBe(10);
+        // os 10 minutos entre 24M12 e 24M34 são troca de sala, não janela
+        expect(first.metrics.gapMinutes).toBe(0);
+        expect(first.reasons).toContain('sem janelas entre as aulas');
         expect(
             metricsOf([turma('A', '01', '2M12'), turma('B', '02', '2T45')]).gapMinutes
         ).toBeGreaterThan(100);

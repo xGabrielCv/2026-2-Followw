@@ -205,7 +205,7 @@ export function formatDuration(minutes: number) {
 }
 
 // intervalos curtos, como a troca de sala entre horários, não aparecem
-const MIN_GAP_MINUTES = 15;
+export const MIN_GAP_MINUTES = 15;
 
 export interface DayOverview {
     count: number;

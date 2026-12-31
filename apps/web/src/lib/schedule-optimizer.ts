@@ -1,6 +1,12 @@
 import type { PlannedClass } from '#/lib/planned-schedule';
 
-import { type ClassTime, overlaps, parseSchedule } from '#/lib/schedule';
+import {
+    type ClassTime,
+    formatDuration,
+    MIN_GAP_MINUTES,
+    overlaps,
+    parseSchedule
+} from '#/lib/schedule';
 
 // Prévia local de horários; requisitos não confirmados geram avisos ou exclusão no modo estrito.
 
@@ -111,7 +117,9 @@ export function metricsOf(items: PlannedClass[]): Metrics {
         let end = toMinutes(sorted[0].end);
         let total = toMinutes(sorted[0].end) - toMinutes(sorted[0].start);
         for (const time of sorted.slice(1)) {
-            gapMinutes += Math.max(0, toMinutes(time.start) - end);
+            const gap = toMinutes(time.start) - end;
+            // os 10 minutos entre um bloco e o seguinte não são janela
+            if (gap >= MIN_GAP_MINUTES) gapMinutes += gap;
             end = Math.max(end, toMinutes(time.end));
             total += toMinutes(time.end) - toMinutes(time.start);
         }
@@ -294,7 +302,7 @@ export function suggestSchedules(
             `${metrics.days} ${metrics.days === 1 ? 'dia' : 'dias'} no campus`,
             metrics.gapMinutes === 0
                 ? 'sem janelas entre as aulas'
-                : `${Math.round(metrics.gapMinutes / 60)}h de janelas no total`
+                : `${formatDuration(metrics.gapMinutes)} de janelas no total`
         ];
         if (prefs.avoidShifts.length) {
             const avoided = prefs.avoidShifts.reduce(
