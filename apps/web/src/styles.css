@@ -302,6 +302,10 @@
         @apply bg-background font-sans text-foreground;
         overflow-wrap: anywhere;
     }
+    /* ao lado de um texto longo, a caixa era espremida até quase sumir */
+    :where(input[type='checkbox'], input[type='radio']) {
+        flex-shrink: 0;
+    }
 }
 .article {
     /* Texto longo de leitura, no tom de um post de blog. */
