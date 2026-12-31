@@ -2,7 +2,9 @@
 
 import importlib.util
 import json
+import os
 import pathlib
+import subprocess
 
 import pytest
 
@@ -121,6 +123,34 @@ def test_inicio_junto_com_o_windows_cria_e_apaga_o_atalho(tmp_path, monkeypatch)
     atalho = next(tmp_path.rglob("Followw.cmd")).read_text(encoding="utf-8")
     assert "run.ps1 -NoBrowser" in atalho
     assert autostart.change(False)["enabled"] is False
+
+
+@pytest.mark.skipif(os.name != "nt", reason="arquivo .cmd do Windows")
+def test_atalho_abre_o_terminal_pelo_caminho_completo(tmp_path, monkeypatch):
+    from api import autostart
+
+    pasta = tmp_path / "pasta com espaço"
+    pasta.mkdir()
+    terminal = tmp_path / "bin"
+    terminal.mkdir()
+    # um Terminal de mentira anota como foi chamado
+    (terminal / "wt.cmd").write_text(f'@echo %~f0 %* > "{tmp_path}\\chamada.txt"\r\n')
+    monkeypatch.setattr(autostart, "ROOT", pasta)
+    atalho = tmp_path / "Followw.cmd"
+    atalho.write_bytes(autostart.script().encode("utf-8"))
+    subprocess.run(
+        ["cmd", "/c", str(atalho)],
+        env={**os.environ, "PATH": f"{terminal};{os.environ['SYSTEMROOT']}\\System32"},
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    chamada = (tmp_path / "chamada.txt").read_text(encoding="utf-8", errors="replace")
+    assert chamada.lower().startswith(str(terminal / "wt.cmd").lower())
+    assert "-w dev-hub new-tab --title Followw" in chamada
+    assert "run.ps1 -NoBrowser" in chamada
+    # pelo nome só, o cmd responde "não é reconhecido" quando o wt é um atalho da loja
+    assert "  wt " not in atalho.read_text(encoding="utf-8")
 
 
 def test_aviso_de_teste_chega_aos_aparelhos_que_aceitaram(tailscale, roles):
