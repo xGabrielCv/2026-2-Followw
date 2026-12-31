@@ -9,6 +9,7 @@ MATERIAL_DOWNLOAD_HOSTS = ("sigaa.unb.br", "arquivos.unb.br")
 
 SESSION_COOKIE_NAME = "JSESSIONID"
 
+SIGAA_CHARSET = "iso-8859-1"
 PROFILE_EDIT_PATH = "/sigaa/portais/discente/perfil.jsf"
 DASHBOARD_PATH = "/sigaa/portais/discente/discente.jsf"
 EVALUATION_LIST_PATH = "/sigaa/avaliacao/calendario/lista.jsf"

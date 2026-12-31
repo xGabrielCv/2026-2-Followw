@@ -1,9 +1,16 @@
+import re
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup, Tag
 
-from ..config import DASHBOARD_PATH, PORTAL_PATH, PROFILE_EDIT_PATH, SIGAA_BASE_URL
+from ..config import (
+    DASHBOARD_PATH,
+    PORTAL_PATH,
+    PROFILE_EDIT_PATH,
+    SIGAA_BASE_URL,
+    SIGAA_CHARSET,
+)
 from ..exceptions import SigaaParseError
 from ..utils.jsf import build_submit, link_params, read_viewstate
 from ..utils.parsing import clean_text, photo_url
@@ -16,6 +23,7 @@ _CONFIRMATION = "inputHiddenOpcaoExibir"
 _PASSWORD_ONLY = "2"
 _RESET = "checkBoxReprovacoesNoMesmoComponenteConsideradas"
 _SUCCESS = "Perfil atualizado com sucesso!"
+_ENTITY_RE = re.compile(r"&#(\d+);")
 
 
 async def _read(session: Session) -> Tag:
@@ -55,10 +63,30 @@ def _payload(form: Tag, password: str, bio: str) -> dict[str, str]:
     return payload
 
 
+def _encoded(value: str) -> bytes:
+    """O que não cabe em ISO-8859-1 (emojis) vai como referência numérica."""
+    return value.encode(SIGAA_CHARSET, "xmlcharrefreplace")
+
+
+def _decoded(value: str) -> str:
+    """Desfaz só as referências que `_encoded` cria: o resto foi a pessoa quem digitou."""
+
+    def replace(match: re.Match[str]) -> str:
+        code = int(match[1])
+        if 255 < code <= 0x10FFFF and not (0xD800 <= code <= 0xDFFF):
+            return chr(code)
+        return match[0]
+
+    return _ENTITY_RE.sub(replace, value)
+
+
 async def _post(
     session: Session, payload: dict[str, str], photo: bytes | None
 ) -> httpx.Response:
-    files = [(name, (None, value)) for name, value in payload.items()]
+    # O formulário multipart do SIGAA é ISO-8859-1: em UTF-8 os acentos se corrompem.
+    files: list[tuple[str, tuple[str | None, bytes] | tuple[str, bytes, str]]] = [
+        (name, (None, _encoded(value))) for name, value in payload.items()
+    ]
     if photo is not None:
         files.append((_PHOTO, ("perfil.jpg", photo, "image/jpeg")))
     return await session.post(
@@ -125,10 +153,10 @@ async def update_profile(
     original_bio = form.find("textarea", attrs={"name": _BIO}).get_text()
     if remove_photo:
         if previous_photo is None:
-            return None, original_bio or None
+            return None, _decoded(original_bio) or None
         form = await _stage_removal(session, form, password, original_bio)
     elif photo is None and bio is None:
-        return previous_photo, original_bio or None
+        return previous_photo, _decoded(original_bio) or None
 
     payload = _payload(form, password, original_bio if bio is None else bio)
     delivery_error = None
@@ -164,8 +192,17 @@ async def update_profile(
         photo_ok = photo is None or (
             current_photo is not None and (confirmed or current_photo != previous_photo)
         )
-    if photo_ok and (bio is None or saved_bio == bio):
-        return current_photo, saved_bio or None
+    # Com a confirmação perdida, a bio codificada só prova a gravação se ela mudou.
+    bio_ok = (
+        bio is None
+        or saved_bio == bio
+        or (
+            saved_bio == _encoded(bio).decode(SIGAA_CHARSET)
+            and (confirmed or saved_bio != original_bio)
+        )
+    )
+    if photo_ok and bio_ok:
+        return current_photo, (_decoded(saved_bio) if bio is None else bio) or None
     if delivery_error is not None:
         raise delivery_error
     if remove_photo:
