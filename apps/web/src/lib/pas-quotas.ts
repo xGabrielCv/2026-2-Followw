@@ -2,6 +2,7 @@
 export const PAS_QUOTA_CHOICES: ReadonlyArray<readonly [string, string]> = [
     ['universal', 'Sistema Universal'],
     ['negros', 'Cotas para Negros'],
+    ['trans', 'Cotas para Pessoas Trans'],
     ['ep_baixa_ppi', 'Escolas Públicas · Renda ≤ SM · PPIQ'],
     ['ep_baixa_ppi_pcd', 'EP · Renda ≤ SM · PPIQ + PcD'],
     ['ep_baixa_nao_ppi', 'Escolas Públicas · Renda ≤ SM · Não PPIQ'],

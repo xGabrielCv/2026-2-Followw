@@ -1,5 +1,7 @@
 import type { PasProgramParameters, PasStageParameters } from '#/queries/indicators';
 
+import { fixed } from '#/lib/decimal';
+
 export type PasStageNumber = 1 | 2 | 3;
 export type PasStageStatus = 'realizada' | 'nao_realizada' | 'hipotetico';
 export type PasStageInputMode = 'argumento' | 'boletim' | 'questoes';
@@ -217,7 +219,7 @@ export function computeEssayNote(input: PasEssayHelperInput): {
     const errs: string[] = [];
     if (nc === null || nc < 0 || nc > 10) errs.push('NC deve estar entre 0 e 10.');
     if (ne === null || ne < 0) errs.push('NE deve ser maior ou igual a 0.');
-    if (tl === null || tl <= 0 || tl > 30) errs.push('TL deve estar entre 1 e 30 linhas.');
+    if (tl === null || tl < 1 || tl > 30) errs.push('TL deve estar entre 1 e 30 linhas.');
     if (errs.length > 0 || nc === null || ne === null || tl === null) {
         return { nr: null, errors: errs };
     }
@@ -325,6 +327,16 @@ export function computeItemsScore(input: PasPartItemsInput, x: number | null): P
         errors.push('Informe uma pontuação não negativa para o tipo D.');
     }
 
+    // A nota integral de cada item D é 3 × X: acima disso a pontuação não existe na prova.
+    const ndMax = x === null ? null : roundHalfUp(3 * x * ndTotal, 3);
+    if (ndScore !== null && ndMax !== null && ndScore > ndMax) {
+        errors.push(
+            ndTotal === 0
+                ? 'Informe quantos itens do tipo D a prova tem para somar a pontuação deles.'
+                : `Tipo D vale no máximo 3 × X por item: ${fixed(ndMax)} no total.`
+        );
+    }
+
     const totalWeight = partWeight(input);
     if (totalWeight === 0 || x === null || errors.length > 0) {
         return { rawScore: null, errors, totalWeight };
@@ -333,6 +345,11 @@ export function computeItemsScore(input: PasPartItemsInput, x: number | null): P
     const rawObjective = (naC + naA - naW + 2 * (nbC + nbA) + 2 * (ncC + ncA) - 0.667 * ncW) * x;
     const rawTotal = roundHalfUp(rawObjective + (ndScore ?? 0), 3);
     return { rawScore: rawTotal, errors: [], totalWeight };
+}
+
+/** Afastamento padronizado; com desvio-padrão zero o edital manda valer zero. */
+function standardized(value: number, stats: { media: number; desvio_padrao: number }): number {
+    return stats.desvio_padrao === 0 ? 0 : (10 * (value - stats.media)) / stats.desvio_padrao;
 }
 
 export function resolvePart1Stats(
@@ -467,9 +484,9 @@ export function calculateStage(
         return base;
     }
 
-    const app1 = roundHalfUp((10 * (base.ebp1 - p1Stats.media)) / p1Stats.desvio_padrao, 3);
-    const app2 = roundHalfUp((10 * (base.ebp2 - p2Stats.media)) / p2Stats.desvio_padrao, 3);
-    const apnr = roundHalfUp((10 * (base.nr - nrStats.media)) / nrStats.desvio_padrao, 3);
+    const app1 = roundHalfUp(standardized(base.ebp1, p1Stats), 3);
+    const app2 = roundHalfUp(standardized(base.ebp2, p2Stats), 3);
+    const apnr = roundHalfUp(standardized(base.nr, nrStats), 3);
     const apRaw = roundHalfUp(0.072 * app1 + 0.828 * app2 + 0.1 * apnr, 3);
 
     base.app1 = app1;
@@ -510,7 +527,7 @@ export function calculatePasTotal(
         nrWeightedSum = roundHalfUp(res1.nr + 2 * res2.nr + 3 * res3.nr, 3);
         if (nrWeightedSum < 20) {
             eliminationReasons.push(
-                `Soma ponderada das redações (${nrWeightedSum.toFixed(3)}) é inferior ao mínimo de 20,000 pontos.`
+                `Soma ponderada das redações (${fixed(nrWeightedSum)}) é inferior ao mínimo de 20,000 pontos.`
             );
         }
     }
@@ -532,12 +549,31 @@ export function calculatePasTotal(
     };
 }
 
+/** Uma etapa conta como feita quando já tem argumento e não é só hipótese. */
+const isKnown = (stage: PasStageCalcResult) =>
+    stage.apEffective !== null && (stage.absent || stage.status === 'realizada');
+
+/**
+ * A média de redação que falta para a soma NR1 + 2·NR2 + 3·NR3 chegar a 20 e não eliminar.
+ * Sem a redação de uma etapa já feita, não dá para saber.
+ */
+export function minimumEssay(
+    stages: [PasStageCalcResult, PasStageCalcResult, PasStageCalcResult]
+): number | null {
+    const known = stages.filter(isKnown);
+    const weight = stages.reduce((sum, s) => sum + (isKnown(s) ? 0 : s.weight), 0);
+    if (weight === 0 || known.some((s) => s.nr === null)) return null;
+    const missing = 20 - known.reduce((sum, s) => sum + s.weight * (s.nr ?? 0), 0);
+    return missing <= 0 ? null : Math.ceil(roundHalfUp((missing / weight) * 1000, 6)) / 1000;
+}
+
 export function solveTargetScenarios(
     knownStages: [PasStageCalcResult, PasStageCalcResult, PasStageCalcResult],
     targetAf: number,
     referenceProgram: PasProgramParameters | undefined,
     language: PasLanguage,
-    approxXPart2 = 0.85
+    /** O X de uma prova que a pessoa preencheu. Ele muda a cada prova: sem ele, não se estimam acertos. */
+    itemX: number | null = null
 ): {
     remainingStages: PasStageNumber[];
     uniformApNeeded: number | null;
@@ -549,8 +585,8 @@ export function solveTargetScenarios(
     let remainingWeights = 0;
 
     for (const st of knownStages) {
-        if (st.apEffective !== null && (st.absent || st.status === 'realizada')) {
-            knownWeighted += st.weight * st.apEffective;
+        if (isKnown(st)) {
+            knownWeighted += st.weight * (st.apEffective ?? 0);
         } else {
             remaining.push(st.stage);
             remainingWeights += st.weight;
@@ -603,13 +639,13 @@ export function solveTargetScenarios(
             2
         );
 
-        const app1 = (10 * (assumedEbp1 - p1Stats.media)) / p1Stats.desvio_padrao;
-        const apnr = (10 * (assumedNr - nrStats.media)) / nrStats.desvio_padrao;
+        const app1 = standardized(assumedEbp1, p1Stats);
+        const apnr = standardized(assumedNr, nrStats);
         const neededApp2 = (neededAp - 0.072 * app1 - 0.1 * apnr) / 0.828;
         const exactEbp2 = roundHalfUp(p2Stats.media + (neededApp2 / 10) * p2Stats.desvio_padrao, 2);
         // O escore da 1ª etapa nunca fica abaixo de zero.
         const neededEbp2 = stage === 1 ? Math.max(0, exactEbp2) : exactEbp2;
-        const netTipoAEquivalent = approxXPart2 > 0 ? Math.ceil(neededEbp2 / approxXPart2) : null;
+        const netTipoAEquivalent = itemX ? Math.ceil(neededEbp2 / itemX) : null;
 
         let feasible = true;
         let note = 'Meta compatível com a escala oficial da etapa.';

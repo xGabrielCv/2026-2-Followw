@@ -41,6 +41,7 @@ import {
     type DiffTone
 } from '#/lib/course-compare';
 import { courseCampusAndUnit, courseCampusLabel } from '#/lib/course-search';
+import { fixed } from '#/lib/decimal';
 import { resolveEffectiveDpoPreliminary, useDpoPreliminaryMode } from '#/lib/dpo-preliminary';
 import { COMPARATOR_HELP_TOPICS, type HelpTopic } from '#/lib/help-topics';
 import { downloadOpenData } from '#/lib/open-data';
@@ -791,12 +792,12 @@ function CompareCoursesContent() {
                                     helpTopic={COMPARATOR_HELP_TOPICS.demanda_vagas}
                                     valueA={
                                         commonPas.entryA?.demanda_total != null
-                                            ? `${commonPas.entryA.demanda_total.toFixed(2)} c/v`
+                                            ? `${fixed(commonPas.entryA.demanda_total, 2)} c/v`
                                             : '—'
                                     }
                                     valueB={
                                         commonPas.entryB?.demanda_total != null
-                                            ? `${commonPas.entryB.demanda_total.toFixed(2)} c/v`
+                                            ? `${fixed(commonPas.entryB.demanda_total, 2)} c/v`
                                             : '—'
                                     }
                                     subA={

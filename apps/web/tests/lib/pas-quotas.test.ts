@@ -6,6 +6,7 @@ describe('sistemas em que a pessoa concorre no PAS', () => {
     test('a cota soma as menos restritivas a que dá direito e sempre o Universal', () => {
         expect(pasQuotaSystems('universal')).toEqual(['universal']);
         expect(pasQuotaSystems('negros')).toEqual(['negros', 'universal']);
+        expect(pasQuotaSystems('trans')).toEqual(['trans', 'universal']);
         expect(pasQuotaSystems('ep_baixa_ppi')).toEqual([
             'ep_baixa_ppi',
             'ep_baixa_nao_ppi',

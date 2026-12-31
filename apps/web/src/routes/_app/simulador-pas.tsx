@@ -30,6 +30,7 @@ import { Card } from '#/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
 import { Input } from '#/components/ui/input';
 import { courseCampusLabel } from '#/lib/course-search';
+import { fixed } from '#/lib/decimal';
 import { PAS_HELP_TOPICS } from '#/lib/help-topics';
 import { STORAGE_KEYS, localStorageRepository } from '#/lib/local-storage';
 import {
@@ -42,6 +43,7 @@ import {
     computeItemsScore,
     manualX,
     fieldIssue,
+    minimumEssay,
     parseDecimal,
     resolvePart1Stats,
     roundHalfUp,
@@ -462,6 +464,7 @@ function PasSimulatorContent() {
         return { value: valid[0].minimo, label: `Último corte oficial (${valid[0].ciclo})` };
     }, [draft.targetCycleMode, draft.customTargetAf, quotaCutoffs]);
 
+    const itemX = total.stages.findLast((stage) => stage.x !== null)?.x ?? null;
     const targetSolver = useMemo(() => {
         if (selectedTargetCutoff.value === null) return null;
         const refProgram =
@@ -471,7 +474,8 @@ function PasSimulatorContent() {
             total.stages,
             selectedTargetCutoff.value,
             refProgram,
-            draft.defaultLanguage
+            draft.defaultLanguage,
+            itemX
         );
     }, [
         selectedTargetCutoff.value,
@@ -479,8 +483,11 @@ function PasSimulatorContent() {
         paramsByCycle,
         draft.defaultSubprograma,
         availableSubprogramas,
-        draft.defaultLanguage
+        draft.defaultLanguage,
+        itemX
     ]);
+
+    const essayFloor = minimumEssay(total.stages);
 
     const activeReachableQuota = reachableQuota ?? draft.targetQuotaId;
     const reachableCourses = useMemo(() => {
@@ -961,17 +968,17 @@ function PasSimulatorContent() {
                                                         </td>
                                                         <td className="px-2 py-2 font-mono sm:px-3">
                                                             {p1
-                                                                ? `${p1.media.toFixed(3)} / ${p1.desvio_padrao.toFixed(3)}`
+                                                                ? `${fixed(p1.media)} / ${fixed(p1.desvio_padrao)}`
                                                                 : '—'}
                                                         </td>
                                                         <td className="px-2 py-2 font-mono sm:px-3">
                                                             {sp?.parte2
-                                                                ? `${sp.parte2.media.toFixed(3)} / ${sp.parte2.desvio_padrao.toFixed(3)}`
+                                                                ? `${fixed(sp.parte2.media)} / ${fixed(sp.parte2.desvio_padrao)}`
                                                                 : '—'}
                                                         </td>
                                                         <td className="px-2 py-2 font-mono sm:px-3">
                                                             {sp?.redacao
-                                                                ? `${sp.redacao.media.toFixed(3)} / ${sp.redacao.desvio_padrao.toFixed(3)}`
+                                                                ? `${fixed(sp.redacao.media)} / ${fixed(sp.redacao.desvio_padrao)}`
                                                                 : '—'}
                                                         </td>
                                                     </tr>
@@ -1158,13 +1165,13 @@ function PasSimulatorContent() {
                                                             <div className="rounded-lg bg-muted/40 px-2.5 py-2 text-[11px]">
                                                                 <div className="flex flex-wrap justify-between gap-1 font-mono">
                                                                     <span>
-                                                                        APP1: {res.app1?.toFixed(3)}
+                                                                        APP1: {fixed(res.app1)}
                                                                     </span>
                                                                     <span>
-                                                                        APP2: {res.app2?.toFixed(3)}
+                                                                        APP2: {fixed(res.app2)}
                                                                     </span>
                                                                     <span>
-                                                                        APNR: {res.apnr?.toFixed(3)}
+                                                                        APNR: {fixed(res.apnr)}
                                                                     </span>
                                                                 </div>
                                                                 <p className="mt-1 font-semibold text-foreground">
@@ -1437,9 +1444,11 @@ function PasSimulatorContent() {
                                                         NR calculada
                                                     </span>
                                                     <strong className="font-mono text-sm">
-                                                        {computeEssayNote(
-                                                            activeQStage.essayHelper
-                                                        ).nr?.toFixed(3) ?? '—'}
+                                                        {fixed(
+                                                            computeEssayNote(
+                                                                activeQStage.essayHelper
+                                                            ).nr
+                                                        )}
                                                     </strong>
                                                 </div>
                                             </div>
@@ -1454,9 +1463,9 @@ function PasSimulatorContent() {
                                                 {activeQStage.subprograma})
                                             </p>
                                             <p className="text-[11px] text-muted-foreground">
-                                                EBP1: <strong>{activeQResult.ebp1 ?? '—'}</strong> ·
-                                                EBP2: <strong>{activeQResult.ebp2 ?? '—'}</strong> ·
-                                                NR: <strong>{activeQResult.nr ?? '—'}</strong>
+                                                EBP1: <strong>{fixed(activeQResult.ebp1)}</strong> ·
+                                                EBP2: <strong>{fixed(activeQResult.ebp2)}</strong> ·
+                                                NR: <strong>{fixed(activeQResult.nr)}</strong>
                                                 {activeProgram?.n_candidatos
                                                     ? ` · Base: ${formatIndicatorNumber(activeProgram.n_candidatos)} candidatos`
                                                     : ''}
@@ -1612,6 +1621,24 @@ function PasSimulatorContent() {
                                         )}
                                     </div>
 
+                                    {essayFloor !== null && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Redação:{' '}
+                                            {targetSolver.remainingStages.length > 1
+                                                ? 'média ponderada'
+                                                : 'nota'}{' '}
+                                            de pelo menos{' '}
+                                            <strong className="font-mono text-foreground">
+                                                {fixed(essayFloor)}
+                                            </strong>{' '}
+                                            no que falta. Abaixo disso, o edital elimina
+                                            {essayFloor > 10
+                                                ? ', e a nota máxima é 10: não dá mais para alcançar'
+                                                : ''}
+                                            .
+                                        </p>
+                                    )}
+
                                     <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                                         {targetSolver.scenarios.map((scenario) => (
                                             <div
@@ -1654,15 +1681,14 @@ function PasSimulatorContent() {
                                                                 </div>
                                                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                                                     Estimativa com NR ≈{' '}
-                                                                    {req.assumedNr.toFixed(1)} e
-                                                                    EBP1 ≈{' '}
-                                                                    {req.assumedEbp1.toFixed(1)}:
+                                                                    {fixed(req.assumedNr, 1)} e EBP1
+                                                                    ≈ {fixed(req.assumedEbp1, 1)}:
                                                                 </p>
                                                                 <p className="text-[11px] font-medium text-foreground">
                                                                     EBP2 ≈{' '}
-                                                                    {req.neededEbp2.toFixed(2)} pts
+                                                                    {fixed(req.neededEbp2, 2)} pts
                                                                     {req.netTipoAEquivalent !== null
-                                                                        ? ` (~${req.netTipoAEquivalent} acertos líq. equiv. Tipo A)`
+                                                                        ? ` (cerca de ${req.netTipoAEquivalent} itens A líquidos, com X = ${fixed(itemX)})`
                                                                         : ''}
                                                                 </p>
                                                                 {!req.feasible && (
@@ -1873,6 +1899,11 @@ function PasSimulatorContent() {
                                 </option>
                             ))}
                         </select>
+                        {draft.targetQuotaId === 'trans' && (
+                            <span className="text-muted-foreground">
+                                Começa no Subprograma 2025–2027 e ainda não tem corte.
+                            </span>
+                        )}
                     </label>
                 </div>
 
@@ -1999,7 +2030,7 @@ function PasSimulatorContent() {
                                                         ? ` · ${row.vagas_ofertadas} vagas`
                                                         : ''}
                                                     {row.demanda_total != null
-                                                        ? ` · ${row.demanda_total.toFixed(2)} c/v`
+                                                        ? ` · ${fixed(row.demanda_total, 2)} c/v`
                                                         : ''}
                                                 </span>
                                             </td>
@@ -2018,7 +2049,7 @@ function PasSimulatorContent() {
                                                     ? `${row.vagas_ofertadas} vagas`
                                                     : '—'}
                                                 {row.demanda_total != null
-                                                    ? ` · ${row.demanda_total.toFixed(2)} c/v`
+                                                    ? ` · ${fixed(row.demanda_total, 2)} c/v`
                                                     : ''}
                                             </td>
                                             <td className="hidden px-3 py-2 sm:table-cell">
@@ -2251,10 +2282,7 @@ function StageXField({
             <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-foreground">
-                        X da prova ={' '}
-                        <span className="font-mono">
-                            {x === null ? '—' : x.toFixed(3).replace('.', ',')}
-                        </span>
+                        X da prova = <span className="font-mono">{fixed(x)}</span>
                     </span>
                     <HelpHint topic={PAS_HELP_TOPICS.parametro_x} compact />
                 </div>
@@ -2433,7 +2461,7 @@ function PartItemsEditor({
             <div className="flex items-center justify-between border-t border-border/40 pt-1.5 text-xs">
                 <span className="text-muted-foreground">Escore bruto estimado</span>
                 <strong className="font-mono text-sm text-foreground">
-                    {calc.rawScore !== null ? calc.rawScore.toFixed(3) : '—'}
+                    {fixed(calc.rawScore)}
                 </strong>
             </div>
         </div>

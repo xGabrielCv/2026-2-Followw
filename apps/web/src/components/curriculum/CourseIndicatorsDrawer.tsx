@@ -21,6 +21,7 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
+import { fixed } from '#/lib/decimal';
 import {
     preliminaryQueryParam,
     resolveEffectiveDpoPreliminary,
@@ -475,8 +476,8 @@ function CoursePasDialog({
                                                             {st.prova}
                                                         </span>
                                                         <span className="text-muted-foreground">
-                                                            Média {st.media.toFixed(3)} · DP{' '}
-                                                            {st.desvio_padrao.toFixed(3)}
+                                                            Média {fixed(st.media)} · DP{' '}
+                                                            {fixed(st.desvio_padrao)}
                                                         </span>
                                                     </li>
                                                 ))}

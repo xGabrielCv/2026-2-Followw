@@ -11,6 +11,7 @@ import {
     computeItemsScore,
     computeStageX,
     fieldIssue,
+    minimumEssay,
     roundHalfUp,
     solveTargetScenarios,
     type PasStageState
@@ -340,10 +341,71 @@ describe('motor oficial de cálculo do PAS', () => {
         expect(cons.targetApPerRemainingStage[2]).toBe(10);
         expect(cons.targetApPerRemainingStage[3]).toBe(10);
         expect(cons.estimatedRequirements[3].neededEbp2).toBeGreaterThan(30);
+        // o X muda a cada prova: sem o da pessoa, a tela não estima quantos itens
+        expect(cons.estimatedRequirements[3].netTipoAEquivalent).toBeNull();
+        const withX = solveTargetScenarios(partial.stages, 55, SAMPLE_PROGRAM, 'ingles', 0.735);
+        const required = withX.scenarios[0].estimatedRequirements[3];
+        expect(required.netTipoAEquivalent).toBe(Math.ceil(required.neededEbp2 / 0.735));
     });
 });
 
 describe('validação de campos do simulador', () => {
+    test('o item D não passa de 3 × X, a nota integral do edital', () => {
+        const { x } = computeStageX(DEFAULT_PART1_ITEMS, DEFAULT_PART2_ITEMS);
+        const score = (ndScore: string, ndTotal = '2') =>
+            computeItemsScore({ ...DEFAULT_PART2_ITEMS, ndTotal, ndScore }, x);
+        expect(x).toBe(0.735);
+        expect(score('4,41').errors).toEqual([]);
+        expect(score('4,42').rawScore).toBeNull();
+        expect(score('4,42').errors).toEqual([
+            'Tipo D vale no máximo 3 × X por item: 4,410 no total.'
+        ]);
+        expect(score('1', '0').rawScore).toBeNull();
+        expect(score('0', '0').errors).toEqual([]);
+    });
+
+    test('desvio-padrão zero dá argumento zero, não infinito', () => {
+        const flat = structuredClone(SAMPLE_PROGRAM);
+        flat.etapas['2'].parte1_geral = { media: 3, desvio_padrao: 0 };
+        const result = calculateStage(
+            stage(2, { mode: 'boletim', ebp1Input: '5', ebp2Input: '29,275', nrInput: '6,877' }),
+            new Map([[flat.ciclo, flat]])
+        );
+        expect([result.app1, result.app2, result.apRaw]).toEqual([0, 0, 0]);
+    });
+
+    test('diz a redação que falta para a soma ponderada chegar a 20', () => {
+        const floor = (...notes: [string | null, string | null, string | null]) =>
+            minimumEssay(
+                calculatePasTotal(
+                    notes.map((nrInput, i) =>
+                        stage((i + 1) as 1 | 2 | 3, {
+                            status: nrInput === null ? 'nao_realizada' : 'realizada',
+                            mode: 'boletim',
+                            ebp1Input: '5',
+                            ebp2Input: '30',
+                            nrInput: nrInput ?? ''
+                        })
+                    ) as [PasStageState, PasStageState, PasStageState],
+                    PARAMS_MAP
+                ).stages
+            );
+        expect(floor(null, null, null)).toBe(3.334);
+        expect(floor('5', '4', null)).toBe(2.334);
+        expect(floor('0', '0', null)).toBe(6.667);
+        expect(floor('8', '9', null)).toBeNull();
+        expect(floor('8', '6', '1')).toBeNull();
+        const direct = calculatePasTotal(
+            [
+                stage(1, { apInput: '5' }),
+                stage(2, { status: 'nao_realizada' }),
+                stage(3, { status: 'nao_realizada' })
+            ],
+            PARAMS_MAP
+        );
+        expect(minimumEssay(direct.stages)).toBeNull();
+    });
+
     test('AP e escores brutos aceitam valor negativo, contagens e redação não', () => {
         expect(fieldIssue('-4,5', 'decimal', '10,5', undefined, true)).toBeNull();
         expect(fieldIssue('-4,5', 'decimal', '7,5', 10, false)).toContain('sem letras ou sinal');
