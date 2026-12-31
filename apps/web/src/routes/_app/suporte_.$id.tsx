@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
+import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
+import { LoadingText } from '#/components/LoadingText';
 import { MinHint } from '#/components/MinHint';
 import { Badge } from '#/components/ui/badge';
 import { Button, buttonVariants } from '#/components/ui/button';
@@ -10,6 +12,7 @@ import { Textarea } from '#/components/ui/textarea';
 import { cn } from '#/lib/shadcn';
 import { TICKET_CATEGORY_LABELS, TICKET_STATUS_LABELS } from '#/lib/support';
 import { apiMessage } from '#/queries/community';
+import { ApiError } from '#/queries/errors';
 import {
     forgetTicket,
     markSeen,
@@ -45,7 +48,13 @@ function TicketPage() {
 }
 
 function TicketThread({ id, secret }: { id: string; secret: string }) {
-    const { data: ticket, isPending, isError } = useQuery(ticketQueryOptions(id, secret));
+    const {
+        data: ticket,
+        error,
+        isPending,
+        isError,
+        refetch
+    } = useQuery(ticketQueryOptions(id, secret));
     const reply = useTicketAction(id, secret, 'messages');
     const close = useTicketAction(id, secret, 'close');
     const reopen = useTicketAction(id, secret, 'reopen');
@@ -55,8 +64,9 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
         if (ticket) markSeen(id, ticket.message_count);
     }, [id, ticket]);
 
-    if (isPending) return <p className="text-sm text-muted-foreground">Carregando…</p>;
-    if (isError || !ticket)
+    if (isPending) return <LoadingText>Carregando chamado...</LoadingText>;
+    // só o 404 prova que a chave não vale mais; apagá-la por uma queda de rede não teria volta
+    if (error instanceof ApiError && error.isNotFound)
         return (
             <div className="flex flex-col gap-3 rounded-2xl bg-card p-6 text-center">
                 <p className="text-sm font-semibold">Não foi possível abrir este chamado</p>
@@ -68,11 +78,19 @@ function TicketThread({ id, secret }: { id: string; secret: string }) {
                 </Button>
             </div>
         );
+    if (!ticket)
+        return (
+            <ErrorCard
+                message="Não foi possível abrir este chamado."
+                onRetry={() => void refetch()}
+            />
+        );
 
     const closed = ticket.status === 'closed';
 
     return (
         <div className="flex flex-col gap-4 pb-8">
+            {isError && <StaleDataNotice subject="o chamado" />}
             <header className="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card ring-1 ring-foreground/8">
                 <div className="flex items-start justify-between gap-2">
                     <h2 className="text-base leading-tight font-semibold">{ticket.title}</h2>

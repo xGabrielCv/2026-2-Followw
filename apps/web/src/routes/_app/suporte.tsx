@@ -404,6 +404,16 @@ function CodeDialog({
     created: { id: string; number: number; code: string } | null;
     onClose: () => void;
 }) {
+    const [copied, setCopied] = useState<boolean | null>(null);
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(created?.code ?? '');
+            setCopied(true);
+        } catch {
+            // negado pelo navegador, ou página sem HTTPS (clipboard nem existe)
+            setCopied(false);
+        }
+    };
     return (
         <Dialog open={created !== null} onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
@@ -415,15 +425,17 @@ function CodeDialog({
                         existe recuperação por matrícula.
                     </DialogDescription>
                 </DialogHeader>
-                <p className="rounded-xl bg-muted p-3 text-center font-mono text-lg tracking-wider">
+                <p className="rounded-xl bg-muted p-3 text-center font-mono text-lg tracking-wider select-all">
                     {created?.code}
                 </p>
+                {copied === false && (
+                    <p role="alert" className="text-sm text-destructive">
+                        Não foi possível copiar. Selecione o código e copie à mão.
+                    </p>
+                )}
                 <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => void navigator.clipboard?.writeText(created?.code ?? '')}
-                    >
-                        <Copy aria-hidden /> Copiar
+                    <Button variant="outline" onClick={() => void copy()}>
+                        <Copy aria-hidden /> {copied ? 'Copiado' : 'Copiar'}
                     </Button>
                     <Button onClick={onClose}>Já guardei</Button>
                 </DialogFooter>
