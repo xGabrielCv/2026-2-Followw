@@ -70,10 +70,15 @@ test('cenários: passar, reprovar e o que o trancamento recomenda', () => {
     expect(resumo.verdict).toBe('tranca-se-reprovar');
 });
 
-test('cenários: quando o IRA anterior é baixo, trancar só vale se for reprovar', () => {
+test('cenários: com IRA baixo, trancar só protege das piores reprovações', () => {
     const baixo = groupBySemester([turma('A', '2024.1', 'II'), atual]);
     const resumo = scenarios(lockImpact(baixo, '2024.1', '2024.2', null, trancadas));
-    // IRA anterior 1; passar sempre sobe, reprovar com MI ou II empata ou sobe
+    // IRA anterior 1: passar sempre sobe, MI sobe, II empata e só SR derruba
     expect(resumo.pass?.min).toBeGreaterThan(1);
-    expect(['tranca-se-reprovar', 'nunca']).toContain(resumo.verdict);
+    expect(resumo.verdict).toBe('tranca-se-reprovar-feio');
+
+    const zerado = groupBySemester([turma('A', '2024.1', 'SR'), atual]);
+    expect(scenarios(lockImpact(zerado, '2024.1', '2024.2', null, trancadas)).verdict).toBe(
+        'nunca'
+    );
 });

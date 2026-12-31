@@ -89,7 +89,13 @@ export interface Scenarios {
     /** IRA se reprovar (MI, II ou SR) */
     fail: Range | null;
     /** a maior menção com a qual trancar ainda deixa o IRA mais alto (inclui "passar com pouco") */
-    verdict: 'sempre-tranca' | 'tranca-se-reprovar' | 'tranca-se-pouco' | 'nunca';
+    verdict:
+        | 'sempre-tranca'
+        | 'tranca-se-reprovar'
+        | 'tranca-se-pouco'
+        /** só as piores reprovações deixam o índice abaixo de trancar */
+        | 'tranca-se-reprovar-feio'
+        | 'nunca';
 }
 
 const PASS: Grade[] = ['SS', 'MS', 'MM'];
@@ -122,6 +128,8 @@ export function scenarios(impact: LockImpact, index: 'ira' | 'mp' = 'ira'): Scen
                   ? 'tranca-se-pouco'
                   : failBetter === failTotal
                     ? 'tranca-se-reprovar'
-                    : 'nunca'
+                    : failBetter > 0
+                      ? 'tranca-se-reprovar-feio'
+                      : 'nunca'
     };
 }

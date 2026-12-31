@@ -83,6 +83,8 @@ function verdictText(verdict: ReturnType<typeof scenarios>['verdict'], breakEven
         return `Trancar protege o IRA se você achar que vai reprovar ou passar só raspando (até ${breakEven}). Se espera uma menção melhor, cursar até o fim rende mais.`;
     if (verdict === 'tranca-se-reprovar')
         return 'Se você acha que vai reprovar, trancar protege o IRA: a reprovação puxa a média para baixo e o trancamento não. Se acha que passa, cursar até o fim rende um IRA igual ou maior.';
+    if (verdict === 'tranca-se-reprovar-feio')
+        return `Trancar só protege o IRA se você terminar com ${breakEven === 'SR' ? 'SR' : `${breakEven} ou SR`}. Com uma menção melhor, cursar até o fim rende um IRA igual ou maior.`;
     return 'Com qualquer menção, cursar até o fim deixa o IRA igual ou mais alto do que trancar. Quanto ao IRA, trancar não compensa.';
 }
 
