@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { localAccount, STORAGE_KEYS, storedValue } from '#/lib/local-storage';
+import { nowInBrasilia } from '#/lib/schedule';
 
 /**
  * Credenciais de autoria: cada publicação (post, resposta, material, guia, liberação de índices) nasce
@@ -124,8 +125,8 @@ export function useIsOwn() {
 const USAGE = 'usage-keys';
 const usageStore = storedValue<Record<string, { id: string; key: string }>>(USAGE, {});
 
-const isoWeek = (date: Date) => {
-    const day = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+const isoWeek = (date: string) => {
+    const day = new Date(`${date}T00:00:00Z`);
     const weekday = day.getUTCDay() || 7;
     day.setUTCDate(day.getUTCDate() + 4 - weekday);
     const start = Date.UTC(day.getUTCFullYear(), 0, 1);
@@ -134,14 +135,12 @@ const isoWeek = (date: Date) => {
 
 /**
  * Uma chave aleatória por dia, semana e mês, trocada a cada período e sem relação entre si (só vai ao
- * servidor com o consentimento de métricas). Contam alunos únicos sem ligar um dia ao outro.
+ * servidor com o consentimento de métricas). Contam alunos únicos sem ligar um dia ao outro. O período
+ * vira à meia-noite de Brasília, a mesma do servidor: virando antes, um aparelho contaria duas vezes.
  */
 export function usageHeader(now = new Date()): string {
-    const ids = {
-        d: now.toISOString().slice(0, 10),
-        w: isoWeek(now),
-        m: now.toISOString().slice(0, 7)
-    };
+    const { date } = nowInBrasilia(now);
+    const ids = { d: date, w: isoWeek(date), m: date.slice(0, 7) };
     const stored = usageStore.getSnapshot();
     const next = { ...stored };
     for (const [period, id] of Object.entries(ids))

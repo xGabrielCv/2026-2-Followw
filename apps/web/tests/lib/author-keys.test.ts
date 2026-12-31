@@ -87,4 +87,17 @@ describe('chaves de uso opcional', () => {
         expect(m3).not.toBe(m1);
         expect(w3).not.toBe(w1);
     });
+
+    test('o período vira à meia-noite de Brasília, como o servidor conta', () => {
+        const chaves = (iso: string) => usageHeader(new Date(iso)).split(',');
+        const tarde = chaves('2026-11-30T20:00:00-03:00');
+        expect(chaves('2026-11-30T23:30:00-03:00')).toEqual(tarde);
+        const [d, w, m] = chaves('2026-12-01T00:10:00-03:00');
+        expect(d).not.toBe(tarde[0]);
+        expect(w).toBe(tarde[1]);
+        expect(m).not.toBe(tarde[2]);
+        // domingo à noite ainda é a mesma semana
+        const domingo = chaves('2026-12-06T22:30:00-03:00');
+        expect(domingo[1]).toBe(w);
+    });
 });
