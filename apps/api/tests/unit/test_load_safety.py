@@ -20,3 +20,28 @@ def test_carga_so_aceita_banco_papel_e_ambiente_sinteticos():
     ]:
         with pytest.raises(RuntimeError, match="sintéticos"):
             validate_environment({**valid, **patch})
+
+
+def test_descartar_o_banco_de_carga_leva_junto_o_papel_dele(monkeypatch):
+    from loadtest import run
+
+    comandos = []
+
+    class Conexao:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def execute(self, query, *_):
+            comandos.append(query.as_string(None))
+
+    monkeypatch.setattr(run.psycopg, "connect", lambda *_args, **_kwargs: Conexao())
+    run.drop_database("followw_load_123456abcdef")
+    assert comandos == [
+        'DROP DATABASE IF EXISTS "followw_load_123456abcdef" WITH (FORCE)',
+        'DROP ROLE IF EXISTS "followw_load_123456abcdef"',
+    ]
+    with pytest.raises(AssertionError):
+        run.drop_database("followw")

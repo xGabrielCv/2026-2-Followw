@@ -73,6 +73,10 @@ def drop_database(name: str) -> None:
                 sql.Identifier(name)
             )
         )
+        # o papel tem o nome do banco e só serve a ele: sem isto, cada rodada deixava um login
+        connection.execute(
+            sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(name))
+        )
 
 
 def server_env(name: str, log: Path, args) -> dict:
