@@ -19,6 +19,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Tema à vista:** escolha entre **Sistema**, **Claro** e **Escuro** no **Perfil** ou, sem entrar na conta, na aba **Mais**.
 - **Textos mais fáceis de ler:** as cores do tema claro ficaram um pouco mais escuras, para o texto se destacar do fundo.
 - **Volta da internet:** ao reabrir o app com a conexão de volta, o aviso de "sem conexão" sai sozinho.
+- **Cardápio do RU:** o nome do campus aparece inteiro, e um link leva ao cardápio oficial, onde ficam os avisos de
+  alergia de cada prato.
 - **Fim das aulas:** a **Início** avisa o último dia de aulas e, depois dele, quando elas terminaram.
 - **Contas revistas:** o simulador do PAS, o IRA com trancamento e o plano de formatura foram conferidos com os
   documentos oficiais e corrigidos onde divergiam.
