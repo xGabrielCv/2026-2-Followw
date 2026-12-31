@@ -110,6 +110,12 @@ describe('backup do que fica só no aparelho', () => {
             { ...valid, settings: { displayName: 'x'.repeat(200) } },
             { ...valid, settings: { completedSubjects: ['<script>'] } },
             { ...valid, events: [{ id: 'e', title: '', date: 'ontem', kind: 'prova' }] },
+            { ...valid, events: [{ id: 'e', date: '2026-11-01', kind: 'prova' }] },
+            { ...valid, events: [{ id: 'e', title: 7, date: '2026-11-01', kind: 'prova' }] },
+            {
+                ...valid,
+                events: [{ id: 'e', title: 'P1', date: '2026-11-01', kind: 'prova', notes: {} }]
+            },
             { ...valid, plans: { active: 'a', plans: [] } },
             {
                 ...valid,
@@ -136,6 +142,28 @@ describe('backup do que fica só no aparelho', () => {
         ])
             expect(parseBackup(JSON.stringify(broken))).toBe('conteudo-invalido');
         expect(parseBackup('x'.repeat(3 * 1024 * 1024))).toBe('grande-demais');
+    });
+
+    test('importar o próprio backup não apaga o histórico importado nem a matriz escolhida', () => {
+        settingsStore(REG).set({
+            displayName: 'Ana',
+            subjectColors: { FGA0030: 2 },
+            transcriptSubjects: ['FGA0030'],
+            curriculumMatrixId: 42
+        });
+        const saved = parseBackup(JSON.stringify(exportBackup(REG)));
+        if (typeof saved === 'string') throw new Error(saved);
+        // campo que o backup leva e veio vazio continua substituindo o do aparelho
+        delete saved.settings.subjectColors;
+        importBackup(REG, saved);
+        const { displayName, subjectColors, transcriptSubjects, curriculumMatrixId } =
+            settingsStore(REG).getSnapshot();
+        expect({ displayName, subjectColors, transcriptSubjects, curriculumMatrixId }).toEqual({
+            displayName: 'Ana',
+            subjectColors: undefined,
+            transcriptSubjects: ['FGA0030'],
+            curriculumMatrixId: 42
+        });
     });
 
     test('importação preserva foto e bio locais e grava grades na matrícula informada', () => {

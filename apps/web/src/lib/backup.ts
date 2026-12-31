@@ -196,6 +196,25 @@ export const BACKUP_ERRORS: Record<BackupError, string> = {
     'conteudo-invalido': 'O backup tem dados fora do formato esperado e não foi importado.'
 };
 
+const optional = (value: unknown, type: 'string' | 'number') =>
+    value === undefined || value === null || typeof value === type;
+
+/** Os tipos de cada campo, antes das regras do formulário (que já contam com eles certos). */
+function validEvent(entry: unknown): entry is CalendarEntry {
+    return (
+        isObject(entry) &&
+        typeof entry.id === 'string' &&
+        typeof entry.title === 'string' &&
+        typeof entry.date === 'string' &&
+        optional(entry.time, 'string') &&
+        optional(entry.notes, 'string') &&
+        optional(entry.subject_code, 'string') &&
+        optional(entry.remind_days, 'number') &&
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as regras são de validEntry
+        validEntry(entry as unknown as CalendarEntry)
+    );
+}
+
 /** Confere o arquivo inteiro antes de gravar qualquer coisa: ou entra tudo, ou nada. */
 export function parseBackup(text: string): Backup | BackupError {
     if (text.length > MAX_BACKUP_BYTES) return 'grande-demais';
@@ -211,13 +230,7 @@ export function parseBackup(text: string): Backup | BackupError {
         validSettings(data.settings) &&
         Array.isArray(data.events) &&
         data.events.length <= MAX_ENTRIES &&
-        data.events.every(
-            (entry: unknown) =>
-                isObject(entry) &&
-                typeof entry.id === 'string' &&
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- conferido por validEntry
-                validEntry(entry as unknown as CalendarEntry)
-        ) &&
+        data.events.every(validEvent) &&
         validMarks(data.marks) &&
         validPlans(data.plans) &&
         validReviews(data.reviews) &&
@@ -228,10 +241,17 @@ export function parseBackup(text: string): Backup | BackupError {
 }
 
 export function importBackup(registration: string, backup: Backup) {
-    const existingProfile = settingsStore(registration).getSnapshot().profile;
-    settingsStore(registration).set(
-        existingProfile ? { ...backup.settings, profile: existingProfile } : backup.settings
-    );
+    // só o que o backup leva é trocado: foto, bio, histórico importado e matriz escolhida ficam
+    const { displayName, completedSubjects, subjectColors, shareStatistics, sharePromptDismissed } =
+        backup.settings;
+    settingsStore(registration).set({
+        ...settingsStore(registration).getSnapshot(),
+        displayName,
+        completedSubjects,
+        subjectColors,
+        shareStatistics,
+        sharePromptDismissed
+    });
     entriesStore(registration).set(backup.events);
     marksStore(registration).set(backup.marks);
     schedulePlans.atAccount(registration).set(backup.plans);
