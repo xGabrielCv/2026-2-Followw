@@ -70,6 +70,18 @@ for (const button of document.querySelectorAll('nav [data-view]')) {
     });
 }
 
+const viewButton = (view) => {
+    const button = /^\w+$/.test(view) && document.querySelector(`nav [data-view="${view}"]`);
+    return button && !button.hidden ? button : null;
+};
+// Endereço de outra página colado ou digitado numa aba já aberta: a tela acompanha a barra.
+addEventListener('hashchange', () => {
+    const view = location.hash.slice(1);
+    if (view === state.view || !$('#app').classList.contains('ready')) return;
+    if (viewButton(view)) viewButton(view).click();
+    else history.replaceState(null, '', '#' + state.view);
+});
+
 // Campo inválido dentro de uma seção fechada: o navegador não consegue mostrar o aviso, e salvar parecia não fazer nada.
 document.addEventListener('invalid', (event) => {
     for (let node = event.target.closest('details'); node; node = node.parentElement?.closest('details')) node.open = true;
@@ -757,8 +769,7 @@ async function system() {
 }
 
 initializeAuth(() => {
-    const allowed = (view) => { const button = /^\w+$/.test(view) && document.querySelector(`nav [data-view="${view}"]`); return button && !button.hidden; };
-    state.view = [location.hash.slice(1), 'overview', 'moderation'].find(allowed) || 'security';
+    state.view = [location.hash.slice(1), 'overview', 'moderation'].find(viewButton) || 'security';
     history.replaceState(null, '', '#' + state.view);
     void render();
 });
