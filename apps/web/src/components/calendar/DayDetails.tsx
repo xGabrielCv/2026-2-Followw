@@ -136,7 +136,7 @@ export function DayDetails({
             )}
 
             {classes.length > 0 && (
-                <div>
+                <div className={cn(entries.length > 0 && 'mt-2')}>
                     <SectionHeader title={preview ? 'Aulas (prévia da grade)' : 'Aulas'} />
                     <div className="flex flex-col gap-2">
                         {classes.map(({ item, start, end }) => {
@@ -176,7 +176,7 @@ export function DayDetails({
             )}
 
             {academic.length > 0 && (
-                <div>
+                <div className={cn(entries.length + classes.length > 0 && 'mt-2')}>
                     <SectionHeader title="Calendário da UnB" />
                     <ListCard>
                         {academic.map((event) => (
