@@ -89,7 +89,7 @@ function readForm(form, data) {
 function setting(title, text, control, unit) {
     const field = control.matches('input') ? control : control.querySelector('input');
     field?.setAttribute('aria-label', title);
-    return el('div', { class: 'setting-card', 'data-help': text },
+    return el('div', { class: 'setting-card' },
         el('strong', {}, title), el('p', { class: 'muted' }, text),
         el('div', { class: 'setting-control' }, control, unit ? el('span', { class: 'muted' }, unit) : null));
 }
@@ -101,7 +101,7 @@ function topicCards(data, editable) {
         const input = el('input', { name: `topic-${topic}`, value: data.config.topics[topic], maxlength: 74, pattern: '[a-z0-9]+(-[a-z0-9]+){0,2}', disabled: !editable, required: true, 'aria-label': `Nome do tópico ${info.label}` });
         const full = el('code', {}, `${prefix}-${data.config.topics[topic]}`);
         input.addEventListener('input', () => { full.textContent = `${prefix}-${input.value.trim().toLowerCase() || '…'}`; });
-        return el('div', { class: 'topic-card', 'data-help': info.help },
+        return el('div', { class: 'topic-card' },
             el('div', { class: 'topic-head' }, el('strong', {}, info.label), el('span', { class: 'badge' }, `${count} ${count === 1 ? 'aviso ligado' : 'avisos ligados'}`)),
             el('p', { class: 'muted' }, info.help),
             el('div', { class: 'topic-input' }, el('span', { class: 'prefix' }, `${prefix}-`), input),
