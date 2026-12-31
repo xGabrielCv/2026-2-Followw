@@ -166,6 +166,8 @@ def read_profile_cookie(
 
 def clear_cookies(response: Response) -> None:
     for name in (ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, PROFILE_COOKIE_NAME):
+        # O que a mesma resposta já tinha gravado nem chega a sair do servidor.
+        _drop_cookie(response, name)
         response.delete_cookie(name)
 
 
@@ -201,6 +203,15 @@ def _hkdf(secret: str, info: str) -> bytes:
     ).derive(secret.encode())
 
 
+def _drop_cookie(response: Response, name: str) -> None:
+    prefix = f"{name}=".encode("latin-1")
+    response.raw_headers[:] = [
+        (key, value)
+        for key, value in response.raw_headers
+        if not (key == b"set-cookie" and value.startswith(prefix))
+    ]
+
+
 def _set_cookie(
     response: Response,
     name: str,
@@ -214,12 +225,7 @@ def _set_cookie(
         expires = min(expires, datetime.fromtimestamp(expires_at, UTC))
     token = encrypt_cookie(name, {**payload, "exp": int(expires.timestamp())})
     # Gravar de novo na mesma resposta substitui o cookie em vez de repeti-lo.
-    prefix = f"{name}=".encode("latin-1")
-    response.raw_headers[:] = [
-        (key, value)
-        for key, value in response.raw_headers
-        if not (key == b"set-cookie" and value.startswith(prefix))
-    ]
+    _drop_cookie(response, name)
     response.set_cookie(
         key=name,
         value=token,

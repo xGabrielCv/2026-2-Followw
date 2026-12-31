@@ -215,12 +215,18 @@ def test_secure_so_em_producao(ler_cookies, monkeypatch: pytest.MonkeyPatch):
 
 def test_clear_cookies_apaga_sessao_e_perfil(ler_cookies):
     response = Response()
+    set_access_cookie(response, "app14~TOKEN1", CREDENCIAIS.registration)
+    set_refresh_cookie(response, CREDENCIAIS)
+    response.set_cookie("outro", "valor")
     clear_cookies(response)
 
+    # a sessão que a mesma resposta tinha gravado não sai junto com o apagamento
+    assert len(response.headers.getlist("set-cookie")) == 4
     assert _cookies(response, ler_cookies) == {
         ACCESS_COOKIE_NAME: "",
         REFRESH_COOKIE_NAME: "",
         PROFILE_COOKIE_NAME: "",
+        "outro": "valor",
     }
 
 
