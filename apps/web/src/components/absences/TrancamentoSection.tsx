@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
+import { Disclosure } from '#/components/Disclosure';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
@@ -326,10 +327,10 @@ export function TrancamentoSection({
                                         {range(mpScenarios.fail)}.
                                     </p>
                                 )}
-                                <details className="rounded-xl bg-muted/50 p-3">
-                                    <summary className="cursor-pointer text-sm font-medium">
-                                        Ver menção por menção
-                                    </summary>
+                                <Disclosure
+                                    className="rounded-xl bg-muted/50 ring-0"
+                                    summary="Ver menção por menção"
+                                >
                                     <div className="mt-2 overflow-x-auto">
                                         <table className="w-full text-sm tabular-nums">
                                             <caption className="sr-only">
@@ -387,7 +388,7 @@ export function TrancamentoSection({
                                             </tbody>
                                         </table>
                                     </div>
-                                </details>
+                                </Disclosure>
                             </>
                         ) : (
                             <p className="text-sm text-muted-foreground">
@@ -442,10 +443,7 @@ export function TrancamentoSection({
                 </>
             )}
 
-            <details className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
-                <summary className="cursor-pointer text-sm font-semibold">
-                    Regras do trancamento na UnB
-                </summary>
+            <Disclosure summaryClassName="font-semibold" summary="Regras do trancamento na UnB">
                 <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
                     <li>
                         <strong className="text-foreground">Trancar uma disciplina:</strong> deve
@@ -474,7 +472,7 @@ export function TrancamentoSection({
                     </Link>
                     .
                 </p>
-            </details>
+            </Disclosure>
         </div>
     );
 }

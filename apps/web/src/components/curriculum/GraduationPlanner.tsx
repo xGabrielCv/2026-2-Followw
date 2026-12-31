@@ -6,6 +6,7 @@ import type { CourseCurriculum } from '#/queries/curriculum';
 import type { UserProfile } from '#/queries/me';
 
 import { OfferedAs } from '#/components/curriculum/OfferedAs';
+import { Disclosure } from '#/components/Disclosure';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
@@ -141,10 +142,11 @@ export function GraduationPlanner({
                 manuais precisam de confirmação oficial.
             </p>
             {additional.length > 0 && (
-                <details className="rounded-xl bg-card p-3 ring-1 ring-foreground/8">
-                    <summary className="cursor-pointer text-sm font-semibold">
-                        Incluir optativas e componentes complementares
-                    </summary>
+                <Disclosure
+                    className="rounded-xl"
+                    summaryClassName="font-semibold"
+                    summary="Incluir optativas e componentes complementares"
+                >
                     <p className="my-2 text-xs text-muted-foreground">
                         Escolha disciplinas da matriz. Atividades sem disciplina ou carga informada
                         não têm prazo calculável aqui.
@@ -173,7 +175,7 @@ export function GraduationPlanner({
                             </label>
                         ))}
                     </div>
-                </details>
+                </Disclosure>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 forced-mobile:grid-cols-1">
                 {comparison.map(({ key, label, plan: option }) => (

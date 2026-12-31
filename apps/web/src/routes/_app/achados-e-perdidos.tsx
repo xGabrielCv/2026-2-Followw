@@ -24,6 +24,7 @@ import {
 } from '#/components/community/LostItemDialog';
 import { LostItemPhotos } from '#/components/community/LostItemPhotos';
 import { ReportButton, CommunitySupport } from '#/components/community/ReportButton';
+import { Disclosure } from '#/components/Disclosure';
 import { BackHeader } from '#/components/HeaderBar';
 import { QueryState } from '#/components/QueryState';
 import { TabFilter } from '#/components/TabFilter';
@@ -532,10 +533,10 @@ function Board() {
                                     </Button>
                                 )}
                                 {closing.kind === 'found' && (
-                                    <details className="rounded-xl border p-3 text-sm">
-                                        <summary className="cursor-pointer font-medium">
-                                            Corrigir local de entrega
-                                        </summary>
+                                    <Disclosure
+                                        className="rounded-xl"
+                                        summary="Corrigir local de entrega"
+                                    >
                                         <div className="mt-3 flex flex-col gap-3">
                                             <Options
                                                 label="Onde entregou?"
@@ -591,7 +592,7 @@ function Board() {
                                                     : 'Corrigir e renovar'}
                                             </Button>
                                         </div>
-                                    </details>
+                                    </Disclosure>
                                 )}
                                 <CommunitySupport target="notice" id={closing.id} />
                                 <Button

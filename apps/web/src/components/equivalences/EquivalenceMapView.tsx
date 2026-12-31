@@ -3,16 +3,17 @@ import { Link } from '@tanstack/react-router';
 import { ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { Disclosure } from '#/components/Disclosure';
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { type Ready, fold, hours, Note, plural } from '#/components/graduation/Sections';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { ListCard } from '#/components/ListCard';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
 import {
     type Credit,
     type EquivalenceMap,
@@ -207,8 +208,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     </Card>
                 ))}
             </div>
-            <details className="rounded-2xl bg-card p-3 text-sm ring-1 ring-foreground/8">
-                <summary className="cursor-pointer font-medium">Como ler estes números</summary>
+            <Disclosure summary="Como ler estes números">
                 <div className="mt-2 flex flex-col gap-1.5 text-xs text-muted-foreground">
                     <p>
                         Uma <strong>equivalência</strong> diz que cursar a matéria A vale como
@@ -230,7 +230,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         </p>
                     )}
                 </div>
-            </details>
+            </Disclosure>
             <TabFilter
                 label="Ver"
                 value={view}
@@ -270,7 +270,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
             </label>
 
             {view !== 'meu' && (
-                <Input
+                <SearchField
                     value={query}
                     placeholder={view === 'curso' ? 'Buscar curso' : 'Buscar matéria'}
                     aria-label={view === 'curso' ? 'Buscar curso' : 'Buscar matéria'}
@@ -356,39 +356,45 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         {plural(list.length, 'curso', 'cursos')}
                     </p>
                     {list.slice(0, shown).map((match) => (
-                        <details
+                        <Disclosure
                             key={match.course.id}
-                            className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8"
-                        >
-                            <summary className="cursor-pointer">
-                                <span className="font-medium">{titleCase(match.course.name)}</span>
-                                <span className="block text-xs text-muted-foreground">
-                                    {[
-                                        match.course.unit,
-                                        match.course.shift && titleCase(match.course.shift)
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}{' '}
-                                    · {plural(match.credits.length, 'matéria', 'matérias')} ·{' '}
-                                    {hours(match.hours)}
-                                </span>
-                                <span
-                                    className="mt-1.5 flex items-center gap-2 text-xs tabular-nums"
-                                    aria-label={`${Math.round(match.share * 100)}% das obrigatórias`}
-                                >
+                            summaryClassName="font-normal"
+                            summary={
+                                <>
+                                    <span className="font-medium">
+                                        {titleCase(match.course.name)}
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {[
+                                            match.course.unit,
+                                            match.course.shift && titleCase(match.course.shift)
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}{' '}
+                                        · {plural(match.credits.length, 'matéria', 'matérias')} ·{' '}
+                                        {hours(match.hours)}
+                                    </span>
                                     <span
-                                        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
-                                        aria-hidden="true"
+                                        className="mt-1.5 flex items-center gap-2 text-xs tabular-nums"
+                                        aria-label={`${Math.round(match.share * 100)}% das obrigatórias`}
                                     >
                                         <span
-                                            className="block h-full rounded-full bg-primary"
-                                            style={{ width: `${Math.round(match.share * 100)}%` }}
-                                        />
+                                            className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+                                            aria-hidden="true"
+                                        >
+                                            <span
+                                                className="block h-full rounded-full bg-primary"
+                                                style={{
+                                                    width: `${Math.round(match.share * 100)}%`
+                                                }}
+                                            />
+                                        </span>
+                                        {Math.round(match.share * 100)}% de{' '}
+                                        {hours(match.total.hours)} obrigatórias
                                     </span>
-                                    {Math.round(match.share * 100)}% de {hours(match.total.hours)}{' '}
-                                    obrigatórias
-                                </span>
-                            </summary>
+                                </>
+                            }
+                        >
                             <ListCard>
                                 {match.credits
                                     .toSorted((a, b) => a.credit.depth - b.credit.depth)
@@ -418,7 +424,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                         </div>
                                     ))}
                             </ListCard>
-                        </details>
+                        </Disclosure>
                     ))}
                     {list.length > shown && (
                         <Button
@@ -456,19 +462,23 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                         em mais de um curso
                     </p>
                     {subjects.slice(0, shown).map((row) => (
-                        <details
+                        <Disclosure
                             key={row.subject.code}
-                            className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8"
+                            summaryClassName="font-normal"
+                            summary={
+                                <>
+                                    <span className="font-medium">
+                                        {titleCase(row.subject.name)}
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
+                                        {row.subject.code} · vale em{' '}
+                                        {plural(row.courses.length, 'curso', 'cursos')}
+                                        {row.rendered.length > 0 &&
+                                            ` · ${plural(row.rendered.length, 'equivalente', 'equivalentes')}`}
+                                    </span>
+                                </>
+                            }
                         >
-                            <summary className="cursor-pointer">
-                                <span className="font-medium">{titleCase(row.subject.name)}</span>
-                                <span className="block text-xs text-muted-foreground">
-                                    {row.subject.code} · vale em{' '}
-                                    {plural(row.courses.length, 'curso', 'cursos')}
-                                    {row.rendered.length > 0 &&
-                                        ` · ${plural(row.rendered.length, 'equivalente', 'equivalentes')}`}
-                                </span>
-                            </summary>
                             {row.rendered.length > 0 && (
                                 <ListCard>
                                     {row.rendered.map(({ subject, credit }) => (
@@ -497,7 +507,7 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                                     .join(', ')}
                                 {row.courses.length > 8 && ` e mais ${row.courses.length - 8}`}
                             </p>
-                        </details>
+                        </Disclosure>
                     ))}
                     {subjects.length > shown && (
                         <Button

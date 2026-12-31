@@ -1,4 +1,4 @@
-import { ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import type { AssessmentKind, Modality, Retake, ReviewTag } from '#/lib/reviews';
@@ -345,12 +345,10 @@ function ReviewFields({
                                 </span>
                             )}
                         </span>
-                        <span
+                        <ChevronDown
                             aria-hidden="true"
-                            className="text-muted-foreground transition-transform group-open:rotate-180"
-                        >
-                            ▾
-                        </span>
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        />
                     </summary>
                     <div className="flex flex-col gap-3 border-t px-3 py-3">
                         <p className="text-xs text-muted-foreground">

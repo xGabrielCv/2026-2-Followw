@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 
+import { Disclosure } from '#/components/Disclosure';
 import { MinHint } from '#/components/MinHint';
 import { Button } from '#/components/ui/button';
 import {
@@ -123,11 +124,16 @@ export function Options<T extends string>({
 
 export function Guidance() {
     return (
-        <details className="rounded-2xl border bg-card p-4 text-sm">
-            <summary className="cursor-pointer font-semibold">
-                <ShieldCheck className="mr-2 inline size-4 text-primary" />
-                Onde entregar ou procurar?
-            </summary>
+        <Disclosure
+            className="p-4"
+            summaryClassName="font-semibold"
+            summary={
+                <>
+                    <ShieldCheck className="mr-2 inline size-4 text-primary" />
+                    Onde entregar ou procurar?
+                </>
+            }
+        >
             <div className="mt-3 flex flex-col gap-2 text-muted-foreground">
                 <p>
                     Procure a portaria ou a segurança mais próxima. Se encontrou um objeto,
@@ -152,7 +158,7 @@ export function Guidance() {
                     Orientações da Prefeitura da UnB
                 </a>
             </div>
-        </details>
+        </Disclosure>
     );
 }
 

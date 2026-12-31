@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 
 import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
+import { Disclosure } from '#/components/Disclosure';
 import { BlockedNote, hours, Note, plural, type Ready } from '#/components/graduation/Sections';
 import { TabFilter } from '#/components/TabFilter';
 import { Card } from '#/components/ui/card';
@@ -379,25 +380,27 @@ export function FlowHeatSection({ data }: { data: Ready }) {
             </p>
             {visible.length === 0 && <Note>Nenhum período com esse filtro.</Note>}
             {visible.map((item) => (
-                <details
+                <Disclosure
                     key={item.period}
-                    className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8"
+                    summaryClassName="font-normal"
+                    summary={
+                        <>
+                            <span className="font-medium">{item.period}º período</span>
+                            <span className="block text-xs text-muted-foreground">
+                                {unit(item.done)} de {unit(item.total)}{' '}
+                                {metric === 'horas' ? '' : 'matérias '}
+                                feitas
+                                {item.running > 0 ? ` · ${unit(item.running)} cursando` : ''}
+                                {item.late > 0
+                                    ? ` · ${plural(item.late, 'atrasada', 'atrasadas')}`
+                                    : ''}
+                                {item.open > 0
+                                    ? ` · ${item.open} liberada${item.open > 1 ? 's' : ''}`
+                                    : ''}
+                            </span>
+                        </>
+                    }
                 >
-                    <summary className="cursor-pointer">
-                        <span className="font-medium">{item.period}º período</span>
-                        <span className="block text-xs text-muted-foreground">
-                            {unit(item.done)} de {unit(item.total)}{' '}
-                            {metric === 'horas' ? '' : 'matérias '}
-                            feitas
-                            {item.running > 0 ? ` · ${unit(item.running)} cursando` : ''}
-                            {item.late > 0
-                                ? ` · ${plural(item.late, 'atrasada', 'atrasadas')}`
-                                : ''}
-                            {item.open > 0
-                                ? ` · ${item.open} liberada${item.open > 1 ? 's' : ''}`
-                                : ''}
-                        </span>
-                    </summary>
                     {item.subjects.filter(keep).length === 0 && (
                         <p className="mt-2 text-xs text-muted-foreground">
                             Nenhuma matéria deste período com o filtro escolhido.
@@ -440,7 +443,7 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                                 );
                             })}
                     </ul>
-                </details>
+                </Disclosure>
             ))}
         </div>
     );

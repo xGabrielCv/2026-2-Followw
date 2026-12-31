@@ -8,6 +8,7 @@ import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 import type { UserProfile } from '#/queries/me';
 
 import { OfferedAs } from '#/components/curriculum/OfferedAs';
+import { Disclosure } from '#/components/Disclosure';
 import { ListCard } from '#/components/ListCard';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
@@ -231,15 +232,19 @@ export function FailureChooser({
     );
     const available = options.filter((subject) => !value.includes(subject.code));
     return (
-        <details className="rounded-2xl bg-card p-3 text-sm shadow-card ring-1 ring-foreground/8">
-            <summary className="cursor-pointer font-medium">
-                E se eu reprovar em alguma matéria?
-                {value.length > 0 && (
-                    <span className="ml-1 text-xs font-normal text-warning">
-                        ({plural(value.length, 'simulada', 'simuladas')})
-                    </span>
-                )}
-            </summary>
+        <Disclosure
+            className="shadow-card"
+            summary={
+                <>
+                    E se eu reprovar em alguma matéria?
+                    {value.length > 0 && (
+                        <span className="ml-1 text-xs font-normal text-warning">
+                            ({plural(value.length, 'simulada', 'simuladas')})
+                        </span>
+                    )}
+                </>
+            }
+        >
             <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs text-muted-foreground">
                     Escolha matérias em que teme reprovar. Cada uma gasta o semestre e volta ao
@@ -296,7 +301,7 @@ export function FailureChooser({
                     </p>
                 )}
             </div>
-        </details>
+        </Disclosure>
     );
 }
 
@@ -573,17 +578,17 @@ export function NextTermSection({ data }: { data: Ready }) {
                             </p>
                         )}
                     {others.length > 0 && (
-                        <details className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
-                            <summary className="cursor-pointer text-sm font-semibold">
-                                Outras matérias que você já pode cursar ({others.length})
-                            </summary>
+                        <Disclosure
+                            summaryClassName="font-semibold"
+                            summary={<>Outras matérias que você já pode cursar ({others.length})</>}
+                        >
                             <div className="mt-2">
                                 <SubjectList
                                     subjects={others.slice(0, 20)}
                                     state={data.planning.state}
                                 />
                             </div>
-                        </details>
+                        </Disclosure>
                     )}
                     <Link
                         to="/simulador"

@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-ro
 import {
     BellRing,
     CalendarClock,
+    ChevronDown,
     ChevronLeft,
     EyeOff,
     KeyRound,
@@ -785,9 +786,13 @@ function WatchedCard({
 function Restore({ busy, onRestore }: { busy: boolean; onRestore: (code: string) => void }) {
     const [typed, setTyped] = useState('');
     return (
-        <details className="text-sm">
-            <summary className="cursor-pointer text-center text-muted-foreground">
+        <details className="group text-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-center gap-1 text-muted-foreground">
                 Já tenho um código
+                <ChevronDown
+                    className="size-4 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                />
             </summary>
             <form
                 className="mt-2 flex gap-2"

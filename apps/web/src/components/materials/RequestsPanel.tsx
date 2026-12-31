@@ -14,6 +14,7 @@ import { useId, useState } from 'react';
 import type { RequestItem, SubjectRequests } from '#/queries/community';
 
 import { ReportButton } from '#/components/community/ReportButton';
+import { Disclosure } from '#/components/Disclosure';
 import { ErrorCard } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { UploadMaterialDialog } from '#/components/materials/UploadMaterialDialog';
@@ -158,10 +159,16 @@ export function RequestList({
                 </ul>
             )}
             {done.length > 0 && (
-                <details className="rounded-xl bg-muted/50 px-3 py-2 text-sm">
-                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
-                        {done.length} {done.length === 1 ? 'pedido atendido' : 'pedidos atendidos'}
-                    </summary>
+                <Disclosure
+                    className="rounded-xl bg-muted/50 px-3 py-2 ring-0"
+                    summaryClassName="text-xs text-muted-foreground"
+                    summary={
+                        <>
+                            {done.length}{' '}
+                            {done.length === 1 ? 'pedido atendido' : 'pedidos atendidos'}
+                        </>
+                    }
+                >
                     <ul className="mt-2 flex flex-col gap-2" aria-label="Pedidos atendidos">
                         {done.map((item) => (
                             <RequestRow
@@ -172,7 +179,7 @@ export function RequestList({
                             />
                         ))}
                     </ul>
-                </details>
+                </Disclosure>
             )}
         </div>
     );

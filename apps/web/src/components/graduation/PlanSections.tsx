@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, GraduationCap } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 
+import { Disclosure } from '#/components/Disclosure';
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import {
@@ -602,10 +603,7 @@ export function ElectivesSection({ data }: { data: Ready }) {
                 }}
                 onChange={setKind}
             />
-            <details className="rounded-2xl bg-card p-3 ring-1 ring-foreground/8">
-                <summary className="cursor-pointer text-sm font-semibold">
-                    Filtros avançados
-                </summary>
+            <Disclosure summaryClassName="font-semibold" summary="Filtros avançados">
                 <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
                     <label className="flex flex-col gap-1">
                         <span className="text-xs text-muted-foreground">Carga horária</span>
@@ -667,7 +665,7 @@ export function ElectivesSection({ data }: { data: Ready }) {
                         Só as que já posso cursar (pré-requisitos cumpridos)
                     </label>
                 </div>
-            </details>
+            </Disclosure>
             <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
                 <span aria-live="polite">{plural(list.length, 'resultado', 'resultados')}</span>
                 {filtered && (
