@@ -93,14 +93,26 @@ export function openDrawer(...children) {
 }
 export function closeDrawer() { $('#drawer').close(); $('#drawer').replaceChildren(); }
 
-export function confirmation(title, description, { reason = false, text = '', label = 'Confirmar' } = {}) {
+/**
+ * Pergunta antes de agir. Cancelar devolve `null`; com `reason`, confirmar devolve o texto escrito, que
+ * pode ser vazio. `required`: não deixa confirmar sem o motivo (o servidor recusaria).
+ */
+export function confirmation(title, description, { reason = false, required = false, text = '', label = 'Confirmar' } = {}) {
     return new Promise((resolve) => {
         const dialog = $('#confirmation');
         let answer = null;
-        const input = reason ? el('textarea', { maxlength: 300, rows: 3, placeholder: 'Motivo sem dados pessoais', 'aria-label': 'Motivo' }) : text ? el('input', { 'aria-label': 'Confirmação textual', placeholder: `Digite ${text}`, autocomplete: 'off' }) : null;
-        dialog.replaceChildren(...present([el('h2', {}, title), el('p', { class: 'muted' }, description), input]),
+        const input = reason ? el('textarea', { maxlength: 300, rows: 3, placeholder: required ? 'Motivo, sem dados pessoais' : 'Motivo, sem dados pessoais (opcional)', 'aria-label': 'Motivo', required }) : text ? el('input', { 'aria-label': 'Confirmação textual', placeholder: `Digite ${text}`, autocomplete: 'off' }) : null;
+        const problem = el('p', { class: 'error', role: 'alert' });
+        const confirm = () => {
+            const written = input?.value.trim() ?? '';
+            if (text && written !== text) problem.textContent = `Digite ${text} para confirmar.`;
+            else if (reason && written.length < 3 && (required || written)) problem.textContent = required ? 'Escreva o motivo (3 letras ou mais).' : 'Escreva 3 letras ou mais, ou deixe em branco.';
+            else { answer = reason ? written : true; dialog.close(); return; }
+            input.focus();
+        };
+        dialog.replaceChildren(...present([el('h2', {}, title), el('p', { class: 'muted' }, description), input, problem]),
             el('div', { class: 'toolbar end' }, el('button', { onclick: () => dialog.close() }, 'Cancelar'),
-                el('button', { class: 'primary', onclick: () => { if (text && input.value.trim() !== text) { notice(`Digite ${text} para confirmar.`, true); return; } answer = reason ? input.value.trim() : true; dialog.close(); } }, label)));
+                el('button', { class: 'primary', onclick: confirm }, label)));
         dialog.addEventListener('close', () => { dialog.replaceChildren(); resolve(answer); }, { once: true });
         dialog.showModal();
     });
@@ -134,3 +146,9 @@ export function downloadData(filename, rows, format = 'json') {
 }
 
 export const when = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+/** A página pedida deixou de existir (o último item dela saiu)? Devolve a última que existe. */
+export function lastPage(result, page) {
+    const last = Math.max(1, Math.ceil(result.total / result.page_size));
+    return !result.items.length && result.total && page > last ? last : null;
+}

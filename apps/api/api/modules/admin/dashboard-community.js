@@ -1,5 +1,5 @@
 // Central da comunidade: tudo o que os alunos enviam, com cartões, conferência, edição e filtros.
-import { $, call, confirmation, closeDrawer, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { $, call, confirmation, closeDrawer, downloadData, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
 import { chart, fmt, pageHeader, tile } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
@@ -47,7 +47,8 @@ async function openItem(item, refresh) {
     const inputs = {};
     const form = canEdit ? el('form', { class: 'field-stack' },
         ...Object.entries(detail.edit).map(([name, f]) => {
-            const input = f.multiline ? el('textarea', { rows: 6, maxlength: 6000 }, f.value) : el('input', { value: f.value, maxlength: 6000 });
+            const maxlength = item.kind === 'tutorial' && name === 'body' ? 20000 : 6000;
+            const input = f.multiline ? el('textarea', { rows: 6, maxlength }, f.value) : el('input', { value: f.value, maxlength });
             inputs[name] = input;
             return el('label', {}, f.label, input);
         }),
@@ -55,7 +56,9 @@ async function openItem(item, refresh) {
         el('button', { class: 'primary', type: 'submit' }, 'Salvar edição e marcar como aprovado')) : null;
     form?.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const fields = Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.value]));
+        // só o que mudou: um campo antigo fora do limite de hoje não pode impedir a correção de outro
+        const fields = Object.fromEntries(Object.entries(inputs).filter(([k, v]) => v.value !== String(detail.edit[k].value ?? '')).map(([k, v]) => [k, v.value]));
+        if (!Object.keys(fields).length) { notice('Nada mudou no texto. Para conferir sem editar, use “Aprovar”.', true); return; }
         try {
             await call(`/community/item/${item.kind}/${item.id}`, { method: 'PUT', body: JSON.stringify({ fields, note: new FormData(form).get('note') || null }) });
             notice('Edição salva. O item ficou como aprovado e editado.'); closeDrawer(); await refresh();
@@ -85,17 +88,17 @@ async function approve(items, refresh) {
 }
 
 async function decidePending(items, action, refresh) {
-    const reason = action === 'reject' ? await confirmation('Recusar este envio?', 'Ele não vai subir para o aplicativo.', { reason: true, label: 'Recusar' }) : true;
-    if (!reason) return;
+    const reason = action === 'reject' ? await confirmation(items.length > 1 ? `Recusar ${items.length} envios?` : 'Recusar este envio?', 'Ele não vai subir para o aplicativo. O motivo é opcional e fica na auditoria.', { reason: true, label: 'Recusar' }) : '';
+    if (reason === null) return;
     try {
-        await call('/approvals', { method: 'POST', body: JSON.stringify({ action, ids: items.map((i) => i.id), reason: action === 'reject' ? reason : undefined }) });
+        await call('/approvals', { method: 'POST', body: JSON.stringify({ action, ids: items.map((i) => i.id), reason: reason || undefined }) });
         notice(action === 'approve' ? 'Publicado.' : 'Recusado.'); await refresh();
     } catch (error) { notice(error.message, true); }
 }
 
 async function dismissReports(items, refresh) {
-    const reason = await confirmation('Dispensar as denúncias?', 'As denúncias abertas são encerradas como sem fundamento. O conteúdo continua no aplicativo.', { reason: true, label: 'Dispensar denúncias' });
-    if (!reason) return;
+    const reason = await confirmation('Dispensar as denúncias?', 'As denúncias abertas são encerradas como sem fundamento. O conteúdo continua no aplicativo.', { reason: true, required: true, label: 'Dispensar denúncias' });
+    if (reason === null) return;
     const byKind = new Map();
     for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) || []), item.id]);
     try {
@@ -115,21 +118,21 @@ async function exportList(card, tab, q) {
 }
 
 async function remove(item, refresh) {
-    const reason = await confirmation('Excluir este conteúdo?', 'Ele sai do aplicativo para todos e não dá para desfazer.', { reason: true, label: 'Sim, excluir' });
-    if (!reason) return;
+    const reason = await confirmation('Excluir este conteúdo?', 'Ele sai do aplicativo para todos e não dá para desfazer. O motivo é opcional e fica na auditoria.', { reason: true, label: 'Sim, excluir' });
+    if (reason === null) return;
     try {
-        await call(`/content/${item.kind}/${item.id}`, { method: 'DELETE', body: JSON.stringify({ reason }) });
+        await call(`/content/${item.kind}/${item.id}`, { method: 'DELETE', body: JSON.stringify({ reason: reason || null }) });
         notice('Conteúdo excluído.'); await refresh();
     } catch (error) { notice(error.message, true); }
 }
 
 async function removeMany(items, refresh) {
-    const reason = await confirmation(`Excluir ${items.length} item(ns)?`, 'Eles saem do aplicativo para todos e não dá para desfazer. Informe o motivo.', { reason: true, label: 'Sim, excluir' });
-    if (!reason) return;
+    const reason = await confirmation(`Excluir ${items.length} item(ns)?`, 'Eles saem do aplicativo para todos e não dá para desfazer. O motivo é opcional e fica na auditoria.', { reason: true, label: 'Sim, excluir' });
+    if (reason === null) return;
     const byKind = new Map();
     for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) || []), item.id]);
     try {
-        for (const [kind, ids] of byKind) await call(`/content/${kind}/batch-delete`, { method: 'POST', body: JSON.stringify({ ids, reason }) });
+        for (const [kind, ids] of byKind) await call(`/content/${kind}/batch-delete`, { method: 'POST', body: JSON.stringify({ ids, reason: reason || null }) });
         notice(`${items.length} item(ns) excluído(s).`); await refresh();
     } catch (error) { notice(error.message, true); }
 }
@@ -224,10 +227,9 @@ async function itemsSection(data, render) {
     };
     selected.notify = updateBar;
     const searchBox = el('input', { type: 'search', placeholder: 'Buscar por palavra no título ou no texto…', value: state.q, 'aria-label': 'Buscar', autocomplete: 'off' });
-    let timer = null;
+    // só ao confirmar: buscar enquanto a pessoa digita redesenhava a tela e tirava o cursor do campo
     const go = () => { state.q = searchBox.value.trim(); state.page = 1; render(); };
-    searchBox.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 450); });
-    searchBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(timer); go(); } });
+    searchBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     const scope = el('select', { 'aria-label': 'Onde buscar', onchange: (e) => { state.scope = e.target.value; if (state.q) render(); } },
         el('option', { value: 'kind', selected: state.scope === 'kind' }, `Só em ${card.label}`), el('option', { value: 'all', selected: state.scope === 'all' }, 'Em todos os tipos'));
     const order = el('select', { 'aria-label': 'Ordem', onchange: (e) => { state.order = e.target.value; state.page = 1; render(); } },
@@ -244,7 +246,7 @@ async function itemsSection(data, render) {
             if (!sure) { event.target.checked = !wanted; return; }
             try { await call(`/community/approval/${state.kind}`, { method: 'PUT', body: JSON.stringify({ on: event.target.checked }) }); notice(event.target.checked ? 'Agora os envios esperam aprovação.' : 'Agora os envios são publicados na hora.'); render(); } catch (error) { event.target.checked = !event.target.checked; notice(error.message, true); }
         } }));
-    const finder = el('div', { class: 'finder' }, el('div', { class: 'toolbar' }, searchBox, scope, order, approvalSwitch,
+    const finder = el('div', { class: 'finder' }, el('div', { class: 'toolbar' }, searchBox, el('button', { type: 'button', onclick: go }, 'Buscar'), scope, order, approvalSwitch,
         state.q ? el('button', { type: 'button', onclick: () => { state.q = ''; state.page = 1; render(); } }, 'Limpar busca') : null),
     state.q ? el('p', { class: 'muted' }, `Buscando por “${state.q}” ${everywhere ? 'em todos os tipos' : `em ${card.label}`}. Procura no título, no texto e nos detalhes.`) : null);
     const states = [
@@ -269,6 +271,8 @@ async function itemsSection(data, render) {
             ...(parts.length ? parts.flatMap((p) => [el('h3', { class: 'result-head' }, `${p.card.label} · ${p.total} resultado(s)`), ...p.items.map((item) => row(item, refresh, selected, { kind: p.card.label, q: state.q }))]) : [el('p', { class: 'panel muted' }, 'Nada encontrado em nenhum tipo de conteúdo.')]));
     }
     const list = await call(`/community/items?kind=${state.kind}&state=${state.tab}&page=${state.page}&page_size=20&order=${state.order}${state.q ? `&q=${encodeURIComponent(state.q)}` : ''}`);
+    const last = lastPage(list, state.page);
+    if (last) { state.page = last; return itemsSection(data, render); }
     const pages = Math.max(1, Math.ceil(list.total / list.page_size));
     const all = el('label', { class: 'inline-check' }, el('input', { type: 'checkbox', 'aria-label': 'Marcar todos desta página', onchange: (e) => { document.querySelectorAll('.row-check').forEach((c, i) => { c.checked = e.target.checked; if (e.target.checked) selected.add(list.items[i]); else selected.delete(list.items[i]); }); updateBar(); } }), ' Marcar todos desta página');
     return el('section', { class: 'grid tight' }, tabs,

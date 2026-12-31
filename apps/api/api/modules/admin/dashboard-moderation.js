@@ -1,4 +1,4 @@
-import { call, confirmation, el, notice, when } from './dashboard-core.js';
+import { call, confirmation, el, lastPage, notice, when } from './dashboard-core.js';
 import { attachments } from './dashboard-files.js';
 import { actionName, fmt, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 import { rulesPanel } from './dashboard-community-rules.js';
@@ -18,11 +18,13 @@ export async function moderationView(render, editTutorial, { rules = true } = {}
         call('/tutorials?' + tutorialParams),
         call(`/materials/rejections?page=${filters.rejectionPage}`).catch(() => ({ items: [], total: 0, page: 1, page_size: 20 })),
     ]);
+    const gone = [['reportPage', reports], ['tutorialPage', tutorials], ['rejectionPage', rejections]].map(([key, result]) => [key, lastPage(result, filters[key])]).filter(([, last]) => last);
+    if (gone.length) { Object.assign(filters, Object.fromEntries(gone)); return moderationView(render, editTutorial, { rules }); }
     const selected = { report: new Set(), tutorial: new Set() };
     const act = async (kind, ids, action, batch = false) => {
         if (!ids.length || ids.length > 20) { notice('Selecione de 1 a 20 itens da página.', true); return; }
-        const reason = await confirmation(`Confirmar decisão sobre ${ids.length} item(ns)?`, action === 'accept' && kind === 'report' ? 'O conteúdo denunciado será apagado. Confira a seleção e registre a justificativa. A exclusão não pode ser desfeita.' : 'Confira os itens e registre uma justificativa sem dados pessoais.', { reason: true, label: 'Confirmar decisão' });
-        if (!reason) return;
+        const reason = await confirmation(`Confirmar decisão sobre ${ids.length} item(ns)?`, action === 'accept' && kind === 'report' ? 'O conteúdo denunciado será apagado. Confira a seleção e registre a justificativa. A exclusão não pode ser desfeita.' : 'Confira os itens e registre uma justificativa sem dados pessoais.', { reason: true, required: true, label: 'Confirmar decisão' });
+        if (reason === null) return;
         try {
             await call(batch ? '/moderation/batch' : `/${kind === 'report' ? 'reports' : 'tutorials'}/${ids[0]}`, { method: 'POST', body: JSON.stringify({ action, reason, ...(batch ? { kind, ids } : {}) }) });
             notice('Decisão registrada na auditoria.'); void render();

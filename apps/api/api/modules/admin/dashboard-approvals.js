@@ -1,5 +1,5 @@
 // Aprovação prévia: o que os alunos enviaram e ainda não subiu para o aplicativo.
-import { call, confirmation, el, hasPermission, notice, when } from './dashboard-core.js';
+import { call, confirmation, el, hasPermission, lastPage, notice, when } from './dashboard-core.js';
 import { bytes, pageHeader, sectionNav } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
 import { rulesPanel } from './dashboard-community-rules.js';
@@ -119,6 +119,8 @@ export async function approvalsView(render, { rules: spamRules = true } = {}) {
     const params = new URLSearchParams({ q: filters.q, order: filters.order, page: filters.page, page_size: 20 });
     if (filters.kind) params.set('kind', filters.kind);
     const [settings, queue] = await Promise.all([call('/approvals/settings'), call('/approvals?' + params)]);
+    const last = lastPage(queue, filters.page);
+    if (last) { filters.page = last; return approvalsView(render, { rules: spamRules }); }
     const selected = new Set();
     const decide = async (ids, action) => {
         if (!ids.length) { notice('Selecione pelo menos um envio.', true); return; }
@@ -129,7 +131,7 @@ export async function approvalsView(render, { rules: spamRules = true } = {}) {
             { reason: true, label: approve ? 'Aprovar' : 'Recusar' });
         if (reason === null) return;
         try {
-            await call('/approvals', { method: 'POST', body: JSON.stringify({ action, ids, reason: reason.length >= 3 ? reason : null }) });
+            await call('/approvals', { method: 'POST', body: JSON.stringify({ action, ids, reason: reason || null }) });
             notice(approve ? 'Aprovado. Já está no aplicativo.' : 'Recusado e apagado.');
             void render();
         } catch (error) { notice(error.message, true); }

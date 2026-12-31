@@ -1,4 +1,4 @@
-import { call, closeDrawer, confirmation, currentUser, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { call, closeDrawer, confirmation, currentUser, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
 const STATUS = { open: 'Aberto', in_review: 'Em análise', waiting_student: 'Aguardando aluno', answered: 'Respondido', resolved: 'Resolvido', closed: 'Encerrado' };
@@ -90,6 +90,8 @@ export async function supportView(render) {
     const params = new URLSearchParams({ page: String(filters.page), page_size: '25' });
     for (const key of ['status', 'category', 'priority', 'assignee', 'q']) if (filters[key]) params.set(key, filters[key]);
     const [page, summary] = await Promise.all([call(`/tickets?${params}`), call('/tickets/summary')]);
+    const last = lastPage(page, filters.page);
+    if (last) { filters.page = last; return supportView(render); }
     const pages = Math.max(1, Math.ceil(page.total / page.page_size));
     return [
         pageHeader('Chamados de suporte', 'Mensagens dos alunos. Toque em um chamado para responder.', el('button', { onclick: render }, 'Atualizar')),
