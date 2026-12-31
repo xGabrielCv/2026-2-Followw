@@ -1,9 +1,9 @@
-import { noop, onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import { noop, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { persistQueryCache, warmPages } from '#/integrations/offline/storage';
-import { useOnline } from '#/lib/online';
+import { useOnline, watchConnection } from '#/lib/online';
 import { nowInBrasilia } from '#/lib/schedule';
 import { meQueryOptions } from '#/queries/me';
 import { campusOf, prefetchWeekMenus } from '#/queries/restaurant';
@@ -29,12 +29,12 @@ export function useOfflineSupport() {
     const routerIdle = useRouterState({ select: (state) => state.status === 'idle' });
     const started = useRef(false);
     const stop = useRef<() => void>(noop);
+    useEffect(() => (routerIdle ? watchConnection() : undefined), [routerIdle]);
     // para de salvar só ao desmontar: trocar de rota não interrompe a persistência
     useEffect(() => () => stop.current(), []);
     useEffect(() => {
         if (!routerIdle || started.current) return undefined;
         let cancelled = false;
-        onlineManager.setOnline(navigator.onLine);
         if (serviceWorkerEnabled()) navigator.serviceWorker.register('/sw.js').catch(noop);
         const chunks = router.state.matches.map((match) => {
             const route = router.routesById[match.routeId];
