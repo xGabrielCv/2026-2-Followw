@@ -26,7 +26,14 @@ let dispose: () => void;
 function initialize(userAgent = safari) {
     Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
     dispose = initializeInstallSupport();
-    return dom.testing.render(<InstallPromptCard />);
+    // como no Perfil: o lugar do topo, os botões da tela e o lugar do fim
+    return dom.testing.render(
+        <>
+            <InstallPromptCard />
+            <button type="button">Editar perfil</button>
+            <InstallPromptCard late />
+        </>
+    );
 }
 
 beforeEach(() => {
@@ -136,6 +143,34 @@ describe('card de instalação', () => {
             expect(page.queryByRole('dialog')).toBeNull();
         }
     );
+
+    test('o convite sabido ao abrir fica no topo; o que chega depois não empurra os botões', async () => {
+        const before = (page: ReturnType<typeof initialize>) =>
+            Boolean(
+                page
+                    .getByRole('region', { name: 'Instalar Followw' })
+                    .compareDocumentPosition(page.getByRole('button', { name: 'Editar perfil' })) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+            );
+        expect(before(initialize())).toBe(true);
+        dom.testing.cleanup();
+        dispose();
+        const page = initialize('Mozilla/5.0 (Linux; Android 15) Chrome/141.0.0.0 Mobile');
+        expect(page.queryByRole('region', { name: 'Instalar Followw' })).toBeNull();
+        dom.testing.act(() => {
+            window.dispatchEvent(
+                Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+                    prompt: async () => {},
+                    userChoice: Promise.resolve({ outcome: 'dismissed' })
+                })
+            );
+        });
+        expect(before(page)).toBe(false);
+        // usa o convite, que o navegador só entrega uma vez
+        await dom.testing.act(async () => {
+            dom.testing.fireEvent.click(page.getByRole('button', { name: 'Instalar app' }));
+        });
+    });
 
     test('não exibe o card em navegador sem instalação disponível', () => {
         const page = initialize('Mozilla/5.0 (X11; Linux x86_64)');

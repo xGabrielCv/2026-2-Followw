@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router';
 import { Download, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
@@ -13,10 +14,16 @@ import {
     subscribeInstallSupport
 } from '#/integrations/offline/install';
 
-export function InstallPromptCard() {
+/**
+ * O navegador pode levar segundos para dizer que o app é instalável. Sabido ao abrir a tela, o
+ * convite fica no topo; se vier depois, vai para o fim, sem empurrar os botões já na tela.
+ */
+export function InstallPromptCard({ late = false }: { late?: boolean }) {
     const mode = useSyncExternalStore(subscribeInstallSupport, getInstallMode, () => null);
+    const hydrated = useHydrated();
+    const [known] = useState(() => hydrated && getInstallMode() !== null);
     const [iosDialogOpen, setIosDialogOpen] = useState(false);
-    if (!mode) return null;
+    if (!mode || known === late) return null;
 
     const installLabel = (
         <>

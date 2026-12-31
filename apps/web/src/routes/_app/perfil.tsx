@@ -124,6 +124,7 @@ function PerfilPage() {
                     courseId={user.course?.id}
                     registration={user.registration}
                 />
+                <InstallPromptCard late />
             </div>
         </>
     );
