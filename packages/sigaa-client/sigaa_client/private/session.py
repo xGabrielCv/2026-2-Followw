@@ -176,6 +176,10 @@ class Session:
     async def _renew(self, stale_token: str | None) -> str:
         async with self._lock:
             if self._token is not None and self._token != stale_token:
+                # A resposta atrasada da sessão morta pode ter trazido um cookie anônimo
+                # por cima do novo: volta só o da sessão renovada.
+                self._drop_session_cookies()
+                self._store_token(self._token)
                 return self._token
             if self._credentials is None:
                 raise SessionExpired(
@@ -334,6 +338,12 @@ class Session:
         self._http.cookies.set(
             SESSION_COOKIE_NAME, token, domain=SIGAA_COOKIE_DOMAIN, path="/"
         )
+
+    def _drop_session_cookies(self) -> None:
+        # O SIGAA pode gravar o cookie em `/` ou em `/sigaa`; o mais específico sai primeiro.
+        jar = self._http.cookies.jar
+        for cookie in [c for c in jar if c.name == SESSION_COOKIE_NAME]:
+            jar.clear(cookie.domain, cookie.path, cookie.name)
 
     def _read_token_from_jar(self) -> str | None:
         # O jar filtra pelo destino e envia primeiro o cookie de caminho mais específico.

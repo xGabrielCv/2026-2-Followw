@@ -354,3 +354,37 @@ async def test_falha_de_rede_chega_ao_chamador_como_erro_do_httpx(error):
             await c._session.get(DASHBOARD_PATH)
         # A falha de rede não derruba a sessão guardada.
         assert c.session_token == "vivo"
+
+
+@pytest.mark.parametrize("caminho", ["/", "/sigaa"])
+async def test_resposta_atrasada_da_sessao_morta_nao_derruba_a_renovada(caminho):
+    """A segunda leitura refaz o login; a primeira chega depois com um cookie anônimo."""
+    sigaa = FakeSigaa()
+    renovada = asyncio.Event()
+    mortas = 0
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal mortas
+        if _cookie(request, "JSESSIONID") != "morto":
+            return sigaa(request)
+        mortas += 1
+        if mortas == 1:
+            await renovada.wait()
+        response = sigaa(request)
+        response.headers["set-cookie"] = f"JSESSIONID=app02~ANON; Path={caminho}"
+        return response
+
+    async with SigaaClient(
+        CREDENTIALS, session_token="morto", transport=httpx.MockTransport(handle)
+    ) as client:
+
+        async def segunda():
+            await asyncio.sleep(0)
+            response = await client._session.get(DASHBOARD_PATH)
+            renovada.set()
+            return response
+
+        respostas = await asyncio.gather(client._session.get(DASHBOARD_PATH), segunda())
+
+    assert [r.status_code for r in respostas] == [200, 200]
+    assert sigaa.logins == 1
