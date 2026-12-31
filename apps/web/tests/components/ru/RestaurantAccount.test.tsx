@@ -48,7 +48,7 @@ describe('RestaurantAccount', () => {
         const trigger = () => view.getByLabelText('Ver QR code da carteirinha');
         await waitFor(() => expect(trigger().getAttribute('aria-expanded')).toBe('true'));
         expect(consumed).toHaveBeenCalledTimes(1);
-        expect(view.getByText('Carregando carteirinha...')).toBeDefined();
+        expect(view.getByText('Carregando a carteirinha...')).toBeDefined();
 
         view.rerender(account(false));
         await act(async () => {
