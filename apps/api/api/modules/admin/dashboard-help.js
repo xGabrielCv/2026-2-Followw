@@ -105,7 +105,6 @@ export const HELP_BY_PAGE = {
         'Última mudança real': 'Quando os dados de fato mudaram.',
         'Próxima execução': 'Quando vai rodar de novo.',
         'Fontes oficiais do Cebraspe e casamento de cursos': 'Permite cadastrar boletins oficiais adicionais do Cebraspe (PAS, Vestibular UnB ou Acesso Enem) em HTTPS e mostra cursos ainda sem par direto no DPO/Cebraspe.',
-        'Matrizes': 'Consulta e relê as matrizes curriculares antigas/inativas guardadas para o cálculo de integralização.',
         'Origem': 'Automática (no horário) ou manual (alguém apertou o botão).',
         'Resultado': 'Se a atualização deu certo.',
         'Registros': 'Quantos itens foram lidos.',
@@ -116,6 +115,7 @@ export const HELP_BY_PAGE = {
         'Matrizes curriculares': 'Todas as matrizes dos cursos: quais estão ativas, quais o app exibe e quais têm dado faltando.',
         'Lista': 'Cada matriz guardada, com os problemas encontrados na conferência.',
         'Atualização': 'Relê as matrizes ativas ou inativas na página pública do SIGAA.',
+        'Matrizes': 'Quantas matrizes estão guardadas aqui, somando as ativas e as antigas.',
     },
     links: {
         'Links do app': 'Confere sozinho, uma vez por dia, se os links do Mural UnB e das ferramentas ainda abrem. Mostra o que está fora do ar e deixa verificar na hora.',
