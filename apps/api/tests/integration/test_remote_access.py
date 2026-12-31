@@ -146,7 +146,13 @@ def test_aviso_de_teste_chega_aos_aparelhos_que_aceitaram(tailscale, roles):
     result = client.post(f"{BASE}/notify", json={}, headers=HEADERS).json()
     assert result == {"devices": 2, "sent": 1}
     assert trial_devices.count() == 1 and len(enviados) == 2
-    trial_devices.clear()
+    assert client.delete(f"{BASE}/devices", headers=HEADERS).status_code == 200
+    assert trial_devices.count() == 0
+    acoes = [
+        item["action"]
+        for item in client.get("/admin/api/log", headers=HEADERS).json()["items"]
+    ]
+    assert {"remote_access.notify", "remote_access.devices_cleared"} <= set(acoes)
 
 
 def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):

@@ -223,8 +223,19 @@ async def admin_offer(db: DatabaseDep) -> dict:
 
 
 @router.post("/run", dependencies=[auth.require_permission("operations")])
-async def run_now() -> dict:
-    return {"result": await run_cycle(force=True)}
+async def run_now(request: Request, db: DatabaseDep) -> dict:
+    result = await run_cycle(force=True)
+
+    async def write(session):
+        await log(
+            session,
+            "seat_monitor.run",
+            detail=f"resultado: {result}",
+            actor=request.state.admin,
+        )
+
+    await db.write(write)
+    return {"result": result}
 
 
 class Simulation(BaseModel):

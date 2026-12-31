@@ -139,7 +139,9 @@ class Notify(BaseModel):
 
 
 @router.post("/notify", dependencies=[auth.require_permission("owner")])
-async def notify(body: Notify, courier: CourierDep) -> dict:
+async def notify(
+    body: Notify, courier: CourierDep, request: Request, db: DatabaseDep
+) -> dict:
     """Aviso de teste para os aparelhos que aceitaram receber."""
     if settings.environment == "production":
         raise HTTPException(409, "Só existe no ambiente local.")
@@ -151,6 +153,12 @@ async def notify(body: Notify, courier: CourierDep) -> dict:
         "url": "/teste-aviso",
         "tag": "teste-aparelho",
     }
+    await _audit(
+        db,
+        request,
+        "remote_access.notify",
+        f"{trial_devices.count()} aparelho(s); espera de {body.delay} s",
+    )
     if body.delay:
         trial_devices.later(body.delay, lambda: trial_devices.notify(courier, message))
         return {"devices": trial_devices.count(), "scheduled": body.delay}
@@ -158,6 +166,8 @@ async def notify(body: Notify, courier: CourierDep) -> dict:
 
 
 @router.delete("/devices", dependencies=[auth.require_permission("owner")])
-async def forget_devices() -> dict:
+async def forget_devices(request: Request, db: DatabaseDep) -> dict:
+    count = trial_devices.count()
     trial_devices.clear()
+    await _audit(db, request, "remote_access.devices_cleared", f"{count} aparelho(s)")
     return await _overview()
