@@ -106,8 +106,12 @@ test('material retido pode ser aberto no painel antes de aprovar', async ({ brow
     await expect(held).toContainText('Seu material');
     await held.getByRole('button', { name: 'Entendi' }).click();
 
-    await admin.goto('/api/admin#approvals');
-    await admin.getByRole('button', { name: /^Aprovação de envios/ }).click();
+    // Abre a aba uma vez só: reabrir redesenha o cartão no meio do clique em "Ver PDF".
+    await admin.goto('/api/admin');
+    await admin
+        .getByRole('navigation', { name: 'Seções' })
+        .getByRole('button', { name: /^Aprovação de envios/ })
+        .click();
     const card = admin.locator('.submission').filter({ hasText: 'Material que espera análise' });
     await card.getByRole('button', { name: 'Ver PDF' }).click();
     await expect(card.getByRole('link', { name: 'Abrir o PDF em outra aba' })).toBeVisible();
