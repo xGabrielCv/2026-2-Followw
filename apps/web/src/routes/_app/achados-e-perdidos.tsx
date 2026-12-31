@@ -242,13 +242,14 @@ function Board() {
             <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
                 <h2 className="font-semibold">Mural da comunidade</h2>
                 <p className="text-sm text-muted-foreground">
-                    {hydrated && query.data && (
-                        <>
+                    {!query.isLoadingError && (
+                        // os prazos vêm com a lista; até lá o texto só guarda o lugar
+                        <span className={hydrated && query.data ? undefined : 'invisible'}>
                             O aviso passa para Arquivados após {archive} sem atualização e continua
                             público até a exclusão. O aviso e as fotos são excluídos {expiry} após a
                             publicação, mesmo que você renove. Se esse prazo vencer primeiro, a
                             exclusão é direta.{' '}
-                        </>
+                        </span>
                     )}{' '}
                     Não divulgue nomes, documentos, matrículas, contatos ou detalhes que comprovem a
                     posse.

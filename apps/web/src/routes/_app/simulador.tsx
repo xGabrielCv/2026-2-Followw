@@ -15,7 +15,7 @@ import { ScheduleExport } from '#/components/schedule/ScheduleExport';
 import { SuggestedPlans } from '#/components/schedule/SuggestedPlans';
 import { usePlannedSchedule } from '#/components/schedule/usePlannedSchedule';
 import { WeeklyTable } from '#/components/schedule/WeeklyTable';
-import { TabFilter } from '#/components/TabFilter';
+import { TabFilter, TabFilterSpace } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { canAddToSchedule, offerChoices } from '#/lib/offer';
@@ -36,6 +36,7 @@ import { averageRating, planMetrics } from '#/lib/schedule-compare';
 import { cn } from '#/lib/shadcn';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
+import { stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { useUserSettings } from '#/queries/settings';
 import { approvedCodes } from '#/queries/subjects';
@@ -86,7 +87,8 @@ function SimuladorPage() {
     });
     const { calendar, allowCurrentSchedule } = useAppConfig();
     const today = nowInBrasilia().date;
-    const { data: offer } = useQuery(offerSemestersQueryOptions);
+    const offerQuery = useQuery(offerSemestersQueryOptions);
+    const offer = offerQuery.data;
     const available = offer ?? [];
     const { choices, resolve, defaultSemester, vacationLabels } = offerChoices(
         available,
@@ -122,6 +124,7 @@ function SimuladorPage() {
                     A oferta do próximo semestre ({next.semester}) ainda não foi coletada.
                 </p>
             )}
+            {options.length <= 1 && stillComing(offerQuery) && <TabFilterSpace className="-my-2" />}
             {options.length > 1 && (
                 <TabFilter
                     label="Semestre"

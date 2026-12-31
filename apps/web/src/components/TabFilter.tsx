@@ -12,6 +12,11 @@ interface TabFilterProps<T extends string> {
     optionClassName?: (option: T) => string | undefined;
 }
 
+/** O lugar de um filtro cujas opções ainda estão chegando. */
+export function TabFilterSpace({ className }: { className?: string }) {
+    return <div aria-hidden="true" className={cn('h-9', className)} />;
+}
+
 export function TabFilter<T extends string>({
     label,
     value,

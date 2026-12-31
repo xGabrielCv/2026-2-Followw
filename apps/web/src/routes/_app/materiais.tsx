@@ -17,6 +17,7 @@ import { useDebounced } from '#/lib/debounce';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 import { allRequestsQueryOptions, materialSubjectsQueryOptions } from '#/queries/community';
+import { stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { searchQueryOptions } from '#/queries/search';
 
@@ -76,18 +77,24 @@ function Materials() {
                 Provas, listas e resumos que os alunos compartilham por matéria, anonimamente. Dá
                 para ver o de qualquer disciplina, mesmo as que você não cursa.
             </p>
-            {user && mine.length > 0 && (
+            {user && (mine.length > 0 || !hydrated || stillComing(classrooms)) && (
                 <section className="flex flex-col gap-2">
                     <h2 className="px-1 text-sm font-semibold text-muted-foreground">
                         Suas matérias deste semestre
                     </h2>
-                    <div className="flex flex-wrap gap-2">
+                    {/* uma linha só no celular: o lugar já fica guardado antes de as turmas chegarem */}
+                    <div className="-mx-1 no-scrollbar flex min-h-9 gap-2 overflow-x-auto p-1 desk:flex-wrap">
+                        {mine.length === 0 && (
+                            <span className="h-7 w-48 rounded-full bg-muted motion-safe:animate-pulse">
+                                <span className="sr-only">Carregando suas matérias...</span>
+                            </span>
+                        )}
                         {mine.map((subject) => (
                             <Link
                                 key={subject.code}
                                 to="/materiais/$code"
                                 params={{ code: subject.code }}
-                                className="rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-card ring-1 ring-foreground/8 hover:ring-primary/40"
+                                className="shrink-0 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-card ring-1 ring-foreground/8 hover:ring-primary/40"
                             >
                                 <span className="font-semibold text-primary">{subject.code}</span>{' '}
                                 {subject.name}

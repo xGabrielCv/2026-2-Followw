@@ -88,32 +88,35 @@ function Groups({ unitId }: { unitId?: number }) {
                 aria-label="Buscar matéria pelo nome ou código"
             />
             <SearchHint value={search.q} />
-            <div className="-my-2 flex flex-col">
-                {semesters.length > 1 && (
+            {/* juntos, quando a oferta chega: o semestre empurraria os outros dois */}
+            {semester && (
+                <div className="-my-2 flex flex-col">
+                    {semesters.length > 1 && (
+                        <TabFilter
+                            label="Semestre"
+                            value={semester}
+                            options={semesters}
+                            onChange={(value) =>
+                                void setSearch({ semester: value === semesters[0] ? null : value })
+                            }
+                        />
+                    )}
                     <TabFilter
-                        label="Semestre"
-                        value={semester}
-                        options={semesters}
-                        onChange={(value) =>
-                            void setSearch({ semester: value === semesters[0] ? null : value })
-                        }
+                        label="Campus"
+                        value={campus}
+                        options={CAMPUS_OPTIONS}
+                        labels={CAMPUS_FILTER_LABELS}
+                        onChange={(value) => void setSearch({ region: value })}
                     />
-                )}
-                <TabFilter
-                    label="Campus"
-                    value={campus}
-                    options={CAMPUS_OPTIONS}
-                    labels={CAMPUS_FILTER_LABELS}
-                    onChange={(value) => void setSearch({ region: value })}
-                />
-                <TabFilter
-                    label="Mostrar"
-                    value={search.with ? 'with' : 'all'}
-                    options={['all', 'with'] as const}
-                    labels={{ all: 'Todas as turmas', with: 'Só com grupos' }}
-                    onChange={(value) => void setSearch({ with: value === 'with' || null })}
-                />
-            </div>
+                    <TabFilter
+                        label="Mostrar"
+                        value={search.with ? 'with' : 'all'}
+                        options={['all', 'with'] as const}
+                        labels={{ all: 'Todas as turmas', with: 'Só com grupos' }}
+                        onChange={(value) => void setSearch({ with: value === 'with' || null })}
+                    />
+                </div>
+            )}
             {semester ? (
                 <GroupList
                     semester={semester}
