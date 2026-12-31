@@ -33,7 +33,11 @@ from api.modules.admin import auth
 from api.modules.admin.moderation import Decision, decide
 from api.modules.admin.service import log
 from api.modules.class_groups.service import GroupsInput, replace_groups
-from api.modules.community.personal_data import FORMATS, PersonalDataRules
+from api.modules.community.personal_data import (
+    FORMATS,
+    TYPES,
+    PersonalDataRules,
+)
 from api.modules.community.review_queue import (
     KINDS,
     SETTINGS_KEY,
@@ -821,22 +825,43 @@ async def put_settings(
             session.add(SystemText(key=SETTINGS_KEY, value=value))
         else:
             row.value = value
-        held = ", ".join(k for k in KINDS if body.requires_approval(k)) or "nenhum"
-        rules = body.personal_data
-        blocked = ", ".join(
-            name
-            for name in ("cpf", "registration", "email", "phone", "landline")
-            if rules.enabled and getattr(rules, name)
-        )
-        muted = sum(not on for on in rules.formats.values())
-        if muted:
-            blocked += f" ({muted} grafia(s) desligada(s))"
         await log(
             session,
             "moderation.settings",
-            detail=f"aprovação: {held}; prazo {body.review_hours} h; dados bloqueados: {blocked or 'nenhum'}",
+            detail=_summary(body),
             actor=request.state.admin,
         )
         return _settings_view(body)
 
     return await db.write(write)
+
+
+def _summary(body: ModerationSettings) -> str:
+    """O que a auditoria mostra: toda opção da tela aparece, menos as palavras bloqueadas em si."""
+    rules = body.personal_data
+    names = {**TYPES, "landline": "telefone fixo"}
+    blocked = [
+        name for key, name in names.items() if rules.enabled and getattr(rules, key)
+    ]
+    muted = sum(not on for on in rules.formats.values())
+    return "; ".join(
+        [
+            "aprovação: "
+            + (
+                ", ".join(n for k, n in KINDS.items() if body.requires_approval(k))
+                or "nenhum"
+            ),
+            f"prazo {body.review_hours} h",
+            f"fila até {body.max_pending_per_kind} por tipo",
+            f"apaga o que passar de {body.expire_days} dias na fila"
+            if body.expire_days
+            else "nada vence na fila",
+            f"links: {'seguram para aprovação' if body.hold_links else 'não seguram'}",
+            f"palavras bloqueadas: {len(body.blocked_terms)}",
+            f"dados bloqueados: {', '.join(blocked) or 'nenhum'}"
+            + (f" (grafias desligadas: {muted})" if blocked and muted else ""),
+            f"e-mail @unb.br {'liberado' if rules.allow_unb_email else 'bloqueado'}",
+            f"texto dos materiais: {'lido' if rules.scan_files else 'não lido'}",
+            f"exceções: {len(rules.exceptions)}",
+        ]
+    )

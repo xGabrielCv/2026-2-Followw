@@ -68,6 +68,36 @@ def test_prazo_do_aviso_acompanha_a_configuracao(aluno):
     assert response.headers["X-Followw-Review-Time"] == "3 dias"
 
 
+def test_auditoria_das_regras_mostra_toda_opcao_sem_expor_palavras(aluno):
+    def ultima():
+        rows = aluno.get(
+            "/admin/api/log",
+            params={"action": "moderation.settings"},
+            headers=admin.HEADERS,
+        ).json()["items"]
+        return rows[0]["detail"]
+
+    configurar(aluno, "review", "tutorial")
+    antes = ultima()
+    assert "aprovação: Avaliações de docentes, Guias" in antes
+    assert "dados bloqueados: CPF, matrícula, e-mail, telefone" in antes
+    assert "links: não seguram" in antes
+    # opções que mudavam sem deixar rastro
+    for mudanca, trecho in (
+        ({"hold_links": True}, "links: seguram para aprovação"),
+        ({"blocked_terms": ["palavra secreta"]}, "palavras bloqueadas: 1"),
+        ({"expire_days": 15}, "apaga o que passar de 15 dias na fila"),
+        ({"max_pending_per_kind": 40}, "fila até 40 por tipo"),
+        ({"personal_data": {"scan_files": False}}, "texto dos materiais: não lido"),
+        ({"personal_data": {"allow_unb_email": False}}, "e-mail @unb.br bloqueado"),
+        ({"personal_data": {"exceptions": ["23106.012345"]}}, "exceções: 1"),
+    ):
+        configurar(aluno, "review", "tutorial", **mudanca)
+        assert trecho in ultima()
+        assert trecho not in antes
+        assert "secreta" not in ultima() and "23106" not in ultima()
+
+
 def test_publicacao_retida_so_aparece_depois_de_aprovada(aluno, database):
     configurar(aluno, "forum_post")
     response = aluno.post("/forum", json=publicacao())
