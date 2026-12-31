@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from sigaa_client import lookup_key
-from sqlalchemy import ColumnElement, and_, func, literal_column
+from sqlalchemy import ColumnElement, Select, and_, func, literal_column
 
 
 def lookup_sql(value: ColumnElement[str]) -> ColumnElement[str]:
@@ -19,6 +19,13 @@ def lookup_sql(value: ColumnElement[str]) -> ColumnElement[str]:
         literal_column("' '"),
         global_flag,
     )
+
+
+def in_list(
+    value: ColumnElement[str], query: Select[tuple[str]]
+) -> ColumnElement[bool]:
+    """`value IN (query)` com a consulta feita antes: numa lista de OU, o índice segue valendo."""
+    return value == func.any(func.array(query.scalar_subquery()))
 
 
 def contains_term(value: ColumnElement[str], term: str) -> ColumnElement[bool]:

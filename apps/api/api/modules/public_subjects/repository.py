@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, exists, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload, undefer
@@ -13,13 +13,15 @@ from api.db.models import (
     Professor,
     Subject,
 )
-from api.db.search import all_terms, contains_term, lookup_sql
+from api.db.search import all_terms, contains_term, in_list, lookup_sql
 from api.equivalences import matches_curriculum_equivalence
 from api.modules.classrooms.repository import ClassroomRepository
 from api.modules.public_subjects.sharing import shared_statistics
 from api.schemas import RequirementOffers, SubjectReference, normalize
 
 REGULAR_SEMESTERS = 4
+# Acima disto, `?|` compara cada código com cada linha e perde para ler a tabela uma vez.
+INDEXED_CODES = 30
 
 
 def _matches_query(
@@ -33,10 +35,11 @@ def _matches_query(
             contains_term(Subject.name, term),
             # Equivalência direta nos dois sentidos: quem cita o termo e quem ele cita.
             Subject.equivalent_codes.has_key(term.upper()),
-            Subject.code.in_(
+            in_list(
+                Subject.code,
                 select(func.jsonb_array_elements_text(source.equivalent_codes)).where(
                     source.code == term.upper()
-                )
+                ),
             ),
         ]
         if curriculum_id is not None:
@@ -45,17 +48,17 @@ def _matches_query(
             )
         if semester is not None:
             conditions.append(
-                exists(
-                    select(1)
-                    .select_from(Classroom)
+                in_list(
+                    Subject.code,
+                    select(Classroom.subject_code)
                     .join(ClassroomProfessor)
                     .join(Professor)
                     .where(
-                        Classroom.subject_code == Subject.code,
                         Classroom.semester == semester,
                         Classroom.offer_active.is_(True),
                         contains_term(Professor.name, term),
                     )
+                    .distinct(),
                 )
             )
         return or_(*conditions)
@@ -174,7 +177,9 @@ class SubjectCatalogRepository:
         rows = await self._session.execute(
             select(prerequisite, Subject.code, Subject.name)
             .where(
-                PREREQUISITE_CODES.has_any(array(sorted(codes))),
+                PREREQUISITE_CODES.has_any(array(sorted(codes)))
+                if len(codes) <= INDEXED_CODES
+                else True,
                 prerequisite.in_(codes),
                 prerequisite != Subject.code,
                 select(Classroom.id)

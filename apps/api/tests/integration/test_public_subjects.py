@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import Engine, event
 
 from api.db.models import (
     Classroom,
@@ -12,6 +13,7 @@ from api.db.models import (
 )
 from api.db.seed.subjects import read_subjects
 from api.db.seed.units import read_units
+from api.modules.public_subjects import repository
 from api.sigaa import get_sigaa_public_client
 
 
@@ -436,9 +438,12 @@ def test_openapi_so_tem_os_filtros_do_banco(client):
     assert set(operation["responses"]) == {"200", "401", "422", "502"}
 
 
+@pytest.mark.parametrize("indexed_codes", [0, 30])
 def test_desbloqueia_apenas_dependentes_diretos_da_oferta_selecionada(
-    catalog, database
+    catalog, database, monkeypatch, indexed_codes
 ):
+    # os dois caminhos da consulta, o dos poucos e o dos muitos códigos, dão o mesmo
+    monkeypatch.setattr(repository, "INDEXED_CODES", indexed_codes)
     with database.begin() as session:
         session.add_all(
             [
@@ -491,6 +496,26 @@ def test_desbloqueia_apenas_dependentes_diretos_da_oferta_selecionada(
         {"code": "DEP1", "name": "Dependente um"},
     ]
     assert _search(catalog, code="XYZ0001")[0]["unlocks"] == []
+
+
+def test_lista_de_turmas_nao_carrega_o_perfil_dos_docentes(catalog, database):
+    statements = []
+
+    def record(_connection, _cursor, statement, *_):
+        statements.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        (item,) = _search(catalog, code="FGA0003", semester="2026.2")
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)
+    assert len(item["classrooms"][0]["professors"]) == 2
+    loaded = [text for text in statements if "professors.name" in text]
+    assert loaded and not any(
+        f"professors.{column}" in text
+        for text in loaded
+        for column in ("disciplines", "education", "description")
+    )
 
 
 @pytest.mark.parametrize("query", ["OLD0001", " old0001 "])

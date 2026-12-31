@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.academic_calendar import equivalence_ended, parse_semester, today
 from api.db.models import CurriculumEquivalence, Requirements, Subject
+from api.db.search import in_list
 from api.schemas import normalize
 
 _CURRICULUM_EQUIVALENCES_CSV = (
@@ -124,17 +125,19 @@ def matches_curriculum_equivalence(
 ) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     """Condições SQL: `Subject` tem `code` como equivalente específico, ou vice-versa."""
     codes_expr = curriculum_equivalent_codes_expr()
-    direct = Subject.code.in_(
+    direct = in_list(
+        Subject.code,
         select(CurriculumEquivalence.subject_code).where(
             CurriculumEquivalence.curriculum_id == curriculum_id,
             codes_expr.has_key(code),
-        )
+        ),
     )
-    reverse = Subject.code.in_(
+    reverse = in_list(
+        Subject.code,
         select(func.jsonb_array_elements_text(codes_expr)).where(
             CurriculumEquivalence.curriculum_id == curriculum_id,
             CurriculumEquivalence.subject_code == code,
-        )
+        ),
     )
     return direct, reverse
 
