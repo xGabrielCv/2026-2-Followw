@@ -165,6 +165,18 @@ describe('aba Mais e ferramentas', () => {
         expect(view.getByRole('heading', { name: 'Ajuda' })).toBeTruthy();
     });
 
+    test('com todos os cartões ocultos, avisa em vez de deixar a tela em branco', async () => {
+        const menu = Object.fromEntries(
+            Object.keys(baseConfig().menu).map((key) => [key, false])
+        ) as AppConfig['menu'];
+        const vazio = await renderMais(baseConfig({ menu }));
+        expect(vazio.getByText('Nenhum cartão disponível no momento.')).toBeTruthy();
+        vazio.unmount();
+
+        const normal = await renderMais(baseConfig());
+        expect(normal.queryByText('Nenhum cartão disponível no momento.')).toBeNull();
+    });
+
     test('exibe em Ferramentas a ordem padrão Monitor, Simulador do PAS e Comparador', async () => {
         const view = await renderMais(baseConfig());
         expect(view.getByText('Achados e perdidos')).toBeTruthy();

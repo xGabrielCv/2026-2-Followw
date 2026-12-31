@@ -278,6 +278,11 @@ function MaisPage() {
 
     return (
         <div className="flex flex-col gap-5 pb-8">
+            {!Object.values(cardsByKey).some(Boolean) && (
+                <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground">
+                    Nenhum cartão disponível no momento.
+                </p>
+            )}
             {[...new Set([...Object.keys(configuredOrder ?? {}), ...Object.keys(groups)])]
                 .filter((title) => Object.hasOwn(groups, title))
                 .map((title) => {
