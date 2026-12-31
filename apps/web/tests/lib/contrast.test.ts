@@ -88,3 +88,35 @@ describe.each([
         );
     });
 });
+
+describe.each([
+    ['claro', 0],
+    ['escuro', 1]
+])('painel no tema %s', (_, theme) => {
+    test('textos e cores se leem sobre os fundos em que aparecem', async () => {
+        const panel = await Bun.file(
+            new URL('../../../api/api/modules/admin/dashboard.css', import.meta.url)
+        ).text();
+        const colors = Object.fromEntries(
+            [...panel.matchAll(/--([a-z-]+): light-dark\((#\w+), (#\w+)\);/g)].map((found) => {
+                const hex = found[2 + theme]!.slice(1).replace(/^(\w)(\w)(\w)$/, '$1$1$2$2$3$3');
+                const rgb = [0, 2, 4].map((at) =>
+                    decode(parseInt(hex.slice(at, at + 2), 16) / 255)
+                );
+                return [found[1]!, rgb as Rgb];
+            })
+        );
+        for (const [text, backgrounds] of [
+            ['fg', ['bg', 'panel', 'side']],
+            ['muted', ['bg', 'panel', 'side']],
+            ['primary', ['bg', 'panel', 'side', 'primary-soft']],
+            ['warn', ['panel', 'warn-soft']],
+            ['danger', ['panel']],
+            ['primary-ink', ['primary']]
+        ] as const)
+            for (const background of backgrounds)
+                expect(contrast(colors[text]!, colors[background]!)).toBeGreaterThanOrEqual(
+                    MINIMUM
+                );
+    });
+});

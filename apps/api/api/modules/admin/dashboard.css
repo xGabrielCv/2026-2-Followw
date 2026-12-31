@@ -3,9 +3,9 @@
   --bg: light-dark(#f4f6f5, #0e1110); --panel: light-dark(#fff, #161a18);
   --side: light-dark(#eef2f0, #121614); --fg: light-dark(#121614, #eef3f0);
   --muted: light-dark(#5d6763, #94a09a); --line: light-dark(#dfe5e2, #29302c);
-  --primary: light-dark(#007c5d, #4dbb94); --primary-ink: light-dark(#fff, #06140f);
+  --primary: light-dark(#007658, #4dbb94); --primary-ink: light-dark(#fff, #06140f);
   --primary-soft: light-dark(#d9efe7, #173a2e); --danger: light-dark(#c2412d, #ef7a66);
-  --warn: light-dark(#9a6a00, #e2b04a); --warn-soft: light-dark(#fbf1d9, #3a2f12);
+  --warn: light-dark(#8f6200, #e2b04a); --warn-soft: light-dark(#fbf1d9, #3a2f12);
   --chart: light-dark(#1f8a6b, #4dbb94); --chart-soft: light-dark(#a9d8c7, #24584a);
   --grid: light-dark(#e8edea, #222825);
 }
