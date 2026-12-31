@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from pathlib import Path
 
@@ -98,6 +99,11 @@ async def seed_classrooms(session: AsyncSession, path: Path = CLASSROOMS_CSV) ->
     )
 
 
+def _weekly(schedule: str) -> list[str]:
+    # A coleta antiga não trazia as datas de cada trecho; o sync traz. É o mesmo horário.
+    return re.sub(r"\([^)]*\)|,", " ", schedule).split()
+
+
 def _real_room(room: str | None) -> str | None:
     return None if room is None or room.casefold() == "a definir" else room
 
@@ -133,7 +139,7 @@ async def _refresh_places(
         if not early and classroom.lessons_created_at is not None:
             continue
         schedule, room = found
-        if schedule and schedule.split() != (classroom.schedule or "").split():
+        if schedule and _weekly(schedule) != _weekly(classroom.schedule or ""):
             classroom.schedule = schedule
             await LessonRepository(session).reset(classroom)
             moved += 1

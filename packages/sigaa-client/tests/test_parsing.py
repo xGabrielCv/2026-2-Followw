@@ -144,3 +144,25 @@ def test_parse_datetime_le_data_do_sigaa():
 def test_parse_datetime_invalido_e_barulhento():
     with pytest.raises(SigaaParseError, match="do extrato do RU"):
         parse_datetime("ontem", "%d/%m/%Y %H:%M", "do extrato do RU")
+
+
+def test_horario_com_um_intervalo_perde_as_datas_e_com_varios_as_guarda():
+    from sigaa_client.utils.parsing import schedule_code
+
+    assert schedule_code("35M5 35T1 (10/08/2026 - 14/12/2026)") == "35M5 35T1"
+    assert schedule_code("") is None
+    esperado = (
+        "2N1234 345N123 (11/01/2027 - 15/01/2027), 2345N123 (18/01/2027 - 22/01/2027)"
+    )
+    # as telas do SIGAA separam os trechos de formas diferentes; o texto precisa sair igual
+    for texto in (
+        "2N1234 345N123 (11/01/2027 - 15/01/2027), 2345N123 (18/01/2027 - 22/01/2027)",
+        "2N1234 345N123 (11/01/2027 - 15/01/2027) ,  2345N123 (18/01/2027 - 22/01/2027) ",
+        "2N1234 345N123(11/01/2027 -  15/01/2027) 2345N123 ( 18/01/2027 - 22/01/2027)",
+    ):
+        assert schedule_code(texto) == esperado
+    # o mesmo intervalo repetido é um horário comum
+    assert (
+        schedule_code("2M12 (11/01/2027 - 15/01/2027) 3M12 (11/01/2027 - 15/01/2027)")
+        == "2M12 3M12"
+    )

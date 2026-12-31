@@ -23,6 +23,7 @@ from api.db import models
 from api.db.enums import LessonStatus
 
 _SCHEDULE = re.compile(r"([1-7]+)([MTN])([1-6]+)")
+_SPAN = re.compile(r"\((\d{2}/\d{2}/\d{4}) - (\d{2}/\d{2}/\d{4})\)")
 # Início e fim dos horários do dia, em ordem: horários consecutivos são uma aula só, como `M5T1`.
 _SLOTS = {
     "M1": (time(8, 0), time(8, 55)),
@@ -101,7 +102,7 @@ class FrequencySummary(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    progress: ClassroomProgress
+    progress: ClassroomProgress | None
     frequency_status: FrequencyStatus
 
     @classmethod
@@ -114,7 +115,8 @@ class FrequencySummary(BaseModel):
 class ClassroomFrequencyView(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    progress: ClassroomProgress
+    # `None` quando o SIGAA mostra a chamada, mas não o andamento das aulas.
+    progress: ClassroomProgress | None
     frequency_status: FrequencyStatus
     lessons: tuple[Lesson, ...]
     # Previstas que ainda não começaram, da mais próxima à mais distante: o aluno
@@ -174,30 +176,58 @@ class Timetable:
     """As aulas de cada dia da semana (0 = segunda), em ordem."""
 
     sessions: Mapping[int, tuple[Period, ...]]
+    # Só no horário com mais de um intervalo de datas: cada trecho vale dentro do seu.
+    spans: tuple[tuple[date, date, Mapping[int, set[int]]], ...] = ()
 
     @classmethod
     def parse(cls, schedule: str | None) -> Timetable:
-        slots: dict[int, set[int]] = {}
-        for days, shift, numbers in _SCHEDULE.findall(schedule or ""):
-            indexes = {_ORDER.index(shift + n) for n in numbers if shift + n in _SLOTS}
-            # No SIGAA, 1 é domingo e 2 é segunda.
-            for day in days if indexes else ():
-                slots.setdefault((int(day) - 2) % 7, set()).update(indexes)
+        parts = _SPAN.split(schedule or "")
+        # O texto depois do último intervalo (ou todo ele, sem datas) vale no período inteiro.
+        slots = _weekly(parts[-1])
+        spans = tuple(
+            (_span_day(start), _span_day(end), _weekly(text))
+            for text, start, end in zip(
+                parts[:-1:3], parts[1::3], parts[2::3], strict=True
+            )
+        )
+        if spans:
+            spans = (*spans, (date.min, date.max, slots))
+        return cls(
+            {weekday: _runs(indexes) for weekday, indexes in slots.items()}, spans
+        )
 
-        return cls({weekday: _runs(indexes) for weekday, indexes in slots.items()})
+    def on(self, day: date) -> tuple[Period, ...]:
+        """Os horários de aula do dia."""
+        if not self.spans:
+            return self.sessions.get(day.weekday(), ())
+        indexes: set[int] = set()
+        for start, end, slots in self.spans:
+            if start <= day <= end:
+                indexes |= slots.get(day.weekday(), set())
+        return _runs(indexes) if indexes else ()
 
     def period(self, day: date, position: int) -> Period | None:
         """O horário da aula do dia; `None` fora dele, como numa reposição."""
-        day_sessions = self.sessions.get(day.weekday(), ())
+        day_sessions = self.on(day)
         return day_sessions[position] if position < len(day_sessions) else None
 
     def plan(self, days: Iterable[date]) -> list[tuple[date, Period]]:
         """As aulas previstas nos `days`."""
-        return [
-            (day, period)
-            for day in days
-            for period in self.sessions.get(day.weekday(), ())
-        ]
+        return [(day, period) for day in days for period in self.on(day)]
+
+
+def _weekly(text: str) -> dict[int, set[int]]:
+    slots: dict[int, set[int]] = {}
+    for days, shift, numbers in _SCHEDULE.findall(text):
+        indexes = {_ORDER.index(shift + n) for n in numbers if shift + n in _SLOTS}
+        # No SIGAA, 1 é domingo e 2 é segunda.
+        for day in days if indexes else ():
+            slots.setdefault((int(day) - 2) % 7, set()).update(indexes)
+    return slots
+
+
+def _span_day(value: str) -> date:
+    return datetime.strptime(value, "%d/%m/%Y").date()
 
 
 def max_absences(workload: int | None) -> int | None:

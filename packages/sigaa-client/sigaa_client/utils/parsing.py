@@ -13,6 +13,9 @@ from ..exceptions import SigaaParseError
 from ..models import CourseShift
 
 _DATE_RANGE_RE = re.compile(r"\s*\([^)]*\)\s*")
+_SPAN_RE = re.compile(
+    r"\s*\(\s*(\d{2}/\d{2}/\d{4})\s*-\s*(\d{2}/\d{2}/\d{4})\s*\)\s*,?\s*"
+)
 _HOURS_RE = re.compile(r"(\d+)\s*h", re.IGNORECASE)
 _TRAILING_SPACES_RE = re.compile(r"[ \t]+$", re.MULTILINE)
 _BLANK_LINES_RE = re.compile(r"\n{3,}")
@@ -80,7 +83,16 @@ def split_location(value: str) -> tuple[str | None, str | None]:
 
 
 def schedule_code(value: str) -> str | None:
-    """`35M5 35T1 (10/08/2026 - 14/12/2026)` -> `35M5 35T1`."""
+    """`35M5 35T1 (10/08/2026 - 14/12/2026)` -> `35M5 35T1`.
+
+    Com mais de um intervalo, cada trecho vale só no próprio, e as datas ficam:
+    `2M12 (11/01/2027 - 15/01/2027), 3M12 (18/01/2027 - 22/01/2027)`. O texto sai igual em
+    todas as telas do SIGAA, porque um horário diferente refaz as aulas da turma.
+    """
+    spans = _SPAN_RE.findall(value)
+    if len(set(spans)) > 1 and len(spans) == len(_DATE_RANGE_RE.findall(value)):
+        text = _SPAN_RE.sub(r" (\1 - \2), ", value)
+        return " ".join(text.split()).strip(" ,")
     return _DATE_RANGE_RE.sub(" ", value).strip() or None
 
 
