@@ -12,6 +12,17 @@ _spec = importlib.util.spec_from_file_location(
 update_data = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(update_data)
 
+
+@pytest.fixture(autouse=True)
+def pasta_do_teste(tmp_path, monkeypatch):
+    """Os marcadores dizem ao app quando as matrizes foram lidas: teste não os toca."""
+    real, fake = ROOT / ".local", tmp_path / ".local"
+    (fake / "data").mkdir(parents=True)
+    for name, value in vars(update_data).copy().items():
+        if isinstance(value, Path) and value.is_relative_to(real):
+            monkeypatch.setattr(update_data, name, fake / value.relative_to(real))
+
+
 HEADER = "subject_code,number,semester,schedule,room,vacancies,occupied,professors\n"
 
 
