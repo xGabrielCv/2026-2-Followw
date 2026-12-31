@@ -79,3 +79,17 @@ class MissingProfilePhoto(DocumentUnavailable):
 
 class RestaurantStatementUnavailable(SigaaError):
     """O SIGAA informou que o extrato do RU está indisponível."""
+
+
+class EnrollmentProcessing(SigaaError):
+    """O SIGAA suspendeu a consulta até o fim do processamento das matrículas."""
+
+
+class GradesUnavailable(EnrollmentProcessing):
+    """As notas voltam quando o processamento das matrículas terminar."""
+
+
+class RestaurantStatementProcessing(
+    EnrollmentProcessing, RestaurantStatementUnavailable
+):
+    """O extrato do RU volta quando o processamento das matrículas terminar."""

@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 
 from sigaa_client import Credentials, SigaaClient
 from sigaa_client.config import DASHBOARD_PATH
-from sigaa_client.exceptions import SigaaParseError
+from sigaa_client.exceptions import RestaurantStatementProcessing, SigaaParseError
 from sigaa_client.private.documents import _STUDENT_CARD_MENU_ACTION
 from sigaa_client.private.restaurant import (
     _credentials,
@@ -347,3 +347,16 @@ def test_month_number_ignora_acento_e_caixa():
 def test_month_number_invalido_e_barulhento():
     with pytest.raises(SigaaParseError):
         _month_number("Blursday")
+
+
+@pytest.mark.parametrize("no_portal", [True, False])
+async def test_extrato_durante_o_processamento_das_matriculas(no_portal):
+    aviso = (
+        "<html><body><ul class='erros'><li>Extrato indisponível durante "
+        "processamento de matrícula</li></ul></body></html>"
+    )
+    painel = FakeDashboard(aviso if no_portal else DASHBOARD)
+    painel.statement = aviso
+    async with SigaaClient(session_token="abc", transport=painel.transport) as client:
+        with pytest.raises(RestaurantStatementProcessing):
+            await client.restaurant.get_restaurant_statement()

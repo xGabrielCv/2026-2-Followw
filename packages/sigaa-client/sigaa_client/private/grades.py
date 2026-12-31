@@ -3,7 +3,7 @@ import re
 from bs4 import BeautifulSoup
 
 from ..config import DASHBOARD_PATH
-from ..exceptions import SigaaParseError
+from ..exceptions import GradesUnavailable, SigaaParseError
 from ..models import ClassroomGrade, Grade
 from ..utils.jsf import build_menu_action, read_form, read_viewstate
 from ..utils.parsing import clean_text, lookup_key, parse_datetime
@@ -17,6 +17,10 @@ GRADES_REPORT_TITLE = "Relatório de Notas do(a) Aluno(a)"
 GRADES_RESULT_LABEL = "Resultado"
 _SEMESTER_RE = re.compile(r"\d{4}\.\d")
 _NO_GRADE = ("", "-", "--")
+_PROCESSING_TEXTS = (
+    "nao e possivel consultar suas notas no momento",
+    "processamento das matriculas",
+)
 
 
 async def _open_grades(session: Session, allow_renewal: bool) -> str:
@@ -29,11 +33,22 @@ async def _open_grades(session: Session, allow_renewal: bool) -> str:
     return response.text
 
 
+def _processing_enrollments(soup: BeautifulSoup) -> bool:
+    return any(
+        all(text in lookup_key(clean_text(item)) for text in _PROCESSING_TEXTS)
+        for item in soup.select("ul.erros li")
+    )
+
+
 def _parse_grades(soup: BeautifulSoup) -> list[ClassroomGrade]:
     title = soup.find(
         lambda tag: tag.name == "h3" and clean_text(tag) == GRADES_REPORT_TITLE
     )
     if title is None:
+        if _processing_enrollments(soup):
+            raise GradesUnavailable(
+                "O SIGAA está processando as matrículas e não mostra as notas."
+            )
         raise SigaaParseError("Título do relatório de notas não encontrado.")
 
     grades: dict[tuple[str, str], tuple[str, set[Grade | None]]] = {}

@@ -9,7 +9,7 @@ from sigaa_client import (
     SigaaClient,
 )
 from sigaa_client.config import DASHBOARD_PATH
-from sigaa_client.exceptions import SigaaParseError
+from sigaa_client.exceptions import GradesUnavailable, SigaaParseError
 from sigaa_client.private.classrooms import (
     Classrooms,
     _parse_grades,
@@ -242,3 +242,15 @@ def test_notas_mesmo_codigo_com_nomes_diferentes_recusam():
     pagina = GRADES.replace("FGA0158", "FGA0146")
     with pytest.raises(SigaaParseError, match="disciplinas diferentes"):
         _parse_grades(BeautifulSoup(pagina, "lxml"))
+
+
+def test_processamento_das_matriculas_nao_e_mudanca_de_tela():
+    aviso = """<html><body><ul class="erros"><li>Não é possível consultar suas notas no
+    momento. Por favor aguarde até o fim do processamento das matrículas.</li></ul></body></html>"""
+    with pytest.raises(GradesUnavailable):
+        _parse_grades(BeautifulSoup(aviso, "lxml"))
+    # outro aviso continua barulhento
+    with pytest.raises(SigaaParseError):
+        _parse_grades(
+            BeautifulSoup("<ul class='erros'><li>Sistema fora do ar</li></ul>", "lxml")
+        )

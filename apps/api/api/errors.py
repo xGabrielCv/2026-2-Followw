@@ -9,11 +9,13 @@ from sigaa_client import (
     AuthenticationFailed,
     ClassroomNotFound,
     DocumentUnavailable,
+    GradesUnavailable,
     InternshipNotFound,
     LinkChoiceRequired,
     MaterialNotFound,
     MissingProfilePhoto,
     NewsNotFound,
+    RestaurantStatementProcessing,
     SigaaError,
     SigaaSearchError,
     lookup_key,
@@ -81,6 +83,7 @@ _DOCUMENT_REASONS = (
     ("sem matricula", "document_not_enrolled"),
     ("pendencia", "document_pending_requirements"),
     ("temporariamente indisponivel", "document_temporarily_unavailable"),
+    ("processamento das matriculas", "document_enrollment_processing"),
 )
 
 
@@ -123,6 +126,15 @@ EXCEPTION_HANDLERS: dict[type[Exception], Handler] = {
     SigaaSearchError: _error(422),
     UnitNotFound: _error(422),
     DocumentUnavailable: _document_unavailable,
+    # 409: não é queda da origem, e o navegador não repete o pedido sozinho.
+    GradesUnavailable: _error(
+        409,
+        "O SIGAA está processando as matrículas. As menções voltam quando ele terminar.",
+    ),
+    RestaurantStatementProcessing: _error(
+        409,
+        "O extrato do RU fica indisponível enquanto o SIGAA processa as matrículas.",
+    ),
     SigaaError: _error(502, "SIGAA is unavailable"),
     LinkChoiceRequired: _link_gone,
     httpx.HTTPError: _error(502, "SIGAA is unavailable"),
