@@ -145,13 +145,13 @@ function settingsForm(settings, render) {
 }
 
 function historyTable(page, state, render) {
-    const select = (name, options) => el('select', { onchange: (event) => { state[name] = event.target.value; state.page = 1; render(); } },
+    const select = (name, label, options) => el('select', { 'aria-label': label, onchange: (event) => { state[name] = event.target.value; state.page = 1; render(); } },
         options.map(([value, label]) => el('option', { value, selected: state[name] === value }, label)));
     const pages = Math.max(1, Math.ceil(page.total / page.page_size));
     return el('div', { class: 'panel' },
         el('div', { class: 'toolbar' }, el('h3', { class: 'grow' }, 'Histórico'),
-            select('source', [['', 'Todas as fontes'], ...Object.entries(SOURCE_LABELS)]),
-            select('status', [['', 'Todos os resultados'], ['running', 'Executando'], ['success', 'Atualizado'], ['unchanged', 'Sem mudanças'], ['failed', 'Falhou'], ['skipped', 'Ignorado'], ['cancelled', 'Cancelado']])),
+            select('source', 'Fonte', [['', 'Todas as fontes'], ...Object.entries(SOURCE_LABELS)]),
+            select('status', 'Resultado', [['', 'Todos os resultados'], ['running', 'Executando'], ['success', 'Atualizado'], ['unchanged', 'Sem mudanças'], ['failed', 'Falhou'], ['skipped', 'Ignorado'], ['cancelled', 'Cancelado']])),
         page.items.length
             ? el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Quando', 'Fonte', 'Origem', 'Resultado', 'Registros', 'Detalhe'].map((label) => el('th', {}, label)))),
                 el('tbody', {}, page.items.map((run) => el('tr', {},
@@ -308,30 +308,23 @@ function cebraspePanel(info, render) {
                 el('tbody', {}, diagRows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell)))))))) : null);
 }
 
-export async function syncView(render) {
-    clearTimeout(refreshTimer);
+const progress = () => {
     const query = new URLSearchParams({ page: String(historyState.page), page_size: '15' });
     for (const key of ['source', 'status']) if (historyState[key]) query.set(key, historyState[key]);
-    const [overview, history, resources, calendar, details, cebInfo] = await Promise.all([
-        call('/sync'),
-        call(`/sync/history?${query}`),
+    return Promise.all([call('/sync'), call(`/sync/history?${query}`), call('/sync/details').catch(() => ({}))]);
+};
+const isRunning = (overview) => overview.sources.some((source) => source.running);
+
+export async function syncView(render) {
+    clearTimeout(refreshTimer);
+    const [[overview, history, details], resources, calendar, cebInfo] = await Promise.all([
+        progress(),
         call('/sync/resources'),
         hasPermission('configure') ? call('/calendar').catch(() => null) : Promise.resolve(null),
-        call('/sync/details').catch(() => ({})),
         call('/sync/cebraspe-sources').catch(() => null),
     ]);
-    if (overview.sources.some((source) => source.running)) {
-        const refresh = () => {
-            if (location.hash !== '#sync') return;
-            if (document.activeElement?.closest('#main form, dialog')) {
-                refreshTimer = setTimeout(refresh, 5000);
-                return;
-            }
-            void render();
-        };
-        refreshTimer = setTimeout(refresh, 5000);
-    }
-    const sources = el('div', { class: 'grid g2 sources' }, overview.sources.map((source) => sourceCard(source, render, details[source.key])));
+    const sourceCards = (now, extra) => now.sources.map((source) => sourceCard(source, render, extra[source.key]));
+    const sources = el('div', { class: 'grid g2 sources' }, sourceCards(overview, details));
     const calendarSection = calendarPanel(calendar, overview.sources.some((source) => source.key === 'catalog' && source.running), render);
     const cebSection = cebraspePanel(cebInfo, render);
     const activity = el('section', { class: 'panel' }, el('h3', {}, 'Atividade da comunidade'),
@@ -339,7 +332,21 @@ export async function syncView(render) {
         el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Recurso', 'Última atividade (hora)', 'Nas últimas 24 h', 'Total'].map((label) => el('th', {}, label)))),
             el('tbody', {}, resources.map((item) => el('tr', {}, el('td', {}, item.label), el('td', {}, item.last_activity_hour ? new Date(item.last_activity_hour).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'), el('td', { class: 'num' }, fmt(item.last_24_hours)), el('td', { class: 'num' }, fmt(item.total))))))));
     const settings = hasPermission('configure') ? settingsForm(overview.settings, render) : null;
-    const historySection = historyTable(history, historyState, render);
+    const historySection = el('div', {}, historyTable(history, historyState, render));
+    // Enquanto algo roda, só os cartões e o histórico mudam: redesenhar a página apagava o que estava sendo digitado.
+    const refresh = async () => {
+        if (!sources.isConnected) return;
+        if (!sources.contains(document.activeElement) && !historySection.contains(document.activeElement)) {
+            try {
+                const [now, runs, extra] = await progress();
+                sources.replaceChildren(...sourceCards(now, extra));
+                historySection.replaceChildren(historyTable(runs, historyState, render));
+                if (!isRunning(now)) return;
+            } catch (error) { if (error.name === 'AbortError') return; }
+        }
+        refreshTimer = setTimeout(refresh, 5000);
+    };
+    if (isRunning(overview)) refreshTimer = setTimeout(refresh, 5000);
     const scheduler = schedulerPanel(overview, render);
     return [
         pageHeader('Sincronização e catálogos', 'Atualização dos dados públicos da UnB. Se uma fonte falhar, o último dado válido continua valendo.', el('button', { onclick: render }, 'Atualizar')),
