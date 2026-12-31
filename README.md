@@ -109,6 +109,8 @@ O inicializador prepara PostgreSQL 18 portátil em `.local/`, gera chaves própr
 .\scripts\project-size.ps1         # mede tamanho lógico e em disco (-Clean / -Compress)
 ```
 
+Fechar a janela em que o `run.ps1` está aberto também encerra tudo: API, site, banco e o acesso por outros aparelhos.
+
 No Linux (x86_64 ou ARM64), o equivalente fica em `scripts/linux/`: `run.sh` (`--producao` para o front compilado), `stop.sh`, `infinito.sh` (modo 24/7) e `instalar-servico.sh` (serviço do systemd que liga junto com a máquina).
 
 Na instalação local, o front consulta a API em `127.0.0.1:8000` (ou `API_PORT` / `API_INTERNAL_URL`). A pasta `deploy/` contém preparação para Docker/Caddy (ainda não validada em contêiner); produção exige HTTPS, `ENVIRONMENT=production`, `ADMIN_ALLOWED_IPS`, `RATE_LIMIT_BACKEND=postgres` e `SESSION_LOCK_BACKEND=postgres`.
