@@ -1,6 +1,6 @@
 import { noop, useInfiniteQuery, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { MessageCircle, Plus, Search } from 'lucide-react';
+import { MessageCircle, Plus } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
     createStandardSchemaV1,
@@ -19,9 +19,9 @@ import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState'
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { SearchHint } from '#/components/MinHint';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
-import { Input } from '#/components/ui/input';
 import { useIsOwn } from '#/lib/author';
 import { CAMPUS_LABELS, CAMPUSES, campusOfUnit } from '#/lib/campus';
 import { useDebounced } from '#/lib/debounce';
@@ -125,21 +125,13 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
     return (
         <div className="flex flex-col gap-4 pb-8">
             <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                    <Search
-                        className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        type="search"
-                        value={search.q}
-                        maxLength={32}
-                        onChange={(event) => void setSearch({ q: event.target.value || null })}
-                        placeholder="Buscar nas conversas..."
-                        aria-label="Buscar nas conversas"
-                        className="h-11 bg-card pl-10 text-sm"
-                    />
-                </div>
+                <SearchField
+                    value={search.q}
+                    maxLength={32}
+                    onChange={(event) => void setSearch({ q: event.target.value || null })}
+                    placeholder="Buscar nas conversas..."
+                    aria-label="Buscar nas conversas"
+                />
                 {user && (
                     <Button className="h-11" onClick={() => setWriting(true)}>
                         <Plus aria-hidden="true" />

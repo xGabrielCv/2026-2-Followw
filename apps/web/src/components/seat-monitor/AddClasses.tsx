@@ -12,11 +12,11 @@ import type { Offer, OfferClass, OfferSubject, Watched } from '#/lib/seat-monito
 
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchField } from '#/components/SearchField';
 import { Badge } from '#/components/ui/badge';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Checkbox } from '#/components/ui/checkbox';
-import { Input } from '#/components/ui/input';
 import { flowTarget } from '#/lib/curriculum/target';
 import { schedulePlans } from '#/lib/planned-schedule';
 import { WEEKDAYS_SHORT, describeSchedule, parseSchedule } from '#/lib/schedule';
@@ -363,8 +363,7 @@ function SearchList({
     const reset = () => setLimit(PAGE);
     return (
         <div className="flex flex-col gap-3">
-            <Input
-                type="search"
+            <SearchField
                 value={query}
                 onChange={(event) => {
                     setQuery(event.target.value);

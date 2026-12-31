@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { BriefcaseBusiness, CalendarClock, ExternalLink, Search, Users } from 'lucide-react';
+import { BriefcaseBusiness, CalendarClock, ExternalLink, Users } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
     createStandardSchemaV1,
@@ -21,6 +21,7 @@ import {
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import {
     Dialog,
@@ -29,7 +30,6 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
-import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
 import { filterInternships } from '#/lib/internships';
 import { Markdown } from '#/lib/markdown';
@@ -103,21 +103,13 @@ function Internships() {
                 As vagas do mural de estágios do SIGAA, lidas com a sua sessão. Para se candidatar,
                 siga as instruções de cada oferta.
             </p>
-            <div className="relative">
-                <Search
-                    className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <Input
-                    type="search"
-                    value={search.q}
-                    maxLength={40}
-                    onChange={(event) => void setSearch({ q: event.target.value || null })}
-                    placeholder="Buscar vaga..."
-                    aria-label="Buscar vaga de estágio"
-                    className="h-11 bg-card pl-10 text-sm"
-                />
-            </div>
+            <SearchField
+                value={search.q}
+                maxLength={40}
+                onChange={(event) => void setSearch({ q: event.target.value || null })}
+                placeholder="Buscar vaga..."
+                aria-label="Buscar vaga de estágio"
+            />
             <div className="-my-1 flex flex-col">
                 <TabFilter
                     label="Cursos"

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { BookOpen, Search } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
     createStandardSchemaV1,
@@ -15,9 +15,9 @@ import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { SearchHint } from '#/components/MinHint';
 import { ProfessorCard } from '#/components/search/ProfessorCard';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
-import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
 import { api } from '#/queries/api';
 
@@ -60,18 +60,19 @@ function AvaliacoesPage() {
         <div className="flex flex-col gap-4 pb-8">
             <div className="flex flex-col gap-2">
                 <SearchField
-                    icon={<Search className="size-5" />}
                     value={search.q}
+                    maxLength={32}
                     placeholder="Nome do professor..."
-                    label="Buscar professor pelo nome"
-                    onChange={(value) => void setSearch({ q: value || null })}
+                    aria-label="Buscar professor pelo nome"
+                    onChange={(event) => void setSearch({ q: event.target.value || null })}
                 />
                 <SearchField
-                    icon={<BookOpen className="size-5" />}
+                    icon={<BookOpen />}
                     value={search.subject}
+                    maxLength={32}
                     placeholder="Matéria que deu (nome ou código)..."
-                    label="Filtrar professores pela matéria"
-                    onChange={(value) => void setSearch({ subject: value || null })}
+                    aria-label="Filtrar professores pela matéria"
+                    onChange={(event) => void setSearch({ subject: event.target.value || null })}
                 />
                 <SearchHint value={search.q || search.subject} />
             </div>
@@ -101,40 +102,6 @@ function AvaliacoesPage() {
                 subject={valid(subject)}
                 order={search.order}
                 rated={search.rated}
-            />
-        </div>
-    );
-}
-
-function SearchField({
-    icon,
-    value,
-    placeholder,
-    label,
-    onChange
-}: {
-    icon: React.ReactNode;
-    value: string;
-    placeholder: string;
-    label: string;
-    onChange: (value: string) => void;
-}) {
-    return (
-        <div className="relative">
-            <span
-                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-            >
-                {icon}
-            </span>
-            <Input
-                type="search"
-                value={value}
-                maxLength={32}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder={placeholder}
-                aria-label={label}
-                className="h-11 bg-card pl-10 text-sm"
             />
         </div>
     );

@@ -1,6 +1,5 @@
 import { environmentManager, noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useHydrated, createFileRoute, Link, useMatch } from '@tanstack/react-router';
-import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { SemesterCalendar } from '#/calendar';
@@ -22,8 +21,8 @@ import { PlanningGuide } from '#/components/search/PlanningGuide';
 import { RecommendationsSection } from '#/components/search/RecommendationsSection';
 import { SearchResults } from '#/components/search/SearchResults';
 import { OfferResults, SubjectResults } from '#/components/search/SubjectResults';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
-import { Input } from '#/components/ui/input';
 import { useBrasiliaClock } from '#/lib/clock';
 import { canAddToSchedule, currentRegularSemester, offerChoices, semesterParam } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
@@ -252,24 +251,16 @@ function BuscarPage() {
     if (user && !hydrated) return <LoadingText>Carregando oferta...</LoadingText>;
     return (
         <div className="flex flex-col gap-5">
-            <div className="relative">
-                <Search
-                    className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <Input
-                    type="search"
-                    value={q}
-                    onChange={(event) => {
-                        const value = event.target.value.slice(0, SEARCH_MAX_LENGTH);
-                        void setSearch({ q: value.trim() ? value : null });
-                    }}
-                    maxLength={SEARCH_MAX_LENGTH}
-                    placeholder="Busque por matéria, curso, professor ou estágio..."
-                    aria-label="Busque por matéria, curso ou professor"
-                    className="h-11 bg-card pl-10 text-sm"
-                />
-            </div>
+            <SearchField
+                value={q}
+                onChange={(event) => {
+                    const value = event.target.value.slice(0, SEARCH_MAX_LENGTH);
+                    void setSearch({ q: value.trim() ? value : null });
+                }}
+                maxLength={SEARCH_MAX_LENGTH}
+                placeholder="Busque por matéria, curso, professor ou estágio..."
+                aria-label="Busque por matéria, curso ou professor"
+            />
             <div className="-my-2">
                 <TabFilter
                     label="Categoria da busca"

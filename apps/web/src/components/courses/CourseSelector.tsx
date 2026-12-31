@@ -1,13 +1,13 @@
 import { cn } from 'cn';
-import { Check, ChevronDown, GraduationCap, MapPin, Search, X } from 'lucide-react';
+import { Check, ChevronDown, GraduationCap, MapPin, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { PublicCourse } from '#/queries/courses';
 import type { CourseIndicatorSummary } from '#/queries/indicators';
 
+import { SearchField } from '#/components/SearchField';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
-import { Input } from '#/components/ui/input';
 import { courseCampusLabel, searchCourses } from '#/lib/course-search';
 
 const EMPTY_IDS: number[] = [];
@@ -175,14 +175,9 @@ export function CourseSelector({
             ) : (
                 <div className="flex flex-col gap-1.5">
                     <div className="relative">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <Input
+                        <SearchField
                             ref={inputRef}
                             id={inputId}
-                            type="search"
                             aria-expanded={isOpen}
                             aria-controls={isOpen ? listId : undefined}
                             aria-label={label}
@@ -212,7 +207,7 @@ export function CourseSelector({
                                 }
                             }}
                             placeholder={placeholder}
-                            className="pr-9 pl-9"
+                            className="pr-9"
                         />
                         {(query || (value && isOpen)) && (
                             <button

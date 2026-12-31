@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { BookOpenText, ChevronRight, PenLine, Search } from 'lucide-react';
+import { BookOpenText, ChevronRight, PenLine } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuqs/server';
 
@@ -8,9 +8,9 @@ import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState'
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { SearchHint } from '#/components/MinHint';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
-import { Input } from '#/components/ui/input';
 import { useDebounced } from '#/lib/debounce';
 import { cn } from '#/lib/shadcn';
 import {
@@ -66,21 +66,13 @@ function GuiasPage() {
                     {user ? 'Escrever um guia' : 'Entre para escrever um guia'}
                 </Link>
             </div>
-            <div className="relative">
-                <Search
-                    className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                />
-                <Input
-                    type="search"
-                    value={search.q}
-                    maxLength={32}
-                    onChange={(event) => void setSearch({ q: event.target.value || null })}
-                    placeholder="Buscar guias..."
-                    aria-label="Buscar guias"
-                    className="h-11 bg-card pl-10 text-sm"
-                />
-            </div>
+            <SearchField
+                value={search.q}
+                maxLength={32}
+                onChange={(event) => void setSearch({ q: event.target.value || null })}
+                placeholder="Buscar guias..."
+                aria-label="Buscar guias"
+            />
             <SearchHint value={search.q} />
             <TabFilter
                 label="Categoria"
