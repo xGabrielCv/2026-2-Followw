@@ -37,7 +37,7 @@ export function ShareStatisticsSetting() {
                 </div>
                 <button
                     type="button"
-                    aria-pressed={shared}
+                    aria-pressed={Boolean(shared)}
                     aria-labelledby="share-statistics-label"
                     disabled={!online || update.isPending}
                     onClick={() => (shared ? save(false) : setConfirming(true))}
