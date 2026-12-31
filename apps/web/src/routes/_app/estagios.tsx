@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useHydrated } from '@tanstack/react-router';
 import { BriefcaseBusiness, CalendarClock, ExternalLink, Users } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
@@ -88,9 +88,11 @@ function Internships() {
     });
     const q = useDebounced(search.q.trim());
     const list = useQuery(internshipsQueryOptions);
+    const hydrated = useHydrated();
     const [selected, setSelected] = useState<InternshipItem | null>(null);
 
-    if (list.isPending) return <LoadingText>Lendo o mural de estágios do SIGAA...</LoadingText>;
+    if (!hydrated || list.isPending)
+        return <LoadingText>Lendo o mural de estágios do SIGAA...</LoadingText>;
     if (list.isLoadingError)
         return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => list.refetch()} />;
 

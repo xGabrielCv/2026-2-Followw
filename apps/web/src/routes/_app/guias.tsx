@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
 import { BookOpenText, ChevronRight, PenLine } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsString, parseAsStringLiteral } from 'nuqs/server';
@@ -42,6 +42,7 @@ function GuiasPage() {
     const { data: user } = useQuery(meQueryOptions);
     const [search, setSearch] = useQueryStates(guiasParsers, { history: 'replace', scroll: false });
     const text = useDebounced(search.q.trim());
+    const hydrated = useHydrated();
     const tutorials = useQuery(
         tutorialsQueryOptions(
             search.category === ALL ? undefined : search.category,
@@ -97,7 +98,7 @@ function GuiasPage() {
                 onChange={(level) => void setSearch({ level: level === ALL ? null : level })}
                 className="-my-2"
             />
-            {tutorials.isPending ? (
+            {!hydrated || tutorials.isPending ? (
                 <LoadingText>Carregando guias...</LoadingText>
             ) : tutorials.isLoadingError ? (
                 <ErrorCard

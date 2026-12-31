@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
 import {
     CheckCircle2,
     MapPin,
@@ -165,6 +165,7 @@ function Board() {
     const visible = menuVisible(config, 'achados');
     const [search, setSearch] = useQueryStates(filters, { history: 'replace', scroll: false });
     const page = Math.min(10000, Math.max(1, search.page));
+    const hydrated = useHydrated();
     const query = useQuery({
         ...lostItemsOptions({
             kind: search.kind === 'lost' || search.kind === 'found' ? search.kind : undefined,
@@ -239,7 +240,7 @@ function Board() {
             <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
                 <h2 className="font-semibold">Mural da comunidade</h2>
                 <p className="text-sm text-muted-foreground">
-                    {query.data && (
+                    {hydrated && query.data && (
                         <>
                             O aviso passa para Arquivados após {archive} sem atualização e continua
                             público até a exclusão. O aviso e as fotos são excluídos {expiry} após a

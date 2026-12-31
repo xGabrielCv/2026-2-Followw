@@ -1,5 +1,12 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, notFound, redirect, useNavigate } from '@tanstack/react-router';
+import {
+    createFileRoute,
+    Link,
+    notFound,
+    redirect,
+    useHydrated,
+    useNavigate
+} from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 
@@ -49,6 +56,7 @@ export const Route = createFileRoute('/turmas_/$id_/plano-de-ensino')({
 
 function TeachingPlanPage() {
     const { id } = Route.useParams();
+    const hydrated = useHydrated();
     const navigate = useNavigate();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: Boolean(user) });
@@ -66,7 +74,7 @@ function TeachingPlanPage() {
         }
     }, [id, missingPlan, navigate]);
 
-    if (classroom && plan.data) {
+    if (hydrated && classroom && plan.data) {
         return (
             <ClassroomTeachingPlanPage
                 classroom={classroom}
@@ -99,7 +107,7 @@ function TeachingPlanPage() {
                         message={SIGAA_DOWN_MESSAGE}
                         onRetry={() => void classrooms.refetch()}
                     />
-                ) : classrooms.isPending ? (
+                ) : !hydrated || classrooms.isPending ? (
                     <StatusCard>
                         <LoadingText>Carregando turma...</LoadingText>
                     </StatusCard>

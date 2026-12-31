@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useHydrated } from '@tanstack/react-router';
 
 import { ReportButton } from '#/components/community/ReportButton';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
@@ -26,7 +26,8 @@ const published = new Intl.DateTimeFormat('pt-BR', {
 function GuiaPage() {
     const { id } = Route.useParams();
     const tutorial = useQuery(tutorialQueryOptions(id));
-    if (tutorial.isPending) return <LoadingText>Carregando guia...</LoadingText>;
+    const hydrated = useHydrated();
+    if (!hydrated || tutorial.isPending) return <LoadingText>Carregando guia...</LoadingText>;
     if (tutorial.isLoadingError)
         return <ErrorCard message="Guia não encontrado." onRetry={() => tutorial.refetch()} />;
     const { title, summary, body, category, level, published_at: at } = tutorial.data;

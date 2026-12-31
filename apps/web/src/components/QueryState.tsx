@@ -1,5 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { useHydrated } from '@tanstack/react-router';
+
 import { ErrorCard } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { useOnline } from '#/lib/online';
@@ -24,7 +26,10 @@ export function QueryState<T, E>({
     children
 }: QueryStateProps<T, E>) {
     const online = useOnline();
-    if (query.isPending) return <LoadingText className={className}>{loading}</LoadingText>;
+    // a cópia salva pode chegar antes de o React assumir a página do servidor, que ainda carregava
+    const hydrated = useHydrated();
+    if (!hydrated || query.isPending)
+        return <LoadingText className={className}>{loading}</LoadingText>;
     if (query.isLoadingError) return <ErrorCard message={error} onRetry={() => query.refetch()} />;
     return (
         <>

@@ -132,7 +132,7 @@ export function useGraduationData() {
         rawUser: user,
         workload: effectiveWorkload,
         matrix: activeMatrix,
-        automaticMatrix: automatic.data,
+        automaticMatrix: hydrated ? automatic.data : undefined,
         selectedMatrixId: selectedId,
         setMatrixId: (next?: number) => {
             if (!user) return;

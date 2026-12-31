@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useHydrated } from '@tanstack/react-router';
 import { BookOpen } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import {
@@ -118,6 +118,7 @@ function Ranking({
     order: ProfessorOrder;
     rated: boolean;
 }) {
+    const hydrated = useHydrated();
     const pages = api.useInfiniteQuery(
         'get',
         '/public/professors',
@@ -130,7 +131,7 @@ function Ranking({
         }
     );
 
-    if (pages.isPending) return <LoadingText>Carregando docentes...</LoadingText>;
+    if (!hydrated || pages.isPending) return <LoadingText>Carregando docentes...</LoadingText>;
     if (pages.isLoadingError)
         return (
             <ErrorCard

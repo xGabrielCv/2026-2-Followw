@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
 import { ArrowLeftRight, BarChart3, Building2, Download, Info, ShieldCheck } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsStringLiteral } from 'nuqs/server';
@@ -84,6 +84,7 @@ function Compare({ courseId }: { courseId?: number }) {
     const dpoMode = useDpoPreliminaryMode();
     const preliminary = resolveEffectiveDpoPreliminary(dpoMode, config);
     const prelimParam = preliminaryQueryParam(dpoMode);
+    const hydrated = useHydrated();
     const history = useQuery(allClassroomsQueryOptions);
     const data = useQuery(
         comparisonQueryOptions(scope === 'course' ? courseId : undefined, prelimParam)
@@ -92,7 +93,7 @@ function Compare({ courseId }: { courseId?: number }) {
     const sourceMode = useStatisticsSource();
     const pending = usePendingSubjects();
 
-    if (data.isPending || history.isPending)
+    if (!hydrated || data.isPending || history.isPending)
         return <LoadingText>Juntando seus dados e as médias gerais...</LoadingText>;
     if (history.isLoadingError)
         return (

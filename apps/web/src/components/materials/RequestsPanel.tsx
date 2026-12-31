@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useHydrated } from '@tanstack/react-router';
 import {
     Check,
     HandHelping,
@@ -84,6 +85,7 @@ export function requestSummary(
 /** Pedidos de material de uma matéria, com a opção de pedir mais um e de atender os abertos. */
 export function SubjectRequestsSection({ code }: { code: string }) {
     const query = useQuery(subjectRequestsQueryOptions(code));
+    const hydrated = useHydrated();
     const { data: user } = useQuery(meQueryOptions);
     const [asking, setAsking] = useState(false);
     const open = query.data?.items.filter((item) => item.status === 'open') ?? [];
@@ -109,13 +111,13 @@ export function SubjectRequestsSection({ code }: { code: string }) {
                     </Button>
                 )}
             </div>
-            {query.isPending && <LoadingText>Carregando pedidos...</LoadingText>}
+            {(!hydrated || query.isPending) && <LoadingText>Carregando pedidos...</LoadingText>}
             {query.isLoadingError && (
                 <p className="text-xs text-muted-foreground">
                     Não foi possível carregar os pedidos.
                 </p>
             )}
-            {query.data && (
+            {hydrated && query.data && (
                 <RequestList
                     open={open}
                     done={done}

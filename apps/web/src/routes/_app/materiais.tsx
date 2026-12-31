@@ -130,6 +130,7 @@ function RequestsView({ text, canAct }: { text: string; canAct: boolean }) {
     const q = text.length >= 3 ? text : undefined;
     const open = useQuery(allRequestsQueryOptions('open', q));
     const done = useQuery(allRequestsQueryOptions('fulfilled', q));
+    const hydrated = useHydrated();
     const [asking, setAsking] = useState(false);
     return (
         <section className="flex flex-col gap-3" aria-label="Pedidos de material">
@@ -146,14 +147,14 @@ function RequestsView({ text, canAct }: { text: string; canAct: boolean }) {
                     </Button>
                 )}
             </div>
-            {open.isPending && <LoadingText>Carregando pedidos...</LoadingText>}
+            {(!hydrated || open.isPending) && <LoadingText>Carregando pedidos...</LoadingText>}
             {open.isLoadingError && (
                 <ErrorCard
                     message="Não foi possível carregar os pedidos."
                     onRetry={() => open.refetch()}
                 />
             )}
-            {open.data && (
+            {hydrated && open.data && (
                 <RequestList
                     open={open.data}
                     done={done.data ?? []}
@@ -172,8 +173,9 @@ function RequestsView({ text, canAct }: { text: string; canAct: boolean }) {
 }
 
 function WithMaterial({ text }: { text: string }) {
+    const hydrated = useHydrated();
     const subjects = useQuery(materialSubjectsQueryOptions(text.length >= 3 ? text : undefined));
-    if (subjects.isPending) return <LoadingText>Carregando matérias...</LoadingText>;
+    if (!hydrated || subjects.isPending) return <LoadingText>Carregando matérias...</LoadingText>;
     if (subjects.isLoadingError)
         return (
             <ErrorCard
@@ -211,6 +213,7 @@ function WithMaterial({ text }: { text: string }) {
 
 function AllSubjects({ text }: { text: string }) {
     const enabled = text.length >= 3;
+    const hydrated = useHydrated();
     const search = useQuery({ ...searchQueryOptions(text, ['subjects']), enabled });
     if (!enabled)
         return (
@@ -218,7 +221,7 @@ function AllSubjects({ text }: { text: string }) {
                 Digite pelo menos 3 letras para buscar em todo o catálogo da UnB.
             </p>
         );
-    if (search.isPending) return <LoadingText>Buscando disciplinas...</LoadingText>;
+    if (!hydrated || search.isPending) return <LoadingText>Buscando disciplinas...</LoadingText>;
     if (search.isLoadingError)
         return (
             <ErrorCard
