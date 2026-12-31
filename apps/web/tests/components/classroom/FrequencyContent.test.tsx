@@ -54,6 +54,15 @@ const tone = (percentage: number) =>
     )?.[1];
 
 describe('FrequencyContent', () => {
+    test('sem o andamento no SIGAA, a chamada continua e a falta dele é dita', () => {
+        const comChamada = render({ ...registered, progress: null });
+        expect(comChamada).toContain('Presenças');
+        expect(comChamada).not.toContain('Andamento das aulas');
+        expect(render({ ...notRegistered, progress: null })).toContain(
+            'Andamento das aulas indisponível no SIGAA.'
+        );
+    });
+
     test('mostra apenas "Hoje" e "Ontem" nas aulas desses dias', () => {
         const today = nowInBrasilia().date;
         const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);

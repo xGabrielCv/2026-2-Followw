@@ -7,6 +7,7 @@ import type { components } from '#/queries/schema.gen';
 import { cardIsExpired } from '#/lib/restaurant';
 import { nowInBrasilia } from '#/lib/schedule';
 import { api } from '#/queries/api';
+import { ApiError } from '#/queries/errors';
 
 export type RestaurantStatement = components['schemas']['RestaurantStatement'];
 export type RestaurantCredentials = components['schemas']['RestaurantCredentials'];
@@ -39,6 +40,12 @@ const STATEMENT_STALE_TIME = 15 * 60_000;
 
 export const statementQueryOptions = (registration: string) =>
     accountQuery(api.queryOptions('get', '/me/ru-statement'), registration);
+
+/** O SIGAA respondeu que não mostra o extrato agora: vale dizer o motivo dele. */
+export const statementRefusal = (error: unknown): string | null =>
+    error instanceof ApiError && error.status === 409 && typeof error.detail === 'string'
+        ? error.detail
+        : null;
 
 export function hasValidCard(credentials: RestaurantCredentials | null | undefined): boolean {
     return Boolean(credentials && !cardIsExpired(credentials.valid_until, nowInBrasilia().date));

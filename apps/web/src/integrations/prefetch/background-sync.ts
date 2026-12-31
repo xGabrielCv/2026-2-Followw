@@ -72,12 +72,18 @@ class Runner {
         options: QueryExecuteOptions<TData, TError, TData, TData, TQueryKey>
     ): Promise<TData | undefined> {
         if (this.signal.aborted || this.halted) return undefined;
-        const state = this.queryClient.getQueryState(options.queryKey);
+        const query = this.queryClient
+            .getQueryCache()
+            .find<TData, TError>({ queryKey: options.queryKey, exact: true });
         const stale = options.staleTime;
         const fresh =
-            state?.status === 'success' &&
-            (stale === 'static' ||
-                (typeof stale === 'number' && Date.now() - state.dataUpdatedAt < stale));
+            query?.state.status === 'success' &&
+            !query.isStaleByTime(
+                typeof stale === 'function'
+                    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- mesma chave, achada por ela
+                      stale(query as unknown as Parameters<typeof stale>[0])
+                    : stale
+            );
         const start = performance.now();
         try {
             const data = await this.queryClient.query(options);

@@ -3,12 +3,7 @@ import { createFileRoute, useHydrated } from '@tanstack/react-router';
 
 import { AbsenceReportView } from '#/components/absences/AbsenceReportView';
 import { ClassroomSummary } from '#/components/classroom/ClassroomSummary';
-import {
-    ErrorCard,
-    ErrorState,
-    SIGAA_DOWN_MESSAGE,
-    StaleDataNotice
-} from '#/components/ErrorState';
+import { ErrorCard, ErrorState, sigaaFailure, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
@@ -56,7 +51,7 @@ function AbsencePage() {
     if (classrooms.isLoadingError || frequency.isLoadingError)
         return (
             <ErrorCard
-                message={SIGAA_DOWN_MESSAGE}
+                message={sigaaFailure(classrooms.error ?? frequency.error)}
                 onRetry={() => {
                     void classrooms.refetch();
                     void frequency.refetch();

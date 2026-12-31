@@ -4,7 +4,7 @@ import { useQueryStates } from 'nuqs';
 import { createParser, createStandardSchemaV1 } from 'nuqs/server';
 
 import { CachedAbsenceBadge } from '#/components/classroom/AbsenceAlert';
-import { ErrorCard, ErrorState, SIGAA_DOWN_MESSAGE } from '#/components/ErrorState';
+import { ErrorCard, ErrorState, sigaaFailure } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { ClassCard } from '#/components/home/ClassCard';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
@@ -62,6 +62,7 @@ function Classrooms() {
         data: classrooms,
         isPending,
         isLoadingError,
+        error,
         refetch
     } = useQuery(allClassroomsQueryOptions);
     const [{ semester: selected }, setSearch] = useQueryStates(turmasParsers, {
@@ -84,7 +85,8 @@ function Classrooms() {
         : (groups.find(([name]) => name === selected) ?? groups[0] ?? []);
 
     if (!hydrated) return <LoadingText>Carregando turmas...</LoadingText>;
-    if (isLoadingError) return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => refetch()} />;
+    if (isLoadingError)
+        return <ErrorCard message={sigaaFailure(error)} onRetry={() => refetch()} />;
 
     return (
         <>

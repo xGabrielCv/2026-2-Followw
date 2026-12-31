@@ -16,12 +16,7 @@ import { useMemo, useState } from 'react';
 import type { SubjectRate } from '#/queries/comparison';
 
 import { CourseDemandRanking } from '#/components/courses/CourseDemandRanking';
-import {
-    ErrorCard,
-    ErrorState,
-    SIGAA_DOWN_MESSAGE,
-    StaleDataNotice
-} from '#/components/ErrorState';
+import { ErrorCard, ErrorState, sigaaFailure, StaleDataNotice } from '#/components/ErrorState';
 import { CohortStandalone } from '#/components/graduation/CohortSection';
 import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
@@ -108,7 +103,9 @@ function Compare({ courseId }: { courseId?: number }) {
     if (data.isPending || history.isPending)
         return <LoadingText>Juntando seus dados e as médias gerais...</LoadingText>;
     if (history.isLoadingError)
-        return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => history.refetch()} />;
+        return (
+            <ErrorCard message={sigaaFailure(history.error)} onRetry={() => history.refetch()} />
+        );
     if (data.isLoadingError)
         return (
             <ErrorCard

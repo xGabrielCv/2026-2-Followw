@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { TrancamentoSection } from '#/components/absences/TrancamentoSection';
 import { CachedAbsenceBadge } from '#/components/classroom/AbsenceAlert';
-import { ErrorCard, ErrorState, SIGAA_DOWN_MESSAGE } from '#/components/ErrorState';
+import { ErrorCard, ErrorState, sigaaFailure } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { ListCard } from '#/components/ListCard';
@@ -36,7 +36,12 @@ function AbsencesPage() {
     if (!hydrated || classrooms.isPending)
         return <LoadingText>Carregando suas turmas...</LoadingText>;
     if (classrooms.isLoadingError)
-        return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => classrooms.refetch()} />;
+        return (
+            <ErrorCard
+                message={sigaaFailure(classrooms.error)}
+                onRetry={() => classrooms.refetch()}
+            />
+        );
     const current = classrooms.data?.filter((item) => item.current) ?? [];
 
     return (

@@ -17,6 +17,7 @@ import {
     ErrorCard,
     ErrorState,
     SIGAA_DOWN_MESSAGE,
+    sigaaFailure,
     StaleDataNotice
 } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
@@ -127,7 +128,10 @@ function ClassroomPage() {
             {!user ? (
                 <LoginPromptCard />
             ) : hydrated && classrooms.isLoadingError ? (
-                <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => classrooms.refetch()} />
+                <ErrorCard
+                    message={sigaaFailure(classrooms.error)}
+                    onRetry={() => classrooms.refetch()}
+                />
             ) : !hydrated || classrooms.isPending ? (
                 <output className="flex flex-col gap-3 motion-safe:animate-pulse">
                     <span className="sr-only">Carregando turma...</span>

@@ -9,6 +9,16 @@ import { ApiError } from '#/queries/errors';
 
 export const SIGAA_DOWN_MESSAGE = 'O SIGAA está com problemas. Tente novamente em instantes.';
 
+/**
+ * O que dizer quando uma consulta ao SIGAA falha. No 409 ele respondeu, só não mostra o dado agora
+ * (processamento das matrículas): culpar uma queda seria falso.
+ */
+export function sigaaFailure(error: unknown): string {
+    return error instanceof ApiError && error.status === 409 && typeof error.detail === 'string'
+        ? error.detail
+        : SIGAA_DOWN_MESSAGE;
+}
+
 interface ErrorCardProps {
     // sem conexão, dá lugar ao aviso de offline
     message: string;
@@ -47,8 +57,8 @@ export const StaleDataNotice: React.FC<StaleDataNoticeProps> = ({ subject, class
 export const ErrorState: React.FC<ErrorComponentProps> = ({ error }) => {
     const router = useRouter();
     const message =
-        error instanceof ApiError && error.isServerError
-            ? SIGAA_DOWN_MESSAGE
+        error instanceof ApiError && (error.isServerError || error.status === 409)
+            ? sigaaFailure(error)
             : 'Erro inesperado ao carregar os dados.';
 
     return <ErrorCard message={message} onRetry={() => router.invalidate()} />;

@@ -130,11 +130,22 @@ export const classroomsFrequenciesQueryOptions = (ids: readonly string[]) =>
         { staleTime: 0, gcTime: 0 }
     );
 
-// O índice de turma encerrada não muda mais.
+type StatisticsShares = readonly { situation: string; percentage: number }[];
+
+/**
+ * O índice consolidado não muda mais. O vazio (turma ainda em curso) e o parcial (docente que ainda
+ * não consolidou, com alunos "matriculados") são lidos de novo depois de um dia.
+ */
+export const statisticsStaleTime = (shares: StatisticsShares | undefined) =>
+    shares?.length &&
+    !shares.some((share) => share.situation === 'matriculado' && share.percentage > 0)
+        ? 'static'
+        : 24 * 60 * 60_000;
+
 export const classroomStatisticsQueryOptions = (id: string) =>
     api.queryOptions(
         'get',
         '/classrooms/{classroom_id}/statistics',
         { params: { path: { classroom_id: id } } },
-        { staleTime: 'static' }
+        { staleTime: (query) => statisticsStaleTime(query.state.data) }
     );

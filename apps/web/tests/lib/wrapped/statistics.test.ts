@@ -68,6 +68,29 @@ describe('índices públicos das turmas encerradas', () => {
         expect(pedidos).toHaveLength(0);
     });
 
+    test('o parcial vale por um dia e depois é lido de novo; o consolidado não', async () => {
+        const PARCIAL = [
+            { situation: 'aprovado', percentage: 10 },
+            { situation: 'matriculado', percentage: 90 }
+        ];
+        const { queryKey } = classroomStatisticsQueryOptions('a');
+        const ontem = Date.now() - 25 * 60 * 60_000;
+        resposta = () => Response.json([{ classroom_id: 'a', shares: INDICE, source: 'servidor' }]);
+
+        client.setQueryData(queryKey, PARCIAL);
+        await loadClosedStatistics(client, '1', [turma('a')]);
+        expect(pedidos).toHaveLength(0);
+
+        client.setQueryData(queryKey, PARCIAL, { updatedAt: ontem });
+        const result = await loadClosedStatistics(client, '1', [turma('a')]);
+        expect(pedidos).toHaveLength(1);
+        expect(result?.get('a')).toEqual(INDICE);
+
+        client.setQueryData(queryKey, INDICE, { updatedAt: ontem });
+        await loadClosedStatistics(client, '1', [turma('a')]);
+        expect(pedidos).toHaveLength(1);
+    });
+
     test('índice vazio não é guardado para sempre', async () => {
         resposta = () => Response.json([{ classroom_id: 'a', shares: [], source: 'sigaa' }]);
         const result = await loadClosedStatistics(client, '1', [turma('a')]);

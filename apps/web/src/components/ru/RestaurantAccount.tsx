@@ -37,7 +37,11 @@ import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { documentRefusal } from '#/queries/documents';
 import { refreshQuery } from '#/queries/refresh';
-import { credentialsQueryOptions, statementQueryOptions } from '#/queries/restaurant-account';
+import {
+    credentialsQueryOptions,
+    statementQueryOptions,
+    statementRefusal
+} from '#/queries/restaurant-account';
 import { useStudentCard } from '#/queries/student-card';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -129,6 +133,7 @@ export function RestaurantAccount({
             query={statement}
             hasData={Boolean(statement.data)}
             label="saldo e extrato"
+            failure={statementRefusal(statement.error)}
             onRetry={() => refresh('statement')}
             retryDisabled={refreshDisabled}
         />

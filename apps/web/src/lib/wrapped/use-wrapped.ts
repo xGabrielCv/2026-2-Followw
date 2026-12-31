@@ -27,6 +27,7 @@ import {
     classroomsMembersQueryOptions,
     classroomsStatisticsQueryOptions,
     classroomStatisticsQueryOptions,
+    statisticsStaleTime,
     type Classroom
 } from '#/queries/classrooms';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
@@ -124,10 +125,12 @@ export async function loadClosedStatistics(
     const found = new Map<string, Shares>();
     const missing: string[] = [];
     for (const classroom of closed) {
-        const cached = queryClient.getQueryData<Shares>(
-            classroomStatisticsQueryOptions(classroom.id).queryKey
-        );
-        if (cached?.length) found.set(classroom.id, cached);
+        const { queryKey } = classroomStatisticsQueryOptions(classroom.id);
+        const query = queryClient.getQueryCache().find<Shares>({ queryKey, exact: true });
+        const cached = query?.state.data;
+        // o parcial de mais de um dia volta à consulta: o docente pode ter consolidado
+        if (cached?.length && !query?.isStaleByTime(statisticsStaleTime(cached)))
+            found.set(classroom.id, cached);
         else missing.push(classroom.id);
     }
     if (!missing.length) return found;
