@@ -167,11 +167,12 @@ def test_varredores_sao_barrados_quando_ligado(rede):
     assert rede.como(ESTRANGEIRO, **agente).status_code == 403
 
 
-def test_nenhuma_rota_do_app_cai_em_armadilha():
+def test_nenhuma_rota_do_app_cai_em_armadilha(todas_as_rotas):
     from api.main import app
 
-    caminhos = [route.path for route in app.routes if hasattr(route, "path")]
-    assert caminhos and not [path for path in caminhos if guard.TRAPS.match(path)]
+    caminhos = [caminho for caminho, _ in todas_as_rotas(app)]
+    assert "/public/config" in caminhos, "as rotas incluídas precisam entrar na conta"
+    assert not [path for path in caminhos if guard.TRAPS.match(path)]
 
 
 def test_so_quem_configura_mexe_na_rede(roles, client):

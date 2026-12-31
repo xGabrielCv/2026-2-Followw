@@ -35,15 +35,20 @@ def _chamadas(dependant) -> set:
     return achadas
 
 
-def test_r_adm_01_toda_rota_do_painel_exige_administrador_autenticado():
-    rotas = [r for r in admin_api.routes if isinstance(r, APIRoute)]
-    assert rotas
-    sem_guarda = [r.path for r in rotas if require_admin not in _chamadas(r.dependant)]
+def test_r_adm_01_toda_rota_do_painel_exige_administrador_autenticado(todas_as_rotas):
+    rotas = dict(todas_as_rotas(admin_api))
+    assert "/seat-monitor/run" in rotas, "as rotas incluídas precisam entrar na conta"
+    sem_guarda = [
+        caminho
+        for caminho, rota in rotas.items()
+        if require_admin not in _chamadas(rota.dependant)
+    ]
     assert sem_guarda == []
 
 
-def test_r_adm_02_painel_nao_tem_executor_sql_terminal_nem_reinicio():
-    rotas = [r.path for r in admin_api.routes if isinstance(r, APIRoute)]
+def test_r_adm_02_painel_nao_tem_executor_sql_terminal_nem_reinicio(todas_as_rotas):
+    rotas = [caminho for caminho, _ in todas_as_rotas(admin_api)]
+    assert "/seat-monitor/run" in rotas, "as rotas incluídas precisam entrar na conta"
     assert [p for p in rotas if PROIBIDAS_NO_PAINEL.search(p)] == []
 
 
@@ -141,6 +146,7 @@ _PROIBIDO_NA_DOC_PUBLICA = re.compile(
     r"|docs-interno|handoff|regras-inegociaveis|agents\.md|\.local/|\bR-[A-Z]{3}-\d{2}\b"
     r"|honeypot|armadilha|rate.?limit|limite de requisi|\bhmac\b|cloudflare|túnel|\bvps\b|caddy|docker"
     r"|admin_allowed|data_encryption|jwt_|followw_app|row.level|\brls\b|mfa|totp"
+    r"|\bntfy\b|\bdeploy\b"
     r"|BEGIN [A-Z ]*KEY|api[_-]?key|\bsecret|password_hash|\btoken\b",
     re.IGNORECASE,
 )

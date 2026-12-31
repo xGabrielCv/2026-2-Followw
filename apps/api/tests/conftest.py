@@ -620,3 +620,24 @@ class SealedBrowser:
 def browser():
     """Cria um navegador com par de chaves próprio a cada chamada."""
     return SealedBrowser
+
+
+@pytest.fixture
+def todas_as_rotas():
+    """Todas as rotas de um roteador, inclusive as dos roteadores incluídos nele.
+
+    `router.routes` traz os incluídos como um item só: sem descer neles, os testes que conferem uma regra em
+    "toda rota" olhavam menos de um terço delas e continuavam verdes.
+    """
+    from fastapi.routing import APIRoute
+
+    def percorrer(router, prefixo=""):
+        for rota in router.routes:
+            if isinstance(rota, APIRoute):
+                yield prefixo + rota.path, rota
+            elif hasattr(rota, "original_router"):
+                yield from percorrer(
+                    rota.original_router, prefixo + rota.include_context.prefix
+                )
+
+    return percorrer

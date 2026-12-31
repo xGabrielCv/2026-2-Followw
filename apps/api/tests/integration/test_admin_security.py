@@ -38,23 +38,14 @@ def test_atualizacao_aditiva_preserva_log_legado_e_e_idempotente(database, postg
         )
 
 
-def test_todas_rotas_privilegiadas_recusam_acesso_sem_sessao_mfa(client):
-    from fastapi.routing import APIRoute
-
+def test_todas_rotas_privilegiadas_recusam_acesso_sem_sessao_mfa(
+    client, todas_as_rotas
+):
     from api.modules.admin.router import api
-
-    def endpoints(router, prefix=""):
-        for route in router.routes:
-            if isinstance(route, APIRoute):
-                yield prefix + route.path, route
-            elif hasattr(route, "original_router"):
-                yield from endpoints(
-                    route.original_router, prefix + route.include_context.prefix
-                )
 
     checked = 0
     paths = set()
-    for path, route in endpoints(api):
+    for path, route in todas_as_rotas(api):
         paths.add(path)
         for name in route.param_convertors:
             replacement = (
