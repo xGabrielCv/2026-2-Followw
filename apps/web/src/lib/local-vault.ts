@@ -273,6 +273,8 @@ export class LocalVault {
     private async write(migration?: Values) {
         const persist = async () => {
             const count = this.changes.length;
+            // a gravação anterior já levou tudo: não decifra nem cifra o cofre de novo
+            if (!migration && !count) return;
             const values = applyChanges(
                 { ...(await this.read()), ...migration },
                 this.changes.slice(0, count)

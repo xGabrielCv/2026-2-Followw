@@ -24,6 +24,19 @@ test('gravação pode se recuperar de falha transitória sem perder alterações
     expect(vault.get('followw:settings:sintetico')).toEqual({ displayName: 'Mantido em memória' });
 });
 
+test('toques em sequência são gravados juntos, sem refazer o cofre a cada um', async () => {
+    const storage = new MemoryStorage();
+    const vault = new LocalVault(storage, key);
+    await vault.initialize();
+    const write = spyOn(storage, 'setItem');
+    for (let count = 1; count <= 20; count++) vault.set('followw:settings:sintetico', { count });
+    await vault.flush();
+    expect(write.mock.calls.length).toBeLessThanOrEqual(2);
+    write.mockRestore();
+    await vault.refresh();
+    expect(vault.get('followw:settings:sintetico')).toEqual({ count: 20 });
+});
+
 test('duas instâncias preservam e enxergam as alterações distintas ao gravar', async () => {
     const storage = new MemoryStorage();
     const device = await key();
