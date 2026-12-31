@@ -1,4 +1,4 @@
-import { call, downloadData, el, when } from './dashboard-core.js';
+import { call, downloadData, el, notice, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
 const state = { level: '', event: '', q: '', since: '', from: '', until: '', status_code: '', order: 'newest', page: 1 };
@@ -14,8 +14,10 @@ export async function logsView(render) {
     if (state.level) query.set('level', state.level);
     if (state.event) query.set('event', state.event);
     if (state.q) query.set('q', state.q);
-    if (state.since) query.set('since', new Date(Date.now() - Number(state.since) * 3600_000).toISOString());
-    if (state.from) query.set('since', new Date(state.from).toISOString());
+    const start = state.from ? new Date(state.from) : state.since ? new Date(Date.now() - Number(state.since) * 3600_000) : null;
+    // o servidor recusa um intervalo invertido, e a página inteira viraria um erro sem saída
+    if (start && state.until && start > new Date(state.until)) { notice('O início precisa vir antes do fim. O fim foi ignorado.', true); state.until = ''; }
+    if (start) query.set('since', start.toISOString());
     if (state.until) query.set('until', new Date(state.until).toISOString());
     if (state.status_code) query.set('status_code', state.status_code);
     query.set('order', state.order);

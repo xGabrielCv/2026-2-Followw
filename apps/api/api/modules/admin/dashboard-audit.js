@@ -1,4 +1,4 @@
-import { call, downloadData, el, ROLES, when } from './dashboard-core.js';
+import { call, downloadData, el, notice, ROLES, when } from './dashboard-core.js';
 import { actionName, pageHeader } from './dashboard-ui.js';
 
 const state = { page: 1, page_size: 20, order: 'newest' };
@@ -20,7 +20,9 @@ export async function auditView(render) {
     }));
     const filters = el('form', { class: 'toolbar filters', onsubmit: (event) => {
         event.preventDefault();
-        Object.assign(state, Object.fromEntries(new FormData(event.currentTarget)), { page: 1 });
+        const chosen = Object.fromEntries(new FormData(event.currentTarget));
+        if (chosen.since && chosen.until && chosen.since > chosen.until) { notice('O início precisa vir antes do fim.', true); return; }
+        Object.assign(state, chosen, { page: 1 });
         void render();
     } }, field('action', 'Ação'), field('actor', 'Conta administrativa'), field('target', 'Tipo de alvo'),
     select('role', 'Cargo', [['', 'Todos'], ['owner', 'Owner'], ['administrator', 'Administrador'], ['moderator', 'Moderador']]),
