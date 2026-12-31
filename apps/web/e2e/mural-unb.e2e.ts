@@ -32,7 +32,12 @@ for (const [width, height, theme] of [
         const search = page.getByRole('searchbox', { name: 'Buscar no Mural UnB' });
         const icon = search.locator('..').locator('svg');
         const [iconBox, searchBox] = await Promise.all([icon.boundingBox(), search.boundingBox()]);
-        expect(iconBox!.x + iconBox!.width).toBeLessThan(searchBox!.x);
+        // a lupa fica dentro do campo, sem encostar no texto
+        const padding = await search.evaluate((field) =>
+            Number.parseFloat(getComputedStyle(field).paddingLeft)
+        );
+        expect(iconBox!.x).toBeGreaterThan(searchBox!.x);
+        expect(iconBox!.x + iconBox!.width).toBeLessThan(searchBox!.x + padding);
         await search.fill('integralizacao');
         await expect(
             page.getByRole('button', { name: /^Currículo e integralização/ })

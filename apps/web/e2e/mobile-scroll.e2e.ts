@@ -147,7 +147,7 @@ test('armazenamento permite alcançar todos os controles em tela muito baixa', a
     await expect(dialog).toBeVisible();
     await page.setViewportSize({ width: 320, height: 180 });
     await verificarRolagem(page, dialog);
-    await dialog.getByRole('button', { name: /Apagar informações acadêmicas/ }).tap();
+    await dialog.getByRole('button', { name: /^Apagar turmas, calendário/ }).tap();
     await dialog.getByRole('button', { name: 'Cancelar' }).tap();
 });
 

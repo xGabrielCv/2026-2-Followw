@@ -39,7 +39,7 @@ for (const width of [320, 360, 390, 768, 1440]) {
                     expect(dialog.locator(`option[value="${value}"]`)).toHaveCount(1)
                 )
             );
-            await dialog.getByRole('button', { name: /Apagar informações acadêmicas/ }).click();
+            await dialog.getByRole('button', { name: /^Apagar turmas, calendário/ }).click();
             await expect(
                 dialog.getByRole('alertdialog', { name: 'Confirmar limpeza' })
             ).toBeVisible();
