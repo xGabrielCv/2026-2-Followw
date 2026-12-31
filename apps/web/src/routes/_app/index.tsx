@@ -7,9 +7,12 @@ import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { DayAgenda } from '#/components/home/DayAgenda';
 import { DaySummary } from '#/components/home/DaySummary';
+import { HomeCardPlaceholder } from '#/components/home/HomeCardPlaceholder';
 import { HomeInsights } from '#/components/home/HomeInsights';
+import { NewsFrame, NewsLoading } from '#/components/home/NewsFrame';
 import { PublicInfoSection } from '#/components/home/PublicInfoSection';
 import { RemindersSection } from '#/components/home/RemindersSection';
+import { LatePart } from '#/components/LatePart';
 import { usePageState } from '#/components/PageState';
 import { useAgenda } from '#/components/schedule/useAgenda';
 import { academicEventsOn, entriesOn } from '#/lib/agenda';
@@ -173,19 +176,25 @@ function HomePage() {
         <div className="flex flex-col gap-6 desk:grid desk:grid-cols-[minmax(0,1fr)_22rem] desk:items-start desk:gap-8">
             <div className="flex min-w-0 flex-col gap-6">
                 {user ? (
-                    <Suspense fallback={null}>
+                    <LatePart placeholder={<HomeCardPlaceholder />}>
                         <WrappedHomeCard />
                         <RecapHomeCard />
-                    </Suspense>
+                    </LatePart>
                 ) : (
                     <Suspense fallback={null}>
                         <WrappedGuestCard />
                     </Suspense>
                 )}
                 {user && (
-                    <Suspense fallback={null}>
+                    <LatePart
+                        placeholder={
+                            <NewsFrame>
+                                <NewsLoading />
+                            </NewsFrame>
+                        }
+                    >
                         <LatestNewsSection registration={user.registration} />
-                    </Suspense>
+                    </LatePart>
                 )}
                 <DayAgenda
                     date={date}

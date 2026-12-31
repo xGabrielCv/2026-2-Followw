@@ -10,7 +10,7 @@ import {
     UtensilsCrossed
 } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
-import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
+import { lazy, useCallback, useSyncExternalStore } from 'react';
 
 import type { EmptyMenuReason } from '#/lib/restaurant';
 import type { RestaurantSelection } from '#/lib/restaurant-share';
@@ -18,7 +18,9 @@ import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { LatePart } from '#/components/LatePart';
 import { LoadingText } from '#/components/LoadingText';
+import { AccountPlaceholder } from '#/components/ru/AccountPlaceholder';
 import { ALTERNATIVES } from '#/components/ru/menu-icons';
 import { ShareButton } from '#/components/ShareButton';
 import { Button } from '#/components/ui/button';
@@ -451,14 +453,14 @@ function RUPage() {
                 </Tabs>
 
                 {user ? (
-                    <Suspense fallback={null}>
+                    <LatePart placeholder={<AccountPlaceholder />}>
                         <RestaurantAccount
                             key={user.registration}
                             registration={user.registration}
                             openCard={cardRequested}
                             onCardConsumed={consumeCardRequest}
                         />
-                    </Suspense>
+                    </LatePart>
                 ) : (
                     <Card className="mt-4 desk:mt-0">
                         <CardContent className="text-muted-foreground">

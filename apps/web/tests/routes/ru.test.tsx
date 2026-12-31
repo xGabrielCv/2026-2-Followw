@@ -164,8 +164,8 @@ test('consome o pedido após montar a conta lazy e preserva histórico e filtros
         </QueryClientProvider>
     );
     const trigger = () => view.getByLabelText('Ver QR code da carteirinha');
-    // O chunk lazy ainda não recebeu o pedido nesta renderização.
-    expect(view.queryByLabelText('Ver QR code da carteirinha')).toBeNull();
+    // O chunk lazy ainda não recebeu o pedido nesta renderização: só o lugar dele está guardado.
+    expect(trigger().hasAttribute('disabled')).toBe(true);
     expect(history.location.state.studentCard).toBe(true);
     await waitFor(() => {
         expect(trigger().getAttribute('aria-expanded')).toBe('true');

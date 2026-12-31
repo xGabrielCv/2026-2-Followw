@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 
+import { HomeCardSpace } from '#/components/home/HomeCardPlaceholder';
 import { WrappedCard } from '#/components/home/WrappedCard';
 import { WrappedPreload } from '#/components/wrapped/WrappedPreload';
 import { configuredPeriod, countsInWrapped } from '#/lib/wrapped/model';
@@ -20,7 +21,10 @@ export function WrappedHomeCard() {
     const period = configuredPeriod(wrappedPeriod);
     // todas as turmas, não só as "atuais": depois do fim das aulas o SIGAA deixa de listar o
     // semestre como atual e o cartão sumia justamente quando o Wrapped abre
-    const { data: classrooms } = useQuery({ ...allClassroomsQueryOptions, enabled: inWindow });
+    const { data: classrooms, isLoading } = useQuery({
+        ...allClassroomsQueryOptions,
+        enabled: inWindow
+    });
     const [warm, setWarm] = useState(false);
     const hasClasses = classrooms?.some(
         (classroom) => period.semesters.includes(classroom.semester) && countsInWrapped(classroom)
@@ -31,7 +35,7 @@ export function WrappedHomeCard() {
         if (!visible) return;
         void router.preloadRoute({ to: '/wrapped' }).catch(() => {});
     }, [router, visible]);
-    if (!visible) return null;
+    if (!visible) return isLoading ? <HomeCardSpace /> : null;
     const heat = () => {
         if (wrappedPreload) setWarm(true);
     };

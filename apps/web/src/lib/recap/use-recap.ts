@@ -3,21 +3,15 @@ import { useEffect } from 'react';
 
 import type { Classroom } from '#/queries/classrooms';
 
-import { getSemester, listSemesters } from '#/calendar';
+import { getSemester } from '#/calendar';
 import { titleCase } from '#/lib/profile';
 import { buildRecap } from '#/lib/recap/build';
-import { historyMonths, recapWindow, shiftMonth, type Term } from '#/lib/recap/window';
+import { recapTerms } from '#/lib/recap/use-recap-open';
+import { historyMonths, recapWindow, shiftMonth } from '#/lib/recap/window';
 import { nowInBrasilia } from '#/lib/schedule';
 import { countsInWrapped } from '#/lib/wrapped/use-wrapped';
 import { useAppConfig } from '#/queries/app-config';
 import { allClassroomsQueryOptions, classroomFrequencyQueryOptions } from '#/queries/classrooms';
-
-const terms = (): Term[] =>
-    listSemesters().map(({ semester, classes }) => ({
-        semester,
-        start: classes.start,
-        end: classes.end
-    }));
 
 const inMonth = (classroom: Classroom, month: string, includeSummer = false) => {
     const classes = getSemester(classroom.semester)?.classes;
@@ -35,7 +29,7 @@ export function useRecapHistory(enabled: boolean) {
     const { recap: on, recapConfig } = useAppConfig();
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: enabled && on });
     const released =
-        on && recapConfig ? historyMonths(recapConfig, nowInBrasilia().date, terms()) : [];
+        on && recapConfig ? historyMonths(recapConfig, nowInBrasilia().date, recapTerms()) : [];
     const months = released.filter((month) =>
         (classrooms.data ?? []).some((classroom) =>
             inMonth(classroom, month, recapConfig?.include_summer)
@@ -57,7 +51,7 @@ export function useRecap(enabled: boolean, requested?: string, attendance = fals
     const { recap: on, recapConfig } = useAppConfig();
     const today = nowInBrasilia().date;
     const rules = on ? recapConfig : null;
-    const window = rules ? recapWindow(rules, today, terms(), requested) : null;
+    const window = rules ? recapWindow(rules, today, recapTerms(), requested) : null;
     const active = enabled && Boolean(window?.open);
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: active });
     const month = window?.month ?? '';

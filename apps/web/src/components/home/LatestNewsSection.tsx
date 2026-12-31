@@ -9,11 +9,10 @@ import ReactMarkdown from 'react-markdown';
 import type { ClassroomNews } from '#/queries/posts';
 
 import { ErrorCard, SIGAA_DOWN_MESSAGE, StaleDataNotice } from '#/components/ErrorState';
-import { LoadingText } from '#/components/LoadingText';
-import { SectionHeader } from '#/components/SectionHeader';
+import { NewsFrame, NewsLoading, NewsMessage } from '#/components/home/NewsFrame';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
-import { Card, CardContent } from '#/components/ui/card';
+import { Card } from '#/components/ui/card';
 import { postDateLabel } from '#/lib/classroom-posts';
 import { afterShowing, seenNewsStore } from '#/lib/seen-news';
 import { latestNewsQueryOptions } from '#/queries/posts';
@@ -22,24 +21,16 @@ const previewComponents: Components = { p: ({ children }) => <span>{children} </
 
 export function LatestNewsSection({ registration }: { registration: string }) {
     return (
-        <section aria-label="Últimas notícias">
-            <SectionHeader title="Últimas notícias" />
-            <div className="flex flex-col gap-2">
-                <LatestNews registration={registration} />
-            </div>
-        </section>
+        <NewsFrame>
+            <LatestNews registration={registration} />
+        </NewsFrame>
     );
 }
 
 function LatestNews({ registration }: { registration: string }) {
     const feed = useQuery(latestNewsQueryOptions);
 
-    if (feed.isPending)
-        return (
-            <NewsMessage>
-                <LoadingText>Carregando notícias...</LoadingText>
-            </NewsMessage>
-        );
+    if (feed.isPending) return <NewsLoading />;
     if (feed.isLoadingError)
         return <ErrorCard message={SIGAA_DOWN_MESSAGE} onRetry={() => void feed.refetch()} />;
 
@@ -57,24 +48,12 @@ function LatestNews({ registration }: { registration: string }) {
             )}
             {items.length > 0 ? (
                 <NewsCarousel registration={registration} news={items} />
+            ) : feed.isFetching ? (
+                <NewsLoading>Buscando notícias das turmas...</NewsLoading>
             ) : (
-                <NewsMessage>
-                    {feed.isFetching ? (
-                        <LoadingText>Buscando notícias das turmas...</LoadingText>
-                    ) : (
-                        'Nenhuma notícia por enquanto.'
-                    )}
-                </NewsMessage>
+                <NewsMessage>Nenhuma notícia por enquanto.</NewsMessage>
             )}
         </>
-    );
-}
-
-function NewsMessage({ children }: { children: React.ReactNode }) {
-    return (
-        <Card size="sm">
-            <CardContent className="text-sm text-muted-foreground">{children}</CardContent>
-        </Card>
     );
 }
 

@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 
+import { HomeCardSpace } from '#/components/home/HomeCardPlaceholder';
 import { useCardTransition } from '#/components/wrapped/card-transition';
 import { WrappedCoverPattern } from '#/components/wrapped/WrappedCoverPattern';
 import { popupSlot } from '#/lib/popup-slot';
@@ -11,10 +12,10 @@ import { useAppConfig } from '#/queries/app-config';
 /** Cartão da Início, no lugar do Wrapped: só dentro da janela do painel e com aula no mês. */
 export function RecapHomeCard() {
     const { recapConfig } = useAppConfig();
-    const { recap, classroomIds } = useRecap(recapConfig?.home_card !== false);
+    const { recap, loading, classroomIds } = useRecap(recapConfig?.home_card !== false);
     useWarmAttendance(recap ? classroomIds : []);
     const transition = useCardTransition('open');
-    if (!recap) return null;
+    if (!recap) return loading ? <HomeCardSpace /> : null;
     const [month = ''] = monthLabel(recap.month).split(' ');
     const title = recapConfig?.title || `Seu recap de ${month.toLowerCase()} chegou.`;
     return (
