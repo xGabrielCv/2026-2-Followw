@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { BookOpen } from 'lucide-react';
 
 import { cn } from '#/lib/shadcn';
+import { stillComing } from '#/queries/load';
 
 const ROW = 'flex min-h-11 items-center gap-3 py-3 text-sm font-semibold';
 
@@ -16,7 +17,7 @@ export function TeachingPlanLink({
     plan
 }: {
     id: string;
-    plan: Pick<UseQueryResult, 'data' | 'isPending'>;
+    plan: Pick<UseQueryResult, 'data' | 'isPending' | 'fetchStatus'>;
 }) {
     if (!plan.data)
         return (
@@ -24,7 +25,7 @@ export function TeachingPlanLink({
                 <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 Plano de ensino
                 <span className="ml-auto text-xs font-normal text-muted-foreground">
-                    {plan.isPending
+                    {stillComing(plan)
                         ? 'Procurando...'
                         : plan.data === null
                           ? 'Sem plano no SIGAA'

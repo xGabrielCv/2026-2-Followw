@@ -31,7 +31,7 @@ describe('página e acesso ao plano de ensino', () => {
     });
 
     test('acesso aponta para a página própria do plano', () => {
-        const page = renderLink({ data: PLAN, isPending: false });
+        const page = renderLink({ data: PLAN, isPending: false, fetchStatus: 'idle' });
         const link = page.getByRole('link', { name: 'Plano de ensino' });
         expect(link.getAttribute('href')).toBe('/turmas/AAA/plano-de-ensino');
         expect(link.querySelectorAll('svg')).toHaveLength(1);
@@ -40,9 +40,11 @@ describe('página e acesso ao plano de ensino', () => {
     test('a linha do plano ocupa o lugar desde o começo e só vira atalho quando há plano', () => {
         // o plano vem do SIGAA e demora: se a linha surgisse depois, empurraria as abas sob o dedo
         for (const [plan, text] of [
-            [{ data: undefined, isPending: true }, 'Procurando...'],
-            [{ data: null, isPending: false }, 'Sem plano no SIGAA'],
-            [{ data: undefined, isPending: false }, 'Não carregou']
+            [{ data: undefined, isPending: true, fetchStatus: 'fetching' }, 'Procurando...'],
+            // sem internet não há o que esperar
+            [{ data: undefined, isPending: true, fetchStatus: 'paused' }, 'Não carregou'],
+            [{ data: null, isPending: false, fetchStatus: 'idle' }, 'Sem plano no SIGAA'],
+            [{ data: undefined, isPending: false, fetchStatus: 'idle' }, 'Não carregou']
         ] as const) {
             const page = renderLink(plan);
             expect(page.getByText('Plano de ensino')).toBeDefined();

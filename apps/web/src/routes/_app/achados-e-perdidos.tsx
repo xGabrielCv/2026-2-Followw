@@ -40,6 +40,7 @@ import {
 import { useIsOwn } from '#/lib/author';
 import { siteLabels, sites } from '#/lib/lost-item-sites';
 import { menuVisible, appConfigQueryOptions, useFeaturePaused } from '#/queries/app-config';
+import { stillComing } from '#/queries/load';
 import {
     type Notice,
     type Submission,
@@ -242,7 +243,7 @@ function Board() {
             <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
                 <h2 className="font-semibold">Mural da comunidade</h2>
                 <p className="text-sm text-muted-foreground">
-                    {!query.isLoadingError && (
+                    {(query.data || stillComing(query)) && (
                         // os prazos vêm com a lista; até lá o texto só guarda o lugar
                         <span className={hydrated && query.data ? undefined : 'invisible'}>
                             O aviso passa para Arquivados após {archive} sem atualização e continua
