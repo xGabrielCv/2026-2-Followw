@@ -1727,6 +1727,8 @@ export interface components {
             unb_channels?: components["schemas"]["OfficialChannel"][];
             campus_transport?: components["schemas"]["CampusTransport"] | null;
             recap?: components["schemas"]["RecapConfig"];
+            /** Account */
+            account?: components["schemas"]["PublicAccountGroup"][];
         };
         /** AppLinks */
         AppLinks: {
@@ -3601,6 +3603,39 @@ export interface components {
             assessment_types: { [key: string]: number };
             /** Tags */
             tags: { [key: string]: number };
+        };
+        /**
+         * PublicAccountGroup
+         * @description Só o que está à mostra; o que o painel esconde não vai para o app.
+         */
+        PublicAccountGroup: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "green" | "blue" | "purple" | "amber" | "pink" | "gray";
+            /** Items */
+            items?: components["schemas"]["PublicAccountItem"][];
+        };
+        /** PublicAccountItem */
+        PublicAccountItem: {
+            /** Key */
+            key: string;
+            /**
+             * When
+             * @default always
+             * @enum {string}
+             */
+            when: "always" | "open";
         };
         /** PublicBanner */
         PublicBanner: {

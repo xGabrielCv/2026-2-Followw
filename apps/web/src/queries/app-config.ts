@@ -6,6 +6,7 @@ import type { components } from '#/queries/schema.gen';
 
 import { setCustomSemesters } from '#/calendar';
 import { api } from '#/queries/api';
+import { stillComing } from '#/queries/load';
 
 export type AppConfig = components['schemas']['AppConfig'];
 export type PublicBanner = components['schemas']['PublicBanner'];
@@ -53,10 +54,9 @@ export function useAppConfig() {
         unbContacts: data?.flags?.unb_contacts !== false,
         semesterLock: data?.flags?.semester_lock !== false,
         wrapped: data?.flags?.wrapped !== false,
-        // o cartão da Início e o item de Conta se ligam à parte: dá para deixar só Conta (períodos anteriores)
+        // o cartão da Início se liga à parte: dá para deixar só os períodos anteriores, na Conta
         wrappedCard: data?.flags?.wrapped_home_card !== false,
         wrappedPreload: data?.flags?.wrapped_preload === true,
-        wrappedAccount: data?.flags?.wrapped_account !== false,
         // cartas extras: nascem desligadas, o admin liga uma a uma
         wrappedExtras: {
             busyDay: data?.flags?.wrapped_card_busy_day === true,
@@ -90,6 +90,15 @@ export function useAppConfig() {
         banner: data?.banner ?? null,
         whatsNew: data?.whats_new ?? null
     };
+}
+
+/**
+ * A primeira resposta da configuração ainda pode chegar: quem muda de tamanho com ela guarda o
+ * lugar. Falhou uma vez, não espera mais: cada tela que abre pede de novo, e a espera recomeçaria.
+ */
+export function useAppConfigComing(): boolean {
+    const query = useQuery(appConfigQueryOptions);
+    return !useHydrated() || (stillComing(query) && !query.isFetched && query.failureCount === 0);
 }
 
 /** O que o painel pode pausar para novas publicações; o que já foi publicado continua à mostra. */
