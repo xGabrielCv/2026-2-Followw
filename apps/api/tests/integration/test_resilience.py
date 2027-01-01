@@ -98,6 +98,31 @@ async def test_cancelar_pedido_lider_nao_derruba_os_seguidores_do_single_flight(
     assert await seguidor == "ok"
 
 
+async def test_consulta_cancelada_nao_tira_da_lista_a_que_comecou_depois():
+    flights, calls = SingleFlight(), 0
+
+    async def origem():
+        nonlocal calls
+        calls += 1
+        try:
+            await asyncio.sleep(0.1)
+        except asyncio.CancelledError:
+            await asyncio.sleep(0.02)  # como o httpx, que ainda fecha a conexão
+            raise
+        return "ok"
+
+    desistente = asyncio.create_task(flights.run("ru", origem))
+    await asyncio.sleep(0.005)
+    desistente.cancel()
+    await asyncio.sleep(0.005)
+    seguinte = asyncio.create_task(flights.run("ru", origem))
+    await asyncio.sleep(0.03)
+    # A faxina da cancelada já passou: este pedido ainda precisa entrar na consulta em curso.
+    junto = asyncio.create_task(flights.run("ru", origem))
+    assert await asyncio.gather(seguinte, junto) == ["ok", "ok"]
+    assert calls == 2
+
+
 async def test_cancelamento_do_cliente_ou_erro_de_filtro_nao_abre_o_circuit_breaker():
     from sigaa_client import SigaaSearchError
 

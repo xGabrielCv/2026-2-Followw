@@ -63,7 +63,10 @@ class SingleFlight:
                 try:
                     return await factory()
                 finally:
-                    self._running.pop(key, None)
+                    # Cancelada, esta consulta já saiu da lista: quem está lá é a seguinte.
+                    current = self._running.get(key)
+                    if current is not None and current[0] is asyncio.current_task():
+                        del self._running[key]
 
             task = asyncio.create_task(runner())
             task.add_done_callback(
