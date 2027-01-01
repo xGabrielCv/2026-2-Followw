@@ -79,7 +79,7 @@ describe('privacidade e termos', () => {
         expect(markup).toContain('dados acadêmicos legíveis');
         expect(markup).not.toContain('Guardamos em nosso banco de dados cópias');
         expect(markup).toContain('perseguir ou assediar');
-        expect(markup).toContain('2026-12-31');
+        expect(markup).toContain('2027-01-01');
         expect(markup.match(/data-slot="card"/g)?.length).toBeGreaterThan(5);
     });
 

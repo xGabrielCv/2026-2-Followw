@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
     ArrowLeft,
@@ -14,9 +12,9 @@ import {
     Users
 } from 'lucide-react';
 
-import { PasswordReasons } from '#/components/auth/PasswordExplainer';
+import { PASSWORD_REASONS } from '#/components/auth/PasswordExplainer';
 import { FollowwLogo } from '#/components/FollowwLogo';
-import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
+import { PolicyCard } from '#/components/PolicyCard';
 import { useGoBack } from '#/components/useGoBack';
 
 export const Route = createFileRoute('/privacidade')({
@@ -43,7 +41,7 @@ function PrivacyPage() {
                         <h1 className="text-2xl font-bold tracking-tight">Privacidade e termos</h1>
                     </div>
                     <p className="text-sm text-muted-foreground">
-                        Atualizado em <time dateTime="2026-12-31">31 de dezembro de 2026</time>
+                        Atualizado em <time dateTime="2027-01-01">1º de janeiro de 2027</time>
                     </p>
                     <nav
                         aria-label="Nesta página"
@@ -81,22 +79,31 @@ function PrivacyPage() {
                             acadêmico não ficam no banco nem nos logs do Followw.
                         </p>
                         <p>
-                            A API consulta o SIGAA para responder ao seu pedido. Ao consultar uma
-                            turma encerrada, o Followw pode guardar os percentuais de aprovação
-                            dela, sem menção individual nem registro de quem consultou. Eles só
-                            entram nas estatísticas públicas se alguém da turma liberar em
-                            Compartilhar índices, que é opcional.
+                            A API consulta o SIGAA para responder ao seu pedido e não guarda seus
+                            dados acadêmicos. Carteirinha, histórico, atestado e relatório de notas
+                            em documento passam pela memória do servidor só até chegar a você.
+                        </p>
+                        <p>
+                            Ao consultar uma turma encerrada, o Followw pode guardar os percentuais
+                            de aprovação dela, sem menção individual nem registro de quem consultou.
+                            Eles só entram nas estatísticas públicas se alguém da turma liberar em
+                            Compartilhar índices, que é opcional. O que é público da turma, como
+                            horário, sala e docentes, também pode ser guardado, sem registro de quem
+                            consultou.
                         </p>
                     </PolicyCard>
                     <PolicyCard icon={KeyRound} title="Por que pedimos a senha do SIGAA">
-                        <PasswordReasons />
+                        {PASSWORD_REASONS.map(({ title, text }) => (
+                            <p key={title}>{text}</p>
+                        ))}
                     </PolicyCard>
                     <PolicyCard icon={HardDrive} title="O que fica neste aparelho">
                         <p>
-                            Preferências, calendário, grades e cópia dos dados acadêmicos ficam
-                            cifrados no navegador por 30 dias por padrão. Em Uso de dados você pode
-                            escolher 7, 30, 90 ou 400 dias, ou limpar os dados. Esse prazo não
-                            prolonga o login.
+                            Preferências, calendário, grades, carteirinha do RU e cópia dos dados
+                            acadêmicos ficam cifrados no navegador por 30 dias por padrão. Em{' '}
+                            <DataUsageLink /> você pode escolher 7, 30, 90 ou 400 dias, ou apagar os
+                            dados. Esse prazo não prolonga o login. Se você tem mais de um vínculo,
+                            um cookie cifrado lembra o escolhido até você sair da conta.
                         </p>
                         <p>
                             A cifra local não protege contra código malicioso no site nem contra
@@ -107,10 +114,11 @@ function PrivacyPage() {
                     </PolicyCard>
                     <PolicyCard icon={Users} title="Comunidade, denúncias e suporte">
                         <p>
-                            Publicações, avaliações e arquivos são públicos. Para publicar usamos
-                            uma autorização temporária de uso único, separada da sessão acadêmica.
-                            Denúncias e chamados podem ser enviados sem login. O chamado fica
-                            disponível à moderação e a quem possui sua chave.
+                            Publicações, avaliações e arquivos são públicos, sem seu nome nem
+                            matrícula. Para publicar usamos uma autorização temporária de uso único,
+                            separada da sessão acadêmica. Denúncias e chamados podem ser enviados
+                            sem login. A denúncia vai só à moderação, e o chamado, à moderação e a
+                            quem possui sua chave.
                         </p>
                         <p>
                             Chaves de publicações e chamados são aleatórias e independentes. O
@@ -136,7 +144,7 @@ function PrivacyPage() {
                     </PolicyCard>
                     <PolicyCard icon={FileDown} title="Como exportar seus dados">
                         <p>
-                            Com a conta aberta, Perfil → Uso de dados → Exportar meus dados baixa um
+                            Com a conta aberta, Exportar meus dados, em <DataUsageLink />, baixa um
                             arquivo JSON com o perfil, configurações, calendário, presenças, grades,
                             simulações e o que foi consultado no SIGAA e continua neste aparelho. O
                             arquivo é montado no próprio navegador: o servidor não guarda dados da
@@ -146,10 +154,11 @@ function PrivacyPage() {
                     </PolicyCard>
                     <PolicyCard icon={Cookie} title="Como controlar e remover dados">
                         <p>
-                            Use Perfil → Uso de dados para limpar o navegador. Para editar ou apagar
-                            suas publicações, guarde a chave criada neste aparelho. Se perder a
-                            chave, use a denúncia ou abra um chamado em Suporte e ajuda para pedir
-                            revisão ou remoção. Descreva a situação sem enviar dados pessoais.
+                            Use <DataUsageLink /> para apagar o que está neste aparelho. Para editar
+                            ou apagar suas publicações, guarde a chave criada neste aparelho. Se
+                            perder a chave, use a denúncia ou abra um chamado em Suporte e ajuda
+                            para pedir revisão ou remoção. Descreva a situação sem enviar dados
+                            pessoais.
                         </p>
                     </PolicyCard>
                 </section>
@@ -211,28 +220,11 @@ function PrivacyPage() {
     );
 }
 
-function PolicyCard({
-    icon: Icon,
-    title,
-    children
-}: {
-    icon: typeof ShieldCheck;
-    title: string;
-    children: ReactNode;
-}) {
+/** Fica no Perfil, e abre também sem entrar na conta. */
+function DataUsageLink() {
     return (
-        <Card size="sm">
-            <CardHeader>
-                <CardTitle>
-                    <h3 className="flex items-center gap-2 text-sm font-semibold">
-                        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                        {title}
-                    </h3>
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm leading-relaxed text-muted-foreground">
-                {children}
-            </CardContent>
-        </Card>
+        <Link to="/perfil/dados" className="text-primary underline underline-offset-4">
+            Uso de dados
+        </Link>
     );
 }
