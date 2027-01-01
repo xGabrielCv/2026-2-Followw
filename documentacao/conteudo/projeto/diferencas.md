@@ -17,7 +17,7 @@ Todo o crédito pelas bases vai às equipes originais.
 | Tema | No fork |
 | --- | --- |
 | **Dados no servidor** | Nenhum dado acadêmico individual é guardado. A sessão e o cofre ficam cifrados no navegador |
-| **Comunidade** | Totalmente anônima e cifrada em repouso: avaliações, dúvidas, guias, materiais, grupos, achados e perdidos |
+| **Comunidade** | Sem nome nem matrícula de quem escreve, e cifrada em repouso: avaliações, dúvidas, guias, materiais, grupos, achados e perdidos |
 | **Dados pessoais em textos** | Filtro automático de CPF, matrícula, e-mail e telefone em todos os campos, com aviso e chamado de suporte ligado ao envio barrado |
 | **Revisão de envios** | Fila de aprovação com tempo configurável, por tipo de conteúdo |
 | **Avaliações de professores** | Mais critérios, escolhas fechadas e resumos por critério, sempre sem identificar o autor |

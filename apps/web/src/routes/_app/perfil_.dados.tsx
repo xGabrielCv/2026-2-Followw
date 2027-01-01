@@ -16,6 +16,7 @@ import { GitHubIcon, REPOSITORY_URL } from '#/components/GitHubLink';
 import { BackHeader } from '#/components/HeaderBar';
 import { BackupSetting } from '#/components/profile/BackupSetting';
 import { DataExportSetting } from '#/components/profile/DataExportSetting';
+import { ShareStatisticsSetting } from '#/components/profile/ShareStatisticsSetting';
 import { AnalyticsSetting, StorageSetting } from '#/components/profile/StorageSetting';
 import {
     AlertDialog,
@@ -59,12 +60,16 @@ const DEVICE: Item[] = [
         how: 'Também num cookie cifrado, renovado no SIGAA a cada 24 horas. O servidor não grava.'
     },
     {
-        what: 'Turmas, menções, frequência, colegas, postagens, notícias, estágios e extrato do RU',
-        how: 'No cache cifrado deste navegador, por 30 dias por padrão. Você pode escolher 7, 30, 90 ou 400 dias. As consultas são atualizadas em segundo plano, preservando o dado salvo se a rede falhar.'
+        what: 'Turmas, menções, frequência, colegas, postagens, notícias, estágios, carteirinha e extrato do RU',
+        how: 'Cifrados neste navegador, por 30 dias por padrão. Você pode escolher 7, 30, 90 ou 400 dias. As consultas são atualizadas em segundo plano, preservando o dado salvo se a rede falhar.'
     },
     {
         what: 'Configurações, calendário, marcações de presença, notas anotadas e grades do simulador',
         how: 'Só neste navegador, pelo mesmo prazo escolhido, contado da última alteração de cada um. Dados acadêmicos e preferências ficam cifrados; a chave não exportável fica no IndexedDB. Código do próprio site ainda pode acessá-los. O backup exportado contém dados pessoais em texto aberto: proteja o arquivo.'
+    },
+    {
+        what: 'O vínculo escolhido, se você tem mais de um',
+        how: 'Num cookie cifrado, para abrir o mesmo na próxima entrada. Sair da conta apaga.'
     },
     {
         what: 'As chaves das suas publicações e chamados',
@@ -75,11 +80,11 @@ const DEVICE: Item[] = [
 const PASSING: Item[] = [
     {
         what: 'Tudo o que vem do SIGAA',
-        how: 'Ao abrir uma tela (ou no carregamento em segundo plano), a API busca no SIGAA, devolve para o seu aparelho e esquece. Nada vai para o banco: nem suas menções, nem sua frequência, nem quem são seus colegas.'
+        how: 'Ao abrir uma tela (ou no carregamento em segundo plano), a API busca no SIGAA, devolve para o seu aparelho e esquece. Nada seu vai para o banco: nem suas menções, nem sua frequência, nem quem são seus colegas.'
     },
     {
-        what: 'Carteirinha, QR do RU, histórico em PDF e mural de estágios',
-        how: 'Gerados no SIGAA na hora de cada pedido, sem fila persistente de credenciais.'
+        what: 'Documentos: carteirinha em PDF, histórico, atestado de matrícula e relatório de notas',
+        how: 'Emitidos pelo SIGAA na hora do pedido. Passam pela memória do servidor só até chegar a você.'
     },
     {
         what: 'Seu histórico nas recomendações de matérias',
@@ -93,8 +98,16 @@ const PASSING: Item[] = [
 
 const CLOUD: Item[] = [
     {
-        what: 'Avaliações de docentes, grupos das turmas, materiais, dúvidas e posts, guias e denúncias',
+        what: 'Avaliações de docentes, grupos das turmas, materiais, dúvidas e posts, guias e achados e perdidos',
         how: 'Leitura pública, sem associar nome ou matrícula à autoria. Texto e arquivos ficam cifrados em repouso (AES-256-GCM); a API e a moderação conseguem decifrá-los. Metadados são removidos, mas o próprio conteúdo pode identificar pessoas: revise antes de publicar.'
+    },
+    {
+        what: 'Denúncias e chamados de suporte',
+        how: 'Podem ser enviados sem login. A denúncia vai só à moderação; o chamado, à moderação e a quem tem a chave dele.'
+    },
+    {
+        what: 'Turmas acompanhadas no Monitor de vagas',
+        how: 'Cada turma fica separada, sem nada que ligue uma à outra ou a você. O endereço de aviso vai lacrado: o servidor não consegue abrir. Tudo é apagado no fim da matrícula extraordinária, ou quando você quiser.'
     },
     {
         what: 'Índices de aprovação das turmas encerradas',
@@ -107,6 +120,10 @@ const CLOUD: Item[] = [
     {
         what: 'Contagem de uso',
         how: 'Só se você ligar as métricas de uso: uma chave aleatória nova por dia, semana e mês, sem relação entre si. Dá para saber quantos acessos houve, nunca quem.'
+    },
+    {
+        what: 'Registros técnicos',
+        how: 'Rota padronizada, resultado e duração, para achar falhas. Sem senha, matrícula nem dado acadêmico.'
     }
 ];
 
@@ -131,7 +148,11 @@ function DataUsagePage() {
                         tone="bg-primary/10 text-primary"
                     />
                     <Pill icon={Zap} label="Só de passagem" tone="bg-info/10 text-info" />
-                    <Pill icon={Cloud} label="Nuvem, anônimo" tone="bg-warning/10 text-warning" />
+                    <Pill
+                        icon={Cloud}
+                        label="Nuvem, sem seu nome"
+                        tone="bg-warning/10 text-warning"
+                    />
                 </div>
             </Card>
 
@@ -144,13 +165,13 @@ function DataUsagePage() {
             <Group
                 icon={Zap}
                 tone="bg-info/10 text-info"
-                title="Não fica guardado em lugar nenhum"
+                title="Só passa pelo servidor, sem ficar guardado"
                 items={PASSING}
             />
             <Group
                 icon={Cloud}
                 tone="bg-warning/10 text-warning"
-                title="Vai para a nuvem, sem identificar você"
+                title="Vai para a nuvem, sem seu nome nem matrícula"
                 items={CLOUD}
             />
 
@@ -187,6 +208,7 @@ function DataUsagePage() {
                 <Card className="gap-1 px-3 py-1">
                     <StorageSetting />
                     <AnalyticsSetting />
+                    {user && <ShareStatisticsSetting />}
                 </Card>
                 {user && (
                     <Card className="gap-1 px-3 py-1">

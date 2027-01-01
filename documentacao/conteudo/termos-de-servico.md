@@ -1,7 +1,9 @@
 # Termos de serviço
 
-Esta é a versão explicada dos termos que o app mostra na tela de entrada (**Privacidade e termos**). Vale o texto dentro do
-app, que é o mais recente.
+Esta é a versão explicada dos termos que o app mostra na tela de entrada (**Privacidade e termos**). Em caso de diferença,
+vale o texto dentro do app.
+
+Atualizados em 1º de janeiro de 2027.
 
 ## O que o Followw é
 
@@ -40,7 +42,8 @@ período, ou quando você quiser. Veja [como usar](recursos/monitor-de-vagas.md)
 
 ## Links para outros serviços
 
-Atalhos como os do Mural UnB abrem **outros serviços**. As regras de uso e de privacidade do destino se aplicam. O Followw não importa os dados do Portal da Transparência.
+Atalhos como os do Mural UnB abrem **outros serviços**. As regras de uso e de privacidade do destino se aplicam. O
+Followw não importa os dados do Portal da Transparência.
 
 ## Mudanças nestes termos
 

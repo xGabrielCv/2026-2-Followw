@@ -2,7 +2,7 @@
 
 <p align="center">
 
-**O SIGAA e a vida na UnB num só app — rápido, offline e sem guardar seus dados pessoais.**
+**O SIGAA e a vida na UnB num só app — rápido, offline e sem guardar seus dados pessoais no servidor.**
 
 Agenda do dia • Turmas e frequência • Cardápio e carteirinha do RU • Fluxo e notas do PAS • Comunidade anônima • Estágios
 
@@ -76,8 +76,9 @@ Publicar, responder, enviar, editar e apagar exige login do SIGAA. Denúncias co
 | O quê | Onde fica |
 | --- | --- |
 | Sessão do SIGAA (matrícula e senha) | 🔐 cookie JWE cifrado, **só no navegador** (até 8 h) |
-| Perfil, IRA, turmas, notas, frequência, plano de ensino, carteirinha | 📱 **só no seu aparelho** (cofre Web Crypto AES-256-GCM / IndexedDB); o servidor busca no SIGAA e esquece |
+| Perfil, IRA, turmas, notas, frequência, plano de ensino, carteirinha do RU | 📱 **só no seu aparelho** (cofre Web Crypto AES-256-GCM / IndexedDB); o servidor busca no SIGAA e esquece |
 | Configurações, calendário, presenças, grades e simulações | 📱 só no seu aparelho (retenção configurável: 7, 30, 90 ou 400 dias) |
+| Carteirinha, histórico, atestado e relatório de notas em documento | 💨 não ficam guardados: passam pela memória do servidor só até chegar a você |
 | Avaliações, grupos, materiais, posts, guias e chamados | ☁️ PostgreSQL + arquivos cifrados na aplicação (AES-256-GCM), **sem nome nem matrícula** |
 | Índices de aprovação das turmas | ☁️ percentuais agregados da turma encerrada (sem nome, matrícula nem vínculo individual) podem ser guardados ao consultar turmas fechadas no SIGAA; o compartilhamento adicional em lote segue sua preferência no app |
 

@@ -2,7 +2,7 @@
 
 # Followw UnB
 
-**O SIGAA e a vida na UnB num só app.** Rápido, funciona sem internet e não guarda seus dados pessoais.
+**O SIGAA e a vida na UnB num só app.** Rápido, funciona sem internet e não guarda seus dados pessoais no servidor.
 
 [Começar agora](primeiros-passos.md){ .md-button .md-button--primary }
 [Ver os recursos](recursos/inicio.md){ .md-button }
@@ -64,8 +64,8 @@ materiais e dúvidas.
 ## Em números
 
 <div class="stats" markdown>
-<div markdown>**0**<br>dados pessoais guardados</div>
-<div markdown>**100%**<br>das publicações anônimas</div>
+<div markdown>**0**<br>dados pessoais no servidor</div>
+<div markdown>**100%**<br>das publicações sem nome nem matrícula</div>
 <div markdown>**Offline**<br>depois da primeira abertura</div>
 </div>
 

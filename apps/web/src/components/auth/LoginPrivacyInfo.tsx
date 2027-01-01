@@ -16,7 +16,7 @@ export function LoginPrivacyInfo() {
                 </li>
                 <li className="flex gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>Credenciais em cookies cifrados no navegador.</span>
+                    <span>Credenciais em cookies cifrados no navegador, por até 8 horas.</span>
                 </li>
                 <li className="flex gap-2">
                     <X
