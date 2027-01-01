@@ -10,6 +10,7 @@ const SCREENS = [
     '/buscar',
     '/mais',
     '/perfil',
+    '/perfil?conta=aparencia',
     '/perfil/dados',
     '/perfil/simulador',
     '/simulador',

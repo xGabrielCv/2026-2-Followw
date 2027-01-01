@@ -2,13 +2,19 @@ import { onPageError } from './helpers/engine';
 import { login } from './helpers/student';
 import { expect, test } from './helpers/test';
 
-for (const { button, title, content } of [
+for (const { group, button, title, content } of [
     {
+        group: 'Documentos acadêmicos',
         button: 'Abrir atestado de matrícula',
         title: 'Atestado de matrícula',
         content: 'ESTRUTURAS DE DADOS 1'
     },
-    { button: 'Abrir minhas notas', title: 'Minhas notas', content: 'ORIENTAÇÃO A OBJETOS' }
+    {
+        group: 'Meu curso',
+        button: 'Abrir minhas notas',
+        title: 'Minhas notas',
+        content: 'ORIENTAÇÃO A OBJETOS'
+    }
 ])
     test(`${title.toLowerCase()} abre na tela, cabe no celular e some ao fechar`, async ({
         page
@@ -17,6 +23,7 @@ for (const { button, title, content } of [
         onPageError(page, (message) => failures.push(message));
         await page.setViewportSize({ width: 390, height: 844 });
         await login(page);
+        await page.getByRole('button', { name: group }).click();
         await page.getByRole('button', { name: button }).click();
         const dialog = page.getByRole('dialog', { name: title });
         const sheet = dialog.frameLocator('iframe');
@@ -30,11 +37,14 @@ for (const { button, title, content } of [
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('iframe')).toHaveCount(0);
+        // a janela do grupo continua aberta por baixo
+        await expect(page.getByRole('dialog', { name: group })).toBeVisible();
         expect(failures).toEqual([]);
     });
 
 test('histórico e carteirinha chegam como arquivo, com o nome certo', async ({ page }) => {
     await login(page);
+    await page.getByRole('button', { name: 'Documentos acadêmicos' }).click();
     for (const [button, name] of [
         ['Baixar carteirinha estudantil', 'carteirinha.pdf'],
         ['Baixar histórico acadêmico', 'historico.pdf']

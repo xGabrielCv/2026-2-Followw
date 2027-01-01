@@ -52,6 +52,7 @@ test('login escolhe o vínculo sintético e troca no Perfil', async ({ page }) =
     expect(await (await page.request.get('/api/auth/sigaa/link')).json()).toEqual({
         switchable: true
     });
+    await page.getByRole('button', { name: 'Meu curso' }).click({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Trocar de vínculo' }).click({ timeout: 15_000 });
     await chooser.getByRole('button', { name: /000000002/ }).click();
     await expect

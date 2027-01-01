@@ -296,18 +296,16 @@ test('painel admin, banner operacional, plano de ensino e modos forçados em mú
     await page.goto('/turmas/BBB/plano-de-ensino');
     await expect(page).toHaveURL(/\/turmas\/BBB$/);
 
-    // 6. Confere modal de Fonte das estatísticas públicas em Perfil > Conta
-    await page.goto('/perfil');
+    // 6. Fonte das estatísticas públicas, em Perfil › Estatísticas acadêmicas: vale na hora
+    await page.goto('/perfil?conta=estatisticas');
     await ready(page);
-    const sourceRow = page.getByRole('button', { name: /Fonte das estatísticas públicas/ });
-    await expect(sourceRow).toBeVisible();
-    await expect(sourceRow).toContainText('Média combinada');
-    await sourceRow.click();
-    const sourceDialog = page.getByRole('dialog');
-    await expect(sourceDialog).toBeVisible();
-    await sourceDialog.getByRole('button', { name: /Só Tamburetei/ }).click();
-    await sourceDialog.getByRole('button', { name: 'Aplicar' }).click();
-    await expect(sourceDialog).toBeHidden();
-    await expect(sourceRow).toContainText('Só Tamburetei');
+    const source = page.getByRole('combobox', { name: 'Fonte das estatísticas públicas' });
+    await expect(source).toContainText('Média combinada');
+    await source.click();
+    await page.getByRole('option', { name: /Só Tamburetei/ }).click();
+    await expect(source).toContainText('Só Tamburetei');
+    await page.reload();
+    await ready(page);
+    await expect(source).toContainText('Só Tamburetei');
     expect(failures).toEqual([]);
 });
