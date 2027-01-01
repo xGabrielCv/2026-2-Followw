@@ -127,10 +127,10 @@ def _search(client, **params):
 @pytest.mark.parametrize(
     "q,expected",
     [
-        (" mat0024 ", ["FCE0001", "MAT0024", "MAT0025", "MAT0137"]),
-        ("MAT0025", ["MAT0024", "MAT0025", "MAT0099"]),
-        ("MAT002", ["MAT0024", "MAT0025"]),
-        ("MAT0024 calculo", ["FCE0001", "MAT0024", "MAT0025"]),
+        (" mat0024 ", ["MAT0024", "MAT0025", "FCE0001", "MAT0137"]),
+        ("MAT0025", ["MAT0025", "MAT0024", "MAT0099"]),
+        ("MAT002", ["MAT0025", "MAT0024"]),
+        ("MAT0024 calculo", ["MAT0025", "MAT0024", "FCE0001"]),
     ],
 )
 def test_busca_codigo_inclui_equivalencias_diretas_nos_dois_sentidos(
@@ -277,12 +277,19 @@ def test_semester_escolhe_as_turmas_e_componente_sem_oferta_vem_vazio(catalog):
     "q,expected",
     [
         ("  calculo   aplicado ", ["FCE0001"]),
-        ("1 calculo", ["FCE0001", "FGA0001"]),
+        # o número vale no nome, em algarismo ou romano, e não no código
+        ("1 calculo", ["FGA0001"]),
+        ("calculo i", ["FGA0001"]),
+        ("calculo ii", []),
+        # sem nenhum nome que case, aí sim vale no código
+        ("3 compilacao", ["FGA0003"]),
+        # as iniciais, contando ou não o "de"
+        ("cdp", ["FGA0003"]),
         ("fga calculo", ["FGA0001"]),
         ("programas compilação", ["FGA0003"]),
         ("compilacao fulano", ["FGA0003"]),
         ("calculo fulano", []),
-        ("CÁLCULO", ["FCE0001", "FGA0001"]),
+        ("CÁLCULO", ["FGA0001", "FCE0001"]),
         ("fga0003", ["FGA0003"]),
         ("fga", ["FGA0001", "FGA0003"]),
         ("FULANO", ["FGA0003"]),
@@ -292,6 +299,29 @@ def test_semester_escolhe_as_turmas_e_componente_sem_oferta_vem_vazio(catalog):
 )
 def test_q_busca_codigo_nome_e_docente_sem_acento_nem_caixa(catalog, q, expected):
     assert [s["code"] for s in _search(catalog, q=q)] == expected
+
+
+def test_sigla_acha_a_materia_pelas_iniciais(catalog, database):
+    with database.begin() as session:
+        session.add_all(
+            [
+                Subject(
+                    code="CIC0099", name="ORGANIZAÇÃO E ARQUITETURA DE COMPUTADORES"
+                ),
+                Subject(code="CIC0015", name="Estruturas de Dados e Algoritmos 1"),
+                Subject(code="CIC0018", name="ESTRUTURAS DE DADOS E ALGORITMOS II"),
+                Subject(code="ENM0179", name="INTRODUÇÃO À AEROACÚSTICA"),
+            ]
+        )
+
+    def codes(q):
+        return [s["code"] for s in _search(catalog, q=q)]
+
+    # a sigla antes do pedaço de palavra
+    assert codes("oac") == ["CIC0099", "ENM0179"]
+    assert codes("EDA") == ["CIC0015", "CIC0018"]
+    assert codes("eda i") == ["CIC0015"]
+    assert codes("eda 2") == ["CIC0018"]
 
 
 def test_code_e_exato(catalog):
@@ -432,6 +462,7 @@ def test_openapi_so_tem_os_filtros_do_banco(client):
         "unit",
         "semester",
         "completed",
+        "offered",
         "history",
         "Cache-Control",
     }

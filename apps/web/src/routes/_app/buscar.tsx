@@ -23,6 +23,7 @@ import { SearchResults } from '#/components/search/SearchResults';
 import { OfferResults, SubjectResults } from '#/components/search/SubjectResults';
 import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
+import { NativeSelect } from '#/components/ui/native-select';
 import { useBrasiliaClock } from '#/lib/clock';
 import { canAddToSchedule, currentRegularSemester, offerChoices, semesterParam } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
@@ -53,7 +54,7 @@ import {
     SEARCH_MIN_LENGTH,
     offerSemestersQueryOptions,
     searchText,
-    subjectsQueryOptions
+    unitOfferQueryOptions
 } from '#/queries/subjects';
 
 type SearchView =
@@ -141,14 +142,7 @@ export const Route = createFileRoute('/_app/buscar')({
                     : loadQuery(queryClient, catalogQueryOptions.professors)
                 ).catch(noop),
             view?.kind === 'unit' &&
-                loadQuery(
-                    queryClient,
-                    subjectsQueryOptions(
-                        apiSemester
-                            ? { unit: view.unit, semester: apiSemester }
-                            : { unit: view.unit }
-                    )
-                ).catch(noop)
+                loadQuery(queryClient, unitOfferQueryOptions(view.unit, apiSemester)).catch(noop)
         ]);
         if (environmentManager.isServer()) await pending;
         else pending.catch(noop);
@@ -191,7 +185,7 @@ function BuscarSemesterSelect() {
     if (!hydrated || !choices.some((choice) => choice.available) || !selected) return null;
 
     return (
-        <select
+        <NativeSelect
             aria-label="Semestre da oferta"
             value={selected}
             onChange={(event) => {
@@ -200,14 +194,14 @@ function BuscarSemesterSelect() {
                     semester: nextValue === defaultSemester ? null : nextValue
                 });
             }}
-            className="h-9 shrink-0 rounded-xl border border-border bg-card px-2.5 text-xs font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="h-9 shrink-0 rounded-xl bg-card text-xs font-semibold"
         >
             {choices.map((choice) => (
                 <option key={choice.semester} value={choice.semester} disabled={!choice.available}>
                     {`${choice.semester} · ${labels[choice.kind]}${choice.available ? '' : ' · oferta não coletada'}`}
                 </option>
             ))}
-        </select>
+        </NativeSelect>
     );
 }
 

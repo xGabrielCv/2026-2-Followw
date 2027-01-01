@@ -31,7 +31,7 @@ import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 import { internshipsQueryOptions } from '#/queries/internships';
 import { meQueryOptions } from '#/queries/me';
 import { type SearchResult, offerSearchQueryOptions } from '#/queries/search';
-import { offerSemestersQueryOptions } from '#/queries/subjects';
+import { offerSemestersQueryOptions, unitOfferQueryOptions } from '#/queries/subjects';
 
 import { useBaseUi } from '../helpers/base-ui';
 import { useDom } from '../helpers/dom';
@@ -830,6 +830,32 @@ describe('página de busca com estado na URL', () => {
         });
         const page = renderPage('?q=nada&category=classrooms');
         expect(page.getByText('Nenhuma matéria encontrada. Tente mudar a busca.')).toBeDefined();
+    });
+
+    test('departamento sem turma no semestre diz isso, e não que a matéria não existe', async () => {
+        saveSemesters();
+        const user: components['schemas']['UserProfile'] = {
+            name: 'Discente',
+            registration: '1',
+            photo: null,
+            bio: null,
+            unit: { id: 643, code: 'IDA', name: 'INSTITUTO DE ARTES' },
+            course: null,
+            entry_semester: null,
+            integralization: null,
+            workload: null,
+            period_max_workload: null,
+            ira: null,
+            mp: null,
+            level: 'Mestrado'
+        };
+        client.setQueryData(meQueryOptions.queryKey, user);
+        client.setQueryData(unitOfferQueryOptions('IDA', '2026.2').queryKey, [
+            { code: 'IDA0001', name: 'GRAVURA', classrooms: [] }
+        ] as never);
+        const page = renderPage('?category=classrooms');
+        expect(page.getByText(/Sem turma em 2026\.2: Gravura \(IDA0001\)/)).toBeDefined();
+        expect(page.queryByText(/Nenhuma matéria encontrada/)).toBeNull();
     });
 
     test('planejamento de férias usa o período da URL no guia e nas recomendações', async () => {

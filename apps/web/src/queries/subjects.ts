@@ -78,6 +78,10 @@ export function searchText(q: string, previous: string | null = null): string | 
 export const subjectsQueryOptions = (query: SubjectsQuery) =>
     api.queryOptions('get', '/public/subjects', { params: { query } });
 
+/** As matérias do departamento com turma no semestre; se nenhuma tiver, todas, sem turmas. */
+export const unitOfferQueryOptions = (unit: string, semester?: string) =>
+    subjectsQueryOptions({ unit, offered: true, ...(semester && { semester }) });
+
 export const offerPageQueryOptions = (semester: string, page: number) =>
     api.queryOptions('get', '/public/subjects/catalog', { params: { query: { semester, page } } });
 

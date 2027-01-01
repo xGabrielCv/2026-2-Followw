@@ -4,8 +4,9 @@ import { useRef, useState } from 'react';
 import { QueryState } from '#/components/QueryState';
 import { TurmaSection } from '#/components/search/TurmaSection';
 import { Button } from '#/components/ui/button';
+import { withoutClassesMessage } from '#/lib/search-categories';
 import { refreshQuery } from '#/queries/refresh';
-import { offerPageQueryOptions, subjectsQueryOptions, withClassrooms } from '#/queries/subjects';
+import { offerPageQueryOptions, unitOfferQueryOptions, withClassrooms } from '#/queries/subjects';
 
 export function OfferResults({
     semester,
@@ -96,7 +97,7 @@ export function SubjectResults({
     taken: Set<string> | null;
 }) {
     const client = useQueryClient();
-    const options = subjectsQueryOptions(semester ? { unit, semester } : { unit });
+    const options = unitOfferQueryOptions(unit, semester);
     const result = useQuery({ ...options, placeholderData: keepPreviousData });
     const refresh = () => void refreshQuery(client, options).catch(noop);
     return (
@@ -122,7 +123,9 @@ export function SubjectResults({
                             />
                             {subjects.length === 0 && (
                                 <p className="py-8 text-center text-sm text-muted-foreground">
-                                    Nenhuma matéria encontrada. Tente mudar a busca.
+                                    {data.length
+                                        ? withoutClassesMessage(data, semester)
+                                        : 'Nenhuma matéria encontrada. Tente mudar a busca.'}
                                 </p>
                             )}
                         </>

@@ -247,14 +247,24 @@ async def search_subjects(
             description="Nas recomendações: as turmas do aluno como `CODIGO:AAAA.P:MENCAO:SITUACAO` (menção e situação podem vir vazias). O navegador as tem da lista de turmas; o servidor não guarda o histórico.",
         ),
     ] = [],  # noqa: B006 — o FastAPI copia o padrão a cada requisição
+    offered: Annotated[
+        bool,
+        Query(
+            description="Só as matérias com turma no semestre. Se nenhuma encontrada tiver, todas vêm, com a lista de turmas vazia.",
+        ),
+    ] = False,
 ) -> list[CatalogSubject] | Response:
     if account is None and (q or code or unit):
 
         async def render() -> bytes:
-            found = await service.search(q, code=code, unit=unit, semester=semester)
+            found = await service.search(
+                q, code=code, unit=unit, semester=semester, offered=offered
+            )
             return _CATALOG_JSON.dump_json(found)
 
-        body = await SEARCH_RESPONSES.get(f"{q}|{code}|{unit}|{semester}", render)
+        body = await SEARCH_RESPONSES.get(
+            f"{q}|{code}|{unit}|{semester}|{offered}", render
+        )
         return Response(
             body, media_type="application/json", headers={"Cache-Control": "no-store"}
         )
@@ -266,6 +276,7 @@ async def search_subjects(
         account=account,
         completed=frozenset(code.upper() for code in completed),
         history=tuple(_history_item(value) for value in history),
+        offered=offered,
     )
     no_store(response)
     response.headers["Vary"] = "Cookie, Authorization"

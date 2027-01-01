@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sigaa_client import lookup_key
+from sqlalchemy import ColumnElement, and_, func, or_, select, true
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload, undefer
@@ -14,9 +15,10 @@ from api.db.models import (
     Requirements,
     Subject,
 )
-from api.db.search import all_terms, contains_term, in_list, lookup_sql
+from api.db.search import contains_term, in_list, lookup_sql
 from api.equivalences import matches_curriculum_equivalence
 from api.modules.classrooms.repository import ClassroomRepository
+from api.modules.public_subjects.matching import initials_pattern, numeral
 from api.modules.public_subjects.sharing import shared_statistics
 from api.schemas import RequirementOffers, SubjectReference, normalize
 
@@ -26,8 +28,13 @@ INDEXED_CODES = 30
 
 
 def _matches_query(
-    q: str, semester: str | None, curriculum_id: UUID | None = None
+    q: str,
+    semester: str | None,
+    curriculum_id: UUID | None = None,
+    *,
+    loose: bool = False,
 ) -> ColumnElement[bool]:
+    """`loose` aceita o número em qualquer lugar do código: só vale quando a busca não acha nada."""
     source = aliased(Subject)
 
     def match(term: str) -> ColumnElement[bool]:
@@ -64,7 +71,36 @@ def _matches_query(
             )
         return or_(*conditions)
 
-    return all_terms(q, match)
+    terms = lookup_key(q).split()
+    if loose:
+        return and_(*map(match, terms))
+    words = [match(term) for term in terms if not numeral(term)]
+    found = and_(true(), *words)
+    if numbers := [number for term in terms if (number := numeral(term))]:
+        # "cálculo 1" não é qualquer matéria com 1 no código, e "cálculo i" é a mesma. As palavras
+        # vêm antes, pelo índice: o número sozinho leria o catálogo inteiro.
+        named = (
+            select(Subject.code, lookup_sql(Subject.name).label("name"))
+            .where(found)
+            .cte()
+            .prefix_with("MATERIALIZED")
+        )
+        found = in_list(
+            Subject.code,
+            select(named.c.code).where(
+                *(named.c.name.regexp_match(rf"\m({number})\M") for number in numbers)
+            ),
+        )
+    if (initials := initials_pattern(q)) is not None:
+        named = aliased(Subject)
+        return or_(
+            found,
+            in_list(
+                Subject.code,
+                select(named.code).where(named.name.regexp_match(initials)),
+            ),
+        )
+    return found
 
 
 class SubjectCatalogRepository:
@@ -282,6 +318,7 @@ class SubjectCatalogRepository:
         semester: str | None = None,
         curriculum_id: UUID | None = None,
         offered: bool = False,
+        loose: bool = False,
     ) -> list[Subject]:
         """Cada componente com as turmas de `semester` (o regular ativo mais recente, se omitido).
 
@@ -296,7 +333,7 @@ class SubjectCatalogRepository:
         if unit_id is not None:
             query = query.where(Subject.unit_id == unit_id)
         if q is not None:
-            query = query.where(_matches_query(q, semester, curriculum_id))
+            query = query.where(_matches_query(q, semester, curriculum_id, loose=loose))
         active = (Classroom.semester == semester, Classroom.offer_active.is_(True))
         if offered:
             query = query.where(

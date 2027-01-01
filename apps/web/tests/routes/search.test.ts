@@ -99,7 +99,9 @@ describe('loader da busca de turmas', () => {
             unit: { id: 673, code: 'FCTE', name: 'CAMPUS UNB GAMA' }
         });
         expect(keys.map((key) => key[1])).toEqual(['/me', '/classrooms', '/public/subjects']);
-        expect(keys[2][2]).toEqual({ params: { query: { unit: 'FCTE', semester } } });
+        expect(keys[2][2]).toEqual({
+            params: { query: { unit: 'FCTE', offered: true, semester } }
+        });
     });
 
     test.each([
@@ -124,7 +126,7 @@ describe('loader da busca de turmas', () => {
         );
         const subjects = keys.filter((key) => key[1] === '/public/subjects');
         expect(subjects.map((key) => key[2])).toEqual([
-            { params: { query: { unit: 'FCTE', semester } } }
+            { params: { query: { unit: 'FCTE', offered: true, semester } } }
         ]);
         expect((await loadWith(null, `?q=${q}`)).map((key) => key[1])).toEqual(['/me']);
     });

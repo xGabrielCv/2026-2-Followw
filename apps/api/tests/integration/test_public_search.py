@@ -57,7 +57,7 @@ def test_busca_todos_os_tipos_numa_resposta(client, catalog):
     assert response.headers["cache-control"] == "no-store"
     result = response.json()
     assert _summary(result) == {
-        "subjects": ["MAT0025", "MAT0031"],
+        "subjects": ["MAT0031", "MAT0025"],
         "courses": [1],
         "professors": [123],
     }
@@ -149,7 +149,7 @@ def test_type_escolhe_os_tipos_e_os_demais_vem_nulos(client, catalog, monkeypatc
         URL, params=[("q", "matematica"), ("type", "courses"), ("type", "subjects")]
     ).json()
     assert _summary(result) == {
-        "subjects": ["MAT0025", "MAT0031"],
+        "subjects": ["MAT0031", "MAT0025"],
         "courses": [1],
         "professors": None,
     }
@@ -261,11 +261,19 @@ def test_so_ofertadas_deixa_de_fora_o_que_nao_tem_turma(client, catalog, databas
             for subject in found["subjects"]
         ]
 
-    assert codes("matematica") == [("MAT0025", 1), ("MAT0031", 0)]
+    assert codes("matematica") == [("MAT0031", 0), ("MAT0025", 1)]
     assert codes("matematica", offered=True) == [("MAT0025", 1)]
     # nenhuma com turma: a matéria existe, e a tela precisa dizer isso
     assert codes("calculo", offered=True) == [("FGA0001", 0)]
     assert codes("nada parecido", offered=True) == []
+
+    # o mesmo vale para a lista de um departamento
+    unit = client.get("/public/subjects", params={"code": "MAT0025"}).json()[0]["unit"]
+    query = {"unit": unit["id"], "semester": "2026.2"}
+    everything = client.get("/public/subjects", params=query).json()
+    only = client.get("/public/subjects", params={**query, "offered": True}).json()
+    assert {"MAT0025", "FGA0001"} <= {subject["code"] for subject in everything}
+    assert [subject["code"] for subject in only] == ["MAT0025"]
 
 
 def test_busca_repetida_sem_login_vem_do_json_pronto(client, catalog, monkeypatch):

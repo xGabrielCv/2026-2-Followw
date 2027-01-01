@@ -13,6 +13,7 @@ from api.db.units import find_unit_id
 from api.equivalences import load_curriculum_equivalences
 from api.inline import inline
 from api.modules.me.profile import enrollment
+from api.modules.public_subjects.matching import by_closeness, has_numeral
 from api.modules.public_subjects.repository import SubjectCatalogRepository
 from api.modules.recommendations.ranking import (
     Component,
@@ -228,10 +229,18 @@ async def _search(
         "semester": semester,
         "curriculum_id": curriculum_id,
     }
-    subjects = await repository.list_subjects(**filters, offered=offered)
-    if offered and not subjects:
-        # A matéria existe, só não tem turma: quem buscou precisa saber disso, e não "nada encontrado".
-        subjects = await repository.list_subjects(**filters)
+    subjects: list[Subject] = []
+    for loose in (False, True) if q and has_numeral(q) else (False,):
+        subjects = await repository.list_subjects(
+            **filters, offered=offered, loose=loose
+        )
+        if offered and not subjects:
+            # A matéria existe, só não tem turma: quem buscou precisa saber disso, e não "nada encontrado".
+            subjects = await repository.list_subjects(**filters, loose=loose)
+        if subjects:
+            break
+    if q:
+        subjects = by_closeness(q, subjects, curriculum)
     return await _catalog(session, curriculum, subjects, semester, curriculum_id)
 
 
