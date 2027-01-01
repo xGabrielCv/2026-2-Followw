@@ -20,7 +20,8 @@ for (const width of [320, 1440]) {
         await page
             .getByRole('button', { name: found ? 'Encontrei um objeto' : 'Perdi um objeto' })
             .click();
-        const dialog = page.getByRole('dialog');
+        // a confirmação "Aviso publicado" também tem o papel de diálogo
+        const dialog = page.getByRole('dialog').and(page.locator('[data-slot="dialog-content"]'));
         if (found) {
             await expect(dialog.getByText(/Não marque encontros/)).toBeVisible();
             await dialog.getByRole('button', { name: 'Já entreguei, continuar' }).click();

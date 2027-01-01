@@ -2,6 +2,7 @@ import { useLocation, useMatches } from '@tanstack/react-router';
 import { createElement } from 'react';
 
 import { BottomNavigation } from '#/components/BottomNavigation';
+import { DoneNotices } from '#/components/DoneNotices';
 import { HeaderBar } from '#/components/HeaderBar';
 import { HeldSubmissionDialog } from '#/components/HeldSubmissionDialog';
 import { LocalStorageWarning } from '#/components/LocalStorageWarning';
@@ -48,6 +49,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                     {children}
                 </main>
                 <Toaster />
+                <DoneNotices />
                 <HeldSubmissionDialog />
                 <PersonalDataDialog />
             </div>
@@ -70,6 +72,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </PageStateProvider>
                 <BottomNavigation />
                 <Toaster />
+                <DoneNotices />
                 <HeldSubmissionDialog />
                 <PersonalDataDialog />
             </div>

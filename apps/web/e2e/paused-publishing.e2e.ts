@@ -18,15 +18,16 @@ test('envios pausados no painel avisam o aluno antes de escrever e deixam apagar
     ).newPage();
     for (const page of [admin, student]) onPageError(page, (message) => failures.push(message));
     const dialog = student.getByRole('dialog').filter({ hasText: 'Avaliar professor' });
-    const openReview = async () => {
+    // quem já avaliou encontra "Editar a minha" no lugar de "Avaliar"
+    const openReview = async (button: 'Avaliar' | 'Editar a minha') => {
         await student.goto('/professores/1000001');
         await ready(student);
-        await student.getByRole('button', { name: 'Avaliar', exact: true }).click();
+        await student.getByRole('button', { name: button, exact: true }).click();
         await expect(dialog).toBeVisible();
     };
 
     await login(student);
-    await openReview();
+    await openReview('Avaliar');
     await dialog.getByLabel('Comentário (opcional)').fill('Aulas claras e listas alinhadas.');
     await dialog.getByRole('button', { name: 'Enviar avaliação' }).click();
     await expect(dialog).toBeHidden();
@@ -61,7 +62,7 @@ test('envios pausados no painel avisam o aluno antes de escrever e deixam apagar
         });
         await route.continue();
     });
-    await openReview();
+    await openReview('Editar a minha');
     await expect(dialog).toContainText('Novas avaliações estão pausadas');
     await student.unroute('**/public/config');
     await expect(dialog.getByRole('button', { name: 'Atualizar avaliação' })).toHaveCount(0);

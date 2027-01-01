@@ -11,6 +11,7 @@ import {
     rememberKeyAt,
     usageHeader
 } from '#/lib/author';
+import { announceDone } from '#/lib/done-notice';
 import { announceHeld } from '#/lib/held-submission';
 import { flushLocalStorage, localAccount, localStorageRepository } from '#/lib/local-storage';
 import { initializeLocalVault } from '#/lib/local-vault';
@@ -202,6 +203,7 @@ const authorMiddleware: Middleware = {
             );
         const reviewTime = response.headers.get('X-Followw-Review-Time');
         if (response.ok && reviewTime) announceHeld(route(request).parts, reviewTime);
+        else if (response.ok) announceDone(request.method, route(request).parts);
         const created = response.headers.get('X-Created-Id');
         const key = request.headers.get('X-Followw-Author');
         if (!response.ok || !created || !key || account === undefined) return;

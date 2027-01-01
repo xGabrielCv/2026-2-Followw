@@ -86,6 +86,7 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         reviewId = (await response.json()).review.id;
         expect(reviewId).toBeTruthy();
         await expect(dialog).not.toBeVisible();
+        await expect(page.getByText('Avaliação publicada', { exact: true })).toBeVisible();
         const reading = await readReviews(page, original, 100);
         const review = reading.getByRole('listitem').filter({ hasText: original });
         await expect(review.getByText('Chamada: Cobra', { exact: true })).toBeVisible();
@@ -103,7 +104,7 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
     await test.step('autor recarrega e atualiza a mesma avaliação pela interface', async () => {
         await page.reload();
         await ready(page);
-        await page.getByRole('button', { name: 'Avaliar', exact: true }).click();
+        await page.getByRole('button', { name: 'Editar a minha', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Avaliar professor', exact: true });
         await expect(dialog.getByText(/Você já avaliou/)).toBeVisible();
         await expect(dialog.getByLabel('Comentário (opcional)', { exact: true })).toHaveValue(
@@ -130,6 +131,7 @@ test('aluno avalia e edita professor; visitante lê e outro aluno não edita ava
         if (omitsCookies(page))
             expect((await response.request().allHeaders()).cookie).toBeUndefined();
         await expect(dialog).not.toBeVisible();
+        await expect(page.getByText('Avaliação atualizada', { exact: true })).toBeVisible();
         const reading = await readReviews(page, edited, 99);
         await expect(reading.getByText(original, { exact: true })).toHaveCount(0);
     });

@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { FileText, MessageSquareText, Star } from 'lucide-react';
+import { FileText, MessageSquareText, Pencil, Star } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Review, ReviewSearch } from '#/queries/reviews';
@@ -20,6 +20,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { currentRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
 import {
@@ -38,12 +39,13 @@ import {
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { meQueryOptions } from '#/queries/me';
-import { professorReviewsQueryOptions } from '#/queries/reviews';
+import { professorReviewsQueryOptions, useOwnReview } from '#/queries/reviews';
 
 /** A nota média do docente e a chamada; as avaliações completas abrem num pop-up. */
 export function ProfessorReviewsSection({ siape, name }: { siape: number; name: string }) {
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const reviews = useQuery(professorReviewsQueryOptions(siape));
+    const own = useOwnReview(siape);
     const [reviewing, setReviewing] = useState(false);
     const [reading, setReading] = useState(false);
     const summary = reviews.data?.summary;
@@ -54,8 +56,8 @@ export function ProfessorReviewsSection({ siape, name }: { siape: number; name: 
                 <h2 className="text-base font-semibold">Avaliações dos alunos</h2>
                 {user ? (
                     <Button size="sm" onClick={() => setReviewing(true)}>
-                        <Star aria-hidden="true" />
-                        Avaliar
+                        {own ? <Pencil aria-hidden="true" /> : <Star aria-hidden="true" />}
+                        {own ? 'Editar a minha' : 'Avaliar'}
                     </Button>
                 ) : (
                     <Link to="/login" className="text-xs font-semibold text-primary">
@@ -325,8 +327,7 @@ export function ReviewsBrowser({ siape, name = '' }: { siape: number; name?: str
             </form>
             <label className="flex items-center gap-2 text-sm">
                 Ordenar
-                <select
-                    className="min-w-0 rounded-lg border bg-background p-2"
+                <NativeSelect
                     value={filters.order ?? 'recent'}
                     onChange={(event) =>
                         setFilters({
@@ -344,7 +345,7 @@ export function ReviewsBrowser({ siape, name = '' }: { siape: number; name?: str
                     <option value="recent">Mais recentes</option>
                     <option value="best">Maior nota</option>
                     <option value="worst">Menor nota</option>
-                </select>
+                </NativeSelect>
             </label>
             {query.isPending ? (
                 <LoadingText>Carregando avaliações...</LoadingText>

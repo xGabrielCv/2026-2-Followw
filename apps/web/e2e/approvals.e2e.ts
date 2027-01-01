@@ -46,6 +46,8 @@ test('envio retido avisa o aluno e só aparece depois de aprovado no painel', as
     const held = student.getByRole('dialog', { name: 'Enviado para análise' });
     await expect(held).toContainText('cerca de 3 dias');
     await expect(held).toContainText('Nenhum nome');
+    // nada foi publicado ainda, e a tela não pode dizer que foi
+    await expect(student.getByText('Publicado na Comunidade')).toHaveCount(0);
     await student.screenshot({ path: `${artifacts}/held-popup.png` });
     await held.getByRole('button', { name: 'Entendi' }).click();
     await expect(student.getByText(title)).toHaveCount(0);

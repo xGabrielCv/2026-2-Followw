@@ -434,7 +434,7 @@ function Board() {
                     done={() => {
                         setCreating(null);
                         void setSearch({ page: null, kind: null, site: null });
-                        setStatus('Aviso publicado. Gerencie o aviso neste navegador.');
+                        setStatus('');
                     }}
                 />
             )}
