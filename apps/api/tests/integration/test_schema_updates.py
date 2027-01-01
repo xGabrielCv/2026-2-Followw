@@ -82,22 +82,17 @@ def old_database(postgres: Engine, worker_id: str) -> Iterator[Engine]:
         control.dispose()
 
 
-def _update(postgres: Engine, old: Engine) -> None:
-    # O papel da aplicação vale para o servidor inteiro: um processo do xdist por vez.
-    gate = create_engine(postgres.url.set(database="postgres"))
-    try:
-        with gate.begin() as lock:
-            lock.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
-            with old.begin() as connection:
-                create_schema(connection)
-    finally:
-        gate.dispose()
+def _update(old: Engine) -> None:
+    with old.begin() as connection:
+        create_schema(connection)
 
 
-def test_banco_antigo_atualizado_fica_igual_ao_novo(postgres, old_database):
+def test_banco_antigo_atualizado_fica_igual_ao_novo(
+    postgres, old_database, schema_turn
+):
     with old_database.connect() as connection:
         before = _schema(connection)
-    _update(postgres, old_database)
+    _update(old_database)
     with postgres.connect() as connection:
         expected = _schema(connection)
     with old_database.connect() as connection:
@@ -112,16 +107,18 @@ def test_banco_antigo_atualizado_fica_igual_ao_novo(postgres, old_database):
     assert updated.keys() - expected.keys() == set()
 
 
-def test_atualizar_de_novo_nao_muda_nada(postgres, old_database):
-    _update(postgres, old_database)
+def test_atualizar_de_novo_nao_muda_nada(postgres, old_database, schema_turn):
+    _update(old_database)
     with old_database.connect() as connection:
         first = _schema(connection)
-    _update(postgres, old_database)
+    _update(old_database)
     with old_database.connect() as connection:
         assert _schema(connection) == first
 
 
-def test_dados_antigos_continuam_depois_de_atualizar(postgres, old_database):
+def test_dados_antigos_continuam_depois_de_atualizar(
+    postgres, old_database, schema_turn
+):
     with old_database.begin() as connection:
         connection.execute(text("INSERT INTO units (id, name) VALUES (1, 'FCTE')"))
         connection.execute(
@@ -129,7 +126,7 @@ def test_dados_antigos_continuam_depois_de_atualizar(postgres, old_database):
                 "INSERT INTO courses (id, unit_id, name) VALUES (7, 1, 'ENGENHARIA DE SOFTWARE')"
             )
         )
-    _update(postgres, old_database)
+    _update(old_database)
     with old_database.connect() as connection:
         course = connection.execute(
             text("SELECT id, name, shift, degree, modality FROM courses")

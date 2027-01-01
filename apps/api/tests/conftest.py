@@ -2,6 +2,7 @@ import base64
 import logging
 import os
 import tempfile
+from contextlib import contextmanager
 from http.cookies import SimpleCookie
 from pathlib import Path
 
@@ -253,6 +254,28 @@ def hoje(monkeypatch):
     return _set
 
 
+@contextmanager
+def one_schema_at_a_time(postgres):
+    """O papel da aplicação vale para o servidor inteiro, e a trava do `create_schema` só vale
+    dentro de um banco: os processos do xdist precisam entrar um de cada vez."""
+    from sqlalchemy import create_engine, text
+
+    gate = create_engine(postgres.url.set(database="postgres"))
+    try:
+        with gate.begin() as lock:
+            lock.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
+            yield
+    finally:
+        gate.dispose()
+
+
+@pytest.fixture
+def schema_turn(postgres):
+    """Para o teste que roda o `create_schema` de novo."""
+    with one_schema_at_a_time(postgres):
+        yield
+
+
 @pytest.fixture(scope="session")
 def postgres(worker_id, testrun_uid, request):
     """Banco Postgres em container para a sessão de testes."""
@@ -296,16 +319,8 @@ def postgres(worker_id, testrun_uid, request):
             request.addfinalizer(remove_worker)
             url = parsed.set(database=name)
         engine = create_engine(url)
-        # O papel da aplicação vale para o servidor inteiro, e a trava do `create_schema`
-        # só vale dentro de um banco: os processos do xdist precisam entrar um de cada vez.
-        gate = create_engine(parsed.set(database="postgres"))
-        try:
-            with gate.begin() as lock:
-                lock.execute(text("SELECT pg_advisory_xact_lock(865942117)"))
-                with engine.begin() as conn:
-                    create_schema(conn)
-        finally:
-            gate.dispose()
+        with one_schema_at_a_time(engine), engine.begin() as conn:
+            create_schema(conn)
         return engine
 
     # Sem Docker: aponta para um Postgres já rodando (o run.ps1 sobe um local).
