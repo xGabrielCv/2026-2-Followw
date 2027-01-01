@@ -17,6 +17,10 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Internet lenta sem perder nada:** o que você digita ou rola antes de a tela terminar de carregar fica como estava.
 - **Nada foge do dedo:** o que chega depois entra num lugar já reservado, em vez de empurrar o botão que você ia tocar.
   Vale para a Início, as turmas, a Busca, o Perfil, o fluxo, a Formatura, o Simulador e a Comunidade.
+- **Toque duplo sem susto:** tocar duas vezes num botão não fecha mais a janela que acabou de abrir.
+- **Melhor com leitor de tela:** os dias do RU e do Calendário, as matérias do fluxo, os docentes e os grupos são lidos com
+  tudo o que aparece escrito neles. A busca de curso do simulador do PAS e do comparador anuncia cada opção.
+- **Alvos maiores:** as cores das matérias e os contatos da UnB ficaram mais fáceis de tocar.
 - **Busca que não muda de ideia:** ela espera saber o semestre antes de responder, em vez de mostrar o resultado de um e
   trocar pelo de outro. Em **Todos**, os estágios ficam depois dos resultados.
 - **Login preenchido de uma vez:** a matrícula e a senha que o navegador preenche não somem mais do campo.
