@@ -54,12 +54,42 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
                 const internal = [...main.querySelectorAll<HTMLElement>('[aria-label]')]
                     .filter((field) => /^[a-z]+(?:_[a-z0-9]+)*$/.test(field.ariaLabel!))
                     .map((field) => `nome interno: ${field.ariaLabel}`);
+                // "mensa-gem": o botão espremido parte a palavra em vez de a tabela rolar
+                const split = [...main.querySelectorAll<HTMLElement>('button, .badge')].flatMap(
+                    (control) =>
+                        [...control.childNodes]
+                            .filter((node) => node.nodeType === Node.TEXT_NODE)
+                            .flatMap((node) =>
+                                [...node.textContent!.matchAll(/\p{L}{3,}/gu)]
+                                    .filter((word) => {
+                                        const range = document.createRange();
+                                        range.setStart(node, word.index);
+                                        range.setEnd(node, word.index + word[0].length);
+                                        const lines = [...range.getClientRects()]
+                                            .filter((line) => line.width > 1)
+                                            .map((line) => Math.round(line.top));
+                                        return new Set(lines).size > 1;
+                                    })
+                                    .map((word) => `palavra partida: ${word[0]}`)
+                            )
+                );
+                const glued = [...main.querySelectorAll<HTMLElement>('.panel, .rule-group')]
+                    .filter((card) => {
+                        const next = card.nextElementSibling;
+                        if (!next?.matches('.panel, .rule-group, .toolbar')) return false;
+                        const gap =
+                            next.getBoundingClientRect().top - card.getBoundingClientRect().bottom;
+                        return gap > -2 && gap < 4;
+                    })
+                    .map((card) => `cartão colado: ${card.innerText.slice(0, 40)}`);
                 const text = main.innerText;
                 const raw = text.match(/.{0,40}(?:undefined|\[object|NaN).{0,30}/)?.[0];
                 const extra = document.documentElement.scrollWidth - innerWidth;
                 return [
                     ...unnamed,
                     ...internal,
+                    ...split,
+                    ...glued,
                     ...(raw ? [`texto quebrado: ${raw}`] : []),
                     ...(extra > 0 ? [`vaza ${extra} px`] : [])
                 ];

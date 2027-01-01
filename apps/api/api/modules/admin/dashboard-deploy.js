@@ -129,9 +129,9 @@ function stepsPanel() {
     ];
     return el('details', { class: 'panel alert-version' }, el('summary', {}, 'Como publicar, na VPS (passo a passo)'),
         el('p', { class: 'muted' }, 'Este painel só informa. Para publicar, entre na VPS, vá à pasta do Followw e rode um destes comandos:'),
-        el('table', {}, el('tbody', {}, steps.map(([command, text]) => el('tr', {},
+        el('div', { class: 'table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Comando', 'O que faz', 'Copiar'].map((name) => el('th', {}, name)))), el('tbody', {}, steps.map(([command, text]) => el('tr', {},
             el('td', {}, el('code', {}, command)), el('td', {}, text),
-            el('td', {}, el('button', { type: 'button', onclick: () => copyText(command, 'Comando copiado.') }, 'Copiar')))))));
+            el('td', {}, el('button', { type: 'button', onclick: () => copyText(command, 'Comando copiado.') }, 'Copiar'))))))));
 }
 
 function configPanel(data, render) {

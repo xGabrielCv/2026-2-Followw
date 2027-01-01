@@ -31,6 +31,7 @@ const ICONS = {
     accountmenu: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21c0-4 3-6 8-6 M15 18h6 M18 15v6',
     recap: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M8 14h8',
     vinculos: 'M9 8a3 3 0 1 0 0-.1 M3 20c0-4 3-6 6-6s6 2 6 6 M17 6a2.5 2.5 0 1 0 0-.1 M16 13c3 0 5 2 5 5',
+    restaurant: 'M7 3v8 M4 3v5a3 3 0 0 0 6 0V3 M7 11v10 M17 3c-2 1-3 4-3 7h3 M17 3v18',
     updatepopups: 'M12 2a6 6 0 00-6 6v4l-2 3h16l-2-3V8a6 6 0 00-6-6zm-2 17a2 2 0 004 0z',
     network: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
     data: 'M4 6h16M4 12h16M4 18h10', support: 'M4 5h16v11H9l-5 4z',
@@ -45,7 +46,7 @@ const ICONS = {
 export const PAGES = {
     overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', curricula: 'Matrizes curriculares', links: 'Links do app', deploy: 'Deploy', notify: 'Notificações', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos', entry: 'Entrada e aparência',
     community: 'Central da comunidade', moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
-    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', accountmenu: 'Conta do Perfil', wrapped: 'Wrapped', recap: 'Recap mensal', vinculos: 'Vínculos', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
+    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', accountmenu: 'Conta do Perfil', wrapped: 'Wrapped', recap: 'Recap mensal', vinculos: 'Vínculos', restaurant: 'Restaurante universitário', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
 };
 
 export function installIcons() {
@@ -150,8 +151,20 @@ function labelCells(table) {
     }
 }
 
+/** A tabela que não cabe rola: o teclado precisa chegar nela, e o leitor de tela, saber o que é. */
+function nameScroller(box) {
+    if (box.hasAttribute('tabindex')) return;
+    const headings = (scope) => [...(box.parentElement?.closest(scope)?.querySelectorAll('h1, h2, h3, h4, summary') || [])]
+        .filter((node) => node.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+    const heading = headings('.panel, details, dialog') || headings('main, dialog');
+    box.tabIndex = 0;
+    box.setAttribute('role', 'region');
+    box.setAttribute('aria-label', (heading && caption(heading)) || 'Tabela');
+}
+
 export function decorate(root) {
     for (const table of root.querySelectorAll('table')) labelCells(table);
+    for (const box of root.querySelectorAll('.table-scroll')) nameScroller(box);
     for (const node of root.querySelectorAll(TARGETS)) {
         if (node.classList.contains('help')) continue;
         addHelp(node);
@@ -372,7 +385,7 @@ const ACTIONS = {
     'sync.start': 'Atualização iniciada', 'text.set': 'Link alterado', 'tutorial.accept': 'Guia aprovado', 'tutorial.approve': 'Guia aprovado',
     'tutorial.edit': 'Guia editado', 'tutorial.reject': 'Guia recusado',
     'admin.legacy_owner_imported': 'Owner antigo importado', 'app_entry.change': 'Início do app alterado', 'app_entry.wrapped': 'Janela do Wrapped alterada',
-    'links.change': 'Regras de vínculo alteradas', 'materials.rejections.clear': 'Envios barrados apagados da lista', 'menu.layout': 'Grupos de cartões reorganizados',
+    'links.change': 'Regras de vínculo alteradas', 'restaurant.change': 'Restaurante universitário alterado', 'materials.rejections.clear': 'Envios barrados apagados da lista', 'menu.layout': 'Grupos de cartões reorganizados',
     'notice.photos.cleanup': 'Fotos antigas de achados apagadas', 'operations.shutdown': 'Parada do Followw pedida', 'recap.change': 'Recap mensal alterado',
     'account_menu.change': 'Conta do Perfil alterada', 'account_menu.reset': 'Conta do Perfil restaurada',
     'remote_access.admin': 'Painel em outros aparelhos alterado', 'remote_access.autostart': 'Início com o computador alterado', 'remote_access.change': 'Acesso de outros aparelhos alterado',

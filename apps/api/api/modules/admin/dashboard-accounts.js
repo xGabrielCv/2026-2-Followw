@@ -71,7 +71,7 @@ export async function accountsView(refresh) {
             el('div', { class: 'panel role' }, el('h3', {}, 'Moderador'), el('p', { class: 'muted' }, 'Cuida de denúncias, guias e chamados.')),
             el('div', { class: 'panel role' }, el('h3', {}, 'Administrador'), el('p', { class: 'muted' }, 'Tudo do moderador, mais sistema, limites, sincronização e criar moderadores.')),
             el('div', { class: 'panel role' }, el('h3', {}, 'Owner'), el('p', { class: 'muted' }, 'Dono da instalação. Só existe um e pode tudo, inclusive o banco de dados.'))),
-        el('div', { class: 'panel table-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Pseudônimo', 'Cargo', 'Status', 'MFA', 'Sessões', 'Criada em', 'Ações'].map((title) => el('th', {}, title)))),
+        el('div', { class: 'panel table-scroll', tabindex: 0, role: 'region', 'aria-label': 'Contas administrativas' }, el('table', {}, el('thead', {}, el('tr', {}, ['Pseudônimo', 'Cargo', 'Status', 'MFA', 'Sessões', 'Criada em', 'Ações'].map((title) => el('th', {}, title)))),
             el('tbody', {}, accounts.map((account) => {
                 const manageable = account.role !== 'owner' && account.id !== actor.id && (hasPermission('owner') || account.role === 'moderator');
                 return el('tr', {},
