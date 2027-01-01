@@ -48,7 +48,7 @@ export function MatrixPicker({
                 </option>
                 {others.map((option) => (
                     <option key={option.sigaa_id} value={option.sigaa_id}>
-                        {option.code} ({option.valid_from}){option.active === false && ' · Inativa'}
+                        {option.code} ({option.valid_from}){!option.active && ' · Inativa'}
                     </option>
                 ))}
             </select>

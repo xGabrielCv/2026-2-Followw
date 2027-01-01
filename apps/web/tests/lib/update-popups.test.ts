@@ -4,8 +4,8 @@ import type { CandidateInput } from '#/lib/update-popups';
 
 import { afterSeen, baseline, eventCandidates, reminderCandidate } from '#/lib/update-popups';
 
-const rule = { mode: 'on' as const };
-const reminder = { mode: 'on' as const, chance: 10 };
+const rule = { mode: 'on' as const, title: '', message: '' };
+const reminder = { ...rule, chance: 10 };
 const config = {
     offer: rule,
     calendar: rule,
@@ -18,7 +18,8 @@ const config = {
     remind_backup: reminder,
     remind_share: { ...reminder, chance: 60 },
     guide: rule,
-    reminder_interval_days: 7
+    reminder_interval_days: 7,
+    novelty_days: 14
 };
 const DAY = 86_400_000;
 
@@ -75,12 +76,12 @@ test('"nunca mais deste tipo" silencia, e o modo desligado também', () => {
     const muted = afterSeen({ seen: {}, muted: {} }, offer, { mute: true, now: 1 });
     const state = { ...muted, seen: { offer: '2026.2' } };
     expect(eventCandidates(input({ state }))).toEqual([]);
-    const off = { ...config, offer: { mode: 'off' as const } };
+    const off = { ...config, offer: { ...rule, mode: 'off' as const } };
     expect(eventCandidates(input({ config: off }))).toEqual([]);
 });
 
 test('modo teste aparece sempre, mesmo já visto, e não grava nada', () => {
-    const testing = { ...config, calendar: { mode: 'test' as const } };
+    const testing = { ...config, calendar: { ...rule, mode: 'test' as const } };
     const state = { seen: { offer: '2027.1', calendar: '2027.1' }, muted: { calendar: true } };
     const [item] = eventCandidates(input({ config: testing, state }));
     expect(item?.kind).toBe('calendar');
@@ -100,7 +101,7 @@ test('lembrete respeita sorteio, intervalo, login e uma vez por abertura', () =>
 });
 
 test('lembrete em teste ignora sorteio e intervalo', () => {
-    const testing = { ...config, remind_group: { mode: 'test' as const, chance: 0 } };
+    const testing = { ...config, remind_group: { ...reminder, mode: 'test' as const, chance: 0 } };
     const state = { seen: {}, muted: {}, lastReminder: 100 * DAY };
     const item = reminderCandidate(input({ config: testing, state, roll: 0.99 }));
     expect(item?.kind).toBe('remind_group');
@@ -110,7 +111,7 @@ test('lembrete em teste ignora sorteio e intervalo', () => {
 test('todos os avisos são só para quem está logado', () => {
     const state = { seen: { offer: '2026.2' }, muted: {} };
     expect(eventCandidates(input({ loggedIn: false, state }))).toEqual([]);
-    const testing = { ...config, offer: { mode: 'test' as const } };
+    const testing = { ...config, offer: { ...rule, mode: 'test' as const } };
     expect(eventCandidates(input({ loggedIn: false, config: testing }))).toEqual([]);
     expect(baseline(input({ loggedIn: false, state: { seen: {}, muted: {} } })).seen).toEqual({});
 });
@@ -134,10 +135,10 @@ test('guia novo avisa e o texto do painel substitui o padrão', () => {
 test('lembrete de avaliação cita os semestres passados', () => {
     const only = {
         ...config,
-        remind_group: { mode: 'off' as const, chance: 0 },
-        remind_material: { mode: 'off' as const, chance: 0 },
-        remind_backup: { mode: 'off' as const, chance: 0 },
-        remind_share: { mode: 'off' as const, chance: 0 }
+        remind_group: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_material: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_backup: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_share: { ...reminder, mode: 'off' as const, chance: 0 }
     };
     const item = reminderCandidate(input({ config: only }));
     expect(item?.kind).toBe('remind_review');
@@ -147,10 +148,10 @@ test('lembrete de avaliação cita os semestres passados', () => {
 test('lembrete de compartilhar usa a própria chance e nunca aparece para quem já compartilha', () => {
     const only = {
         ...config,
-        remind_review: { mode: 'off' as const, chance: 0 },
-        remind_group: { mode: 'off' as const, chance: 0 },
-        remind_material: { mode: 'off' as const, chance: 0 },
-        remind_backup: { mode: 'off' as const, chance: 0 }
+        remind_review: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_group: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_material: { ...reminder, mode: 'off' as const, chance: 0 },
+        remind_backup: { ...reminder, mode: 'off' as const, chance: 0 }
     };
     const item = reminderCandidate(input({ config: only, roll: 0.5 }));
     expect(item?.kind).toBe('remind_share');
@@ -160,7 +161,7 @@ test('lembrete de compartilhar usa a própria chance e nunca aparece para quem j
 });
 
 test('o lembrete de backup não promete as chaves das publicações, que nunca vão no arquivo', () => {
-    const off = { mode: 'off' as const, chance: 0 };
+    const off = { ...reminder, mode: 'off' as const, chance: 0 };
     const only = { ...config, remind_review: off, remind_group: off, remind_material: off };
     const message = reminderCandidate(input({ config: { ...only, remind_share: off } }))?.body;
     expect(message).toContain('backup');

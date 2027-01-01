@@ -12,6 +12,7 @@ const flow = (...periods: RawSubject[][]) =>
             code: '01',
             course_id: 42,
             entry_semester: '2024.2',
+            active: true,
             valid_from: '2024.1',
             matrix: 'Ordem',
             shift: null,

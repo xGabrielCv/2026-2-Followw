@@ -106,6 +106,10 @@ function baseConfig(overrides?: Partial<AppConfig>): AppConfig {
             first_day_enabled: false,
             first_day_title: '',
             first_day_message: '',
+            post_semester_enabled: false,
+            post_semester_title: '',
+            post_semester_message: '',
+            target_semester: 'auto',
             trigger_id: ''
         },
         ...overrides

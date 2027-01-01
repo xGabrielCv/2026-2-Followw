@@ -46,6 +46,7 @@ const matrix: CourseCurriculum = {
     code: '0123',
     course_id: 42,
     entry_semester: '2026.2',
+    active: true,
     valid_from: '2024.1',
     matrix: 'ENGENHARIA DE SOFTWARE/FCTE - Bacharelado - Presencial - D',
     shift: 'D',
@@ -65,6 +66,9 @@ const emptyIndicators = (courseId: number): CourseIndicatorsDetail => ({
     pas_history: [],
     latest_metrics: null,
     historical_metrics: [],
+    vestibular_history: [],
+    enem_editions: [],
+    vagas_zeradas_pas: [],
     tamburetei_slug: null,
     updated_at: null
 });

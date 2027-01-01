@@ -1,3 +1,7 @@
+import type { components } from '#/queries/schema.gen';
+
+type Blocked = components['schemas']['BlockedContext'];
+
 /** Envio recusado por conter dado pessoal: o que avisar e o que vai junto num chamado. */
 export interface PersonalBlock {
     area:
@@ -12,7 +16,7 @@ export interface PersonalBlock {
         | 'support'
         | 'other';
     types: ('cpf' | 'registration' | 'email' | 'phone')[];
-    formats: string[];
+    formats: Blocked['formats'];
     // desenho do trecho (###.###.###-##), nunca o dado
     shapes: string[];
 }

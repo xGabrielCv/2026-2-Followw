@@ -29,6 +29,10 @@ const baseConfig: AppConfig = {
         first_day_enabled: true,
         first_day_title: 'Avalie seus professores do semestre anterior',
         first_day_message: 'Avalie suas turmas do semestre passado.',
+        post_semester_enabled: false,
+        post_semester_title: '',
+        post_semester_message: '',
+        target_semester: 'auto',
         trigger_id: 'default',
         triggered_at: null
     },

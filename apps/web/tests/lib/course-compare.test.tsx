@@ -76,14 +76,20 @@ test('nota de corte em branco fica indisponível na comparação', () => {
         turno: 'Diurno',
         pagina: 1,
         ingresso_conjunto: false,
-        cotas: {}
+        cotas: {},
+        fonte_origem: 'cebraspe-oficial' as const
     };
     const pas = { ...entry, ciclo: '2023–2025' };
     expect(
         findCommonPasCycle([{ ...pas, minimo: ' ' }], [{ ...pas, minimo: '12,5' }], 'universal')
     ).toMatchObject({ scoreA: null, scoreB: 12.5 });
 
-    const vestibular = { ...entry, edicao: '2025' };
+    const vestibular = {
+        ...entry,
+        edicao: '2025',
+        processo: 'vestibular' as const,
+        estatisticas_prova: []
+    };
     expect(
         findCommonVestibularEdition(
             [{ ...vestibular, minimo: '' }],

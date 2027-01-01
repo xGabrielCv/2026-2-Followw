@@ -47,6 +47,7 @@ const details = {
         code: 'SINTETICO',
         course_id: 1,
         entry_semester: '2026.1',
+        active: true,
         valid_from: '2026.1',
         matrix: 'Matriz sintética',
         shift: null,

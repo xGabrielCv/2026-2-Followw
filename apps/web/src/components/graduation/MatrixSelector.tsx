@@ -46,8 +46,8 @@ export function MatrixSelector({
                     </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                    <Badge variant={active.active === false ? 'secondary' : 'default'}>
-                        {active.active === false ? 'Inativa' : 'Ativa'}
+                    <Badge variant={active.active ? 'default' : 'secondary'}>
+                        {active.active ? 'Ativa' : 'Inativa'}
                     </Badge>
                     <Badge variant="outline">{custom ? 'Selecionada' : 'Automática'}</Badge>
                 </div>
@@ -65,12 +65,12 @@ export function MatrixSelector({
                     >
                         <option value="">
                             Automática · {automatic.code} ({automatic.valid_from})
-                            {automatic.active === false ? ' · Inativa' : ' · Ativa'}
+                            {automatic.active ? ' · Ativa' : ' · Inativa'}
                         </option>
                         {others.map((option) => (
                             <option key={option.sigaa_id} value={option.sigaa_id}>
                                 {option.code} ({option.valid_from})
-                                {option.active === false ? ' · Inativa' : ' · Ativa'}
+                                {option.active ? ' · Ativa' : ' · Inativa'}
                             </option>
                         ))}
                     </select>

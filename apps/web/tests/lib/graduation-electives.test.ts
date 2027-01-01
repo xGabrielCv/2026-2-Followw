@@ -30,6 +30,7 @@ const subject = (code: string, after?: string) => ({
 const model = normalizeCurriculum({
     sigaa_id: 1,
     code: 'X',
+    active: true,
     valid_from: '2020.1',
     matrix: 'X',
     shift: null,

@@ -37,6 +37,7 @@ const subject = (code: string, _period: number, prerequisites: string[][] = []) 
 const model: CurriculumModel = normalizeCurriculum({
     sigaa_id: 1,
     code: 'X',
+    active: true,
     valid_from: '2020.1',
     matrix: 'X',
     shift: null,
@@ -246,6 +247,7 @@ test('pré-requisito feito fora do fluxo (optativa em curso) libera a matéria n
     const flow = normalizeCurriculum({
         sigaa_id: 2,
         code: 'ANTIGA',
+        active: true,
         valid_from: '2017.1',
         matrix: 'X',
         shift: null,
@@ -268,6 +270,7 @@ const flow = (...periods: [string, string[][]?, Extra?][][]) =>
     normalizeCurriculum({
         sigaa_id: 1,
         code: 'X',
+        active: true,
         valid_from: '2020.1',
         matrix: 'X',
         shift: null,

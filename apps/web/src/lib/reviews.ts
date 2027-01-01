@@ -1,5 +1,4 @@
 import type { Attendance, ReviewInput } from '#/queries/reviews';
-import type { components } from '#/queries/schema.gen';
 
 export const ATTENDANCE_OPTIONS: Attendance[] = ['cobra', 'nao_cobra', 'varia'];
 
@@ -37,8 +36,8 @@ export function reviewMonth(month: string): string {
 export type CriterionKey = keyof NonNullable<ReviewInput['criteria']>;
 export type Retake = NonNullable<ReviewInput['would_retake']>;
 export type Modality = NonNullable<ReviewInput['modality']>;
-export type AssessmentKind = components['schemas']['AssessmentKind'];
-export type ReviewTag = components['schemas']['ReviewTag'];
+export type AssessmentKind = NonNullable<ReviewInput['assessment_types']>[number];
+export type ReviewTag = NonNullable<ReviewInput['tags']>[number];
 
 /** Em "quanto maior, melhor" a escala vai de fraco a excelente; em "carga", de leve a pesada. */
 export const CRITERIA_GROUPS: {

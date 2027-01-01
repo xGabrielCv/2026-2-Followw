@@ -534,6 +534,7 @@ test('plano de formatura: nenhum semestre fura requisito, limite ou conta de hor
         const model = normalizeCurriculum({
             sigaa_id: 1,
             code: 'X',
+            active: true,
             valid_from: '2020.1',
             matrix: 'X',
             shift: null,

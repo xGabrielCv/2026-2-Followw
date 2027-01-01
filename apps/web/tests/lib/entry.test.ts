@@ -52,6 +52,10 @@ const entryConfig = (anonymous_page: '/mais' | '/', logged_page: '/' | '/turmas'
         first_day_enabled: true,
         first_day_title: 'Primeiro dia',
         first_day_message: 'Mensagem',
+        post_semester_enabled: false,
+        post_semester_title: '',
+        post_semester_message: '',
+        target_semester: 'auto' as const,
         trigger_id: 'default',
         triggered_at: null
     },
@@ -62,6 +66,7 @@ const entryConfig = (anonymous_page: '/mais' | '/', logged_page: '/' | '/turmas'
         ui_scale_mobile: 85,
         ui_scale_desktop: 100,
         dpo_preliminar_padrao: 'incluir' as const,
+        home_summer_countdown: 'desligado' as const,
         wrapped_period: 'auto',
         wrapped_opens: '98%',
         wrapped_closes: '10%'

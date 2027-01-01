@@ -13,6 +13,7 @@ const MATRIX: CourseCurriculum = {
     sigaa_id: 10,
     code: 'M1',
     matrix: 'MATRIZ',
+    active: true,
     valid_from: '2024.1',
     shift: 'D',
     degree: 'Bacharelado',

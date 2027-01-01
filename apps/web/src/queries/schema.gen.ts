@@ -39,6 +39,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sigaa/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sigaa Link State
+         * @description Se há outro vínculo para trocar, lido do cookie, sem ir ao SIGAA.
+         */
+        get: operations["sigaa_link_state_auth_sigaa_link_get"];
+        put?: never;
+        /**
+         * Sigaa Link
+         * @description Troca de vínculo sem pedir a senha de novo: sem `link`, devolve a lista.
+         */
+        post: operations["sigaa_link_auth_sigaa_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sigaa/refresh": {
         parameters: {
             query?: never;
@@ -296,61 +320,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/materials/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pedidos de material de todas as matérias */
-        get: operations["all_requests_materials_requests_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/materials/{code}/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pedidos de material de uma matéria */
-        get: operations["list_requests_materials__code__requests_get"];
-        put?: never;
-        /**
-         * Pedir um material da matéria, anonimamente
-         * @description Só escolhas de uma lista (tipo, semestre e docente): não há texto livre.
-         */
-        post: operations["create_request_materials__code__requests_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/materials/{code}/requests/{request_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Fechar um pedido que o próprio aluno abriu */
-        delete: operations["close_request_materials__code__requests__request_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/public/classrooms": {
         parameters: {
             query?: never;
@@ -408,6 +377,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/courses/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo público das notas de corte do PAS e indicadores DPO/UnB por curso
+         * @description Lê apenas o snapshot local sincronizado de dados públicos (PAS Cebraspe e DPO/UnB via Tamburetei), sem consultar serviços externos na requisição nem guardar dados de alunos.
+         */
+        get: operations["list_course_indicators_public_courses_indicators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/courses/catalog": {
         parameters: {
             query?: never;
@@ -415,6 +404,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Catálogo completo de cursos para busca unificada local
+         * @description Lista leve e em cache com todos os cursos gravados no Followw (inclusive os sem métricas do DPO/PAS), sem dados pessoais.
+         */
         get: operations["list_courses_catalog_public_courses_catalog_get"];
         put?: never;
         post?: never;
@@ -431,27 +424,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_pas_parameters_public_courses_pas_parameters_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/public/courses/indicators": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
         /**
-         * Resumo público das notas de corte do PAS e indicadores DPO/UnB por curso
-         * @description Lê apenas o snapshot local sincronizado de dados públicos (PAS Cebraspe e DPO/UnB via Tamburetei), sem consultar serviços externos na requisição nem guardar dados de alunos.
+         * Parâmetros oficiais do PAS (médias e desvios-padrão por subprograma/etapa)
+         * @description Lê os parâmetros oficiais (Média/DP por parte e redação) extraídos dos editais/microdados do Cebraspe, sem dados pessoais.
          */
-        get: operations["list_course_indicators_public_courses_indicators_get"];
+        get: operations["get_pas_parameters_public_courses_pas_parameters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -665,23 +642,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/public/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Configuração pública do app (cartões do Mais, bandeiras, calendário e alerta) */
-        get: operations["get_config_public_config_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/public/config/updates": {
         parameters: {
             query?: never;
@@ -691,6 +651,23 @@ export interface paths {
         };
         /** O que mudou de público: oferta nova e grupos e materiais recentes por matéria */
         get: operations["get_updates_public_config_updates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuração pública do app (cartões do Mais, bandeiras, calendário e alerta) */
+        get: operations["get_config_public_config_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -936,7 +913,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Baixar a carteirinha estudantil em PDF */
+        /**
+         * Baixar a carteirinha estudantil em PDF
+         * @description Exige o cabeçalho X-Document-Key (chave pública ECDH P-256 em base64). O documento volta cifrado em AES-256-GCM e nada é guardado no servidor.
+         */
         post: operations["get_student_card_me_student_card_post"];
         delete?: never;
         options?: never;
@@ -953,7 +933,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Baixar o histórico acadêmico em PDF */
+        /**
+         * Baixar o histórico acadêmico em PDF
+         * @description Exige o cabeçalho X-Document-Key (chave pública ECDH P-256 em base64). O documento volta cifrado em AES-256-GCM e nada é guardado no servidor.
+         */
         post: operations["get_transcript_me_transcript_post"];
         delete?: never;
         options?: never;
@@ -970,7 +953,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Emitir o atestado de matrícula para impressão */
+        /**
+         * Emitir o atestado de matrícula para impressão
+         * @description Exige o cabeçalho X-Document-Key (chave pública ECDH P-256 em base64). O documento volta cifrado em AES-256-GCM e nada é guardado no servidor.
+         */
         post: operations["get_enrollment_certificate_me_enrollment_certificate_post"];
         delete?: never;
         options?: never;
@@ -987,7 +973,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Emitir o relatório de notas para impressão */
+        /**
+         * Emitir o relatório de notas para impressão
+         * @description Exige o cabeçalho X-Document-Key (chave pública ECDH P-256 em base64). O documento volta cifrado em AES-256-GCM e nada é guardado no servidor.
+         */
         post: operations["get_grades_report_me_grades_post"];
         delete?: never;
         options?: never;
@@ -1199,6 +1188,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/materials/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de material de todas as matérias */
+        get: operations["all_requests_materials_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/materials/{code}": {
         parameters: {
             query?: never;
@@ -1215,6 +1221,44 @@ export interface paths {
          */
         post: operations["upload_material_materials__code__post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{code}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de material de uma matéria */
+        get: operations["list_requests_materials__code__requests_get"];
+        put?: never;
+        /**
+         * Pedir um material da matéria, anonimamente
+         * @description Só escolhas de uma lista (tipo, semestre e docente): não há texto livre.
+         */
+        post: operations["create_request_materials__code__requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/materials/{code}/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Fechar um pedido que o próprio aluno abriu */
+        delete: operations["close_request_materials__code__requests__request_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1613,79 +1657,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sigaa/link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Sigaa Link State
-         * @description Se a sessão foi aberta escolhendo um vínculo, lido do cookie, sem ir ao SIGAA.
-         */
-        get: operations["sigaa_link_state_auth_sigaa_link_get"];
-        put?: never;
-        /**
-         * Sigaa Link
-         * @description Troca de vínculo sem pedir a senha de novo: sem `link`, devolve a lista.
-         */
-        post: operations["sigaa_link_auth_sigaa_link_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AppEntry */
-        AppEntry: {
+        /** AdmissionWays */
+        AdmissionWays: {
             /**
-             * Anonymous Page
-             * @default /mais
-             * @enum {string}
+             * Vestibular
+             * @default 0
              */
-            anonymous_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas";
+            vestibular: number;
             /**
-             * Logged Page
-             * @default /
-             * @enum {string}
+             * Pas
+             * @default 0
              */
-            logged_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas" | "/turmas" | "/perfil";
+            pas: number;
             /**
-             * Ui Scale Auto
-             * @default 90
+             * Enem
+             * @default 0
              */
-            ui_scale_auto: number;
+            enem: number;
             /**
-             * Ui Scale Mobile
-             * @default 85
+             * Outras
+             * @default 0
              */
-            ui_scale_mobile: number;
+            outras: number;
             /**
-             * Ui Scale Desktop
-             * @default 100
+             * Total
+             * @default 0
              */
-            ui_scale_desktop: number;
-            /**
-             * Dpo Preliminar Padrao
-             * @default incluir
-             */
-            dpo_preliminar_padrao?: "incluir" | "fechados";
-            /**
-             * Home Summer Countdown
-             * @default desligado
-             */
-            home_summer_countdown?: "desligado" | "todos" | "turmas";
-            /** Wrapped Period */
-            wrapped_period?: string;
-            /** Wrapped Opens */
-            wrapped_opens?: string;
-            /** Wrapped Closes */
-            wrapped_closes?: string;
+            total: number;
         };
         /**
          * AppConfig
@@ -1710,7 +1712,6 @@ export interface components {
                 [key: string]: components["schemas"]["SemesterCalendar"];
             };
             alert: components["schemas"]["SemesterAlertConfig"];
-            entry?: components["schemas"]["AppEntry"];
             sharing_policy?: components["schemas"]["StatisticsSharingPolicy"];
             banner?: components["schemas"]["PublicBanner"] | null;
             whats_new?: components["schemas"]["PublicWhatsNew"] | null;
@@ -1726,9 +1727,66 @@ export interface components {
             /** Unb Channels */
             unb_channels?: components["schemas"]["OfficialChannel"][];
             campus_transport?: components["schemas"]["CampusTransport"] | null;
+            entry?: components["schemas"]["AppEntry"];
             recap?: components["schemas"]["RecapConfig"];
             /** Account */
             account?: components["schemas"]["PublicAccountGroup"][];
+        };
+        /** AppEntry */
+        AppEntry: {
+            /**
+             * Anonymous Page
+             * @default /mais
+             * @enum {string}
+             */
+            anonymous_page: "/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas";
+            /**
+             * Logged Page
+             * @default /
+             */
+            logged_page: ("/" | "/mais" | "/ru" | "/buscar" | "/comunidade" | "/calendario" | "/mural-unb" | "/guias" | "/monitor-de-vagas" | "/comparar-cursos" | "/simulador-pas") | ("/turmas" | "/perfil");
+            /**
+             * Ui Scale Auto
+             * @default 90
+             */
+            ui_scale_auto: number;
+            /**
+             * Ui Scale Mobile
+             * @default 85
+             */
+            ui_scale_mobile: number;
+            /**
+             * Ui Scale Desktop
+             * @default 100
+             */
+            ui_scale_desktop: number;
+            /**
+             * Dpo Preliminar Padrao
+             * @default incluir
+             * @enum {string}
+             */
+            dpo_preliminar_padrao: "incluir" | "fechados";
+            /**
+             * Home Summer Countdown
+             * @default desligado
+             * @enum {string}
+             */
+            home_summer_countdown: "desligado" | "todos" | "turmas";
+            /**
+             * Wrapped Period
+             * @default auto
+             */
+            wrapped_period: string;
+            /**
+             * Wrapped Opens
+             * @default 98%
+             */
+            wrapped_opens: string;
+            /**
+             * Wrapped Closes
+             * @default 10%
+             */
+            wrapped_closes: string;
         };
         /** AppLinks */
         AppLinks: {
@@ -1738,6 +1796,18 @@ export interface components {
             monitor: string | null;
             /** Monitor Github */
             monitor_github?: string | null;
+        };
+        /** BlockedContext */
+        BlockedContext: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "forum" | "reply" | "reviews" | "materials" | "lost-items" | "groups" | "tutorials" | "reports" | "support" | "other";
+            /** Formats */
+            formats: ("cpf_formatted" | "cpf_bare" | "cpf_spaced" | "cpf_labeled" | "reg_bare" | "reg_slash" | "reg_separated" | "reg_labeled" | "email_standard" | "email_written" | "phone_ddd" | "phone_local" | "phone_whatsapp" | "phone_landline")[];
+            /** Shapes */
+            shapes?: string[];
         };
         /** Body_publish_photos_lost_items_photos_post */
         Body_publish_photos_lost_items_photos_post: {
@@ -1763,6 +1833,35 @@ export interface components {
             classroom_number?: string | null;
             /** Request Id */
             request_id?: string | null;
+        };
+        /**
+         * Breakdown
+         * @description O que os alunos disseram em conjunto, sem ligar nada a uma avaliação só.
+         */
+        Breakdown: {
+            /**
+             * Criteria
+             * @description Média de 1 a 5 de cada critério.
+             */
+            criteria: {
+                [key: string]: number;
+            };
+            /** Would Retake */
+            would_retake: {
+                [key: string]: number;
+            };
+            /** Modality */
+            modality: {
+                [key: string]: number;
+            };
+            /** Assessment Types */
+            assessment_types: {
+                [key: string]: number;
+            };
+            /** Tags */
+            tags: {
+                [key: string]: number;
+            };
         };
         /** CalendarEvent */
         CalendarEvent: {
@@ -1816,11 +1915,17 @@ export interface components {
             taxa_evasao: number;
             /** Taxa Media Anual */
             taxa_media_anual?: number | null;
+            /** Ingressantes */
             ingressantes?: number | null;
+            /** Concluintes */
             concluintes?: number | null;
+            /** Pcd */
             pcd?: number | null;
+            /** Bolsas Pesquisa */
             bolsas_pesquisa?: number | null;
+            /** Cursos Count */
             cursos_count?: number | null;
+            /** Taxa Aprovacao */
             taxa_aprovacao?: number | null;
         };
         /** CampusTransport */
@@ -1939,24 +2044,6 @@ export interface components {
             course?: components["schemas"]["CourseRef"] | null;
             unit?: components["schemas"]["UnitRef"] | null;
         };
-        /** ClassroomMembersResult */
-        ClassroomMembersResult: {
-            /** Classroom Id */
-            classroom_id: string;
-            members: components["schemas"]["ClassroomMembers"];
-        };
-        /**
-         * ClassroomStatisticsResult
-         * @description Os índices de uma turma encerrada e de onde vieram: do banco ou lidos agora no SIGAA.
-         */
-        ClassroomStatisticsResult: {
-            /** Classroom Id */
-            classroom_id: string;
-            /** Shares */
-            shares: components["schemas"]["StatisticsShare"][];
-            /** Source */
-            source?: ("servidor" | "sigaa") | null;
-        };
         /** ClassroomMembers */
         ClassroomMembers: {
             /** Students */
@@ -1965,6 +2052,12 @@ export interface components {
             monitors: components["schemas"]["ClassroomMember"][];
             /** Professors */
             professors: components["schemas"]["ProfessorRef"][];
+        };
+        /** ClassroomMembersResult */
+        ClassroomMembersResult: {
+            /** Classroom Id */
+            classroom_id: string;
+            members: components["schemas"]["ClassroomMembers"];
         };
         /** ClassroomNews */
         ClassroomNews: {
@@ -2031,6 +2124,18 @@ export interface components {
             semester: string;
         };
         /**
+         * ClassroomStatisticsResult
+         * @description Os índices de uma turma encerrada e de onde vieram: do banco ou lidos agora no SIGAA.
+         */
+        ClassroomStatisticsResult: {
+            /** Classroom Id */
+            classroom_id: string;
+            /** Shares */
+            shares: components["schemas"]["StatisticsShare"][];
+            /** Source */
+            source?: ("servidor" | "sigaa") | null;
+        };
+        /**
          * ClassroomStatus
          * @enum {string}
          */
@@ -2091,10 +2196,13 @@ export interface components {
             valid_from: string;
             /** Matrix */
             matrix: string;
-            /** Active */
-            active?: boolean;
             /** Shift */
             shift: ("D" | "N") | null;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
             /** Alternatives */
             alternatives?: components["schemas"]["CurriculumOption"][];
             /** Course Id */
@@ -2111,7 +2219,7 @@ export interface components {
             complementary: components["schemas"]["CurriculumSubject"][];
             /** Outside Equivalences */
             outside_equivalences?: {
-                [key: string]: string[][];
+                [key: string]: components["schemas"]["Requirements"];
             };
             /** Total Workload */
             total_workload?: number | null;
@@ -2143,26 +2251,36 @@ export interface components {
              * @default 0
              */
             pas_cycles_count: number;
+            /** Vestibular Latest */
             vestibular_latest?: number | null;
+            /** Vestibular Average */
             vestibular_average?: number | null;
+            /** Vestibular Edition */
             vestibular_edition?: string | null;
-            vestibular_editions_count?: number;
+            /**
+             * Vestibular Editions Count
+             * @default 0
+             */
+            vestibular_editions_count: number;
+            /** Demanda Pas */
             demanda_pas?: number | null;
+            /** Vagas Pas */
             vagas_pas?: number | null;
             /**
              * Pas Cotas Latest
              * @default {}
              */
-            pas_cotas_latest?: {
+            pas_cotas_latest: {
                 [key: string]: number;
             };
             /**
              * Pas Cotas Cycle
              * @default {}
              */
-            pas_cotas_cycle?: {
+            pas_cotas_cycle: {
                 [key: string]: string;
             };
+            /** Vagas Nao Preenchidas Pas */
             vagas_nao_preenchidas_pas?: number | null;
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
         };
@@ -2194,19 +2312,33 @@ export interface components {
              * @default []
              */
             pas_history: components["schemas"]["PasCycleEntry"][];
+            /** Vestibular Latest */
             vestibular_latest?: number | null;
+            /** Vestibular Average */
             vestibular_average?: number | null;
+            /** Vestibular Edition */
             vestibular_edition?: string | null;
-            vestibular_history?: components["schemas"]["CutScoreEntry"][];
-            enem_editions?: components["schemas"]["EnemEditionInfo"][];
+            /**
+             * Vestibular History
+             * @default []
+             */
+            vestibular_history: components["schemas"]["CutScoreEntry"][];
+            /**
+             * Enem Editions
+             * @default []
+             */
+            enem_editions: components["schemas"]["EnemEditionInfo"][];
             latest_metrics?: components["schemas"]["CourseYearMetrics"] | null;
             /**
              * Historical Metrics
              * @default []
              */
             historical_metrics: components["schemas"]["CourseYearMetrics"][];
-            /** Vagas Zeradas Pas */
-            vagas_zeradas_pas?: {
+            /**
+             * Vagas Zeradas Pas
+             * @default []
+             */
+            vagas_zeradas_pas: {
                 [key: string]: unknown;
             }[];
             /** Tamburetei Slug */
@@ -2240,49 +2372,6 @@ export interface components {
             id: number;
             /** Name */
             name: string;
-        };
-        /** AdmissionWays */
-        AdmissionWays: {
-            /** Vestibular */
-            vestibular?: number;
-            /** Pas */
-            pas?: number;
-            /** Enem */
-            enem?: number;
-            /** Outras */
-            outras?: number;
-            /** Total */
-            total?: number;
-        };
-        /** DisciplineMetrics */
-        DisciplineMetrics: {
-            /** Matriculas */
-            matriculas: number;
-            /** Aprovados */
-            aprovados: number;
-            /** Reprovados */
-            reprovados?: number | null;
-            /** Trancados */
-            trancados?: number | null;
-            /** Taxa Aprovacao */
-            taxa_aprovacao?: number | null;
-            /** Taxa Reprovacao */
-            taxa_reprovacao?: number | null;
-            /** Taxa Trancamento */
-            taxa_trancamento?: number | null;
-        };
-        /** InclusionMetrics */
-        InclusionMetrics: {
-            /** Ppi */
-            ppi?: number;
-            /** Renda */
-            renda?: number;
-            /** Pcd */
-            pcd?: number;
-            /** Escola Publica */
-            escola_publica?: number;
-            /** Total */
-            total?: number;
         };
         /** CourseYearMetrics */
         CourseYearMetrics: {
@@ -2356,10 +2445,13 @@ export interface components {
             valid_from: string;
             /** Matrix */
             matrix: string;
-            /** Active */
-            active?: boolean;
             /** Shift */
             shift: ("D" | "N") | null;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
         };
         /** CurriculumPeriod */
         CurriculumPeriod: {
@@ -2376,8 +2468,6 @@ export interface components {
             offered_corequisites?: components["schemas"]["CatalogRequirements"] | null;
             offered_equivalences?: components["schemas"]["CatalogRequirements"] | null;
             offered_specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
-            /** Offered As */
-            offered_as?: components["schemas"]["SubjectReference"][];
             /** Code */
             code: string;
             /** Name */
@@ -2389,7 +2479,82 @@ export interface components {
             corequisites?: components["schemas"]["CatalogRequirements"] | null;
             equivalences?: components["schemas"]["CatalogRequirements"] | null;
             specific_equivalences?: components["schemas"]["CatalogRequirements"] | null;
+            /** Specific Equivalences End Semester */
             specific_equivalences_end_semester?: string | null;
+            /** Offered As */
+            offered_as?: components["schemas"]["SubjectReference"][];
+        };
+        /** CutScoreEntry */
+        CutScoreEntry: {
+            /** Edicao */
+            edicao: string;
+            /** Ano */
+            ano?: number | null;
+            /**
+             * Processo
+             * @default vestibular
+             * @enum {string}
+             */
+            processo: "pas" | "vestibular" | "enem";
+            /** Sistema */
+            sistema: string;
+            /** Url */
+            url: string;
+            /**
+             * Fonte Origem
+             * @default cebraspe-oficial
+             * @enum {string}
+             */
+            fonte_origem: "cebraspe-oficial" | "tamburetei-cache";
+            /** Observacao */
+            observacao?: string | null;
+            /**
+             * Modalidades
+             * @default []
+             */
+            modalidades: components["schemas"]["PasModality"][];
+            /** Nome */
+            nome: string;
+            /** Campus */
+            campus: string;
+            /** Grau */
+            grau: string;
+            /**
+             * Graus
+             * @default []
+             */
+            graus: string[];
+            /** Turno */
+            turno: string;
+            /** Minimo */
+            minimo?: string | null;
+            /** Maximo */
+            maximo?: string | null;
+            /** Pagina */
+            pagina: number;
+            /**
+             * Ingresso Conjunto
+             * @default false
+             */
+            ingresso_conjunto: boolean;
+            /**
+             * Cotas
+             * @default {}
+             */
+            cotas: {
+                [key: string]: components["schemas"]["PasQuotaScore"];
+            };
+            /**
+             * Estatisticas Prova
+             * @default []
+             */
+            estatisticas_prova: components["schemas"]["ExamStatItem"][];
+            /** Vagas Ofertadas */
+            vagas_ofertadas?: number | null;
+            /** Selecionados */
+            selecionados?: number | null;
+            /** Vagas Nao Preenchidas */
+            vagas_nao_preenchidas?: number | null;
         };
         /**
          * DailyMenu
@@ -2427,6 +2592,41 @@ export interface components {
             /** Ends On */
             ends_on?: string | null;
         };
+        /** DisciplineMetrics */
+        DisciplineMetrics: {
+            /** Matriculas */
+            matriculas: number;
+            /** Aprovados */
+            aprovados: number;
+            /** Reprovados */
+            reprovados?: number | null;
+            /** Trancados */
+            trancados?: number | null;
+            /** Taxa Aprovacao */
+            taxa_aprovacao?: number | null;
+            /** Taxa Reprovacao */
+            taxa_reprovacao?: number | null;
+            /** Taxa Trancamento */
+            taxa_trancamento?: number | null;
+        };
+        /** EnemEditionInfo */
+        EnemEditionInfo: {
+            /** Edicao */
+            edicao: string;
+            /** Ano */
+            ano: number;
+            /** Url */
+            url: string;
+            /** Status */
+            status: string;
+            /** Observacao */
+            observacao: string;
+            /**
+             * Cursos
+             * @default 0
+             */
+            cursos: number;
+        };
         /** EquivalenceCourse */
         EquivalenceCourse: {
             /** Id */
@@ -2463,6 +2663,34 @@ export interface components {
             only_in?: {
                 [key: string]: string[][];
             };
+        };
+        /** EventRule */
+        EventRule: {
+            /**
+             * Mode
+             * @default on
+             * @enum {string}
+             */
+            mode: "off" | "on" | "test";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** ExamStatItem */
+        ExamStatItem: {
+            /** Prova */
+            prova: string;
+            /** Media */
+            media: number;
+            /** Desvio Padrao */
+            desvio_padrao: number;
         };
         /**
          * ExternalOutcomeRates
@@ -2581,10 +2809,76 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InclusionMetrics */
+        InclusionMetrics: {
+            /**
+             * Ppi
+             * @default 0
+             */
+            ppi: number;
+            /**
+             * Renda
+             * @default 0
+             */
+            renda: number;
+            /**
+             * Pcd
+             * @default 0
+             */
+            pcd: number;
+            /**
+             * Escola Publica
+             * @default 0
+             */
+            escola_publica: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** InstitutionalEvaluationStatus */
         InstitutionalEvaluationStatus: {
             /** Available */
             available: boolean;
+        };
+        /** IntegralizationNoticeConfig */
+        IntegralizationNoticeConfig: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Introduction
+             * @default
+             */
+            introduction: string;
+            /**
+             * Semester End Title
+             * @default
+             */
+            semester_end_title: string;
+            /**
+             * Semester End Message
+             * @default
+             */
+            semester_end_message: string;
+            /**
+             * Rounding Message
+             * @default
+             */
+            rounding_message: string;
+            /**
+             * Curriculum Message
+             * @default
+             */
+            curriculum_message: string;
         };
         /** Internship */
         Internship: {
@@ -2744,6 +3038,42 @@ export interface components {
              */
             keep_semesters: number;
         };
+        /** LinkChoice */
+        LinkChoice: {
+            detail: components["schemas"]["LinkList"];
+        };
+        /** LinkList */
+        LinkList: {
+            /** Message */
+            message: string;
+            /** Links */
+            links: components["schemas"]["LinkOption"][];
+        };
+        /** LinkOption */
+        LinkOption: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Registration */
+            registration: string | null;
+            /** Description */
+            description: string;
+            /** Active */
+            active: boolean;
+            /** Supported */
+            supported: boolean;
+        };
+        /** LinkRequest */
+        LinkRequest: {
+            /** Link */
+            link?: string | null;
+        };
+        /** LinkState */
+        LinkState: {
+            /** Switchable */
+            switchable: boolean;
+        };
         /** MaterialItem */
         MaterialItem: {
             /**
@@ -2872,6 +3202,27 @@ export interface components {
              * @description Matéria em que o aluno teve aula com o docente.
              */
             subject?: string | null;
+            /**
+             * Would Retake
+             * @description Faria outra matéria com este docente.
+             */
+            would_retake?: ("sim" | "talvez" | "nao") | null;
+            /** Modality */
+            modality?: ("presencial" | "remoto" | "hibrido") | null;
+            /** Assessment Types */
+            assessment_types?: ("prova" | "lista" | "trabalho" | "projeto" | "seminario" | "participacao" | "quiz")[];
+            /** Tags */
+            tags?: ("aulas_dinamicas" | "didatica_excelente" | "explica_com_exemplos" | "material_completo" | "boa_com_duvidas" | "respeita_os_alunos" | "flexivel_com_prazos" | "prova_justa" | "prova_dificil" | "cobra_muita_leitura" | "muitos_trabalhos" | "exige_presenca" | "corrige_rapido" | "atrasa_conteudo" | "aula_cansativa")[];
+            /**
+             * Tips
+             * @description Dica para quem vai cursar.
+             */
+            tips?: string | null;
+            /**
+             * Assessment Notes
+             * @description Como o docente avalia, em texto livre.
+             */
+            assessment_notes?: string | null;
             /** Siape */
             siape: number;
             /** Credential */
@@ -2984,48 +3335,6 @@ export interface components {
             /** Kind */
             kind?: ("mandatory" | "optional" | "complementary" | "free") | null;
         };
-        /** ExamStatItem */
-        ExamStatItem: {
-            prova: string;
-            media: number;
-            desvio_padrao: number;
-        };
-        /** CutScoreEntry */
-        CutScoreEntry: {
-            edicao: string;
-            ano?: number | null;
-            processo?: "pas" | "vestibular" | "enem";
-            sistema: string;
-            url: string;
-            fonte_origem?: "cebraspe-oficial" | "tamburetei-cache";
-            observacao?: string | null;
-            modalidades: components["schemas"]["PasModality"][];
-            nome: string;
-            campus: string;
-            grau: string;
-            graus: string[];
-            turno: string;
-            minimo?: string | null;
-            maximo?: string | null;
-            pagina: number;
-            ingresso_conjunto: boolean;
-            cotas: {
-                [key: string]: components["schemas"]["PasQuotaScore"];
-            };
-            estatisticas_prova?: components["schemas"]["ExamStatItem"][];
-            vagas_ofertadas?: number | null;
-            selecionados?: number | null;
-            vagas_nao_preenchidas?: number | null;
-        };
-        /** EnemEditionInfo */
-        EnemEditionInfo: {
-            edicao: string;
-            ano: number;
-            url: string;
-            status: string;
-            observacao: string;
-            cursos?: number;
-        };
         /** PasCycleEntry */
         PasCycleEntry: {
             /** Ciclo */
@@ -3034,7 +3343,12 @@ export interface components {
             sistema: string;
             /** Url */
             url: string;
-            fonte_origem?: "cebraspe-oficial" | "tamburetei-cache";
+            /**
+             * Fonte Origem
+             * @default tamburetei-cache
+             * @enum {string}
+             */
+            fonte_origem: "cebraspe-oficial" | "tamburetei-cache";
             /** Observacao */
             observacao?: string | null;
             /**
@@ -3075,24 +3389,22 @@ export interface components {
             cotas: {
                 [key: string]: components["schemas"]["PasQuotaScore"];
             };
+            /** Vagas Ofertadas */
             vagas_ofertadas?: number | null;
+            /** Selecionados */
             selecionados?: number | null;
+            /** Vagas Nao Preenchidas */
             vagas_nao_preenchidas?: number | null;
+            /** Inscritos Total */
             inscritos_total?: number | null;
+            /** Demanda Total */
             demanda_total?: number | null;
+            /** Vagas Universal */
             vagas_universal?: number | null;
+            /** Inscritos Universal */
             inscritos_universal?: number | null;
+            /** Demanda Universal */
             demanda_universal?: number | null;
-        };
-        /** PasParametersCatalog */
-        PasParametersCatalog: {
-            updated_at?: string | null;
-            pas_parameters?: {
-                [key: string]: unknown;
-            }[];
-            subprogramas_pas?: {
-                [key: string]: unknown;
-            }[];
         };
         /** PasModality */
         PasModality: {
@@ -3102,6 +3414,19 @@ export interface components {
             sistema: string;
             /** Descricao */
             descricao: string;
+        };
+        /** PasParametersCatalog */
+        PasParametersCatalog: {
+            /** Updated At */
+            updated_at?: string | null;
+            /** Pas Parameters */
+            pas_parameters?: {
+                [key: string]: unknown;
+            }[];
+            /** Subprogramas Pas */
+            subprogramas_pas?: {
+                [key: string]: unknown;
+            }[];
         };
         /** PasQuotaScore */
         PasQuotaScore: {
@@ -3380,230 +3705,6 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
-        /** EventRule */
-        EventRule: {
-            /** @default on */
-            mode: "off" | "on" | "test";
-            title?: string;
-            message?: string;
-        };
-        /** ReminderRule */
-        ReminderRule: {
-            /** @default on */
-            mode: "off" | "on" | "test";
-            title?: string;
-            message?: string;
-            /** Chance */
-            chance?: number;
-        };
-        /** RequestInput */
-        RequestInput: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
-            /** Semester */
-            semester?: string | null;
-            /** Professor */
-            professor?: string | null;
-            /**
-             * Resolved
-             * @default qualquer
-             * @enum {string}
-             */
-            resolved: "qualquer" | "resolvido" | "em_branco";
-            /**
-             * Need
-             * @default sem_pressa
-             * @enum {string}
-             */
-            need: "sem_pressa" | "semana" | "prova";
-            /** Detail */
-            detail?: string | null;
-        };
-        /** RequestItem */
-        RequestItem: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            subject: components["schemas"]["SubjectReference"];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
-            /** Semester */
-            semester: string | null;
-            /** Professor */
-            professor: string | null;
-            /**
-             * Resolved
-             * @enum {string}
-             */
-            resolved: "qualquer" | "resolvido" | "em_branco";
-            /**
-             * Need
-             * @enum {string}
-             */
-            need: "sem_pressa" | "semana" | "prova";
-            /** Detail */
-            detail: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "open" | "fulfilled";
-            /** Month */
-            month: string;
-            /** Mine */
-            mine: boolean;
-            /** Material Id */
-            material_id: string | null;
-        };
-        /** SubjectRequests */
-        SubjectRequests: {
-            /** Professors */
-            professors: string[];
-            /** Items */
-            items: components["schemas"]["RequestItem"][];
-        };
-        /** UpdatePopupsConfig */
-        /** IntegralizationNoticeConfig */
-        IntegralizationNoticeConfig: {
-            /**
-             * Enabled
-             * @default true
-             */
-            enabled: boolean;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /**
-             * Introduction
-             * @default
-             */
-            introduction: string;
-            /**
-             * Semester End Title
-             * @default
-             */
-            semester_end_title: string;
-            /**
-             * Semester End Message
-             * @default
-             */
-            semester_end_message: string;
-            /**
-             * Rounding Message
-             * @default
-             */
-            rounding_message: string;
-            /**
-             * Curriculum Message
-             * @default
-             */
-            curriculum_message: string;
-        };
-        UpdatePopupsConfig: {
-            offer?: components["schemas"]["EventRule"];
-            calendar?: components["schemas"]["EventRule"];
-            group?: components["schemas"]["EventRule"];
-            material?: components["schemas"]["EventRule"];
-            internship?: components["schemas"]["EventRule"];
-            guide?: components["schemas"]["EventRule"];
-            remind_review?: components["schemas"]["ReminderRule"];
-            remind_group?: components["schemas"]["ReminderRule"];
-            remind_material?: components["schemas"]["ReminderRule"];
-            remind_backup?: components["schemas"]["ReminderRule"];
-            remind_share?: components["schemas"]["ReminderRule"];
-            integralization_notice?: components["schemas"]["IntegralizationNoticeConfig"];
-            /** Reminder Interval Days */
-            reminder_interval_days?: number;
-            priority?: ("whatsnew" | "alert" | "share" | "event" | "reminder")[];
-        };
-        /** UpdateItem */
-        UpdateItem: {
-            /** Subject */
-            subject: string;
-            /** Semester */
-            semester: string;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
-        /** PublicUpdates */
-        PublicUpdates: {
-            /** Offer */
-            offer: string | null;
-            /** Groups */
-            groups: components["schemas"]["UpdateItem"][];
-            /** Materials */
-            materials: components["schemas"]["UpdateItem"][];
-            /** Guide */
-            guide?: string | null;
-        };
-        /** PublicWhatsNew */
-        PublicWhatsNew: {
-            display: "off" | "normal" | "forced" | "test";
-            /** Key */
-            key: string;
-            /** Version */
-            version: string;
-            /** Title */
-            title: string;
-            /** Body */
-            body: string;
-            /** Url */
-            url?: string | null;
-            /** Published At */
-            published_at?: string | null;
-        };
-        /** AssessmentKind */
-        AssessmentKind:
-            | "prova"
-            | "lista"
-            | "trabalho"
-            | "projeto"
-            | "seminario"
-            | "participacao"
-            | "quiz";
-        /** ReviewTag */
-        ReviewTag:
-            | "aulas_dinamicas"
-            | "didatica_excelente"
-            | "explica_com_exemplos"
-            | "material_completo"
-            | "boa_com_duvidas"
-            | "respeita_os_alunos"
-            | "flexivel_com_prazos"
-            | "prova_justa"
-            | "prova_dificil"
-            | "cobra_muita_leitura"
-            | "muitos_trabalhos"
-            | "exige_presenca"
-            | "corrige_rapido"
-            | "atrasa_conteudo"
-            | "aula_cansativa";
-        /** Breakdown */
-        Breakdown: {
-            /** Criteria */
-            criteria: { [key: string]: number };
-            /** Would Retake */
-            would_retake: { [key: string]: number };
-            /** Modality */
-            modality: { [key: string]: number };
-            /** Assessment Types */
-            assessment_types: { [key: string]: number };
-            /** Tags */
-            tags: { [key: string]: number };
-        };
         /**
          * PublicAccountGroup
          * @description Só o que está à mostra; o que o painel esconde não vai para o app.
@@ -3697,6 +3798,46 @@ export interface components {
             degree: string;
             /** Level */
             level: "Graduação" | null;
+        };
+        /** PublicUpdates */
+        PublicUpdates: {
+            /**
+             * Offer
+             * @description Semestre mais novo com turmas ofertadas.
+             */
+            offer: string | null;
+            /** Groups */
+            groups: components["schemas"]["UpdateItem"][];
+            /** Materials */
+            materials: components["schemas"]["UpdateItem"][];
+            /**
+             * Guide
+             * @description Quando saiu o guia aprovado mais recente.
+             */
+            guide?: string | null;
+        };
+        /**
+         * PublicWhatsNew
+         * @description O que o app mostra: a chave muda a cada versão ou texto novo, e o aluno vê de novo.
+         */
+        PublicWhatsNew: {
+            /**
+             * Display
+             * @enum {string}
+             */
+            display: "off" | "normal" | "forced" | "test";
+            /** Key */
+            key: string;
+            /** Version */
+            version: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Url */
+            url?: string | null;
+            /** Published At */
+            published_at?: string | null;
         };
         /** Published */
         Published: {
@@ -3804,6 +3945,161 @@ export interface components {
         };
         /** @enum {string} */
         ReasonCode: "required" | "target_period" | "overdue" | "same_unit" | "chain_length" | "chain_width" | "hours";
+        /**
+         * RecapBlock
+         * @description Intervalo em que o recap nunca abre, como as férias.
+         */
+        RecapBlock: {
+            /** Starts */
+            starts: string;
+            /** Ends */
+            ends: string;
+        };
+        /** RecapConfig */
+        RecapConfig: {
+            /**
+             * Mode
+             * @default monthly
+             * @enum {string}
+             */
+            mode: "monthly" | "dates" | "always";
+            /**
+             * Days Before
+             * @default 5
+             */
+            days_before: number;
+            /**
+             * Days After
+             * @default 5
+             */
+            days_after: number;
+            /** Periods */
+            periods?: components["schemas"]["RecapPeriod"][];
+            /** Blocked */
+            blocked?: components["schemas"]["RecapBlock"][];
+            /**
+             * Month
+             * @default auto
+             */
+            month: string;
+            /** Skip Months */
+            skip_months?: number[];
+            /**
+             * Follow Calendar
+             * @default true
+             */
+            follow_calendar: boolean;
+            /**
+             * Include Summer
+             * @default false
+             */
+            include_summer: boolean;
+            /**
+             * Semester End
+             * @default month
+             * @enum {string}
+             */
+            semester_end: "month" | "after_classes" | "date";
+            /** Semester Ends */
+            semester_ends?: components["schemas"]["RecapSemesterEnd"][];
+            /**
+             * History
+             * @default true
+             */
+            history: boolean;
+            /**
+             * History Months
+             * @default 12
+             */
+            history_months: number;
+            /**
+             * Home Card
+             * @default true
+             */
+            home_card: boolean;
+            /**
+             * Card Hours
+             * @default true
+             */
+            card_hours: boolean;
+            /**
+             * Card Subjects
+             * @default true
+             */
+            card_subjects: boolean;
+            /**
+             * Card Rhythm
+             * @default true
+             */
+            card_rhythm: boolean;
+            /**
+             * Card Attendance
+             * @default true
+             */
+            card_attendance: boolean;
+            /**
+             * Card Summary
+             * @default true
+             */
+            card_summary: boolean;
+            /**
+             * Allow Share
+             * @default true
+             */
+            allow_share: boolean;
+            /**
+             * Subjects Limit
+             * @default 0
+             */
+            subjects_limit: number;
+            /**
+             * Min Days
+             * @default 1
+             */
+            min_days: number;
+            /**
+             * Min Lessons
+             * @default 8
+             */
+            min_lessons: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /**
+         * RecapPeriod
+         * @description Uma abertura marcada: do primeiro ao último dia, com o mês que ela resume.
+         */
+        RecapPeriod: {
+            /** Opens */
+            opens: string;
+            /** Closes */
+            closes: string;
+            /**
+             * Month
+             * @default auto
+             */
+            month: string;
+        };
+        /**
+         * RecapSemesterEnd
+         * @description Data marcada para o recap do último mês de um semestre.
+         */
+        RecapSemesterEnd: {
+            /** Semester */
+            semester: string;
+            /** Opens */
+            opens: string;
+            /** Closes */
+            closes: string;
+        };
         /** RecoverInput */
         RecoverInput: {
             /** New Key */
@@ -3815,6 +4111,30 @@ export interface components {
             id: string;
             /** Code */
             code: string;
+        };
+        /** ReminderRule */
+        ReminderRule: {
+            /**
+             * Mode
+             * @default on
+             * @enum {string}
+             */
+            mode: "off" | "on" | "test";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Chance
+             * @default 8
+             */
+            chance: number;
         };
         /** ReplyInput */
         ReplyInput: {
@@ -3868,6 +4188,74 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** RequestInput */
+        RequestInput: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
+            /** Semester */
+            semester?: string | null;
+            /** Professor */
+            professor?: string | null;
+            /**
+             * Resolved
+             * @default qualquer
+             * @enum {string}
+             */
+            resolved: "qualquer" | "resolvido" | "em_branco";
+            /**
+             * Need
+             * @default sem_pressa
+             * @enum {string}
+             */
+            need: "sem_pressa" | "semana" | "prova";
+            /** Detail */
+            detail?: string | null;
+        };
+        /** RequestItem */
+        RequestItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            subject: components["schemas"]["SubjectReference"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prova1" | "prova2" | "prova3" | "final" | "lista" | "gabarito" | "resumo" | "slides" | "anotacao" | "trabalho" | "plano" | "outro";
+            /** Semester */
+            semester: string | null;
+            /** Professor */
+            professor: string | null;
+            /**
+             * Resolved
+             * @enum {string}
+             */
+            resolved: "qualquer" | "resolvido" | "em_branco";
+            /**
+             * Need
+             * @enum {string}
+             */
+            need: "sem_pressa" | "semana" | "prova";
+            /** Detail */
+            detail: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "fulfilled";
+            /** Month */
+            month: string;
+            /** Mine */
+            mine: boolean;
+            /** Material Id */
+            material_id: string | null;
+        };
+        Requirements: string[][];
         /** ResolutionInput */
         ResolutionInput: {
             /** Resolved */
@@ -3924,12 +4312,14 @@ export interface components {
             /** Attendance */
             attendance: ("cobra" | "nao_cobra" | "varia") | null;
             subject: components["schemas"]["SubjectReference"] | null;
+            /** Would Retake */
             would_retake?: ("sim" | "talvez" | "nao") | null;
+            /** Modality */
             modality?: ("presencial" | "remoto" | "hibrido") | null;
             /** Assessment Types */
-            assessment_types?: components["schemas"]["AssessmentKind"][];
+            assessment_types?: ("prova" | "lista" | "trabalho" | "projeto" | "seminario" | "participacao" | "quiz")[];
             /** Tags */
-            tags?: components["schemas"]["ReviewTag"][];
+            tags?: ("aulas_dinamicas" | "didatica_excelente" | "explica_com_exemplos" | "material_completo" | "boa_com_duvidas" | "respeita_os_alunos" | "flexivel_com_prazos" | "prova_justa" | "prova_dificil" | "cobra_muita_leitura" | "muitos_trabalhos" | "exige_presenca" | "corrige_rapido" | "atrasa_conteudo" | "aula_cansativa")[];
             /** Tips */
             tips?: string | null;
             /** Assessment Notes */
@@ -3974,15 +4364,26 @@ export interface components {
              * @description Matéria em que o aluno teve aula com o docente.
              */
             subject?: string | null;
+            /**
+             * Would Retake
+             * @description Faria outra matéria com este docente.
+             */
             would_retake?: ("sim" | "talvez" | "nao") | null;
+            /** Modality */
             modality?: ("presencial" | "remoto" | "hibrido") | null;
             /** Assessment Types */
-            assessment_types?: components["schemas"]["AssessmentKind"][];
+            assessment_types?: ("prova" | "lista" | "trabalho" | "projeto" | "seminario" | "participacao" | "quiz")[];
             /** Tags */
-            tags?: components["schemas"]["ReviewTag"][];
-            /** Tips */
+            tags?: ("aulas_dinamicas" | "didatica_excelente" | "explica_com_exemplos" | "material_completo" | "boa_com_duvidas" | "respeita_os_alunos" | "flexivel_com_prazos" | "prova_justa" | "prova_dificil" | "cobra_muita_leitura" | "muitos_trabalhos" | "exige_presenca" | "corrige_rapido" | "atrasa_conteudo" | "aula_cansativa")[];
+            /**
+             * Tips
+             * @description Dica para quem vai cursar.
+             */
             tips?: string | null;
-            /** Assessment Notes */
+            /**
+             * Assessment Notes
+             * @description Como o docente avalia, em texto livre.
+             */
             assessment_notes?: string | null;
         };
         /** SavedGroup */
@@ -4027,16 +4428,16 @@ export interface components {
              */
             always_on: boolean;
             /**
-             * Preset
-             * @default custom
-             * @enum {string}
-             */
-            /**
              * Target Semester
              * @default auto
              * @enum {string}
              */
-            target_semester?: "auto" | "current" | "previous";
+            target_semester: "auto" | "current" | "previous";
+            /**
+             * Preset
+             * @default custom
+             * @enum {string}
+             */
             preset: "first_day" | "post_semester" | "last_day" | "mid_semester" | "custom";
             /**
              * Title
@@ -4084,24 +4485,24 @@ export interface components {
              */
             last_day_message: string;
             /**
-             * First Day Enabled
-             * @default true
-             */
-            /**
              * Post Semester Enabled
              * @default true
              */
-            post_semester_enabled?: boolean;
+            post_semester_enabled: boolean;
             /**
              * Post Semester Title
              * @default Semestre encerrado: avalie seus professores
              */
-            post_semester_title?: string;
+            post_semester_title: string;
             /**
              * Post Semester Message
              * @default As aulas do último semestre terminaram! Avalie seus professores de forma anônima e ajude os próximos estudantes.
              */
-            post_semester_message?: string;
+            post_semester_message: string;
+            /**
+             * First Day Enabled
+             * @default true
+             */
             first_day_enabled: boolean;
             /**
              * First Day Title
@@ -4308,8 +4709,18 @@ export interface components {
             code: string;
             /** Name */
             name: string;
-            /** Same Name Equivalents */
+            /**
+             * Same Name Equivalents
+             * @description Outros códigos da consulta com mesmo nome e equivalência geral individual nos dois sentidos.
+             */
             same_name_equivalents?: string[];
+        };
+        /** SubjectRequests */
+        SubjectRequests: {
+            /** Professors */
+            professors: string[];
+            /** Items */
+            items: components["schemas"]["RequestItem"][];
         };
         /** SubjectRequirement */
         SubjectRequirement: {
@@ -4451,18 +4862,6 @@ export interface components {
             /** Recovery Code */
             recovery_code: string;
         };
-        /** BlockedContext */
-        BlockedContext: {
-            /**
-             * Area
-             * @enum {string}
-             */
-            area: "forum" | "reply" | "reviews" | "materials" | "lost-items" | "groups" | "tutorials" | "reports" | "support" | "other";
-            /** Formats */
-            formats: string[];
-            /** Shapes */
-            shapes?: string[];
-        };
         /** TicketInput */
         TicketInput: {
             /** Credential */
@@ -4480,9 +4879,9 @@ export interface components {
             related_type?: ("review" | "group" | "material" | "post" | "reply" | "tutorial" | "notice") | null;
             /** Related Id */
             related_id?: string | null;
+            blocked?: components["schemas"]["BlockedContext"] | null;
             /** Author Proof */
             author_proof?: string | null;
-            blocked?: components["schemas"]["BlockedContext"] | null;
         };
         /** TicketView */
         TicketView: {
@@ -4545,8 +4944,12 @@ export interface components {
              * @enum {string}
              */
             category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
-            /** Level */
-            level?: "todos" | "calouro" | "veterano" | "formando";
+            /**
+             * Level
+             * @default todos
+             * @enum {string}
+             */
+            level: "todos" | "calouro" | "veterano" | "formando";
             /** Published At */
             published_at: string | null;
             /** Body */
@@ -4565,8 +4968,12 @@ export interface components {
              * @enum {string}
              */
             category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
-            /** Level */
-            level?: "todos" | "calouro" | "veterano" | "formando";
+            /**
+             * Level
+             * @default todos
+             * @enum {string}
+             */
+            level: "todos" | "calouro" | "veterano" | "formando";
         };
         /** TutorialItem */
         TutorialItem: {
@@ -4584,8 +4991,12 @@ export interface components {
              * @enum {string}
              */
             category: "matricula" | "estagio" | "documentos" | "auxilios" | "campus" | "sigaa" | "intercambio" | "pesquisa" | "extensao" | "bolsas" | "saude" | "vida" | "outros";
-            /** Level */
-            level?: "todos" | "calouro" | "veterano" | "formando";
+            /**
+             * Level
+             * @default todos
+             * @enum {string}
+             */
+            level: "todos" | "calouro" | "veterano" | "formando";
             /** Published At */
             published_at: string | null;
         };
@@ -4643,7 +5054,7 @@ export interface components {
              * Preliminar
              * @default false
              */
-            preliminar?: boolean;
+            preliminar: boolean;
             /** Ano Evasao */
             ano_evasao?: number | null;
             ingresso_vias?: components["schemas"]["AdmissionWays"] | null;
@@ -4709,6 +5120,45 @@ export interface components {
             code: string | null;
             /** Name */
             name: string;
+        };
+        /** UpdateItem */
+        UpdateItem: {
+            /** Subject */
+            subject: string;
+            /** Semester */
+            semester: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /** UpdatePopupsConfig */
+        UpdatePopupsConfig: {
+            offer?: components["schemas"]["EventRule"];
+            calendar?: components["schemas"]["EventRule"];
+            group?: components["schemas"]["EventRule"];
+            material?: components["schemas"]["EventRule"];
+            internship?: components["schemas"]["EventRule"];
+            guide?: components["schemas"]["EventRule"];
+            remind_review?: components["schemas"]["ReminderRule"];
+            remind_group?: components["schemas"]["ReminderRule"];
+            remind_material?: components["schemas"]["ReminderRule"];
+            remind_backup?: components["schemas"]["ReminderRule"];
+            remind_share?: components["schemas"]["ReminderRule"];
+            integralization_notice?: components["schemas"]["IntegralizationNoticeConfig"];
+            /**
+             * Reminder Interval Days
+             * @default 7
+             */
+            reminder_interval_days: number;
+            /**
+             * Novelty Days
+             * @default 21
+             */
+            novelty_days: number;
+            /** Priority */
+            priority?: ("whatsnew" | "alert" | "share" | "event" | "reminder")[];
         };
         /** Usage */
         Usage: {
@@ -4792,197 +5242,6 @@ export interface components {
             /** Complementary */
             complementary?: number | null;
         };
-        /** LinkChoice */
-        LinkChoice: {
-            detail: components["schemas"]["LinkList"];
-        };
-        /** LinkList */
-        LinkList: {
-            /** Message */
-            message: string;
-            /** Links */
-            links: components["schemas"]["LinkOption"][];
-        };
-        /** LinkOption */
-        LinkOption: {
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Registration */
-            registration: string | null;
-            /** Description */
-            description: string;
-            /** Active */
-            active: boolean;
-            /** Supported */
-            supported: boolean;
-        };
-        /** LinkRequest */
-        LinkRequest: {
-            /** Link */
-            link?: string | null;
-        };
-        /** LinkState */
-        LinkState: {
-            /** Switchable */
-            switchable: boolean;
-        };
-        /**
-         * RecapBlock
-         * @description Intervalo em que o recap nunca abre, como as férias.
-         */
-        RecapBlock: {
-            /** Starts */
-            starts: string;
-            /** Ends */
-            ends: string;
-        };
-        /**
-         * RecapSemesterEnd
-         * @description Data marcada para o recap do último mês de um semestre.
-         */
-        RecapSemesterEnd: {
-            /** Semester */
-            semester: string;
-            /** Opens */
-            opens: string;
-            /** Closes */
-            closes: string;
-        };
-        /** RecapConfig */
-        RecapConfig: {
-            /**
-             * Mode
-             * @default monthly
-             * @enum {string}
-             */
-            mode: 'monthly' | 'dates' | 'always';
-            /**
-             * Days Before
-             * @default 5
-             */
-            days_before: number;
-            /**
-             * Days After
-             * @default 5
-             */
-            days_after: number;
-            /** Periods */
-            periods?: components['schemas']['RecapPeriod'][];
-            /** Blocked */
-            blocked?: components['schemas']['RecapBlock'][];
-            /**
-             * Month
-             * @default auto
-             */
-            month: string;
-            /** Skip Months */
-            skip_months?: number[];
-            /**
-             * Follow Calendar
-             * @default true
-             */
-            follow_calendar: boolean;
-            /**
-             * Include Summer
-             * @default false
-             */
-            include_summer: boolean;
-            /**
-             * Semester End
-             * @default month
-             * @enum {string}
-             */
-            semester_end: 'month' | 'after_classes' | 'date';
-            /** Semester Ends */
-            semester_ends?: components['schemas']['RecapSemesterEnd'][];
-            /**
-             * History
-             * @default true
-             */
-            history: boolean;
-            /**
-             * History Months
-             * @default 12
-             */
-            history_months: number;
-            /**
-             * Home Card
-             * @default true
-             */
-            home_card: boolean;
-            /**
-             * Card Hours
-             * @default true
-             */
-            card_hours: boolean;
-            /**
-             * Card Subjects
-             * @default true
-             */
-            card_subjects: boolean;
-            /**
-             * Card Rhythm
-             * @default true
-             */
-            card_rhythm: boolean;
-            /**
-             * Card Attendance
-             * @default true
-             */
-            card_attendance: boolean;
-            /**
-             * Card Summary
-             * @default true
-             */
-            card_summary: boolean;
-            /**
-             * Allow Share
-             * @default true
-             */
-            allow_share: boolean;
-            /**
-             * Subjects Limit
-             * @default 0
-             */
-            subjects_limit: number;
-            /**
-             * Min Days
-             * @default 1
-             */
-            min_days: number;
-            /**
-             * Min Lessons
-             * @default 8
-             */
-            min_lessons: number;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /**
-             * Message
-             * @default
-             */
-            message: string;
-        };
-        /**
-         * RecapPeriod
-         * @description Uma abertura marcada: do primeiro ao último dia, com o mês que ela resume.
-         */
-        RecapPeriod: {
-            /** Opens */
-            opens: string;
-            /** Closes */
-            closes: string;
-            /**
-             * Month
-             * @default auto
-             */
-            month: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -4992,167 +5251,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    all_requests_materials_requests_get: {
-        parameters: {
-            query?: {
-                status?: "open" | "fulfilled";
-                /** @description Código ou nome. */
-                q?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RequestItem"][];
-                };
-            };
-            /** @description Credenciais ausentes ou inválidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description SIGAA indisponível. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    close_request_materials__code__requests__request_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Credenciais ausentes ou inválidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Matéria ou material não encontrado. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description SIGAA indisponível. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    create_request_materials__code__requests_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RequestInput"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RequestItem"];
-                };
-            };
-            /** @description Credenciais ausentes ou inválidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Matéria ou material não encontrado. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Limite de pedidos ou pedido repetido. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description SIGAA indisponível. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     issue_academic_permission_auth_community_permits_post: {
         parameters: {
             query?: never;
@@ -5183,58 +5281,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    list_requests_materials__code__requests_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubjectRequests"];
-                };
-            };
-            /** @description Credenciais ausentes ou inválidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Matéria ou material não encontrado. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description SIGAA indisponível. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -5297,6 +5343,82 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    sigaa_link_state_auth_sigaa_link_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkState"];
+                };
+            };
+        };
+    };
+    sigaa_link_auth_sigaa_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Escolha o vínculo. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkChoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6150,6 +6272,38 @@ export interface operations {
             };
         };
     };
+    list_course_indicators_public_courses_indicators_get: {
+        parameters: {
+            query?: {
+                /** @description Se omitido, usa a política padrão do painel administrativo. */
+                preliminar?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseIndicatorsCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_courses_catalog_public_courses_catalog_get: {
         parameters: {
             query?: never;
@@ -6186,28 +6340,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasParametersCatalog"];
-                };
-            };
-        };
-    };
-    list_course_indicators_public_courses_indicators_get: {
-        parameters: {
-            query?: {
-                preliminar?: boolean | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CourseIndicatorsCatalog"];
                 };
             };
         };
@@ -6256,6 +6388,7 @@ export interface operations {
             query?: {
                 degree?: string | null;
                 modality?: string | null;
+                /** @description Se omitido, usa a política padrão do painel administrativo. */
                 preliminar?: boolean | null;
             };
             header?: never;
@@ -6591,6 +6724,8 @@ export interface operations {
                 unit?: number | string | null;
                 /** @description Semestre das turmas das matérias, no formato AAAA.P. Sem ele, usa o regular ativo mais recente. */
                 semester?: string | null;
+                /** @description Só as matérias com turma no semestre. Se nenhuma encontrada tiver, todas vêm, com a lista de turmas vazia. */
+                offered?: boolean;
             };
             header?: {
                 /** @description `no-cache` (ou `max-age=0`) busca na origem antes de responder; `max-age=N` aceita cache de até N s; `stale-if-error[=N]` devolve o cache se a origem falhar; `only-if-cached` nunca busca (504 sem cache). */
@@ -6652,26 +6787,6 @@ export interface operations {
             };
         };
     };
-    get_config_public_config_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AppConfig"];
-                };
-            };
-        };
-    };
     get_updates_public_config_updates_get: {
         parameters: {
             query?: never;
@@ -6688,6 +6803,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicUpdates"];
+                };
+            };
+        };
+    };
+    get_config_public_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppConfig"];
                 };
             };
         };
@@ -6716,6 +6851,7 @@ export interface operations {
         parameters: {
             query?: {
                 course?: number | null;
+                /** @description Se omitido, usa a política padrão do painel administrativo. */
                 preliminar?: boolean | null;
             };
             header?: never;
@@ -7917,6 +8053,53 @@ export interface operations {
             };
         };
     };
+    all_requests_materials_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "fulfilled";
+                /** @description Código ou nome. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestItem"][];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_materials_materials__code__get: {
         parameters: {
             query?: never;
@@ -8023,6 +8206,172 @@ export interface operations {
             };
             /** @description Tipo de arquivo não aceito. */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_requests_materials__code__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectRequests"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_request_materials__code__requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestItem"];
+                };
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Limite de pedidos ou pedido repetido. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description SIGAA indisponível. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close_request_materials__code__requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credenciais ausentes ou inválidas. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Matéria ou material não encontrado. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9246,82 +9595,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
-            };
-        };
-    };
-    sigaa_link_state_auth_sigaa_link_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['LinkState'];
-                };
-            };
-        };
-    };
-    sigaa_link_auth_sigaa_link_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Credenciais ausentes ou inválidas. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Escolha o vínculo. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LinkChoice"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description SIGAA indisponível. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
