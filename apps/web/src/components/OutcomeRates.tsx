@@ -6,6 +6,7 @@ import type { OutcomeRates, ProfessorOutcome } from '#/queries/outcomes';
 import type { RatingSummary } from '#/queries/reviews';
 
 import { RatingBadge, useProfessorRatings } from '#/components/community/RatingBadge';
+import { LoadingText } from '#/components/LoadingText';
 import { Button } from '#/components/ui/button';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
@@ -207,15 +208,24 @@ export function SubjectOutcomesSection({
 export function ProfessorOutcomesSection({ siape }: { siape: number }) {
     const hydrated = useHydrated();
     const query = useQuery(professorOutcomesQueryOptions(siape));
-    if (!hydrated || !query.data) return null;
-    const { overall, subjects } = query.data;
+    const loading = !hydrated || query.isPending;
+    const { overall, subjects } = query.data ?? { overall: null, subjects: [] };
     return (
         <section
             aria-label="Índices de reprovação"
             className="flex flex-col gap-3 rounded-2xl bg-card p-4"
         >
             <h2 className="text-base font-semibold">Aprovação e reprovação</h2>
-            {overall ? (
+            {loading ? (
+                // o lugar da frase de quem ainda não tem dados, que é o caso mais comum
+                <div className="min-h-10 sm:min-h-5">
+                    <LoadingText>Carregando índices de reprovação...</LoadingText>
+                </div>
+            ) : !query.data ? (
+                <p className="min-h-10 text-sm text-muted-foreground sm:min-h-5">
+                    Índices de reprovação indisponíveis.
+                </p>
+            ) : overall ? (
                 <>
                     <RateBar label="Média em todas as matérias" rates={overall} />
                     <ul className="flex flex-col gap-3">

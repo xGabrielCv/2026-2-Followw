@@ -183,6 +183,20 @@ test('no perfil, o índice geral do docente e o de cada matéria', async () => {
     );
 });
 
+test('no perfil, o título e a explicação aparecem antes dos números', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof globalThis.fetch;
+    try {
+        const page = await render(<ProfessorOutcomesSection siape={123} />, () => {});
+        const section = await page.findByRole('region', { name: 'Índices de reprovação' });
+        expect(section.textContent).toContain('Aprovação e reprovação');
+        expect(section.textContent).toContain('Carregando índices de reprovação');
+        expect(section.textContent).toContain('o SIGAA só mostra a estatística');
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+});
+
 test('nameKey compara nomes sem acento, caixa ou espaço extra', () => {
     expect(nameKey('  João   LIMA ')).toBe(nameKey('joao lima'));
 });
