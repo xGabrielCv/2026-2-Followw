@@ -44,6 +44,7 @@ import {
     formatIndicatorPercent,
     formatPasScore
 } from '#/queries/indicators';
+import { stillComing } from '#/queries/load';
 
 export interface CourseIndicatorsDrawerProps {
     courseId: number;
@@ -77,12 +78,18 @@ export function CourseIndicatorsDrawer({
     const dpoMode = useDpoPreliminaryMode();
     const preliminary = resolveEffectiveDpoPreliminary(dpoMode, config);
     const prelimParam = preliminaryQueryParam(dpoMode);
-    const { data } = useQuery(
+    const indicators = useQuery(
         courseIndicatorsQueryOptions(courseId, degree, modality, prelimParam)
     );
+    const { data } = indicators;
     // em telas estreitas, as notas de corte ocupam uma linha a mais: a altura já fica guardada
     const row = cn('mt-3 max-[359px]:min-h-25', tileRow);
-    const alone = extra ? <div className={row}>{extra}</div> : null;
+    const coming = !hydrated || stillComing(indicators);
+    const alone = extra ? (
+        <div className={row}>{extra}</div>
+    ) : coming ? (
+        <div className={cn(row, 'min-h-21 sm:min-h-12.5')} aria-hidden="true" />
+    ) : null;
     if (!hydrated || !data) return alone;
 
     const history = data.pas_history ?? [];

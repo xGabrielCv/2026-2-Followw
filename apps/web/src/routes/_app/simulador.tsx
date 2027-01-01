@@ -108,17 +108,26 @@ function SimuladorPage() {
           })
         : false;
     const [editing, setEditing] = useState(false);
-    if (!hydrated) return <LoadingText>Carregando grades...</LoadingText>;
+    const intro = (
+        <p className="text-sm text-muted-foreground">
+            Monte até {MAX_PLANS} grades diferentes e compare. A grade escolhida aqui é a que a
+            Busca completa e que aparece em Minhas Turmas.
+        </p>
+    );
+    if (!hydrated)
+        return (
+            <div className="flex flex-col gap-4 pb-8">
+                {intro}
+                <LoadingText>Carregando grades...</LoadingText>
+            </div>
+        );
     const active = value.plans.length ? activePlan(value) : undefined;
     const items = active?.items.filter((item) => item.semester === semester) ?? [];
     const grid = weeklyGrid(items)[0];
 
     return (
         <div className="flex flex-col gap-4 pb-8">
-            <p className="text-sm text-muted-foreground">
-                Monte até {MAX_PLANS} grades diferentes e compare. A grade escolhida aqui é a que a
-                Busca completa e que aparece em Minhas Turmas.
-            </p>
+            {intro}
             {offer && next && !next.available && (
                 <p className="text-sm text-muted-foreground">
                     A oferta do próximo semestre ({next.semester}) ainda não foi coletada.
