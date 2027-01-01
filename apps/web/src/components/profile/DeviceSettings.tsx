@@ -1,8 +1,7 @@
 import { useState } from 'react';
 
 import { ListCard } from '#/components/ListCard';
-import { AccountRow } from '#/components/profile/AccountSection';
-import { AccountWindow } from '#/components/profile/AccountWindow';
+import { AccountRow, LateAccountWindow } from '#/components/profile/AccountRow';
 import { SettingTone } from '#/components/profile/SettingRow';
 import { useAccountGroups } from '#/components/profile/use-account-groups';
 import { ACCOUNT_TONES } from '#/lib/account-menu';
@@ -29,7 +28,7 @@ export function DeviceSettings() {
                     </div>
                 </SettingTone>
             ))}
-            {shown && <AccountWindow group={shown} open={open} onClose={() => setOpen(false)} />}
+            <LateAccountWindow group={shown} open={open} onClose={() => setOpen(false)} />
         </ListCard>
     );
 }

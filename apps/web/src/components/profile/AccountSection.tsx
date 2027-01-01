@@ -1,76 +1,24 @@
-import type { LucideIcon } from 'lucide-react';
-
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import {
-    ChartColumn,
-    ChevronRight,
-    FileText,
-    GraduationCap,
-    History,
-    Palette,
-    ShieldCheck
-} from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
 import { ListCard } from '#/components/ListCard';
-import { AccountWindow } from '#/components/profile/AccountWindow';
+import { AccountRow, LateAccountWindow } from '#/components/profile/AccountRow';
 import { EditProfile } from '#/components/profile/EditProfile';
 import { LogoutButton } from '#/components/profile/LogoutButton';
 import { ProfileSection } from '#/components/profile/ProfileOverview';
-import {
-    SETTING_ROW,
-    SettingText,
-    SettingTone,
-    settingLabel
-} from '#/components/profile/SettingRow';
+import { SettingTone } from '#/components/profile/SettingRow';
 import { useAccountGroups } from '#/components/profile/use-account-groups';
 import { WhatsNewLink } from '#/components/profile/WhatsNewLink';
 import {
     ACCOUNT_SLUGS,
     ACCOUNT_TONES,
     accountSlug,
-    accountSummary,
     type AccountGroup,
     type AccountSlug
 } from '#/lib/account-menu';
 import { useAppConfigComing } from '#/queries/app-config';
-
-const ICONS: Record<string, LucideIcon> = {
-    course: GraduationCap,
-    documents: FileText,
-    recaps: History,
-    statistics: ChartColumn,
-    appearance: Palette,
-    data: ShieldCheck
-};
-
-/** A linha de um grupo: o que há dentro aparece na descrição. */
-export function AccountRow({ group, onOpen }: { group: AccountGroup; onOpen: () => void }) {
-    const id = useId();
-    return (
-        <button
-            type="button"
-            aria-haspopup="dialog"
-            className={SETTING_ROW}
-            onClick={onOpen}
-            {...settingLabel(id)}
-        >
-            <SettingText
-                id={id}
-                icon={ICONS[group.key] ?? FileText}
-                title={group.label}
-                description={
-                    group.description || accountSummary(group.items?.map(({ key }) => key) ?? [])
-                }
-                trailing={
-                    <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                }
-            />
-        </button>
-    );
-}
 
 /**
  * A Conta em grupos. O grupo aberto fica no endereço: o Voltar do aparelho fecha a janela, e quem
@@ -128,15 +76,13 @@ export function AccountSection({
                     <LogoutButton />
                 </div>
             </ListCard>
-            {shown && (
-                <AccountWindow
-                    group={shown}
-                    open={opened !== undefined}
-                    onClose={close}
-                    courseId={courseId}
-                    registration={user.registration}
-                />
-            )}
+            <LateAccountWindow
+                group={shown}
+                open={opened !== undefined}
+                onClose={close}
+                courseId={courseId}
+                registration={user.registration}
+            />
         </ProfileSection>
     );
 }
