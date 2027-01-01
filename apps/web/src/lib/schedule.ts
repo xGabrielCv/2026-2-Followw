@@ -57,22 +57,25 @@ export interface ClassTime extends TimeRange {
     weekday: number;
 }
 
+/** Cada sequência de horários seguidos: `14` são dois blocos, com o 2 e o 3 livres no meio. */
+function slotRuns(shift: string, slots: string): TimeRange[] {
+    const runs: (TimeRange & { last: number })[] = [];
+    for (const slot of [...new Set(slots)].map(Number).toSorted((a, b) => a - b)) {
+        const time = SLOTS[shift][slot - 1];
+        if (!time) continue;
+        const run = runs.at(-1);
+        if (run && run.last === slot - 1) Object.assign(run, { end: time[1], last: slot });
+        else runs.push({ start: time[0], end: time[1], last: slot });
+    }
+    return runs;
+}
+
 /** `35T23` -> terça e quinta, 14:00–15:50. No SIGAA, o dígito 2 é segunda-feira. */
 export function parseSchedule(code: string | null | undefined): ClassTime[] {
     const times: ClassTime[] = [];
-    for (const [, days, shift, slots] of (code ?? '').matchAll(/([1-7]+)([MTN])([1-6]+)/g)) {
-        const ranges = Array.from(new Set(slots), (slot) => SLOTS[shift][Number(slot) - 1])
-            .filter(Boolean)
-            .toSorted((a, b) => a[0].localeCompare(b[0]));
-        if (ranges.length === 0) continue;
-        for (const day of days) {
-            times.push({
-                weekday: Number(day) - 1,
-                start: ranges[0][0],
-                end: ranges[ranges.length - 1][1]
-            });
-        }
-    }
+    for (const [, days, shift, slots] of (code ?? '').matchAll(/([1-7]+)([MTN])([1-6]+)/g))
+        for (const { start, end } of slotRuns(shift, slots))
+            for (const day of days) times.push({ weekday: Number(day) - 1, start, end });
     // Junta blocos colados no mesmo dia, como `M5T1` (12:00–13:50) e `T6N1` (18:00–19:50).
     const merged: ClassTime[] = [];
     for (const time of times.toSorted(
@@ -88,6 +91,23 @@ export function parseSchedule(code: string | null | undefined): ClassTime[] {
         else merged.push(time);
     }
     return merged;
+}
+
+/** `11/01/2027` -> `2027-01-11`. */
+const isoDate = (value: string) => value.split('/').toReversed().join('-');
+
+/**
+ * O horário que vale em `date`. A turma de verão muda de horário no meio, e o SIGAA manda os trechos
+ * com as datas: `2M12 (11/01/2027 - 15/01/2027), 2M34 (18/01/2027 - 22/01/2027)`.
+ */
+export function scheduleOn(code: string | null | undefined, date: string): string {
+    const parts = (code ?? '').split(/\((\d{2}\/\d{2}\/\d{4}) - (\d{2}\/\d{2}\/\d{4})\)/);
+    // texto, início e fim de cada trecho; o que vem depois do último vale o período todo
+    const valid = [parts.at(-1) ?? ''];
+    for (let index = 0; index + 2 < parts.length; index += 3)
+        if (isoDate(parts[index + 1]) <= date && date <= isoDate(parts[index + 2]))
+            valid.push(parts[index]);
+    return valid.join(' ').trim();
 }
 
 /** `35T23` -> `Ter, Qui · 14:00–15:50`. */
@@ -168,15 +188,16 @@ export function currentAndNext<T extends { start: string; end: string }>(items: 
     };
 }
 
-/** Aulas do dia em ordem; `time` (HH:MM) marca a aula em andamento e a próxima. */
+/** Aulas de `date` em ordem; `time` (HH:MM) marca a aula em andamento e a próxima. */
 export function classesOn<T extends { schedule?: string | null }>(
     items: T[],
-    weekday: number,
+    date: string,
     time?: string
 ): ScheduledClass<T>[] {
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
     const classes = items
         .flatMap((item) =>
-            parseSchedule(item.schedule)
+            parseSchedule(scheduleOn(item.schedule, date))
                 .filter((slot) => slot.weekday === weekday)
                 .map(({ start, end }): ScheduledClass<T> => ({
                     weekday,

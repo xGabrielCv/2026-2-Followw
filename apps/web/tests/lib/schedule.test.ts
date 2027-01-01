@@ -9,6 +9,7 @@ import {
     nextDays,
     nowInBrasilia,
     parseSchedule,
+    scheduleOn,
     weekDays,
     weeklyMinutes
 } from '#/lib/schedule.ts';
@@ -55,6 +56,20 @@ describe('parseSchedule', () => {
         expect(parseSchedule('2T3 2T4')).toHaveLength(2);
     });
 
+    test('blocos separados no mesmo turno continuam separados', () => {
+        // 1º e 4º horários da tarde: das 13:50 às 16:00 não há aula
+        expect(parseSchedule('5T14')).toEqual([
+            { weekday: 4, start: '12:55', end: '13:50' },
+            { weekday: 4, start: '16:00', end: '16:55' }
+        ]);
+        expect(parseSchedule('4M125 4T1')).toEqual([
+            { weekday: 3, start: '08:00', end: '09:50' },
+            { weekday: 3, start: '12:00', end: '13:50' }
+        ]);
+        expect(describeSchedule('5T14')).toBe('Qui · 12:55–13:50 | Qui · 16:00–16:55');
+        expect(weeklyMinutes([{ schedule: '2M124' }])).toBe(110 + 55);
+    });
+
     test('ignora código vazio ou inválido', () => {
         expect(parseSchedule(null)).toEqual([]);
         expect(parseSchedule('99Z9')).toEqual([]);
@@ -82,7 +97,7 @@ describe('classesOn', () => {
     ];
 
     test('filtra o dia e marca em andamento e próxima', () => {
-        const aulas = classesOn(turmas, 1, '09:00');
+        const aulas = classesOn(turmas, '2026-09-28', '09:00');
         expect(aulas.map((a) => [a.item.name, a.status])).toEqual([
             ['Cálculo', 'in_progress'],
             ['Software', 'next']
@@ -90,8 +105,23 @@ describe('classesOn', () => {
     });
 
     test('sem horário, nenhuma aula recebe status', () => {
-        expect(classesOn(turmas, 5).map((a) => a.status)).toEqual(['normal']);
+        expect(classesOn(turmas, '2026-10-02').map((a) => a.status)).toEqual(['normal']);
     });
+});
+
+test('turma de verão usa o trecho de horário que vale na data', () => {
+    const schedule = '2M12 (11/01/2027 - 15/01/2027), 2M34 3M12 (18/01/2027 - 22/01/2027)';
+    expect(scheduleOn(schedule, '2027-01-11')).toBe('2M12');
+    expect(scheduleOn(schedule, '2027-01-15')).toBe('2M12');
+    expect(scheduleOn(schedule, '2027-01-25')).toBe('');
+    expect(scheduleOn('35M12', '2027-01-11')).toBe('35M12');
+    expect(scheduleOn('2M12 (11/01/2027 - 15/01/2027) 4T23', '2027-01-20')).toBe('4T23');
+    expect(scheduleOn(null, '2027-01-11')).toBe('');
+    const starts = (date: string) => classesOn([{ schedule }], date).map(({ start }) => start);
+    expect(starts('2027-01-11')).toEqual(['08:00']);
+    expect(starts('2027-01-18')).toEqual(['10:00']);
+    // sem data, como na grade da semana, valem todos
+    expect(parseSchedule(schedule)).toHaveLength(3);
 });
 
 test('nowInBrasilia usa o fuso de Brasília', () => {
@@ -165,7 +195,7 @@ describe('dayOverview', () => {
     ];
 
     test('soma o tempo em sala e marca só intervalos longos', () => {
-        const overview = dayOverview(classesOn(items, 1));
+        const overview = dayOverview(classesOn(items, '2026-09-28'));
         expect(overview).toMatchObject({
             count: 3,
             minutes: 330,
@@ -178,8 +208,8 @@ describe('dayOverview', () => {
     });
 
     test('conta os minutos até a próxima aula e o fim do dia', () => {
-        expect(dayOverview(classesOn(items, 1, '09:00'), '09:00').nextIn).toBe(60);
-        expect(dayOverview(classesOn(items, 1, '18:00'), '18:00')).toMatchObject({
+        expect(dayOverview(classesOn(items, '2026-09-28', '09:00'), '09:00').nextIn).toBe(60);
+        expect(dayOverview(classesOn(items, '2026-09-28', '18:00'), '18:00')).toMatchObject({
             nextIn: undefined,
             finished: true
         });

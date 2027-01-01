@@ -1,33 +1,17 @@
 """O texto da notificação, com o horário do SIGAA já traduzido."""
 
-import re
+from api.modules.classrooms.lessons import weekly_periods
 
-_SLOTS = {
-    "M": ("08:00-08:55", "08:55-09:50", "10:00-10:55", "10:55-11:50", "12:00-12:55"),
-    "T": (
-        "12:55-13:50",
-        "14:00-14:55",
-        "14:55-15:50",
-        "16:00-16:55",
-        "16:55-17:50",
-        "18:00-18:55",
-    ),
-    "N": ("19:00-19:50", "19:50-20:40", "20:50-21:40", "21:40-22:30"),
-}
-_DAYS = {"2": "Seg", "3": "Ter", "4": "Qua", "5": "Qui", "6": "Sex", "7": "Sáb"}
+_DAYS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 
 
 def describe_schedule(code: str | None) -> str:
     """`35T23` -> `Ter, Qui 14:00–15:50`."""
     ranges: dict[str, list[str]] = {}
-    for days, shift, slots in re.findall(r"([2-7]+)([MTN])([1-6]+)", code or ""):
-        times = [
-            _SLOTS[shift][int(s) - 1] for s in slots if int(s) <= len(_SLOTS[shift])
-        ]
-        if not times:
-            continue
-        span = f"{min(times)[:5]}–{max(times)[-5:]}"
-        ranges.setdefault(span, []).extend(_DAYS[d] for d in days)
+    for weekday, periods in weekly_periods(code).items():
+        for period in periods:
+            span = f"{period.start:%H:%M}–{period.end:%H:%M}"
+            ranges.setdefault(span, []).append(_DAYS[weekday])
     return " | ".join(f"{', '.join(days)} {span}" for span, days in ranges.items())
 
 

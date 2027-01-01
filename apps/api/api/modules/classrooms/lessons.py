@@ -216,6 +216,14 @@ class Timetable:
         return [(day, period) for day in days for period in self.on(day)]
 
 
+def weekly_periods(schedule: str | None) -> dict[int, tuple[Period, ...]]:
+    """Os horários de cada dia da semana (0 = segunda), sem olhar as datas dos trechos."""
+    return {
+        weekday: _runs(indexes)
+        for weekday, indexes in sorted(_weekly(schedule or "").items())
+    }
+
+
 def _weekly(text: str) -> dict[int, set[int]]:
     slots: dict[int, set[int]] = {}
     for days, shift, numbers in _SCHEDULE.findall(text):

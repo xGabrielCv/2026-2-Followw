@@ -56,7 +56,7 @@ async function render(selected: string[], loggedIn = true, entries = [prova]) {
                 loggedIn={loggedIn}
                 isLoadingError={false}
                 onRetry={() => {}}
-                classes={classesOn(classrooms, 1)}
+                classes={classesOn(classrooms, '2026-11-09')}
                 entries={entries}
                 colorOf={subjectPalette(classrooms.map((item) => item.subject.code))}
             />

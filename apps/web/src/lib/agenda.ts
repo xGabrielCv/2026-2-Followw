@@ -65,8 +65,7 @@ export function agendaFor(
     const real = classrooms.filter((item) => item.semester === semester);
     const draft = planned.filter((item) => item.semester === semester);
     const preview = real.length === 0 && draft.length > 0;
-    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-    return { classes: classesOn(preview ? draft : real, weekday, time), preview };
+    return { classes: classesOn(preview ? draft : real, date, time), preview };
 }
 
 function hash(text: string) {

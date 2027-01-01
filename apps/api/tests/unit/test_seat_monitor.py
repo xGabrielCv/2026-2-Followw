@@ -437,6 +437,10 @@ def test_semestre_segue_para_a_proxima_matricula_do_calendario():
 
 def test_texto_do_aviso_traduz_horario_e_descarta_linha_vazia():
     assert describe_schedule("246M34") == "Seg, Qua, Sex 10:00–11:50"
+    # blocos separados não viram um só; os seguidos, sim
+    assert describe_schedule("5T14") == "Qui 12:55–13:50 | Qui 16:00–16:55"
+    assert describe_schedule("35M5 35T1") == "Ter, Qui 12:00–13:50"
+    assert describe_schedule(None) == ""
     assert render("{materia}\n{professor}", {"materia": "A", "professor": ""}) == "A"
     with pytest.raises(ValueError):
         config.MonitorSettings(notice_title="Vaga em {sala}")
