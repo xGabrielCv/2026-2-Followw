@@ -217,10 +217,13 @@ export function WrappedPlayer({
                 ref={feed}
                 role="feed"
                 aria-label={`Followw ${product}`}
+                // rola por dentro: o Safari só deixa o teclado rolar o que recebe foco
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+                tabIndex={0}
                 onWheel={cancelTarget}
                 onTouchStart={cancelTarget}
                 onScroll={onScroll}
-                className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto overscroll-contain"
+                className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none"
             >
                 {stories.map((item, index) => (
                     <Slide
