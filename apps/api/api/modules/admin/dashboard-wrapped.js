@@ -3,9 +3,8 @@ import { base, call, confirmation, el, hasPermission, notice } from './dashboard
 import { pageHeader } from './dashboard-ui.js';
 
 const MAIN = [
-    ['wrapped', 'Wrapped ligado (chave geral)', 'Desligado: some tudo (cartão da Início, item em Conta e o próprio endereço do Wrapped). Ligado: valem as opções abaixo.'],
-    ['wrapped_home_card', 'Cartão na Início', 'Ligado: o cartão aparece na Início dentro da janela de datas. Desligado: o Wrapped atual deixa de ser oferecido; dá para manter só o item em Conta.'],
-    ['wrapped_account', 'Item "Wrapped" em Conta', 'Ligado: Conta lista os Wrappeds dos períodos anteriores (e o atual quando o cartão está ligado e na janela). Desligado: o item some de Conta.'],
+    ['wrapped', 'Wrapped ligado (chave geral)', 'Desligado: some tudo (cartão da Início, item em Retrospectivas, no Perfil, e o próprio endereço do Wrapped). Ligado: valem as opções abaixo.'],
+    ['wrapped_home_card', 'Cartão na Início', 'Ligado: o cartão aparece na Início dentro da janela de datas. Desligado: o Wrapped atual deixa de ser oferecido; dá para manter só os períodos anteriores, em Retrospectivas, no Perfil. Para esconder também esses, use a página Conta do Perfil.'],
     ['wrapped_preload', 'Preparar os dados em segundo plano', 'Ligado por padrão. Assim que o aluno abre o app logado (em qualquer tela), o Wrapped começa a ser preparado em ritmo leve em segundo plano, sem travar a navegação, e fica salvo no aparelho. Desligado, as consultas ao SIGAA começam só ao abrir a retrospectiva.'],
     ['wrapped_compare_pace', 'Comparar o ritmo com o fluxo padrão', 'Ligado: o cartão de integralização compara o avanço da pessoa com o ritmo esperado pela duração mínima da matriz do curso. Desligado: só mostra o avanço.'],
     ['wrapped_compare_classrooms', 'Comparar com os alunos das mesmas turmas', 'Ligado: o cartão de menções compara a aprovação da pessoa com a de todos os alunos das mesmas turmas, pelo gráfico público de situação do SIGAA (só turmas encerradas, sem trancados). Só entram turmas com menção da pessoa e estatística, no mínimo 3. O índice vem do banco quando outro aluno da turma já o trouxe (dado público e anônimo, sem identificar ninguém); só o que falta é lido no SIGAA, numa consulta só. Desligado: a linha some.'],
@@ -191,9 +190,9 @@ function windowPanel(entry, calendar, editable, render) {
     el('h3', {}, 'Período e janela'),
     el('label', { class: 'form-field' }, 'Período do Wrapped', periodInput),
     periodNote,
-    el('p', { class: 'muted' }, 'O Wrapped é anual: junta os dois semestres do ano. A versão por semestre, com cartas próprias, ainda será desenvolvida. Os períodos passados continuam disponíveis em Conta.'),
+    el('p', { class: 'muted' }, 'O Wrapped é anual: junta os dois semestres do ano. A versão por semestre, com cartas próprias, ainda será desenvolvida. Os períodos passados continuam disponíveis em Retrospectivas, no Perfil; a página Conta do Perfil decide se aparecem.'),
     el('h4', {}, 'Quando abre e quando fecha'),
-    el('p', { class: 'muted' }, 'Escolha data exata ou percentual das aulas de um semestre. A regra base abre aos 98% do último semestre do período e fecha aos 10% do semestre seguinte; o semestre de férias é ignorado a menos que você o escolha. Fechado, o cartão da Início some e o período atual sai de Conta; os anteriores continuam lá.'),
+    el('p', { class: 'muted' }, 'Escolha data exata ou percentual das aulas de um semestre. A regra base abre aos 98% do último semestre do período e fecha aos 10% do semestre seguinte; o semestre de férias é ignorado a menos que você o escolha. Fechado, o cartão da Início some e o período atual sai de Retrospectivas, no Perfil; os anteriores continuam lá, a menos que a página Conta do Perfil diga o contrário.'),
     editable ? el('div', { class: 'toolbar' },
         preset('Regra base (98% e 10%)', 'Abre aos 98% do último semestre do período e fecha aos 10% do semestre regular seguinte.', () => { rules.opens = { mode: 'percent', date: '', pct: 98, sem: '' }; rules.closes = { mode: 'percent', date: '', pct: 10, sem: '' }; }),
         preset('Sempre aberto', 'Sem limite de datas: o Wrapped fica disponível o tempo todo.', () => { rules.opens = parseRule('auto'); rules.closes = parseRule('auto'); }),

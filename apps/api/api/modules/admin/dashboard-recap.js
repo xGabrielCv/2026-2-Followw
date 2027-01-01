@@ -297,7 +297,7 @@ export async function recapView(render) {
         number('min_lessons', 1, 200, 'Mínimo de aulas lançadas para mostrar presença', 'Abaixo desse número de chamadas lançadas no mês, o cartão de presença não aparece.')),
     el('section', { class: 'panel' },
         el('h3', {}, 'Meses anteriores'),
-        check(['history', 'Rever recaps no Perfil', 'Ligado: em Perfil, o aluno revê os meses anteriores em que teve aula.']),
+        check(['history', 'Rever recaps no Perfil', 'Ligado: em Retrospectivas, no Perfil, o aluno revê os meses anteriores em que teve aula. Desligado: lá aparece só o mês aberto. A página Conta do Perfil esconde o item inteiro.']),
         number('history_months', 1, 24, 'Quantos meses dá para rever', 'Contados a partir do mês atual.')),
     el('section', { class: 'panel' },
         el('h3', {}, 'Textos do cartão da Início'),

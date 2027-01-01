@@ -69,7 +69,6 @@ FLAGS: dict[str, str] = {
     "wrapped": "Wrapped: retrospectiva do período (desligado, some tudo)",
     "wrapped_home_card": "Wrapped: cartão na Início",
     "wrapped_preload": "Wrapped: preparar dados no navegador em segundo plano",
-    "wrapped_account": "Wrapped: item em Conta (períodos anteriores)",
     "wrapped_classmates": "Cartas do Wrapped com colegas de turma",
     "wrapped_compare_pace": "Wrapped: comparar o ritmo com o fluxo padrão do curso",
     "wrapped_compare_classrooms": "Wrapped: comparar a aprovação com os alunos das mesmas turmas",

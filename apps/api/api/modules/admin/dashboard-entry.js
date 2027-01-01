@@ -110,7 +110,7 @@ export async function entryView(render) {
             el('label', { class: 'form-field' }, 'Quem abre sem login (visitantes)', select('anonymous_page', PAGES, data.anonymous_page)),
             el('label', { class: 'form-field' }, 'Quem já entrou (logados)', select('logged_page', [...PAGES, ...MEMBER], data.logged_page))),
         el('h3', {}, 'Dados preliminares do DPO por padrão'),
-        el('p', { class: 'muted' }, 'Define o padrão inicial para quem ainda não personalizou em Perfil › Conta (respeita a bandeira "Exibir edição preliminar do Anuário DPO" em Sistema).'),
+        el('p', { class: 'muted' }, 'Define o padrão inicial para quem ainda não escolheu em Estatísticas acadêmicas, no Perfil (respeita a bandeira "Exibir edição preliminar do Anuário DPO" em Sistema).'),
         el('label', { class: 'form-field' }, 'Edição preliminar no destaque do DPO', select('dpo_preliminar_padrao', DPO_MODES, data.dpo_preliminar_padrao || 'incluir')),
         el('h3', {}, 'Verão na tela Início'),
         el('p', { class: 'muted' }, 'Antes de as aulas de verão começarem, o cartão do semestre pode mostrar quantos dias faltam. As datas vêm do calendário (ajustáveis em Calendário).'),
