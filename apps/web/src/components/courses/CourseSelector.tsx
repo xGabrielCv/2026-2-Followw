@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- campo com lista própria: `select` e `datalist` não filtram nem mostram os detalhes do curso */
 import { cn } from 'cn';
 import { Check, ChevronDown, GraduationCap, MapPin, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -179,8 +180,16 @@ export function CourseSelector({
                         <SearchField
                             ref={inputRef}
                             id={inputId}
-                            aria-expanded={isOpen}
-                            aria-controls={isOpen ? listId : undefined}
+                            type="text"
+                            role="combobox"
+                            aria-autocomplete="list"
+                            aria-expanded={isOpen && results.length > 0}
+                            aria-controls={listId}
+                            aria-activedescendant={
+                                isOpen && activeCourseId !== undefined
+                                    ? `${listId}-${activeCourseId}`
+                                    : undefined
+                            }
                             aria-label={label}
                             value={query}
                             onFocus={() => setOpen(true)}
@@ -232,20 +241,21 @@ export function CourseSelector({
 
                     {isOpen && (
                         <div
-                            id={listId}
                             ref={listRef}
                             className="max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-sm"
                         >
                             {loading && courses.length === 0 ? (
-                                <p className="px-3.5 py-4 text-center text-xs text-muted-foreground">
+                                <output className="block px-3.5 py-4 text-center text-xs text-muted-foreground">
                                     Carregando catálogo completo da UnB…
-                                </p>
+                                </output>
                             ) : results.length === 0 ? (
-                                <p className="px-3.5 py-4 text-center text-xs text-muted-foreground">
+                                <output className="block px-3.5 py-4 text-center text-xs text-muted-foreground">
                                     {emptyHint}
-                                </p>
+                                </output>
                             ) : (
-                                <ul
+                                <div
+                                    id={listId}
+                                    role="listbox"
                                     aria-label={`Cursos para ${label}`}
                                     className="divide-y divide-border/50"
                                 >
@@ -257,83 +267,82 @@ export function CourseSelector({
                                         const hasPas = summary?.pas_latest != null;
                                         const hasDpo = summary?.latest_metrics != null;
                                         return (
-                                            <li key={course.id}>
-                                                <button
-                                                    type="button"
-                                                    aria-pressed={isSelected}
-                                                    data-course-id={course.id}
-                                                    disabled={isDisabled}
-                                                    onClick={() => selectCourse(course)}
-                                                    className={cn(
-                                                        'flex w-full items-start justify-between gap-2 px-3.5 py-2.5 text-left transition-colors',
-                                                        isActive && 'bg-muted/70',
-                                                        isSelected && 'bg-primary/10',
-                                                        isDisabled
-                                                            ? 'cursor-not-allowed opacity-45'
-                                                            : 'hover:bg-muted/60'
-                                                    )}
-                                                >
-                                                    <div className="min-w-0 flex-1 space-y-1">
-                                                        <div className="flex items-start gap-1.5">
-                                                            {isSelected && (
-                                                                <Check
-                                                                    className="mt-0.5 size-3.5 shrink-0 text-primary"
-                                                                    aria-hidden="true"
-                                                                />
-                                                            )}
-                                                            <span className="text-sm leading-snug font-medium break-words text-foreground">
-                                                                {course.name}
-                                                            </span>
-                                                        </div>
-                                                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                                                            <span>{course.degree}</span>
-                                                            {course.shift && (
-                                                                <span>
-                                                                    · {titleCase(course.shift)}
-                                                                </span>
-                                                            )}
-                                                            <span>· {course.unit.code}</span>
-                                                            <span>
-                                                                · {courseCampusLabel(course)}
-                                                            </span>
-                                                        </div>
+                                            <button
+                                                key={course.id}
+                                                type="button"
+                                                // o foco fica no campo: as setas escolhem e o Enter confirma
+                                                role="option"
+                                                id={`${listId}-${course.id}`}
+                                                tabIndex={-1}
+                                                aria-selected={isSelected}
+                                                data-course-id={course.id}
+                                                disabled={isDisabled}
+                                                onClick={() => selectCourse(course)}
+                                                className={cn(
+                                                    'flex w-full items-start justify-between gap-2 px-3.5 py-2.5 text-left transition-colors',
+                                                    isActive && 'bg-muted/70',
+                                                    isSelected && 'bg-primary/10',
+                                                    isDisabled
+                                                        ? 'cursor-not-allowed opacity-45'
+                                                        : 'hover:bg-muted/60'
+                                                )}
+                                            >
+                                                <div className="min-w-0 flex-1 space-y-1">
+                                                    <div className="flex items-start gap-1.5">
+                                                        {isSelected && (
+                                                            <Check
+                                                                className="mt-0.5 size-3.5 shrink-0 text-primary"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                        <span className="text-sm leading-snug font-medium break-words text-foreground">
+                                                            {course.name}
+                                                        </span>
                                                     </div>
-                                                    <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
-                                                        {isDisabled ? (
+                                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                                        <span>{course.degree}</span>
+                                                        {course.shift && (
+                                                            <span>· {titleCase(course.shift)}</span>
+                                                        )}
+                                                        <span>· {course.unit.code}</span>
+                                                        <span>· {courseCampusLabel(course)}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+                                                    {isDisabled ? (
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="text-[10px]"
+                                                        >
+                                                            Em uso
+                                                        </Badge>
+                                                    ) : indicatorsMap ? (
+                                                        hasPas || hasDpo ? (
                                                             <Badge
-                                                                variant="outline"
+                                                                variant="secondary"
                                                                 className="text-[10px]"
                                                             >
-                                                                Em uso
+                                                                {[
+                                                                    hasPas ? 'PAS' : '',
+                                                                    hasDpo ? 'DPO' : ''
+                                                                ]
+                                                                    .filter(Boolean)
+                                                                    .join(' + ')}
                                                             </Badge>
-                                                        ) : indicatorsMap ? (
-                                                            hasPas || hasDpo ? (
-                                                                <Badge
-                                                                    variant="secondary"
-                                                                    className="text-[10px]"
-                                                                >
-                                                                    {[
-                                                                        hasPas ? 'PAS' : '',
-                                                                        hasDpo ? 'DPO' : ''
-                                                                    ]
-                                                                        .filter(Boolean)
-                                                                        .join(' + ')}
-                                                                </Badge>
-                                                            ) : (
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="text-[10px] text-muted-foreground"
-                                                                >
-                                                                    Só currículo
-                                                                </Badge>
-                                                            )
-                                                        ) : null}
-                                                    </div>
-                                                </button>
-                                            </li>
+                                                        ) : (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="text-[10px] text-muted-foreground"
+                                                            >
+                                                                Só currículo
+                                                            </Badge>
+                                                        )
+                                                    ) : null}
+                                                </div>
+                                            </button>
                                         );
                                     })}
-                                </ul>
+                                </div>
                             )}
                         </div>
                     )}

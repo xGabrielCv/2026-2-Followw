@@ -119,9 +119,17 @@ describe('busca unificada de cursos e seletor', () => {
                 }}
             />
         );
-        dom.testing.fireEvent.focus(view.getByRole('searchbox'));
-        expect(view.getAllByRole('button')).toHaveLength(85);
-        dom.testing.fireEvent.click(view.getByRole('button', { name: /^Curso 85/ }));
+        const field = view.getByRole('combobox', { name: 'Catálogo completo' });
+        expect(field.getAttribute('aria-expanded')).toBe('false');
+        dom.testing.fireEvent.focus(field);
+        expect(view.getAllByRole('option')).toHaveLength(85);
+        // com o foco no campo, o leitor de tela acompanha a opção que as setas escolhem
+        dom.testing.fireEvent.keyDown(field, { key: 'ArrowDown' });
+        expect(field.getAttribute('aria-expanded')).toBe('true');
+        expect(document.getElementById(field.getAttribute('aria-activedescendant')!)).toBe(
+            view.getByRole('option', { name: /^Curso 02/ })
+        );
+        dom.testing.fireEvent.click(view.getByRole('option', { name: /^Curso 85/ }));
         expect(selectedId).toBe(courses[84].id);
     });
 

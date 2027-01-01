@@ -4,6 +4,8 @@ import { Input } from '#/components/ui/input';
 import { cn } from '#/lib/shadcn';
 
 interface SearchFieldProps extends Omit<React.ComponentProps<typeof Input>, 'type'> {
+    // com lista de sugestões, o campo é de texto: o de busca não pode se anunciar como lista
+    type?: 'search' | 'text';
     // no lugar da lupa, quando a mesma tela tem mais de uma busca
     icon?: React.ReactNode;
 }
