@@ -225,6 +225,13 @@ async def discard(session: AsyncSession, row: PendingSubmission) -> None:
     )
 
 
+async def discard_waiting(session: AsyncSession, target_id: uuid.UUID) -> None:
+    """Conteúdo apagado leva junto as edições e respostas que esperavam aprovação para ele."""
+    await session.execute(
+        delete(PendingSubmission).where(PendingSubmission.target_id == str(target_id))
+    )
+
+
 async def purge_expired_submissions(
     session: AsyncSession, *, days: int | None = None
 ) -> int:

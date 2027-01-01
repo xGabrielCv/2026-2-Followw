@@ -31,6 +31,7 @@ from api.modules.community.permissions import CommunityWriteDep
 from api.modules.community.review_queue import (
     Held,
     discard,
+    discard_waiting,
     held_response,
     hold,
     hold_hours,
@@ -549,5 +550,6 @@ async def remove_item(
         )
         if removed is None:
             raise HTTPException(404, "Aviso não encontrado.")
+        await discard_waiting(session, item_id)
 
     await db.write(write)

@@ -279,6 +279,44 @@ def test_avaliacao_retida_pode_ser_corrigida_e_apagada_por_quem_enviou(aluno, da
         assert session.scalars(select(PendingSubmission)).all() == []
 
 
+def test_quem_aprova_le_todo_o_texto_livre_da_avaliacao(aluno, database):
+    from api.db.models import Professor
+
+    configurar(aluno, "review")
+    with database.begin() as session:
+        session.add(Professor(siape=1234567, name="Docente de Teste"))
+    enviada = aluno.post(
+        "/reviews",
+        json={
+            "siape": 1234567,
+            "credential": "c" * 64,
+            "rating": 40,
+            "comment": "Comentário principal",
+            "tips": "Estude pelas listas",
+            "assessment_notes": "Duas provas e um projeto",
+            "would_retake": "nao",
+            "assessment_types": ["prova", "projeto"],
+            "tags": ["aulas_dinamicas"],
+            "criteria": {"clarity": 4, "difficulty": 5},
+        },
+    )
+    assert enviada.status_code == 202, enviada.text
+    item = fila(aluno)["items"][0]
+    for texto in (
+        "Comentário principal",
+        "Estude pelas listas",
+        "Duas provas e um projeto",
+    ):
+        assert texto in item["detail"]
+    assert item["fields"] == {
+        "cursaria de novo": "Não",
+        "avaliações": "Provas, Projeto",
+        "marcas": "Aulas dinâmicas",
+        "clareza": "4",
+        "dificuldade": "5",
+    }
+
+
 def test_edicao_direta_descarta_a_antiga_que_esperava_aprovacao(aluno, database):
     from api.db.models import Professor
 
@@ -332,6 +370,81 @@ def test_novo_destino_do_achado_descarta_o_que_esperava_aprovacao(owner, client)
     assert renovar().status_code == 200
     assert fila(aluno)["total"] == 1
     assert renovar(handoff="portaria").status_code == 200
+    assert fila(aluno)["total"] == 0
+
+
+def test_apagar_o_conteudo_leva_junto_o_que_esperava_aprovacao(aluno, materia):
+    """Apagar é apagar: o texto novo que ainda esperava aprovação não fica no banco."""
+    # material com título novo na fila
+    envio = materials._enviar(aluno, materials._png())
+    assert envio.status_code == 201, envio.text
+    rota = f"{materials.URL}/{envio.json()['id']}"
+    configurar(aluno, "material")
+    dados = {"title": "Título novo", "kind": "prova", "semester": "2026.2"}
+    assert aluno.patch(rota, json=dados).status_code == 202
+    assert fila(aluno)["total"] == 1
+    assert aluno.delete(rota).status_code == 204
+    assert fila(aluno)["total"] == 0
+
+    # publicação com resposta na fila
+    configurar(aluno, "forum_reply")
+    post_id = aluno.post("/forum", json=publicacao()).json()["id"]
+    resposta = aluno.post(f"/forum/{post_id}/replies", json={"body": "Vai até sexta."})
+    assert resposta.status_code == 202
+    assert aluno.delete(f"/forum/{post_id}").status_code == 204
+    assert fila(aluno)["total"] == 0
+
+
+def test_apagar_o_achado_leva_junto_o_destino_que_esperava(owner, client):
+    from api.modules.community.permissions import issue_permission
+
+    aluno = client
+    aviso = aluno.post(lost.PATH, json=notice(), headers=lost.headers())
+    assert aviso.status_code == 201, aviso.text
+    rota = f"{lost.PATH}/{aviso.json()['id']}"
+    configurar(aluno, blocked_terms=["quiosque"])
+    troca = aluno.patch(
+        rota,
+        json={
+            "action": "renew",
+            "handoff": "other",
+            "other_handoff": "Quiosque azul",
+            "privacy_confirmed": True,
+        },
+        headers={
+            "X-Followw-Author": "b" * 64,
+            "X-Followw-Permit": issue_permission("PATCH", rota),
+        },
+    )
+    assert troca.status_code == 202, troca.text
+    assert fila(aluno)["total"] == 1
+    assert aluno.delete(rota, headers=lost.headers(rota)).status_code == 204
+    assert fila(aluno)["total"] == 0
+
+
+def test_moderacao_que_apaga_tambem_limpa_a_edicao_em_espera(aluno, database):
+    from api.db.models import Professor
+
+    with database.begin() as session:
+        session.add(Professor(siape=1234567, name="Docente de Teste"))
+    token = "c" * 64
+    criada = aluno.post(
+        "/reviews",
+        json={"siape": 1234567, "credential": token, "rating": 40, "comment": "Antes"},
+    )
+    review_id = criada.json()["review"]["id"]
+    configurar(aluno, "review")
+    editada = aluno.put(
+        f"/reviews/{review_id}",
+        json={"rating": 10, "comment": "Depois"},
+        headers={"X-Review-Token": token},
+    )
+    assert editada.status_code == 202
+    assert fila(aluno)["total"] == 1
+    apagada = aluno.delete(
+        f"/admin/api/content/review/{review_id}", headers=admin.HEADERS
+    )
+    assert apagada.status_code in {200, 204}, apagada.text
     assert fila(aluno)["total"] == 0
 
 

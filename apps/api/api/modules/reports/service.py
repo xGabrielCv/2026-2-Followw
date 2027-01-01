@@ -23,7 +23,10 @@ from api.db.models import (
     Tutorial,
 )
 from api.inline import inline
-from api.modules.community.review_queue import reject_personal_data
+from api.modules.community.review_queue import (
+    discard_waiting,
+    reject_personal_data,
+)
 from api.modules.materials.service import delete_material
 
 TargetType = Literal[
@@ -82,6 +85,7 @@ async def delete_target(
         return await delete_material(session, target_id)
     model = TARGETS[target_type]
     result = await session.execute(delete(model).where(model.id == target_id))
+    await discard_waiting(session, target_id)
     if target_type == "material_request":
         # o pedido some inteiro (aberto ou atendido); o material que o atendeu continua
         return bool(result.rowcount)
