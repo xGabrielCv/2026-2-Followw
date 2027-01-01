@@ -44,28 +44,29 @@ import { Input } from '#/components/ui/input';
 import { validAuthor } from '#/lib/author';
 import { copyText } from '#/lib/clipboard';
 import {
-    MonitorError,
-    SIGAA_URL,
     boxKey,
     classId,
     eraseMonitor,
+    explain,
     forgetMonitor,
     hasWorker,
+    MonitorError,
+    type MonitorState,
     newCode,
     openVault,
     permission,
     platform,
     receivedNotices,
     request,
-    saveVault,
     savedMonitor,
-    sendTest,
-    type MonitorState,
+    saveVault,
     type Seats,
-    type Watched,
+    sendTest,
+    SIGAA_URL,
     unwatch,
     vaultKey,
-    watch
+    watch,
+    type Watched
 } from '#/lib/seat-monitor';
 import { cn } from '#/lib/shadcn';
 import { meQueryOptions } from '#/queries/me';
@@ -351,7 +352,7 @@ function Monitor({ state }: { state: MonitorState }) {
         try {
             await action();
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : 'Não foi possível concluir.');
+            setMessage(explain(error));
         } finally {
             setBusy(false);
             void queryClient.invalidateQueries({ queryKey: ['seat-monitor', 'seats'] });

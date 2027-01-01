@@ -22,7 +22,7 @@ import {
     promptInstall,
     subscribeInstallSupport
 } from '#/integrations/offline/install';
-import { allowNotifications, installed, permission, sendTest } from '#/lib/seat-monitor';
+import { allowNotifications, explain, installed, permission, sendTest } from '#/lib/seat-monitor';
 import { cn } from '#/lib/shadcn';
 
 export function SectionTitle({
@@ -167,7 +167,7 @@ export function PlatformGuide({
             await action();
             setMessage(done);
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : 'Não foi possível.');
+            setMessage(explain(error));
         }
         setStatus(permission());
         setBusy(false);

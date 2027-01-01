@@ -9,7 +9,7 @@ import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { receiveTests, request, stopReceivingTests } from '#/lib/seat-monitor';
+import { explain, receiveTests, request, stopReceivingTests } from '#/lib/seat-monitor';
 
 /** Só no ambiente local: o aparelho aceita receber o aviso de teste disparado pelo painel. */
 export const Route = createFileRoute('/_app/teste-aviso')({
@@ -40,7 +40,7 @@ function TestPage() {
             await action();
             setMessage(done);
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : 'Não foi possível concluir.');
+            setMessage(explain(error));
         }
         setBusy(false);
     };

@@ -87,6 +87,14 @@ export class MonitorError extends Error {
     }
 }
 
+/** As falhas do app já são frases para a pessoa; as do navegador chegam em inglês. */
+export function explain(error: unknown): string {
+    if (error instanceof Error && error.name === 'Error') return error.message;
+    return error instanceof TypeError
+        ? 'Sem conexão. Confira a internet e tente de novo.'
+        : 'O navegador não conseguiu concluir. Feche o app, abra e tente de novo.';
+}
+
 export async function request<T>(
     path: string,
     options: { method?: string; box?: string; vault?: string; body?: unknown } = {}
