@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import type { AppConfig } from '#/queries/app-config';
 
@@ -74,6 +74,7 @@ describe('SystemNoticeBanner', () => {
     });
 
     test('remove o aviso ao vencer com a tela aberta', async () => {
+        setSystemTime();
         const view = renderBanner({
             id: 'aviso-a-vencer',
             level: 'info',

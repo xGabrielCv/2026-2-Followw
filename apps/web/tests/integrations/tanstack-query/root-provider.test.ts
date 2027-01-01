@@ -1,5 +1,5 @@
 import { environmentManager, noop, onlineManager } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 
 import { getContext } from '#/integrations/tanstack-query/root-provider.tsx';
 import { ApiError } from '#/queries/errors.ts';
@@ -42,6 +42,7 @@ describe('QueryClient do app no navegador', () => {
     });
 
     test('conexão que cai durante o retry não deixa a query pausada', async () => {
+        setSystemTime();
         const { queryClient } = getContext();
         let attempts = 0;
 
