@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
 
 import { Button, buttonVariants } from '#/components/ui/button';
 import {
@@ -146,7 +146,41 @@ export function GraduationMandatoryDialog({
     );
 }
 
-/** Aviso compacto exibido em todas as seções e simuladores de planejamento/integralização. */
+const ESTIMATE_LIMITS = (
+    <>
+        esta projeção não aplica travas próprias do PPC da sua matriz (por exemplo, mínimo de
+        integralização como 70% para <strong>TCC</strong> ou <strong>Estágio Supervisionado</strong>
+        , nem limites internos de extensão e complementares), pois essas regras{' '}
+        <strong>variam conforme cada curso</strong>. Confira o PPC pelos{' '}
+        <a href="/mural-unb" className="font-semibold text-primary underline">
+            links oficiais no Mural UnB
+        </a>
+        .
+    </>
+);
+
+/** O aviso dentro de cada seção: quem chega ali já o leu por inteiro na entrada do planejamento. */
+export function SectionEstimateNotice() {
+    return (
+        <aside aria-label="Aviso de estimativa">
+            <details className="group/notice rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                    <AlertTriangle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                        <strong>É uma estimativa.</strong> Veja o que ela não considera.
+                    </span>
+                    <ChevronDown
+                        className="size-4 shrink-0 text-muted-foreground transition-transform group-open/notice:rotate-180"
+                        aria-hidden="true"
+                    />
+                </summary>
+                <p className="mt-1 pl-6 first-letter:uppercase">{ESTIMATE_LIMITS}</p>
+            </details>
+        </aside>
+    );
+}
+
+/** Aviso completo, na entrada do planejamento e nos simuladores. */
 export function GraduationEstimateNotice({
     className,
     children
@@ -166,15 +200,7 @@ export function GraduationEstimateNotice({
             <p className="min-w-0">
                 {children ?? (
                     <>
-                        <strong>Ferramenta de estimativa:</strong> esta projeção não aplica travas
-                        próprias do PPC da sua matriz (por exemplo, mínimo de integralização como
-                        70% para <strong>TCC</strong> ou <strong>Estágio Supervisionado</strong>,
-                        nem limites internos de extensão e complementares), pois essas regras{' '}
-                        <strong>variam conforme cada curso</strong>. Confira o PPC pelos{' '}
-                        <a href="/mural-unb" className="font-semibold text-primary underline">
-                            links oficiais no Mural UnB
-                        </a>
-                        .
+                        <strong>Ferramenta de estimativa:</strong> {ESTIMATE_LIMITS}
                     </>
                 )}
             </p>

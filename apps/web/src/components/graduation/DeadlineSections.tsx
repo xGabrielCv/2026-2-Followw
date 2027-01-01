@@ -4,6 +4,7 @@ import type { AcademicState, FlowSubject } from '#/lib/curriculum/types';
 
 import { Disclosure } from '#/components/Disclosure';
 import { BlockedNote, hours, Note, type Ready } from '#/components/graduation/Sections';
+import { SelectField } from '#/components/SelectField';
 import { TabFilter } from '#/components/TabFilter';
 import { Card } from '#/components/ui/card';
 import { semestersBetween } from '#/lib/cohort';
@@ -146,21 +147,16 @@ export function DeadlineSection({ data }: { data: Ready }) {
                         : 'O prazo máximo já foi ultrapassado: fale com a coordenação sobre prorrogação.'}
                 </p>
             </Card>
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="text-xs text-muted-foreground">
-                    Se eu precisar repetir semestres
-                </span>
-                <select
-                    className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
-                    value={failed}
-                    onChange={(event) => setFailed(event.currentTarget.value)}
-                >
-                    <option value="0">Sem semestres extras</option>
-                    <option value="1">Mais 1 semestre</option>
-                    <option value="2">Mais 2 semestres</option>
-                    <option value="3">Mais 3 semestres</option>
-                </select>
-            </label>
+            <SelectField
+                label="Se eu precisar repetir semestres"
+                value={failed}
+                onChange={(event) => setFailed(event.currentTarget.value)}
+            >
+                <option value="0">Sem semestres extras</option>
+                <option value="1">Mais 1 semestre</option>
+                <option value="2">Mais 2 semestres</option>
+                <option value="3">Mais 3 semestres</option>
+            </SelectField>
             <Card className="gap-1 p-3">
                 <h2 className="text-sm font-semibold">Cada ritmo contra o prazo</h2>
                 <ul className="divide-y divide-border">

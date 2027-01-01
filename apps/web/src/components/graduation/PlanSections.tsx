@@ -19,10 +19,11 @@ import {
 } from '#/components/graduation/Sections';
 import { ListCard } from '#/components/ListCard';
 import { LoadingText } from '#/components/LoadingText';
+import { SearchField } from '#/components/SearchField';
+import { SelectField } from '#/components/SelectField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
 import { Progress } from '#/components/ui/progress';
 import { areaOf, entryUnreliable } from '#/lib/cohort';
 import { groupBy } from '#/lib/curriculum/graph';
@@ -36,6 +37,7 @@ import {
     forecastText,
     freeHoursPlan,
     ownPace,
+    paceOptions,
     planFor,
     progressOf,
     recoveryPace,
@@ -53,8 +55,6 @@ import {
     formatIndicatorNumber,
     formatIndicatorPercent
 } from '#/queries/indicators';
-
-const select = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
 
 /* ---------------------------------------------------------------- E se eu reprovar? */
 
@@ -121,7 +121,7 @@ export function FailureSection({ data }: { data: Ready }) {
                 plano. Depois escolha o ritmo para os próximos semestres, porque pegar uma matéria a
                 mais pode compensar a reprovação.
             </Note>
-            <Input
+            <SearchField
                 value={query}
                 placeholder="Buscar matéria pelo nome ou código"
                 aria-label="Buscar matéria"
@@ -396,7 +396,7 @@ export function ProgressSection({ data }: { data: Ready }) {
                         }}
                         onChange={setFilter}
                     />
-                    <Input
+                    <SearchField
                         value={subjectQuery}
                         placeholder="Filtrar obrigatória por nome ou código"
                         aria-label="Filtrar obrigatória por nome ou código"
@@ -586,7 +586,7 @@ export function ElectivesSection({ data }: { data: Ready }) {
                     </dl>
                 </Card>
             )}
-            <Input
+            <SearchField
                 value={query}
                 placeholder="Buscar pelo nome ou código"
                 aria-label="Buscar optativa"
@@ -605,56 +605,46 @@ export function ElectivesSection({ data }: { data: Ready }) {
             />
             <Disclosure summaryClassName="font-semibold" summary="Filtros avançados">
                 <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs text-muted-foreground">Carga horária</span>
-                        <select
-                            className={select}
-                            value={size}
-                            onChange={(event) =>
-                                setSize(
-                                    SIZES.find((item) => item === event.currentTarget.value) ??
-                                        'todas'
-                                )
-                            }
-                        >
-                            <option value="todas">Qualquer</option>
-                            <option value="ate30">Até 30h</option>
-                            <option value="60">De 31h a 89h</option>
-                            <option value="90mais">90h ou mais</option>
-                        </select>
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs text-muted-foreground">Ordenar por</span>
-                        <select
-                            className={select}
-                            value={order}
-                            onChange={(event) =>
-                                setOrder(
-                                    ORDERS.find((item) => item === event.currentTarget.value) ??
-                                        'nome'
-                                )
-                            }
-                        >
-                            <option value="nome">Nome</option>
-                            <option value="horas">Maior carga</option>
-                            <option value="codigo">Código</option>
-                        </select>
-                    </label>
-                    <label className="col-span-2 flex flex-col gap-1">
-                        <span className="text-xs text-muted-foreground">Unidade que oferece</span>
-                        <select
-                            className={select}
-                            value={unit}
-                            onChange={(event) => setUnit(event.currentTarget.value)}
-                        >
-                            <option value="">Todas as unidades</option>
-                            {units.map((item) => (
-                                <option key={item} value={item}>
-                                    {titleCase(item)}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <SelectField
+                        label="Carga horária"
+                        value={size}
+                        onChange={(event) =>
+                            setSize(
+                                SIZES.find((item) => item === event.currentTarget.value) ?? 'todas'
+                            )
+                        }
+                    >
+                        <option value="todas">Qualquer</option>
+                        <option value="ate30">Até 30h</option>
+                        <option value="60">De 31h a 89h</option>
+                        <option value="90mais">90h ou mais</option>
+                    </SelectField>
+                    <SelectField
+                        label="Ordenar por"
+                        value={order}
+                        onChange={(event) =>
+                            setOrder(
+                                ORDERS.find((item) => item === event.currentTarget.value) ?? 'nome'
+                            )
+                        }
+                    >
+                        <option value="nome">Nome</option>
+                        <option value="horas">Maior carga</option>
+                        <option value="codigo">Código</option>
+                    </SelectField>
+                    <SelectField
+                        className="col-span-2"
+                        label="Unidade que oferece"
+                        value={unit}
+                        onChange={(event) => setUnit(event.currentTarget.value)}
+                    >
+                        <option value="">Todas as unidades</option>
+                        {units.map((item) => (
+                            <option key={item} value={item}>
+                                {titleCase(item)}
+                            </option>
+                        ))}
+                    </SelectField>
                     <label className="col-span-2 flex items-center gap-2">
                         <input
                             type="checkbox"
@@ -934,36 +924,30 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                 Divide as horas de optativas e complementares que faltam pelos semestres até a
                 formatura, para você não deixar tudo para o fim.
             </Note>
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="font-medium">Semestres até a formatura</span>
-                <select
-                    className={select}
-                    value={String(extra)}
-                    onChange={(event) => setExtra(Number(event.currentTarget.value))}
-                >
-                    {[0, 1, 2, 3, 4].map((count) => (
-                        <option key={count} value={count}>
-                            {plural(plan.remainingSemesters + count, 'semestre', 'semestres')}
-                            {count === 0 ? ' (ritmo normal)' : ` (+${count})`}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="font-medium">Como distribuir</span>
-                <select
-                    className={select}
-                    value={mode}
-                    onChange={(event) => {
-                        const next = event.currentTarget.value;
-                        if (next === 'igual' || next === 'inicio' || next === 'fim') setMode(next);
-                    }}
-                >
-                    <option value="igual">Igual em todos os semestres</option>
-                    <option value="inicio">Mais no começo, menos no fim</option>
-                    <option value="fim">Menos no começo, mais no fim</option>
-                </select>
-            </label>
+            <SelectField
+                label="Semestres até a formatura"
+                value={String(extra)}
+                onChange={(event) => setExtra(Number(event.currentTarget.value))}
+            >
+                {[0, 1, 2, 3, 4].map((count) => (
+                    <option key={count} value={count}>
+                        {plural(plan.remainingSemesters + count, 'semestre', 'semestres')}
+                        {count === 0 ? ' (ritmo normal)' : ` (+${count})`}
+                    </option>
+                ))}
+            </SelectField>
+            <SelectField
+                label="Como distribuir"
+                value={mode}
+                onChange={(event) => {
+                    const next = event.currentTarget.value;
+                    if (next === 'igual' || next === 'inicio' || next === 'fim') setMode(next);
+                }}
+            >
+                <option value="igual">Igual em todos os semestres</option>
+                <option value="inicio">Mais no começo, menos no fim</option>
+                <option value="fim">Menos no começo, mais no fim</option>
+            </SelectField>
             {rows.length === 0 ? (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                     {data.workload
@@ -1182,6 +1166,31 @@ const trend = (values: number[], goodWhenUp: boolean) => {
     };
 };
 
+function YearBar({
+    value,
+    of,
+    tone
+}: {
+    value: number | null | undefined;
+    of: number;
+    tone: string;
+}) {
+    if (value == null) return null;
+    return (
+        <span className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1">
+                <span
+                    className={cn('block h-1.5 min-w-1 rounded-full', tone)}
+                    style={{ width: `${Math.min(100, (value / of) * 100)}%` }}
+                />
+            </span>
+            <span className="w-11 shrink-0 text-right leading-none">
+                {formatIndicatorPercent(value)}
+            </span>
+        </span>
+    );
+}
+
 /** Leitura dos anos que fecham: médias, tendência e barras de sucesso e evasão por ano. */
 function CourseReading({ rows }: { rows: IndicatorRow[] }) {
     const ordered = rows.toSorted((a, b) => a.ano - b.ano);
@@ -1190,6 +1199,9 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
     const success = series('taxa_sucesso');
     const dropout = series('taxa_evasao');
     if (ordered.length < 2 && success.length === 0 && dropout.length === 0) return null;
+    // ano sem nenhuma das duas taxas seria uma linha vazia: ele continua na tabela
+    const charted = ordered.filter((row) => row.taxa_sucesso != null || row.taxa_evasao != null);
+    const largest = Math.max(1, ...success, ...dropout);
     const lines = [
         {
             label: 'Formados por 100 ingressantes, em média',
@@ -1241,26 +1253,28 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
                 )}
             </ul>
             <div className="flex flex-col gap-1.5" aria-hidden="true">
-                {ordered.map((row) => (
+                {charted.map((row) => (
                     <div key={row.ano} className="flex items-center gap-2 text-xs tabular-nums">
                         <span className="w-9 shrink-0 text-muted-foreground">{row.ano}</span>
-                        <span className="flex h-3 flex-1 flex-col justify-between gap-0.5">
-                            <span
-                                className="h-1.5 rounded-full bg-success"
-                                style={{ width: `${Math.min(100, row.taxa_sucesso ?? 0)}%` }}
-                            />
-                            <span
-                                className="h-1.5 rounded-full bg-destructive"
-                                style={{ width: `${Math.min(100, row.taxa_evasao ?? 0)}%` }}
-                            />
+                        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+                            <YearBar value={row.taxa_sucesso} of={largest} tone="bg-success" />
+                            <YearBar value={row.taxa_evasao} of={largest} tone="bg-destructive" />
                         </span>
                     </div>
                 ))}
             </div>
             <p className="text-xs text-muted-foreground">
-                Barras: <span className="text-success">verde</span> são os formados por 100
-                ingressantes e <span className="text-destructive">vermelha</span> a de evasão. Anos
-                de ingresso conjunto ficam sem a barra verde.
+                {success.length > 0 && (
+                    <>
+                        Em <span className="text-success">verde</span>, os formados por 100
+                        ingressantes.{' '}
+                    </>
+                )}
+                {dropout.length > 0 && (
+                    <>
+                        Em <span className="text-destructive">vermelho</span>, a evasão.
+                    </>
+                )}
             </p>
         </Card>
     );
@@ -1269,19 +1283,14 @@ function CourseReading({ rows }: { rows: IndicatorRow[] }) {
 /** "E se eu mudar o ritmo?": a formatura em cada ritmo, a partir da média de aprovação do aluno. */
 function PaceWhatIf({ data, average }: { data: Ready; average: number }) {
     const { model, state } = data.planning;
-    const rows = useMemo(() => {
-        const options = [
-            { label: 'Metade do seu ritmo', hours: Math.round(average / 2) },
-            { label: 'Um pouco menos (−1 matéria)', hours: Math.max(30, average - 60) },
-            { label: 'Seu ritmo atual', hours: average },
-            { label: 'Um pouco mais (+1 matéria)', hours: average + 60 },
-            { label: 'Dobro do seu ritmo', hours: average * 2 }
-        ];
-        return options.map((option) => {
-            const pace = averagePace(model, state, option.hours, data.semester);
-            return Object.assign(option, { semesters: pace.semesters, last: forecastText(pace) });
-        });
-    }, [model, state, average, data.semester]);
+    const rows = useMemo(
+        () =>
+            paceOptions(average).map(({ label, hours: load }) => {
+                const pace = averagePace(model, state, load, data.semester);
+                return { label, hours: load, semesters: pace.semesters, last: forecastText(pace) };
+            }),
+        [model, state, average, data.semester]
+    );
     return (
         <Card size="sm" className="gap-1">
             <h2 className="px-3 pt-1 text-sm font-semibold">E se eu mudar o ritmo?</h2>

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ErrorCard } from '#/components/ErrorState';
 import { CohortSection } from '#/components/graduation/CohortSection';
 import { DeadlineSection, FlowHeatSection } from '#/components/graduation/DeadlineSections';
-import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
+import { SectionEstimateNotice } from '#/components/graduation/GraduationNotice';
 import {
     ChecklistSection,
     ElectivesSection,
@@ -51,7 +51,8 @@ export function GraduationSection({ secao }: { secao: string }) {
                 <h2 className="text-xl font-semibold tracking-tight">{page?.title}</h2>
                 <p className="text-sm text-muted-foreground">{page?.description}</p>
             </div>
-            <GraduationEstimateNotice />
+            {/* os números do curso são os publicados, e não uma projeção */}
+            {secao !== 'curso-em-numeros' && <SectionEstimateNotice />}
             {secao === 'previsao' && <ForecastSection data={ready} />}
             {secao === 'trajetoria-curta' && <FastestSection data={ready} />}
             {secao === 'proxima-grade' && <NextTermSection data={ready} />}

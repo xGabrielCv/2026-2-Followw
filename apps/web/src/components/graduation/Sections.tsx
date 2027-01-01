@@ -10,10 +10,12 @@ import type { UserProfile } from '#/queries/me';
 import { OfferedAs } from '#/components/curriculum/OfferedAs';
 import { Disclosure } from '#/components/Disclosure';
 import { ListCard } from '#/components/ListCard';
+import { SearchField } from '#/components/SearchField';
+import { SelectField } from '#/components/SelectField';
 import { TabFilter } from '#/components/TabFilter';
 import { buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { groupBy } from '#/lib/curriculum/graph';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import {
@@ -228,8 +230,6 @@ const HOUR_LIMITS = [
     { value: '480', label: 'Até 480h' }
 ];
 
-const field = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
-
 /** "E se eu reprovar?": escolhe matérias que podem reprovar neste semestre e mostra o efeito. */
 export function FailureChooser({
     data,
@@ -285,8 +285,7 @@ export function FailureChooser({
                     Escolha matérias em que teme reprovar. Cada uma gasta o semestre e volta ao
                     plano, e os números acima já consideram isso.
                 </p>
-                <select
-                    className={field}
+                <NativeSelect
                     aria-label="Adicionar matéria que posso reprovar"
                     value=""
                     onChange={(event) => {
@@ -303,7 +302,7 @@ export function FailureChooser({
                                 : ` · ${subject.period}º`}
                         </option>
                     ))}
-                </select>
+                </NativeSelect>
                 {value.length > 0 && (
                     <ul
                         className="flex flex-wrap gap-1.5"
@@ -394,35 +393,29 @@ export function ForecastSection({ data }: { data: Ready }) {
                 onChange={setId}
             />
             {isCustom && (
-                <div className="grid grid-cols-2 gap-3 px-1 text-sm">
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs text-muted-foreground">Matérias por semestre</span>
-                        <select
-                            className={field}
-                            value={custom}
-                            onChange={(event) => setCustom(event.currentTarget.value)}
-                        >
-                            {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => (
-                                <option key={count} value={count}>
-                                    {count} matérias
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <label className="flex flex-col gap-1">
-                        <span className="text-xs text-muted-foreground">Limite de horas</span>
-                        <select
-                            className={field}
-                            value={customHours}
-                            onChange={(event) => setCustomHours(event.currentTarget.value)}
-                        >
-                            {HOUR_LIMITS.map((item) => (
-                                <option key={item.value} value={item.value}>
-                                    {item.label}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                    <SelectField
+                        label="Matérias por semestre"
+                        value={custom}
+                        onChange={(event) => setCustom(event.currentTarget.value)}
+                    >
+                        {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((count) => (
+                            <option key={count} value={count}>
+                                {count} matérias
+                            </option>
+                        ))}
+                    </SelectField>
+                    <SelectField
+                        label="Limite de horas"
+                        value={customHours}
+                        onChange={(event) => setCustomHours(event.currentTarget.value)}
+                    >
+                        {HOUR_LIMITS.map((item) => (
+                            <option key={item.value} value={item.value}>
+                                {item.label}
+                            </option>
+                        ))}
+                    </SelectField>
                 </div>
             )}
             <Headline plan={plan} current={data.semester} />
@@ -498,23 +491,20 @@ export function FastestSection({ data }: { data: Ready }) {
                 permitem. Ela só é possível se as turmas, os horários e as vagas de cada semestre
                 deixarem você cursar tudo o que está planejado.
             </IdealBanner>
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="text-xs text-muted-foreground">Máximo por semestre</span>
-                <select
-                    className={field}
-                    value={limit}
-                    onChange={(event) => setLimit(event.currentTarget.value)}
-                >
-                    <option value="curso">
-                        {courseMax ? `Limite do curso (${hours(courseMax)})` : 'Limite do curso'}
+            <SelectField
+                label="Máximo por semestre"
+                value={limit}
+                onChange={(event) => setLimit(event.currentTarget.value)}
+            >
+                <option value="curso">
+                    {courseMax ? `Limite do curso (${hours(courseMax)})` : 'Limite do curso'}
+                </option>
+                {HOUR_LIMITS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                        {item.label}
                     </option>
-                    {HOUR_LIMITS.map((item) => (
-                        <option key={item.value} value={item.value}>
-                            {item.label}
-                        </option>
-                    ))}
-                </select>
-            </label>
+                ))}
+            </SelectField>
             <Headline plan={fast} current={data.semester} />
             <FailureChooser
                 data={data}
@@ -561,20 +551,17 @@ export function NextTermSection({ data }: { data: Ready }) {
                 cursar primeiro. Se é possível, depende da oferta de turmas, dos horários e das
                 vagas na hora da matrícula.
             </IdealBanner>
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="text-xs text-muted-foreground">Quantas matérias quer pegar</span>
-                <select
-                    className={field}
-                    value={count}
-                    onChange={(event) => setCount(event.currentTarget.value)}
-                >
-                    {[2, 3, 4, 5, 6, 7, 8].map((value) => (
-                        <option key={value} value={value}>
-                            {value} matérias{value === 5 ? ' (normal)' : ''}
-                        </option>
-                    ))}
-                </select>
-            </label>
+            <SelectField
+                label="Quantas matérias quer pegar"
+                value={count}
+                onChange={(event) => setCount(event.currentTarget.value)}
+            >
+                {[2, 3, 4, 5, 6, 7, 8].map((value) => (
+                    <option key={value} value={value}>
+                        {value} matérias{value === 5 ? ' (normal)' : ''}
+                    </option>
+                ))}
+            </SelectField>
             {next ? (
                 <>
                     <Card className="gap-1 px-4">
@@ -721,15 +708,14 @@ export function RemainingSection({ data }: { data: Ready }) {
                 onChange={setView}
             />
             <div className="grid grid-cols-1 gap-2 desk:grid-cols-[minmax(0,1fr)_11rem]">
-                <Input
+                <SearchField
                     value={query}
                     placeholder="Buscar matéria pendente"
                     aria-label="Buscar matéria pendente"
                     onChange={(event) => setQuery(event.currentTarget.value)}
                 />
                 {periods.length > 1 && (
-                    <select
-                        className={field}
+                    <NativeSelect
                         aria-label="Filtrar por período"
                         value={periodFilter}
                         onChange={(event) => setPeriodFilter(event.currentTarget.value)}
@@ -740,7 +726,7 @@ export function RemainingSection({ data }: { data: Ready }) {
                                 {period}º período
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 )}
             </div>
             {open.length === 0 && <Note>Nenhuma obrigatória encontrada com esse filtro.</Note>}
@@ -817,34 +803,28 @@ export function BottlenecksSection({ data }: { data: Ready }) {
                 As matérias que mais atrasam a formatura se ficarem para depois: quanto maior a
                 cadeia de pré-requisitos atrás delas, antes você deve cursá-las.
             </Note>
-            <div className="grid grid-cols-2 gap-3 px-1 text-sm">
-                <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Ordenar por</span>
-                    <select
-                        className={field}
-                        value={sort}
-                        onChange={(event) =>
-                            setSort(event.currentTarget.value === 'libera' ? 'libera' : 'cadeia')
-                        }
-                    >
-                        <option value="cadeia">Maior cadeia de pré-requisitos</option>
-                        <option value="libera">Mais matérias liberadas</option>
-                    </select>
-                </label>
-                <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">Quantas mostrar</span>
-                    <select
-                        className={field}
-                        value={limit}
-                        onChange={(event) => setLimit(event.currentTarget.value)}
-                    >
-                        {[5, 10, 20, 40].map((count) => (
-                            <option key={count} value={count}>
-                                {count} matérias
-                            </option>
-                        ))}
-                    </select>
-                </label>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+                <SelectField
+                    label="Ordenar por"
+                    value={sort}
+                    onChange={(event) =>
+                        setSort(event.currentTarget.value === 'libera' ? 'libera' : 'cadeia')
+                    }
+                >
+                    <option value="cadeia">Cadeia mais longa</option>
+                    <option value="libera">Libera mais matérias</option>
+                </SelectField>
+                <SelectField
+                    label="Quantas mostrar"
+                    value={limit}
+                    onChange={(event) => setLimit(event.currentTarget.value)}
+                >
+                    {[5, 10, 20, 40].map((count) => (
+                        <option key={count} value={count}>
+                            {count} matérias
+                        </option>
+                    ))}
+                </SelectField>
                 <label className="col-span-2 flex items-center gap-2">
                     <input
                         type="checkbox"
@@ -965,9 +945,8 @@ export function AssistantSection({ data }: { data: Ready }) {
                 ))}
             </fieldset>
             {asked.subject && (
-                <select
+                <NativeSelect
                     aria-label="Matéria"
-                    className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
                     value={code}
                     onChange={(event) => setCode(event.currentTarget.value)}
                 >
@@ -977,7 +956,7 @@ export function AssistantSection({ data }: { data: Ready }) {
                             {name(subject)} ({subject.code})
                         </option>
                     ))}
-                </select>
+                </NativeSelect>
             )}
             <Card className="gap-2 px-4" aria-live="polite">
                 {asked.subject && !status && (
@@ -1488,22 +1467,19 @@ export function TargetSection({ data }: { data: Ready }) {
         );
     return (
         <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="font-medium">Quero formar no fim de</span>
-                <select
-                    className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
-                    value={String(semesters)}
-                    onChange={(event) => setExtra(Number(event.currentTarget.value) - minimum + 1)}
-                >
-                    {options.map((count) => (
-                        <option key={count} value={count}>
-                            {projectedSemester(data.semester, count)} (
-                            {plural(count, 'semestre', 'semestres')})
-                            {count === minimum ? ' — o mais cedo possível' : ''}
-                        </option>
-                    ))}
-                </select>
-            </label>
+            <SelectField
+                label="Quero formar no fim de"
+                value={String(semesters)}
+                onChange={(event) => setExtra(Number(event.currentTarget.value) - minimum + 1)}
+            >
+                {options.map((count) => (
+                    <option key={count} value={count}>
+                        {projectedSemester(data.semester, count)} (
+                        {plural(count, 'semestre', 'semestres')})
+                        {count === minimum ? ' — o mais cedo possível' : ''}
+                    </option>
+                ))}
+            </SelectField>
             {pace ? (
                 <>
                     <Card className="gap-1 px-4" aria-live="polite">

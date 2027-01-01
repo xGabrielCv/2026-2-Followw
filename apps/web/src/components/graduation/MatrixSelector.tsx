@@ -3,10 +3,8 @@ import { ListTree } from 'lucide-react';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { Badge } from '#/components/ui/badge';
+import { NativeSelect } from '#/components/ui/native-select';
 import { cn } from '#/lib/shadcn';
-
-const selectClass =
-    'h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-xs font-medium';
 
 const boxClass = 'flex flex-col gap-2 rounded-xl border border-border bg-card p-3';
 
@@ -57,9 +55,8 @@ export function MatrixSelector({
                     <span className="text-[11px] text-muted-foreground">
                         Trocar matriz curricular usada nos cálculos
                     </span>
-                    <select
+                    <NativeSelect
                         aria-label="Matriz curricular do planejamento"
-                        className={selectClass}
                         value={custom ? String(active.sigaa_id) : ''}
                         onChange={(event) => onChange(Number(event.target.value) || undefined)}
                     >
@@ -73,7 +70,7 @@ export function MatrixSelector({
                                 {option.active ? ' · Ativa' : ' · Inativa'}
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </label>
             )}
         </div>

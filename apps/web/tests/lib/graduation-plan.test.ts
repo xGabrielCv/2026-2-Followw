@@ -17,6 +17,7 @@ import {
     freeHoursPlan,
     missingChain,
     outsideRequirements,
+    paceOptions,
     termOf,
     paceFor,
     progressOf,
@@ -377,4 +378,18 @@ test('correquisitos entram juntos: uma matéria por semestre não dá conta do p
     // a matéria presa por dado de fora não impede a meta das outras
     const comPresa = flow([['A'], ['Q', [['FORA']]]]);
     expect(paceFor(comPresa, stateOf([]), 1)?.maxSubjects).toBe(1);
+});
+
+test('os ritmos a comparar não repetem uma linha, e o ritmo atual fica sempre', () => {
+    const hours = (average: number) => paceOptions(average).map((option) => option.hours);
+    // média de 60h: "uma matéria a menos" cairia nas mesmas 30h da metade, e "+1 matéria" no dobro
+    expect(hours(60)).toEqual([30, 60, 120]);
+    expect(hours(300)).toEqual([150, 240, 300, 360, 600]);
+    for (const average of [15, 30, 45, 60, 90, 120, 300]) {
+        const options = paceOptions(average);
+        expect(new Set(options.map((option) => option.hours)).size).toBe(options.length);
+        expect(options.filter((option) => option.hours === average)).toEqual([
+            { label: 'Seu ritmo atual', hours: average }
+        ]);
+    }
 });

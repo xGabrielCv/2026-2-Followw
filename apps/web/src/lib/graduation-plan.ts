@@ -101,6 +101,24 @@ export function forecastText(
     return lastSemester ? `${lastSemester} ou depois` : 'sem previsão';
 }
 
+/** Os ritmos do "e se eu mudar?": dois nomes para as mesmas horas seriam a mesma linha repetida. */
+export function paceOptions(average: number): { label: string; hours: number }[] {
+    const current = { label: 'Seu ritmo atual', hours: average };
+    const options = [
+        { label: 'Metade do seu ritmo', hours: Math.round(average / 2) },
+        { label: 'Um pouco menos (−1 matéria)', hours: Math.max(30, average - 60) },
+        current,
+        { label: 'Um pouco mais (+1 matéria)', hours: average + 60 },
+        { label: 'Dobro do seu ritmo', hours: average * 2 }
+    ];
+    return options.filter(
+        (option, index) =>
+            option === current ||
+            (option.hours !== average &&
+                options.findIndex(({ hours }) => hours === option.hours) === index)
+    );
+}
+
 /**
  * Formar mantendo uma média de horas por semestre. A média não é um teto: uma matéria maior do que
  * ela cabe num semestre e pesa no outro, então vale a carga que falta dividida pela média, sem
