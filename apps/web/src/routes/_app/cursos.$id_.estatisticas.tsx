@@ -14,6 +14,7 @@ import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
 import { buildCompletedMap, estimatedProgressBreakdown } from '#/lib/curriculum/progress';
 import { flowStatistics, historyStatistics } from '#/lib/curriculum/statistics';
 import { flowTarget, parseCourseId } from '#/lib/curriculum/target';
+import { pendingElectives, withElectives } from '#/lib/graduation-plan';
 import { currentRegularSemester } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
@@ -98,8 +99,23 @@ function FlowStatisticsPage() {
     const planning = useMemo(() => {
         if (!matrix.data || !history.data) return null;
         const model = normalizeCurriculum(matrix.data);
-        return { model, state: academicState(history.data, currentPeriod, codes) };
-    }, [matrix.data, history.data, currentPeriod, codes]);
+        const workload = effectiveWorkload;
+        const limit = (selectedId !== undefined ? matrix.data : user)?.elective_max_workload;
+        return {
+            model,
+            state: withElectives(
+                academicState(history.data, currentPeriod, codes),
+                pendingElectives(
+                    {
+                        workload,
+                        elective_max_workload: limit ?? user?.elective_max_workload ?? null
+                    },
+                    history.data,
+                    model
+                )
+            )
+        };
+    }, [matrix.data, history.data, currentPeriod, codes, effectiveWorkload, selectedId, user]);
     const flow = useMemo(
         () => (planning ? flowStatistics(planning.model, planning.state) : null),
         [planning]

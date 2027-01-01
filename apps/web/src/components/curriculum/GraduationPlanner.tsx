@@ -12,7 +12,9 @@ import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
 import { planningModel, planGraduation, SCENARIOS } from '#/lib/curriculum/graduation';
 import { projectedSemester } from '#/lib/curriculum/statistics';
+import { termHours, totalHours, withElectives } from '#/lib/graduation-plan';
 import { accountStore, flushLocalStorage } from '#/lib/local-storage';
+import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 
 const number = new Intl.NumberFormat('pt-BR');
@@ -81,18 +83,39 @@ export function GraduationPlanner({
             ].filter((subject) => subject.name && !requiredModel.byCode.has(subject.code)),
         [curriculum, requiredModel]
     );
+    // as optativas já escolhidas entram pelo nome; só o resto das horas fica em aberto
+    const open = useMemo(() => {
+        const electives = new Set(
+            curriculum.periods
+                .filter((block) => block.period === 0)
+                .flatMap((block) => block.subjects.map((subject) => subject.code))
+        );
+        const chosen = model.subjects
+            .filter(
+                (subject) =>
+                    extras.includes(subject.code) &&
+                    electives.has(subject.code) &&
+                    state(subject) !== 'completed' &&
+                    state(subject) !== 'enrolled'
+            )
+            .reduce((total, subject) => total + (subject.hours ?? 0), 0);
+        return withElectives(
+            state,
+            state.optional === undefined ? undefined : Math.max(0, state.optional - chosen)
+        );
+    }, [model, curriculum, extras, state]);
     const plan = useMemo(
-        () => planGraduation(model, state, { maxSubjects, maxHours, failures, completedCodes }),
-        [model, state, maxSubjects, maxHours, failures, completedCodes]
+        () => planGraduation(model, open, { maxSubjects, maxHours, failures, completedCodes }),
+        [model, open, maxSubjects, maxHours, failures, completedCodes]
     );
     const comparison = useMemo(
         () =>
             SCENARIOS.map(({ id: key, label, scenario: base }) => ({
                 key,
                 label,
-                plan: planGraduation(model, state, { ...base, maxHours, failures, completedCodes })
+                plan: planGraduation(model, open, { ...base, maxHours, failures, completedCodes })
             })),
-        [model, state, maxHours, failures, completedCodes]
+        [model, open, maxHours, failures, completedCodes]
     );
     // só as matérias que ainda dá para reprovar
     const retakeable = useMemo(
@@ -110,7 +133,7 @@ export function GraduationPlanner({
         <section className="flex flex-col gap-3">
             <SectionHeader title="Planejar a formatura" />
             <GraduationEstimateNotice />
-            {plan.remainingSubjects === 0 && (
+            {totalHours(plan) === 0 && (
                 <p className="text-sm text-muted-foreground">
                     O conjunto de disciplinas selecionadas está completo. Confira também as
                     pendências do SIGAA abaixo.
@@ -118,8 +141,11 @@ export function GraduationPlanner({
             )}
             <p className="text-sm text-muted-foreground">
                 Estimativa pelas disciplinas selecionadas, respeitando requisitos confirmados e
-                correquisitos. Oferta, vagas e validação de atividades complementares dependem da
-                UnB. Não é uma confirmação de integralização.
+                correquisitos.{' '}
+                {state.optional !== undefined &&
+                    'As optativas que faltam entram no espaço que sobra em cada semestre, contadas como matérias de 60h. '}
+                Oferta, vagas e validação de atividades complementares dependem da UnB. Não é uma
+                confirmação de integralização.
             </p>
             <div className="grid grid-cols-1 gap-2 desk:grid-cols-3">
                 {[
@@ -198,7 +224,10 @@ export function GraduationPlanner({
             </div>
             <p className="text-xs text-muted-foreground">
                 Faltam {plan.remainingSubjects} matérias e {number.format(plan.remainingHours)}h do
-                conjunto de disciplinas selecionadas.
+                conjunto de disciplinas selecionadas
+                {plan.optionalHours > 0 &&
+                    `, mais ${number.format(plan.optionalHours)}h de optativas à sua escolha`}
+                .
             </p>
             <div className="flex items-center justify-between gap-2 text-sm">
                 <label htmlFor={`${id}-hours`} className="font-medium">
@@ -294,7 +323,7 @@ export function GraduationPlanner({
                                     : `Semestre ${term.index}`}
                             </span>
                             <span className="text-xs font-normal text-muted-foreground">
-                                {number.format(term.hours)}h
+                                {number.format(termHours(term))}h
                             </span>
                         </div>
                         <ul className="text-sm">
@@ -313,6 +342,12 @@ export function GraduationPlanner({
                                     <Badge variant="outline">reprova (simulação)</Badge>
                                 </li>
                             ))}
+                            {term.optional.subjects > 0 && (
+                                <li className="text-muted-foreground">
+                                    {plural(term.optional.subjects, 'optativa', 'optativas')} à sua
+                                    escolha ({number.format(term.optional.hours)}h)
+                                </li>
+                            )}
                         </ul>
                     </li>
                 ))}
