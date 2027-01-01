@@ -1297,7 +1297,7 @@ function ChainAnswer({ data, code }: { data: Ready; code: string }) {
         return <p className="text-sm">Você já concluiu {name(subject)}.</p>;
     const before = chain.filter((item) => item.code !== code);
     const status = subjectStatus(model, state, code);
-    const outside = status ? outsideRequirements(model, status) : [];
+    const outside = status ? outsideRequirements(model, state, status) : [];
     const external = outside.length > 0 && (
         <p className="text-sm">
             {before.length > 0 ? 'Também exige' : `${name(subject)} exige`}{' '}

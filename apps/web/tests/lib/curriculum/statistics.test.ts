@@ -81,6 +81,32 @@ describe('flowStatistics', () => {
         expect(stats.available.map((subject) => subject.code)).toEqual(['C', 'B', 'E']);
         expect(stats.remainingSemesters).toBe(2);
     });
+
+    test('pré-requisito num período depois conta na cadeia (Música - Trompa)', () => {
+        const trompa = normalizeCurriculum(
+            curriculum({
+                sigaa_id: 1,
+                code: '01',
+                course_id: 42,
+                entry_semester: '2025.1',
+                valid_from: '2024.1',
+                matrix: 'Teste',
+                shift: 'D',
+                periods: [
+                    { period: 4, subjects: [{ code: 'F', name: 'F', prerequisites: [['H']] }] },
+                    {
+                        period: 9,
+                        subjects: [
+                            { code: 'H', name: 'H', prerequisites: [['G']] },
+                            { code: 'G', name: 'G' }
+                        ]
+                    }
+                ],
+                complementary: []
+            })
+        );
+        expect(flowStatistics(trompa, academicState([], 1)).remainingSemesters).toBe(3);
+    });
 });
 
 test('projectedSemester avança só pelos semestres regulares', () => {

@@ -28,7 +28,8 @@ function model(subjects: FlowSubject[]): CurriculumModel {
         subjects,
         byCode,
         edges,
-        unlocks: unlockedSubjects(edges, byCode)
+        unlocks: unlockedSubjects(edges, byCode),
+        outside: new Map()
     };
 }
 

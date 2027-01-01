@@ -22,6 +22,8 @@ export interface CurriculumModel {
     edges: FlowEdge[];
     // matérias que têm a chave como pré-requisito
     unlocks: Map<string, FlowSubject[]>;
+    /** Requisito que não está no fluxo -> os grupos que valem por ele no cadastro. */
+    outside: ReadonlyMap<string, readonly (readonly string[])[]>;
 }
 
 export interface Point {

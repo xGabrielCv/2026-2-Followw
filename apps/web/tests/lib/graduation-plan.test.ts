@@ -340,11 +340,11 @@ test('pré-requisito antigo, fora da matriz, não esconde o caminho que falta', 
     const status = subjectStatus(direito, stateOf([]), 'Z');
     expect(codes('Z')).toEqual(['Z']);
     expect(status?.canTake).toBe(false);
-    expect(status && outsideRequirements(direito, status).map((item) => item.code)).toEqual([
-        'ANTIGA'
-    ]);
+    expect(
+        status && outsideRequirements(direito, stateOf([]), status).map((item) => item.code)
+    ).toEqual(['ANTIGA']);
     const livre = subjectStatus(direito, stateOf([]), 'B');
-    expect(livre && outsideRequirements(direito, livre)).toEqual([]);
+    expect(livre && outsideRequirements(direito, stateOf([]), livre)).toEqual([]);
 });
 
 test('reprovar na matéria em curso custa um semestre, o mesmo que trancar', () => {

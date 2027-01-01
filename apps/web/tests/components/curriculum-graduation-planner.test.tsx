@@ -31,7 +31,8 @@ function modelo(): CurriculumModel {
         subjects,
         byCode,
         edges,
-        unlocks: unlockedSubjects(edges, byCode)
+        unlocks: unlockedSubjects(edges, byCode),
+        outside: new Map()
     };
 }
 

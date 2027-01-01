@@ -7,6 +7,7 @@ import {
     type GraduationPlan,
     type Scenario
 } from '#/lib/curriculum/graduation';
+import { doneSoFar, requirementMet, withinReach } from '#/lib/curriculum/relations';
 import { possibleGroups, projectedSemester } from '#/lib/curriculum/statistics';
 import { covered, effectiveEquivalences } from '#/queries/subjects';
 
@@ -90,8 +91,10 @@ export interface SubjectStatus {
     unlocks: FlowSubject[];
 }
 
-const isDone = (state: StateOf, subject: FlowSubject | undefined, code: string) =>
-    subject ? state(subject) === 'completed' : (state.approved?.has(code) ?? false);
+const isDone = (model: CurriculumModel, state: StateOf, required: string) => {
+    const { done, taken } = doneSoFar(model, state);
+    return requirementMet(model.outside, required, done, taken);
+};
 
 /** Tudo o que o assistente precisa saber sobre uma matéria do fluxo. */
 export function subjectStatus(
@@ -110,7 +113,7 @@ export function subjectStatus(
                     return {
                         code: requirement.code,
                         name: target?.name ?? requirement.subject?.name ?? requirement.code,
-                        done: isDone(state, target, requirement.code)
+                        done: isDone(model, state, requirement.code)
                     };
                 });
                 return { codes, met: codes.every((item) => item.done) };
@@ -367,14 +370,7 @@ export function unlockedByEnrolled(model: CurriculumModel, state: StateOf): Unlo
         .filter((subject) => state(subject) === 'enrolled')
         .map((subject) => ({
             subject,
-            opens: opened.filter((item) =>
-                model.edges.some(
-                    (edge) =>
-                        edge.kind === 'prerequisite' &&
-                        edge.source === subject.code &&
-                        edge.target === item.code
-                )
-            )
+            opens: opened.filter((item) => model.unlocks.get(subject.code)?.includes(item))
         }));
 }
 
@@ -406,23 +402,32 @@ export function progressOf(model: CurriculumModel, state: StateOf): Progress {
 export function missingChain(model: CurriculumModel, state: StateOf, code: string): FlowSubject[] {
     const memo = new Map<string, FlowSubject[]>();
     const visiting = new Set<string>();
+    const own = withinReach(model, state);
+    const shortest = (groups: readonly (readonly string[])[]): FlowSubject[] => {
+        let best: FlowSubject[] | undefined;
+        for (const group of groups) {
+            const unique = new Map<string, FlowSubject>();
+            for (const item of group)
+                for (const needed of visit(item)) unique.set(needed.code, needed);
+            if (!best || unique.size < best.length) best = [...unique.values()];
+        }
+        return best ?? [];
+    };
     const visit = (current: string): FlowSubject[] => {
         const subject = model.byCode.get(current);
-        if (!subject || state(subject) === 'completed') return [];
+        // requisito de fora do fluxo: o caminho é o de quem vale por ele
+        if (!subject)
+            return isDone(model, state, current)
+                ? []
+                : shortest((model.outside.get(current) ?? []).filter((group) => group.every(own)));
+        if (state(subject) === 'completed') return [];
         const known = memo.get(current);
         if (known) return known;
         if (visiting.has(current)) return [];
         visiting.add(current);
         const groups = possibleGroups(model, state, subject.prerequisites);
-        let best: FlowSubject[] | undefined;
-        for (const group of groups) {
-            const unique = new Map<string, FlowSubject>();
-            for (const { code: item } of group)
-                for (const needed of visit(item)) unique.set(needed.code, needed);
-            if (!best || unique.size < best.length) best = [...unique.values()];
-        }
-        best ??= [];
-        const result = [...best, subject];
+        const before = shortest(groups.map((group) => group.map(({ code: item }) => item)));
+        const result = [...before, subject];
         visiting.delete(current);
         memo.set(current, result);
         return result;
@@ -436,10 +441,15 @@ export function missingChain(model: CurriculumModel, state: StateOf, code: strin
  */
 export function outsideRequirements(
     model: CurriculumModel,
+    state: StateOf,
     { prerequisites }: Pick<SubjectStatus, 'prerequisites'>
 ): RequirementGroup['codes'] {
+    const inFlow = (code: string) => model.byCode.has(code);
+    const own = withinReach(model, state);
     const missing = prerequisites.map((group) =>
-        group.codes.filter((item) => !item.done && !model.byCode.has(item.code))
+        group.codes.filter(
+            (item) => !item.done && !requirementMet(model.outside, item.code, inFlow, own)
+        )
     );
     return missing.toSorted((a, b) => a.length - b.length)[0] ?? [];
 }

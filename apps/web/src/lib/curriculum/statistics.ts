@@ -2,6 +2,7 @@ import type { AcademicState, CurriculumModel, FlowSubject, StateOf } from '#/lib
 import type { Classroom } from '#/queries/classrooms';
 import type { components } from '#/queries/schema.gen';
 
+import { doneSoFar, requirementMet, withinReach } from '#/lib/curriculum/relations';
 import { nextRegularSemester } from '#/lib/offer';
 import { finalGrade } from '#/queries/classrooms';
 
@@ -33,11 +34,17 @@ const tally = (subjects: FlowSubject[]): Tally => ({
 });
 
 /** Algum grupo de pré-requisitos inteiro já aprovado, ou nenhum exigido. */
-const prerequisitesMet = (subject: FlowSubject, done: ReadonlySet<string>) =>
-    !subject.prerequisites?.length ||
-    subject.prerequisites.some(
-        (group) => group.length > 0 && group.every(({ code }) => done.has(code))
+const prerequisitesMet = (model: CurriculumModel, state: StateOf, subject: FlowSubject) => {
+    const { done, taken } = doneSoFar(model, state);
+    return (
+        !subject.prerequisites?.length ||
+        subject.prerequisites.some(
+            (group) =>
+                group.length > 0 &&
+                group.every(({ code }) => requirementMet(model.outside, code, done, taken))
+        )
     );
+};
 
 /**
  * Os grupos alternativos que dá para cumprir. Um código antigo, fora da matriz e do histórico, não
@@ -49,11 +56,11 @@ export function possibleGroups(
     groups: FlowSubject['prerequisites']
 ) {
     const filled = (groups ?? []).filter((group) => group.length > 0);
+    const reachable = (code: string) =>
+        Boolean(model.byCode.has(code) || state.approved?.has(code) || state.taken?.has(code));
+    const own = withinReach(model, state);
     const possible = filled.filter((group) =>
-        group.every(
-            ({ code }) =>
-                model.byCode.has(code) || state.approved?.has(code) || state.taken?.has(code)
-        )
+        group.every(({ code }) => requirementMet(model.outside, code, reachable, own))
     );
     return possible.length > 0 ? possible : filled;
 }
@@ -68,21 +75,33 @@ export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStat
         (subject) => !done.has(subject.code) && states.get(subject.code) !== 'enrolled'
     );
 
-    // profundidade de cada matéria restante na cadeia de pré-requisitos também restantes
-    const remaining = new Set(open.map((subject) => subject.code));
+    // profundidade de cada matéria restante na cadeia de pré-requisitos também restantes. Sobe pela
+    // cadeia, e não pela ordem dos períodos: há curso em que o pré-requisito vem num período depois
+    const remaining = new Map(open.map((subject) => [subject.code, subject]));
     const depth = new Map<string, number>();
-    for (const subject of open.toSorted((a, b) => a.period - b.period)) {
+    const visiting = new Set<string>();
+    const own = withinReach(model, state);
+    const deepest = (codes: readonly string[]) => Math.max(0, ...codes.map(depthOf));
+    // requisito de fora do fluxo custa o que custar a opção mais curta que vale por ele
+    const cost = (code: string) => {
+        if (model.byCode.has(code) || state.approved?.has(code)) return depthOf(code);
+        const groups = (model.outside.get(code) ?? []).filter((group) => group.every(own));
+        return groups.length > 0 ? Math.min(...groups.map(deepest)) : 0;
+    };
+    function depthOf(code: string): number {
+        const subject = remaining.get(code);
+        if (!subject || visiting.has(code)) return 0; // já cumprida, ou ciclo no dado
+        const known = depth.get(code);
+        if (known !== undefined) return known;
+        visiting.add(code);
         // com grupos alternativos de pré-requisitos, basta o grupo mais curto
-        const groups = possibleGroups(model, state, subject.prerequisites);
-        const before = groups.map((group) =>
-            Math.max(
-                0,
-                ...group
-                    .filter(({ code }) => remaining.has(code))
-                    .map(({ code }) => depth.get(code) ?? 1)
-            )
+        const before = possibleGroups(model, state, subject.prerequisites).map((group) =>
+            Math.max(0, ...group.map((requirement) => cost(requirement.code)))
         );
-        depth.set(subject.code, 1 + (before.length > 0 ? Math.min(...before) : 0));
+        visiting.delete(code);
+        const value = 1 + (before.length > 0 ? Math.min(...before) : 0);
+        depth.set(code, value);
+        return value;
     }
 
     return {
@@ -90,9 +109,7 @@ export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStat
         completed: tally(withState('completed')),
         enrolled: tally(withState('enrolled')),
         overdue: withState('overdue'),
-        available: open.filter((subject) =>
-            prerequisitesMet(subject, new Set([...done, ...(state.approved ?? [])]))
-        ),
+        available: open.filter((subject) => prerequisitesMet(model, state, subject)),
         periods: model.periods.map((period) => {
             const items = model.subjects.filter((subject) => subject.period === period);
             const count = (wanted: AcademicState) =>
@@ -104,7 +121,7 @@ export function flowStatistics(model: CurriculumModel, state: StateOf): FlowStat
                 enrolled: count('enrolled')
             };
         }),
-        remainingSemesters: Math.max(0, ...depth.values())
+        remainingSemesters: Math.max(0, ...open.map((subject) => depthOf(subject.code)))
     };
 }
 

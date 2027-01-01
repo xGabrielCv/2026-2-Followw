@@ -9,7 +9,7 @@ import type { Classroom } from '#/queries/classrooms';
 import type { CourseCurriculum } from '#/queries/curriculum';
 
 import { curriculumEdges, unlockedSubjects } from '#/lib/curriculum/relations';
-import { approvedCodes, covered, takenCodes } from '#/queries/subjects';
+import { approvedCodes, covered, effectiveEquivalences, takenCodes } from '#/queries/subjects';
 
 export const stateLabels: Record<AcademicState, string> = {
     completed: 'Concluída',
@@ -18,6 +18,39 @@ export const stateLabels: Record<AcademicState, string> = {
     pending: 'Pendente',
     unknown: 'Histórico indisponível'
 };
+
+const requirementCodes = (subjects: FlowSubject[]) =>
+    new Set(
+        subjects.flatMap(({ prerequisites, corequisites }) =>
+            [...(prerequisites ?? []), ...(corequisites ?? [])].flatMap((group) =>
+                group.map(({ code }) => code)
+            )
+        )
+    );
+
+/** O que vale por cada requisito de fora do fluxo: optativa da matriz ou matéria de outro curso. */
+function outsideEquivalences(
+    curriculum: CourseCurriculum,
+    subjects: FlowSubject[],
+    byCode: ReadonlyMap<string, FlowSubject>
+): CurriculumModel['outside'] {
+    const others = new Map(
+        [...curriculum.periods.flatMap((block) => block.subjects), ...curriculum.complementary].map(
+            (subject) => [subject.code, subject]
+        )
+    );
+    const outside = new Map<string, string[][]>();
+    for (const code of requirementCodes(subjects)) {
+        if (byCode.has(code)) continue;
+        const other = others.get(code);
+        const groups = other
+            ? effectiveEquivalences(other).map((group) => group.map((item) => item.code))
+            : (curriculum.outside_equivalences?.[code] ?? []);
+        const filled = groups.filter((group) => group.length > 0);
+        if (filled.length > 0) outside.set(code, filled);
+    }
+    return outside;
+}
 
 /** Só os períodos regulares, sem repetir matérias e sem as que não têm nome no catálogo. */
 export function normalizeCurriculum(curriculum: CourseCurriculum): CurriculumModel {
@@ -34,6 +67,7 @@ export function normalizeCurriculum(curriculum: CourseCurriculum): CurriculumMod
     }
     const subjects = [...byCode.values()];
     const edges = curriculumEdges(subjects, byCode);
+    const outside = outsideEquivalences(curriculum, subjects, byCode);
     // alternativa no mesmo semestre ou depois faria a linha voltar; segue só no modal
     const backwards = ({ kind, alternative, source, target }: FlowEdge) =>
         kind === 'prerequisite' &&
@@ -44,7 +78,8 @@ export function normalizeCurriculum(curriculum: CourseCurriculum): CurriculumMod
         subjects,
         byCode,
         edges: edges.filter((edge) => !backwards(edge)),
-        unlocks: unlockedSubjects(edges, byCode)
+        unlocks: unlockedSubjects(edges, byCode, outside),
+        outside
     };
 }
 
