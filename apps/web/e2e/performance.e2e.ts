@@ -27,34 +27,38 @@ test('mede Lighthouse em produção local com dados sintéticos', async () => {
         for (const formFactor of ['mobile', 'desktop'] as const) {
             for (const path of ['/', '/ru', '/comunidade', '/perfil/dados']) {
                 const name = `${formFactor}-${path.replaceAll('/', '_') || 'home'}`;
-                const result = await lighthouse(`http://127.0.0.1:3011${path}`, {
-                    port: chrome.port,
-                    output: 'html',
-                    logLevel: 'error',
-                    onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'],
-                    formFactor,
-                    screenEmulation:
-                        formFactor === 'mobile'
-                            ? {
-                                  mobile: true,
-                                  width: 390,
-                                  height: 844,
-                                  deviceScaleFactor: 1,
-                                  disabled: false
-                              }
-                            : {
-                                  mobile: false,
-                                  width: 1440,
-                                  height: 1000,
-                                  deviceScaleFactor: 1,
-                                  disabled: false
-                              },
-                    blockedUrlPatterns: [
-                        'https://*',
-                        'http://sigaa.unb.br/*',
-                        'http://autenticacao.unb.br/*'
-                    ]
-                });
+                const measure = () =>
+                    lighthouse(`http://127.0.0.1:3011${path}`, {
+                        port: chrome.port,
+                        output: 'html',
+                        logLevel: 'error',
+                        onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'],
+                        formFactor,
+                        screenEmulation:
+                            formFactor === 'mobile'
+                                ? {
+                                      mobile: true,
+                                      width: 390,
+                                      height: 844,
+                                      deviceScaleFactor: 1,
+                                      disabled: false
+                                  }
+                                : {
+                                      mobile: false,
+                                      width: 1440,
+                                      height: 1000,
+                                      deviceScaleFactor: 1,
+                                      disabled: false
+                                  },
+                        blockedUrlPatterns: [
+                            'https://*',
+                            'http://sigaa.unb.br/*',
+                            'http://autenticacao.unb.br/*'
+                        ]
+                    });
+                let result = await measure();
+                // o Chrome recém-aberto às vezes perde o começo da gravação, e o Lighthouse pede outra
+                if (result?.lhr.runtimeError?.code === 'NO_NAVSTART') result = await measure();
                 if (!result) throw new Error('Lighthouse não retornou resultado');
                 const report = result.lhr;
                 await writeFile(
