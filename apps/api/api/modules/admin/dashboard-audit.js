@@ -59,7 +59,7 @@ export async function auditView(render) {
         void render();
     } }, field('action', 'Ação'), field('actor', 'Conta administrativa'), select('target', 'Tipo de alvo', [['', 'Todos'], ...TARGET_OPTIONS]),
     select('role', 'Cargo', [['', 'Todos'], ['owner', 'Owner'], ['administrator', 'Administrador'], ['moderator', 'Moderador']]),
-    field('since', 'De (UTC)', 'date'), field('until', 'Até (UTC)', 'date'),
+    field('since', 'De', 'date'), field('until', 'Até', 'date'),
     select('order', 'Ordem', [['newest', 'Mais recentes'], ['oldest', 'Mais antigos']]),
     select('page_size', 'Por página', [['10', '10'], ['20', '20'], ['50', '50'], ['100', '100']]),
     el('button', { type: 'submit', class: 'primary' }, 'Filtrar'),
@@ -71,7 +71,7 @@ export async function auditView(render) {
     el('button', { type: 'button', onclick: () => downloadData('followw-auditoria', exportRows(), 'csv') }, 'Exportar CSV'),
     el('button', { type: 'button', onclick: () => downloadData('followw-auditoria', exportRows(), 'json') }, 'Exportar JSON'));
     const pages = Math.max(1, Math.ceil(result.total / result.page_size));
-    return [pageHeader('Auditoria', 'O que a administração fez e por quê. Só leitura. As datas do filtro usam o horário UTC.'),
+    return [pageHeader('Auditoria', 'O que a administração fez e por quê. Só leitura. As datas seguem o horário de Brasília.'),
         el('div', { class: 'panel' }, filters,
             result.items.length ? el('div', { class: 'table-scroll', tabindex: 0, role: 'region', 'aria-label': 'Registros de auditoria' }, el('table', {},
                 el('thead', {}, el('tr', {}, ['Quando', 'Conta / cargo', 'Ação', 'Alvo', 'Justificativa ou mudança'].map((label) => el('th', {}, label)))),

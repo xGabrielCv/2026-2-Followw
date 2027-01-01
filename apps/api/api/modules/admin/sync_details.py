@@ -95,7 +95,7 @@ async def _catalog(session: AsyncSession) -> SourceDetails:
             Fact(label="Cursos", value=_n(await count(Course))),
             Fact(label="Currículos", value=_n(await count(Curriculum))),
             Fact(label="Currículos inativos", value=_n(inactive)),
-            Fact(label="Inativos relidos em (UTC)", value=_old_curricula_read()),
+            Fact(label="Inativos relidos em", value=_old_curricula_read()),
             Fact(label="Disciplinas", value=_n(await count(Subject))),
             Fact(label="Docentes", value=_n(await count(Professor))),
             Fact(label="Turmas guardadas", value=_n(await count(Classroom))),
@@ -108,7 +108,7 @@ async def _catalog(session: AsyncSession) -> SourceDetails:
             ),
             Table(
                 title="Arquivos do catálogo (CSV lidos pelo banco)",
-                columns=["Arquivo", "Tamanho", "Atualizado (UTC)"],
+                columns=["Arquivo", "Tamanho", "Atualizado"],
                 rows=files,
             ),
         ],
@@ -181,7 +181,7 @@ async def _restaurant(session: AsyncSession) -> SourceDetails:
         tables=[
             Table(
                 title="Cardápios guardados por campus",
-                columns=["Campus", "Dias", "De", "Até", "Última leitura (UTC)"],
+                columns=["Campus", "Dias", "De", "Até", "Última leitura"],
                 rows=[
                     [campus, _n(days), str(first), str(last), _when(synced)]
                     for campus, days, first, last, synced in rows
@@ -445,7 +445,7 @@ async def details(session: AsyncSession) -> dict[str, SourceDetails]:
         "equivalences": await _equivalences(session),
         "restaurant": await _restaurant(session),
         "transport": SourceDetails(
-            note="Horários do Circular lidos da página da Prefeitura da UnB e guardados no banco."
+            note="Horários do Circular lidos da página da Prefeitura da UnB e guardados num arquivo público do servidor."
         ),
         "tamburetei": _tamburetei(),
         "dpo": await _dpo(courses),
