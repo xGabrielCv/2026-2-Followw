@@ -121,6 +121,8 @@ test('integralização abre dentro do simulador, calcula resultados e não alter
     const selects = results.getByRole('combobox', { name: 'Resultado', exact: true });
     expect(await selects.count()).toBeGreaterThan(0);
     await selects.first().click();
+    // a opção atual abre debaixo do ponteiro: sem a pausa de uma pessoa, seria um duplo clique
+    await page.waitForTimeout(400);
     await page.getByRole('option', { name: 'Aprovado', exact: true }).click();
     const category = results.getByRole('combobox', { name: 'Categoria para a simulação' }).first();
     await category.click();

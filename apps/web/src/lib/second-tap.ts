@@ -1,7 +1,7 @@
 const DOUBLE_TAP = 350;
 // o dedo volta perto de onde estava; o mouse, num duplo clique, não sai do lugar
 const FINGER = 24;
-const MOUSE = 6;
+const MOUSE = 4;
 const CONTROLS =
     'button, a, input, label, select, summary, [role="button"], [role="tab"], [role="switch"]';
 const PRESS = ['mousedown', 'pointerup', 'mouseup', 'touchstart', 'touchend', 'click'] as const;
