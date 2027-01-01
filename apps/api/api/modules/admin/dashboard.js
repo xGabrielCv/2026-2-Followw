@@ -16,6 +16,7 @@ import { accountMenuView } from './dashboard-account-menu.js';
 import { wrappedView } from './dashboard-wrapped.js';
 import { recapView } from './dashboard-recap.js';
 import { vinculosView } from './dashboard-vinculos.js';
+import { restaurantView } from './dashboard-restaurant.js';
 import { attachments } from './dashboard-files.js';
 import { FLAG_INFO } from './dashboard-help.js';
 import { moderationView } from './dashboard-moderation.js';
@@ -108,7 +109,7 @@ async function render() {
   main.ariaBusy = "true";
   if (!same) main.replaceChildren(el("div", { class:"loading", role:"status" }, "Carregando…"));
   try {
-    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), accountmenu: () => accountMenuView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), search: searchView, data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: () => securityView(render), support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
+    const views = { community: () => communityView(render, editTutorial), database, overview, usage, moderation: () => moderationView(render, editTutorial), approvals: () => approvalsView(render), network: () => networkView(render), whatsnew: () => whatsNewView(render), updatepopups: () => updatePopupsView(render), accountmenu: () => accountMenuView(render), wrapped: () => wrappedView(render), recap: () => recapView(render), vinculos: () => vinculosView(render), restaurant: () => restaurantView(render), search: searchView, data, breakdown, system, audit: () => auditView(render), limits: () => limitsView(render), accounts: () => accountsView(render), security: () => securityView(render), support: () => supportView(render), operations: () => operationsView(render), sync: () => syncView(render), curricula: () => curriculaView(render), links: () => linksView(render), deploy: () => deployView(render), notify: () => notifyView(render), seatmonitor: () => seatMonitorView(render), devices: () => devicesView(render), entry: () => entryView(render), logs: () => logsView(render), demo: () => demoView(render) };
     const children = await views[state.view]();
     if (version !== rendering) return;
     const scroll = same ? window.scrollY : 0;

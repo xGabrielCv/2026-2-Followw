@@ -1,12 +1,20 @@
 import { Leaf, type LucideIcon, UtensilsCrossed } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import type { RestaurantSettings } from '#/lib/restaurant';
 import type { RestaurantSelection } from '#/lib/restaurant-share';
 import type { MenuSection } from '#/queries/restaurant';
 
 import logo from '#/../public/favicon.svg?raw';
 import { ALTERNATIVES, SECTION_ICONS } from '#/components/ru/menu-icons';
-import { groupSalads, highlightMenu, MEAL_TIMES, renameSections } from '#/lib/restaurant';
+import {
+    emptyMenuReason,
+    emptyMenuText,
+    groupSalads,
+    highlightMenu,
+    mealTimes,
+    renameSections
+} from '#/lib/restaurant';
 import { CAMPUS_LABELS } from '#/queries/restaurant';
 
 // Tema da prévia compartilhada.
@@ -113,15 +121,24 @@ function highlightLayout(main: MenuSection, alternatives: MenuSection[], width: 
 
 export function RestaurantShareImage({
     selection,
-    sections
+    sections,
+    settings
 }: {
     selection: RestaurantSelection;
     sections: MenuSection[];
+    settings?: RestaurantSettings;
 }) {
     const palette = PALETTES[THEME];
     const icon = (Icon: LucideIcon, size: number) =>
         `data:image/svg+xml;base64,${btoa(renderToStaticMarkup(<Icon size={size} color={palette.primary} />))}`;
-    const meal = MEAL_TIMES.find(({ key }) => key === selection.meal)!;
+    const meal = mealTimes(settings).find(({ key }) => key === selection.meal)!;
+    const empty = emptyMenuText(
+        emptyMenuReason(undefined, selection.campus, selection.date, meal.key, settings),
+        selection.campus,
+        selection.date,
+        meal,
+        settings
+    );
     const { main, alternatives, others: ungrouped } = highlightMenu(sections);
     const others = groupSalads(renameSections(ungrouped));
     const date = shareDateFormat.format(new Date(`${selection.date}T12:00:00Z`));
@@ -376,10 +393,8 @@ export function RestaurantShareImage({
                         padding: 32
                     }}
                 >
-                    <span style={{ fontSize: 28, fontWeight: 700 }}>Cardápio não publicado</span>
-                    <span style={{ fontSize: 22, color: palette.muted }}>
-                        Ainda não há cardápio para esta refeição neste dia.
-                    </span>
+                    <span style={{ fontSize: 28, fontWeight: 700 }}>{empty.title}</span>
+                    <span style={{ fontSize: 22, color: palette.muted }}>{empty.description}</span>
                 </div>
             )}
             <div

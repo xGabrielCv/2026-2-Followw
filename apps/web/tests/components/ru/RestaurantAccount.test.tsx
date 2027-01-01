@@ -126,6 +126,10 @@ describe('StatementDetails', () => {
             />
         );
         expect(markup).toContain('text-destructive');
+        // a cor sozinha não diz nada a quem não a distingue nem ao leitor de tela
+        expect(markup.replaceAll(/<!-- -->|\u00a0/g, ' ').replaceAll(/\s+/g, ' ')).toMatch(
+            /Falta saldo para o almoço \( ?R\$ 4,50 ?\)/
+        );
     });
 
     test('usa os preços do Grupo 4 para o saldo insuficiente', () => {
@@ -153,6 +157,7 @@ describe('StatementDetails', () => {
                 />
             );
             expect(markup).not.toContain('text-destructive');
+            expect(markup).not.toContain('Falta saldo');
         }
     );
 

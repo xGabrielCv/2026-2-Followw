@@ -29,7 +29,7 @@ function menu(date: string): DailyMenu {
 function Preview({ date, time = '22:00' }: { date: string; time?: string }) {
     const now = { date, weekday: 0, time };
     const result = useMenuPreview({ campus: 'Gama', date, now });
-    const meals = previewMenuMeals(result.menus, date, now);
+    const meals = previewMenuMeals(result.menus, date, now, 'Gama');
     return (
         <output>
             {result.isLoading

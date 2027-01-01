@@ -29,6 +29,7 @@ from api.modules.admin.permissions import PERMISSIONS, Role
 from api.modules.admin.recap import router as recap_router
 from api.modules.admin.remote import guard_remote_admin
 from api.modules.admin.remote import router as remote_router
+from api.modules.admin.restaurant import router as restaurant_router
 from api.modules.admin.service import (
     AdminServiceDep,
     Breakdown,
@@ -138,6 +139,7 @@ async def dashboard_asset(
         "dashboard-recap.js",
         "dashboard-account-menu.js",
         "dashboard-vinculos.js",
+        "dashboard-restaurant.js",
         "dashboard-search.js",
         "dashboard-links.js",
         "dashboard-deploy.js",
@@ -268,7 +270,7 @@ async def content(
     status: Annotated[str | None, Query(pattern=r"^[a-z_]{3,16}$")] = None,
     subject: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9]{3,16}$")] = None,
     days: Annotated[int | None, Query(ge=1, le=3650)] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
     order: Literal["newest", "oldest"] = "newest",
 ) -> Page:
@@ -780,6 +782,7 @@ api.include_router(tickets_router, prefix="/tickets")
 api.include_router(recap_router, prefix="/recap")
 api.include_router(account_menu_router, prefix="/account-menu")
 api.include_router(vinculos_router, prefix="/vinculos")
+api.include_router(restaurant_router, prefix="/restaurant")
 api.include_router(statistics_router, prefix="/statistics")
 api.include_router(operations_router, prefix="/operations")
 api.include_router(moderation_router)

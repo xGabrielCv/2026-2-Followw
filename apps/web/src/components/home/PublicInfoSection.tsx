@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Coffee, Soup, UtensilsCrossed } from 'lucide-react';
 
+import type { RestaurantSettings } from '#/lib/restaurant';
 import type { Day } from '#/lib/schedule';
 import type { Campus, DailyMenu } from '#/queries/restaurant';
 
@@ -9,7 +10,6 @@ import { SectionHeader } from '#/components/SectionHeader';
 import { Card } from '#/components/ui/card';
 import {
     currentOrNextMeal,
-    emptyDayReason,
     emptyMenuReason,
     emptyMenuText,
     formatMenuDay,
@@ -22,6 +22,7 @@ interface PublicInfoSectionProps {
     menus: DailyMenu[];
     date: string;
     now: Day & { time: string };
+    settings?: RestaurantSettings;
     isLoading?: boolean;
     isLoadingError?: boolean;
     // rótulo do dia exibido: "Hoje", "Quarta-feira"...
@@ -31,18 +32,17 @@ interface PublicInfoSectionProps {
 const MEAL_ICONS = { breakfast: Coffee, lunch: UtensilsCrossed, dinner: Soup };
 
 /** Por que o cartão está sem pratos: o motivo da refeição da vez, ou do dia inteiro nos outros dias. */
-function emptyReason({ campus, menus, date, now }: PublicInfoSectionProps) {
-    const menuOf = (day: string) => menus.find((item) => item.date === day);
-    if (date !== now.date)
-        return emptyMenuText(emptyDayReason(menuOf(date), campus, date), campus).description;
-    const { meal, date: day } = currentOrNextMeal(now);
-    const reason = emptyMenuReason(menuOf(day), campus, day, meal.key);
-    return emptyMenuText(reason, campus, meal.label).description;
+function emptyReason({ campus, menus, date, now, settings }: PublicInfoSectionProps) {
+    const next = date === now.date ? currentOrNextMeal(now, settings) : undefined;
+    const day = next?.date ?? date;
+    const menu = menus.find((item) => item.date === day);
+    const reason = emptyMenuReason(menu, campus, day, next?.meal.key, settings);
+    return emptyMenuText(reason, campus, day, next?.meal, settings).description;
 }
 
 export const PublicInfoSection: React.FC<PublicInfoSectionProps> = (props) => {
-    const { campus, menus, date, now, isLoading, isLoadingError, day } = props;
-    const preview = previewMenuMeals(menus, date, now);
+    const { campus, menus, date, now, isLoading, isLoadingError, day, settings } = props;
+    const preview = previewMenuMeals(menus, date, now, campus, settings);
     const meals = preview.filter((meal) => meal.dish);
     const isToday = date === now.date;
     const currentMeal = isToday ? preview[0] : undefined;

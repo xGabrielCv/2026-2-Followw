@@ -5,6 +5,7 @@ import { QrCode, RefreshCw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 
+import type { RestaurantSettings } from '#/lib/restaurant';
 import type { Day } from '#/lib/schedule';
 import type { RestaurantCredentials, RestaurantStatement } from '#/queries/restaurant-account';
 
@@ -35,6 +36,7 @@ import { cardIsExpired, insufficientMealBalance } from '#/lib/restaurant';
 import { statementLines } from '#/lib/restaurant-statement';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
+import { useRestaurantSettings } from '#/lib/use-restaurant-settings';
 import { documentRefusal } from '#/queries/documents';
 import { refreshQuery } from '#/queries/refresh';
 import {
@@ -66,6 +68,7 @@ export function RestaurantAccount({
     onCardConsumed?: () => void;
 }) {
     const queryClient = useQueryClient();
+    const settings = useRestaurantSettings();
     const statementOptions = statementQueryOptions(registration);
     const credentialsOptions = credentialsQueryOptions(registration);
     const statement = useQuery(statementOptions);
@@ -177,7 +180,11 @@ export function RestaurantAccount({
                         {!statement.data && cardDrawer}
                     </div>
                     {statement.data && (
-                        <StatementDetails statement={statement.data} action={cardDrawer} />
+                        <StatementDetails
+                            statement={statement.data}
+                            action={cardDrawer}
+                            settings={settings}
+                        />
                     )}
                     {!loadingStatement && statementStatus}
                 </CardContent>
@@ -242,13 +249,15 @@ function StudentCardDrawer({
 export function StatementDetails({
     statement,
     action,
+    settings,
     now = nowInBrasilia()
 }: {
     statement: RestaurantStatement;
     action?: React.ReactNode;
+    settings?: RestaurantSettings;
     now?: Day & { time: string };
 }) {
-    const insufficient = insufficientMealBalance(statement.balance, statement.group, now);
+    const insufficient = insufficientMealBalance(statement.balance, statement.group, now, settings);
     const desktop = useDesktop();
     const history = <StatementHistory lines={statementLines(statement)} today={now.date} />;
     return (
@@ -264,6 +273,12 @@ export function StatementDetails({
                 </p>
                 {action}
             </div>
+            {insufficient && (
+                <p className="mt-1 text-sm text-destructive">
+                    Falta saldo para o {insufficient.meal.label.toLowerCase()} (
+                    {currency.format(insufficient.price)}).
+                </p>
+            )}
             {desktop ? (
                 <section aria-label="Extrato do RU" className="mt-4 border-t border-border pt-3">
                     <h3 className="mb-3 text-sm font-medium text-primary">Extrato do RU</h3>

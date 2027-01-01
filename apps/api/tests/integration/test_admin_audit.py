@@ -15,6 +15,7 @@ from api.modules.admin.audit import compare
 from api.modules.seat_monitor.settings import MonitorSettings
 from api.notify import NotifyConfig
 from api.recap_config import RecapConfig
+from api.restaurant_config import RestaurantConfig
 from api.semester_alert import SemesterAlertConfig
 from api.update_popups import UpdatePopupsConfig
 
@@ -207,6 +208,7 @@ def test_toda_opcao_da_auditoria_tem_nome_em_portugues():
         CommunityLimits,
         NotifyConfig,
         RecapConfig,
+        RestaurantConfig,
         DeployWatchConfig,
         sync.SyncSettings,
         LinkConfig,

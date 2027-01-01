@@ -1,21 +1,53 @@
 import type { Day } from '#/lib/schedule';
+import type { AppConfig } from '#/queries/app-config';
 import type { Campus, DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import { daysFrom, formatRelativeDays } from '#/lib/classroom-details';
 import { currentAndNext, nextDays, weekDays } from '#/lib/schedule';
 
-export const MEAL_TIMES = [
-    { key: 'breakfast', label: 'Café da manhã', start: '07:00', end: '09:30' },
-    { key: 'lunch', label: 'Almoço', start: '11:00', end: '14:30' },
-    { key: 'dinner', label: 'Jantar', start: '17:00', end: '19:30' }
+export type RestaurantSettings = NonNullable<AppConfig['restaurant']>;
+export type Closure = RestaurantSettings['closures'][number];
+
+export const MEALS = [
+    { key: 'breakfast', label: 'Café da manhã' },
+    { key: 'lunch', label: 'Almoço' },
+    { key: 'dinner', label: 'Jantar' }
 ] as const;
 
-export type MealKey = (typeof MEAL_TIMES)[number]['key'];
+export type MealKey = (typeof MEALS)[number]['key'];
 
-export function currentOrNextMeal(now: Day & { time: string }) {
-    const { current, next } = currentAndNext([...MEAL_TIMES], now.time);
+const ALL_MEALS: MealKey[] = ['breakfast', 'lunch', 'dinner'];
+const DAY_MEALS: MealKey[] = ['breakfast', 'lunch'];
+const EVERY_DAY = { weekdays: ALL_MEALS, saturday: ALL_MEALS, sunday: ALL_MEALS };
+
+/** Até a configuração do painel chegar: o publicado em https://ru.unb.br/unidades/. */
+export const DEFAULT_RESTAURANT: RestaurantSettings = {
+    times: {
+        breakfast: { start: '07:00', end: '09:30' },
+        lunch: { start: '11:00', end: '14:30' },
+        dinner: { start: '17:00', end: '19:30' }
+    },
+    group_2: { breakfast: 200, lunch: 450, dinner: 450 },
+    group_4: { breakfast: 150, lunch: 250, dinner: 250 },
+    low_balance: true,
+    campuses: {
+        Darcy: EVERY_DAY,
+        Gama: { weekdays: ALL_MEALS, saturday: [], sunday: [] },
+        Ceilandia: { weekdays: ALL_MEALS, saturday: DAY_MEALS, sunday: [] },
+        Planaltina: EVERY_DAY,
+        Fazenda: { weekdays: DAY_MEALS, saturday: [], sunday: [] }
+    },
+    closures: []
+};
+
+export const mealTimes = (settings = DEFAULT_RESTAURANT) =>
+    MEALS.map((meal) => Object.assign({}, meal, settings.times[meal.key]));
+
+export function currentOrNextMeal(now: Day & { time: string }, settings = DEFAULT_RESTAURANT) {
+    const meals = mealTimes(settings);
+    const { current, next } = currentAndNext(meals, now.time);
     return {
-        meal: current ?? next ?? MEAL_TIMES[0],
+        meal: current ?? next ?? meals[0],
         date: current || next ? now.date : nextDays(now.date, 2)[1].date
     };
 }
@@ -34,19 +66,16 @@ export function formatMenuDay(date: string, today: string) {
     return menuDayFormat.format(new Date(`${date}T00:00:00Z`));
 }
 
-const MEAL_PRICES_IN_CENTS = {
-    2: { breakfast: 200, lunch: 450, dinner: 450 },
-    4: { breakfast: 150, lunch: 250, dinner: 250 }
-} as const;
-
 export function insufficientMealBalance(
     balance: string | null | undefined,
     group: number | null | undefined,
-    now: Day & { time: string }
+    now: Day & { time: string },
+    settings = DEFAULT_RESTAURANT
 ) {
+    if (!settings.low_balance) return null;
     if (balance == null || balance.trim() === '' || (group !== 2 && group !== 4)) return null;
-    const { meal } = currentOrNextMeal(now);
-    const price = MEAL_PRICES_IN_CENTS[group][meal.key];
+    const { meal } = currentOrNextMeal(now, settings);
+    const price = settings[group === 2 ? 'group_2' : 'group_4'][meal.key];
     const balanceInCents = Math.round(Number(balance) * 100);
     if (!Number.isFinite(balanceInCents) || balanceInCents >= price) return null;
     return { meal, price: price / 100, shortfall: (price - balanceInCents) / 100 };
@@ -106,36 +135,56 @@ export function mainMenuDish(sections: MenuSection[] | null | undefined) {
 export function previewMenuMeals(
     menus: readonly DailyMenu[],
     date: string,
-    now: Day & { time: string }
+    now: Day & { time: string },
+    campus: Campus,
+    settings = DEFAULT_RESTAURANT
 ) {
-    const next = date === now.date ? currentOrNextMeal(now) : undefined;
+    const next = date === now.date ? currentOrNextMeal(now, settings) : undefined;
     const day = next?.date ?? date;
-    const menu = menus.find((item) => item.date === day);
-    return (next ? [next.meal] : MEAL_TIMES).map((meal) =>
+    const closed = closureOn(campus, day, settings);
+    const menu = closed ? undefined : menus.find((item) => item.date === day);
+    return (next ? [next.meal] : mealTimes(settings)).map((meal) =>
         Object.assign({ date: day, dish: mainMenuDish(menu?.[meal.key]) }, meal)
     );
 }
 
 export type EmptyMenuReason =
+    | 'closure'
     | 'campus_closed'
     | 'meal_not_offered'
     | 'closed_day'
     | 'meal_unavailable'
     | 'unpublished';
 
-const ALL_MEALS: readonly MealKey[] = ['breakfast', 'lunch', 'dinner'];
-const DAY_MEALS: readonly MealKey[] = ['breakfast', 'lunch'];
+type DayKind = 'weekdays' | 'saturday' | 'sunday';
 
-// Horários oficiais de https://ru.unb.br/unidades/ (0 = domingo ... 6 = sábado).
-export function offeredMeals(campus: Campus, date: string): readonly MealKey[] {
+function dayKind(date: string): DayKind {
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-    if (campus === 'Ceilandia') {
-        if (weekday === 0) return [];
-        return weekday === 6 ? DAY_MEALS : ALL_MEALS;
-    }
-    if (campus === 'Gama') return weekday === 0 || weekday === 6 ? [] : ALL_MEALS;
-    if (campus === 'Fazenda') return weekday === 0 || weekday === 6 ? [] : DAY_MEALS;
-    return ALL_MEALS;
+    if (weekday === 0) return 'sunday';
+    return weekday === 6 ? 'saturday' : 'weekdays';
+}
+
+/** O fechamento marcado no painel (recesso, obra) que pega este dia. */
+export function closureOn(
+    campus: Campus,
+    date: string,
+    settings = DEFAULT_RESTAURANT
+): Closure | undefined {
+    return settings.closures.find(
+        (item) =>
+            (item.campus === 'todos' || item.campus === campus) &&
+            item.starts <= date &&
+            date <= item.ends
+    );
+}
+
+export function offeredMeals(
+    campus: Campus,
+    date: string,
+    settings = DEFAULT_RESTAURANT
+): readonly MealKey[] {
+    if (closureOn(campus, date, settings)) return [];
+    return settings.campuses[campus]?.[dayKind(date)] ?? [];
 }
 
 export function hasAnyMeal(menu: DailyMenu | undefined): boolean {
@@ -143,62 +192,114 @@ export function hasAnyMeal(menu: DailyMenu | undefined): boolean {
     return Boolean(menu.breakfast?.length || menu.lunch?.length || menu.dinner?.length);
 }
 
+/** Por que não há pratos. Sem `meal`, vale para o dia inteiro. */
 export function emptyMenuReason(
     menu: DailyMenu | undefined,
     campus: Campus,
     date: string,
-    meal: MealKey
+    meal?: MealKey,
+    settings = DEFAULT_RESTAURANT
 ): EmptyMenuReason {
-    const offered = offeredMeals(campus, date);
+    if (closureOn(campus, date, settings)) return 'closure';
+    const offered = offeredMeals(campus, date, settings);
     if (offered.length === 0) return 'campus_closed';
-    if (!offered.includes(meal)) return 'meal_not_offered';
+    if (meal && !offered.includes(meal)) return 'meal_not_offered';
     if (!menu) return 'unpublished';
-    return hasAnyMeal(menu) ? 'meal_unavailable' : 'closed_day';
+    return meal && hasAnyMeal(menu) ? 'meal_unavailable' : 'closed_day';
 }
 
-/** O mesmo motivo para o dia inteiro, quando nenhuma refeição foi escolhida. */
-export function emptyDayReason(
-    menu: DailyMenu | undefined,
+const KIND_LABELS: Record<DayKind, string> = {
+    weekdays: 'em dias de semana',
+    saturday: 'aos sábados',
+    sunday: 'aos domingos'
+};
+
+/** Em que dias falta: "aos sábados", "aos fins de semana"; nada se falta todo dia. */
+function missingDays(
     campus: Campus,
-    date: string
-): EmptyMenuReason {
-    if (offeredMeals(campus, date).length === 0) return 'campus_closed';
-    return menu ? 'closed_day' : 'unpublished';
+    date: string,
+    missing: (meals: readonly MealKey[]) => boolean,
+    settings: RestaurantSettings
+): string | undefined {
+    const days = settings.campuses[campus];
+    const kind = dayKind(date);
+    const absent = (item: DayKind) => missing(days?.[item] ?? []);
+    if (absent('weekdays') && absent('saturday') && absent('sunday')) return undefined;
+    if (kind !== 'weekdays' && absent('saturday') && absent('sunday')) return 'aos fins de semana';
+    return KIND_LABELS[kind];
 }
 
-/** Por que não há pratos, em palavras. Sem `meal`, fala do dia inteiro. */
+const shortDay = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/** O motivo em palavras. Sem `meal`, fala do dia inteiro. */
 export function emptyMenuText(
     reason: EmptyMenuReason,
     campus: Campus,
-    meal?: string
+    date: string,
+    meal?: { key: MealKey; label: string },
+    settings = DEFAULT_RESTAURANT
 ): { title: string; description: string } {
-    const name = meal?.toLowerCase() ?? 'refeições';
-    // a Ceilândia abre aos sábados sem jantar; os outros fecham o fim de semana ou não servem a refeição
-    const saturdays = campus === 'Ceilandia';
-    const closedOn = saturdays ? 'aos domingos' : 'aos fins de semana';
-    const texts: Record<EmptyMenuReason, { title: string; description: string }> = {
-        campus_closed: {
-            title: `Sem refeições ${closedOn}`,
-            description: `Este campus não abre ${closedOn}.`
-        },
-        meal_not_offered: {
-            title: `Sem ${name} ${saturdays ? 'aos sábados' : 'neste campus'}`,
-            description: `Este campus não oferece ${name}${saturdays ? ' aos sábados' : ''}.`
-        },
-        closed_day: {
-            title: 'Sem refeições neste dia',
-            description: 'Este campus não tem atendimento nesta data.'
-        },
-        meal_unavailable: {
-            title: `Sem ${name} neste dia`,
-            description: `Este campus não oferece ${name} nesta data.`
-        },
-        unpublished: {
-            title: 'Cardápio não publicado',
-            description: `Ainda não há pratos divulgados para ${meal ? 'esta refeição' : 'este dia'}.`
+    const name = meal?.label.toLowerCase() ?? 'refeições';
+    switch (reason) {
+        case 'closure': {
+            const closure = closureOn(campus, date, settings);
+            const period = !closure
+                ? 'nesta data'
+                : closure.starts === closure.ends
+                  ? `em ${shortDay(closure.starts)}`
+                  : `de ${shortDay(closure.starts)} a ${shortDay(closure.ends)}`;
+            return {
+                title: 'RU fechado',
+                description: [`Sem atendimento ${period}.`, closure?.message]
+                    .filter(Boolean)
+                    .join(' ')
+            };
         }
-    };
-    return texts[reason];
+        case 'campus_closed': {
+            const when = missingDays(campus, date, (meals) => meals.length === 0, settings);
+            return {
+                title: `Sem refeições ${when ?? 'neste campus'}`,
+                description: when
+                    ? `Este campus não abre ${when}.`
+                    : 'Este campus não tem atendimento.'
+            };
+        }
+        case 'meal_not_offered': {
+            const when =
+                meal &&
+                missingDays(
+                    campus,
+                    date,
+                    // dia fechado não conta: ali falta tudo, e não só esta refeição
+                    (meals) => meals.length > 0 && !meals.includes(meal.key),
+                    settings
+                );
+            const everywhere =
+                meal &&
+                Object.values(settings.campuses[campus] ?? {}).every(
+                    (meals) => !meals.includes(meal.key)
+                );
+            return {
+                title: `Sem ${name} ${everywhere ? 'neste campus' : (when ?? 'neste dia')}`,
+                description: `Este campus não oferece ${name}${everywhere || !when ? '' : ` ${when}`}.`
+            };
+        }
+        case 'closed_day':
+            return {
+                title: 'Sem refeições neste dia',
+                description: 'Este campus não tem atendimento nesta data.'
+            };
+        case 'meal_unavailable':
+            return {
+                title: `Sem ${name} neste dia`,
+                description: `Este campus não oferece ${name} nesta data.`
+            };
+        default:
+            return {
+                title: 'Cardápio não publicado',
+                description: `Ainda não há pratos divulgados para ${meal ? 'esta refeição' : 'este dia'}.`
+            };
+    }
 }
 
 const MEAL_FALLBACK_ORDER: readonly MealKey[] = ['lunch', 'breakfast', 'dinner'];
@@ -207,17 +308,19 @@ function pickTargetMenu(
     menus: readonly DailyMenu[],
     selectedDate: string,
     today: string,
-    campus: Campus
+    campus: Campus,
+    settings: RestaurantSettings
 ): { date: string; menu?: DailyMenu } | null {
+    const serves = (menu: DailyMenu) => hasAnyMeal(menu) && !closureOn(campus, menu.date, settings);
     const todayMenu = menus.find((menu) => menu.date === today);
-    if (todayMenu && hasAnyMeal(todayMenu)) return { date: today, menu: todayMenu };
+    if (todayMenu && serves(todayMenu)) return { date: today, menu: todayMenu };
 
     const sameWeek = weekDays(selectedDate, 7)[0].date === weekDays(today, 7)[0].date;
-    if (!todayMenu && !sameWeek && offeredMeals(campus, today).length > 0) {
+    if (!todayMenu && !sameWeek && offeredMeals(campus, today, settings).length > 0) {
         return { date: today };
     }
 
-    const available = menus.filter(hasAnyMeal);
+    const available = menus.filter(serves);
     if (available.length === 0) return null;
 
     const nearest = available.reduce((best, candidate) => {
@@ -233,12 +336,13 @@ export function fallbackMenuSelection(
     weekMenus: readonly DailyMenu[] | undefined,
     selectedDate: string,
     defaults: { date: string; meal: MealKey },
-    campus: Campus
+    campus: Campus,
+    settings = DEFAULT_RESTAURANT
 ): { date: string; meal: MealKey } | null {
-    const target = pickTargetMenu(weekMenus ?? [], selectedDate, defaults.date, campus);
+    const target = pickTargetMenu(weekMenus ?? [], selectedDate, defaults.date, campus, settings);
     if (!target || target.date === selectedDate) return null;
 
-    const offered = offeredMeals(campus, target.date);
+    const offered = offeredMeals(campus, target.date, settings);
     const preferred = defaults.meal;
     const meal = target.menu
         ? target.menu[preferred]?.length

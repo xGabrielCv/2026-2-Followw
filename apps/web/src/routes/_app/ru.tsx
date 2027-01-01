@@ -12,7 +12,7 @@ import {
 import { useQueryStates } from 'nuqs';
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { EmptyMenuReason } from '#/lib/restaurant';
+import type { EmptyMenuReason, RestaurantSettings } from '#/lib/restaurant';
 import type { RestaurantSelection } from '#/lib/restaurant-share';
 import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
@@ -35,16 +35,18 @@ import {
 } from '#/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs';
 import { WeekDayPicker } from '#/components/WeekDayPicker';
+import { loadConfig } from '#/lib/entry';
 import { useFailureMessage } from '#/lib/online';
 import {
     currentOrNextMeal,
+    closureOn,
     emptyMenuReason,
     emptyMenuText,
     fallbackMenuSelection,
     formatMenuDay,
     groupSalads,
     highlightMenu,
-    MEAL_TIMES,
+    MEALS as MEAL_LABELS,
     renameSections
 } from '#/lib/restaurant';
 import {
@@ -56,6 +58,7 @@ import {
     validateRestaurantSearch
 } from '#/lib/restaurant-share';
 import { addDays, nowInBrasilia, weekDays } from '#/lib/schedule';
+import { useRestaurantSettings } from '#/lib/use-restaurant-settings';
 import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import {
@@ -72,13 +75,7 @@ const RestaurantAccount = late(
 );
 
 const MEAL_ICONS = { breakfast: Coffee, lunch: UtensilsCrossed, dinner: Soup };
-const MEALS = MEAL_TIMES.map(({ key, label, start, end }) => ({
-    key,
-    label,
-    start,
-    end,
-    icon: MEAL_ICONS[key]
-}));
+const MEALS = MEAL_LABELS.map(({ key, label }) => ({ key, label, icon: MEAL_ICONS[key] }));
 
 declare module '@tanstack/history' {
     interface HistoryState {
@@ -96,8 +93,11 @@ export const Route = createFileRoute('/_app/ru')({
     loader: async ({ context: { queryClient }, location }) => {
         const now = nowInBrasilia();
         const search = loadRestaurantSearch(location.searchStr);
-        const opening = currentOrNextMeal(now);
-        const user = await loadQuery(queryClient, meQueryOptions);
+        const [user, config] = await Promise.all([
+            loadQuery(queryClient, meQueryOptions),
+            loadConfig(queryClient)
+        ]);
+        const opening = currentOrNextMeal(now, config?.restaurant);
         const menu = loadQuery(
             queryClient,
             menuQueryOptions({
@@ -112,7 +112,8 @@ export const Route = createFileRoute('/_app/ru')({
             today: now.date,
             defaultDate: opening.date,
             defaultMeal: opening.meal.key,
-            defaultCampus: campusOf(user?.unit?.code)
+            defaultCampus: campusOf(user?.unit?.code),
+            restaurant: config?.restaurant
         };
     },
     head: ({ loaderData, match }) =>
@@ -122,7 +123,8 @@ export const Route = createFileRoute('/_app/ru')({
                 meal: match?.search.meal ?? loaderData?.defaultMeal ?? restaurantSelection({}).meal,
                 campus: match?.search.campus ?? loaderData?.defaultCampus ?? 'Darcy'
             },
-            Boolean(match?.search.date || match?.search.meal || match?.search.campus)
+            Boolean(match?.search.date || match?.search.meal || match?.search.campus),
+            loaderData?.restaurant
         ),
     staticData: { header: RUHeader, wide: true },
     errorComponent: ErrorState,
@@ -211,7 +213,8 @@ function useMenuSelection() {
         () => true,
         () => false
     );
-    const opening = currentOrNextMeal(nowInBrasilia());
+    const settings = useRestaurantSettings(loaded?.restaurant);
+    const opening = currentOrNextMeal(nowInBrasilia(), settings);
     const defaultCampus = loaded?.defaultCampus ?? campusOf(user?.unit?.code);
     const defaults: RestaurantSelection =
         loaded && !hydrated
@@ -231,22 +234,23 @@ function useMenuSelection() {
             campus: campus === defaults.campus ? null : campus
         });
     };
-    return { selection, defaults, select };
+    return { selection, defaults, select, settings };
 }
 
 // O PDF marca alergia só com ícones ao lado do prato: ler pela posição pode errar, e aqui erro é saúde.
 const OFFICIAL_MENU_URL = 'https://ru.unb.br/cardapio-refeitorio/';
 
-const CLOSED: ReadonlySet<EmptyMenuReason> = new Set(['campus_closed', 'closed_day']);
+const CLOSED: ReadonlySet<EmptyMenuReason> = new Set(['closure', 'campus_closed', 'closed_day']);
 const OTHER_MEAL: ReadonlySet<EmptyMenuReason> = new Set(['meal_not_offered', 'meal_unavailable']);
 
 function emptyStateContent(
     reason: EmptyMenuReason,
-    campus: RestaurantSelection['campus'],
-    meal: (typeof MEALS)[number]
+    { campus, date }: Pick<RestaurantSelection, 'campus' | 'date'>,
+    meal: (typeof MEALS)[number],
+    settings: RestaurantSettings
 ) {
     return {
-        ...emptyMenuText(reason, campus, meal.label),
+        ...emptyMenuText(reason, campus, date, meal, settings),
         icon: CLOSED.has(reason)
             ? CalendarOff
             : OTHER_MEAL.has(reason)
@@ -264,6 +268,7 @@ function MenuEmptyState({
     campus,
     defaults,
     meal,
+    settings,
     onSelect
 }: {
     menu: DailyMenu | undefined;
@@ -272,12 +277,18 @@ function MenuEmptyState({
     campus: RestaurantSelection['campus'];
     defaults: RestaurantSelection;
     meal: (typeof MEALS)[number];
+    settings: RestaurantSettings;
     onSelect: (change: Partial<RestaurantSelection>) => void;
 }) {
-    const reason = emptyMenuReason(menu, campus, selectedDate, meal.key);
-    const { icon: Icon, title, description, hasAction } = emptyStateContent(reason, campus, meal);
+    const reason = emptyMenuReason(menu, campus, selectedDate, meal.key, settings);
+    const {
+        icon: Icon,
+        title,
+        description,
+        hasAction
+    } = emptyStateContent(reason, { campus, date: selectedDate }, meal, settings);
     const fallback = hasAction
-        ? fallbackMenuSelection(weekMenus, selectedDate, defaults, campus)
+        ? fallbackMenuSelection(weekMenus, selectedDate, defaults, campus, settings)
         : null;
 
     return (
@@ -310,7 +321,8 @@ function RUPage() {
     const {
         selection: { date: selectedDate, meal: selectedMeal, campus },
         defaults,
-        select
+        select,
+        settings
     } = useMenuSelection();
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const cardRequested = useLocation({ select: (location) => location.state.studentCard });
@@ -332,7 +344,10 @@ function RUPage() {
     const failureMessage = useFailureMessage('O site do RU não respondeu.');
     const menu = weekMenus?.find((item) => item.date === selectedDate);
     const meal = MEALS.find((item) => item.key === selectedMeal) ?? MEALS[1];
-    const sections = menu?.[selectedMeal] ?? [];
+    const time = settings.times[meal.key];
+    // fechado no painel vale mais que o cardápio já publicado
+    const closed = closureOn(campus, selectedDate, settings);
+    const sections = (!closed && menu?.[selectedMeal]) || [];
     // Só esta semana e a próxima; trocar de semana mantém o dia da semana.
     const days = weekDays(selectedDate, 7);
     const firstDay = weekDays(today, 7)[0].date;
@@ -393,7 +408,7 @@ function RUPage() {
                                 className="text-xs font-bold text-muted-foreground"
                                 aria-live="polite"
                             >
-                                {formatMenuDay(selectedDate, today)} · {meal.start}–{meal.end}
+                                {formatMenuDay(selectedDate, today)} · {time.start}–{time.end}
                             </p>
                             <Button
                                 variant="ghost"
@@ -422,11 +437,11 @@ function RUPage() {
                                     .
                                 </p>
                             </>
-                        ) : isPending ? (
+                        ) : isPending && !closed ? (
                             <p className="px-1 text-sm text-muted-foreground">
                                 <LoadingText>Carregando cardápio...</LoadingText>
                             </p>
-                        ) : isLoadingError ? (
+                        ) : isLoadingError && !closed ? (
                             <p className="px-1 text-sm text-muted-foreground">
                                 {failureMessage}{' '}
                                 <Button
@@ -446,6 +461,7 @@ function RUPage() {
                                 campus={campus}
                                 defaults={defaults}
                                 meal={meal}
+                                settings={settings}
                                 onSelect={(change) => select(change)}
                             />
                         )}

@@ -1,13 +1,13 @@
+import { closureOn } from '#/lib/restaurant';
 import { loadRestaurantSearch, restaurantSelection } from '#/lib/restaurant-share';
 
 export async function restaurantShareResponse(request: Request) {
     const search = loadRestaurantSearch(request);
-    const selection = restaurantSelection(search);
     const [
         { default: renderSvg },
         { Resvg },
         { RestaurantShareImage },
-        { loadSharedMenu },
+        { loadRestaurantSettings, loadSharedMenu },
         { restaurantImageFonts }
     ] = await Promise.all([
         import('satori'),
@@ -17,9 +17,12 @@ export async function restaurantShareResponse(request: Request) {
         import('#/lib/restaurant-image-fonts.server')
     ]);
     try {
-        const sections = await loadSharedMenu(request, selection);
+        const settings = await loadRestaurantSettings(request);
+        const selection = restaurantSelection(search, undefined, settings);
+        const closed = closureOn(selection.campus, selection.date, settings);
+        const sections = closed ? [] : await loadSharedMenu(request, selection);
         const svg = await renderSvg(
-            <RestaurantShareImage selection={selection} sections={sections} />,
+            <RestaurantShareImage selection={selection} sections={sections} settings={settings} />,
             { width: 1200, height: 630, fonts: restaurantImageFonts }
         );
         // Consome a renderização antes de responder para não cachear uma falha do renderer.

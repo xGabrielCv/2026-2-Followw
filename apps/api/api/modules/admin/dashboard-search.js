@@ -7,7 +7,7 @@ const SECTIONS = {
     overview: 'Acompanhamento', usage: 'Acompanhamento', operations: 'Acompanhamento', breakdown: 'Acompanhamento', sync: 'Acompanhamento', seatmonitor: 'Matrícula extraordinária',
     community: 'Comunidade', moderation: 'Comunidade', approvals: 'Comunidade', data: 'Comunidade', whatsnew: 'Comunidade', updatepopups: 'Comunidade', accountmenu: 'Comunidade', support: 'Comunidade', wrapped: 'Comunidade', recap: 'Comunidade', vinculos: 'Instalação',
     accounts: 'Instalação', system: 'Instalação', network: 'Instalação', audit: 'Instalação', logs: 'Instalação', limits: 'Instalação',
-    devices: 'Instalação', entry: 'Instalação', demo: 'Instalação', database: 'Instalação', security: 'Instalação', search: 'Instalação',
+    devices: 'Instalação', entry: 'Instalação', restaurant: 'Instalação', demo: 'Instalação', database: 'Instalação', security: 'Instalação', search: 'Instalação',
     links: 'Instalação', deploy: 'Instalação', notify: 'Instalação', curricula: 'Instalação',
 };
 

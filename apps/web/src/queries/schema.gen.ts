@@ -1729,8 +1729,14 @@ export interface components {
             campus_transport?: components["schemas"]["CampusTransport"] | null;
             entry?: components["schemas"]["AppEntry"];
             recap?: components["schemas"]["RecapConfig"];
+            restaurant?: components["schemas"]["RestaurantConfig"];
             /** Account */
             account?: components["schemas"]["PublicAccountGroup"][];
+            /**
+             * Install Card
+             * @enum {string}
+             */
+            install_card?: "top" | "bottom" | "off";
         };
         /** AppEntry */
         AppEntry: {
@@ -1772,6 +1778,17 @@ export interface components {
              * @enum {string}
              */
             home_summer_countdown: "desligado" | "todos" | "turmas";
+            /**
+             * Home Hidden
+             * @default []
+             */
+            home_hidden: ("noticias" | "lembretes" | "ru" | "semestre" | "desempenho")[];
+            /**
+             * Community Campus
+             * @default meu
+             * @enum {string}
+             */
+            community_campus: "meu" | "todos";
             /**
              * Wrapped Period
              * @default auto
@@ -1927,6 +1944,31 @@ export interface components {
             cursos_count?: number | null;
             /** Taxa Aprovacao */
             taxa_aprovacao?: number | null;
+        };
+        /**
+         * CampusDays
+         * @description As refeições de cada tipo de dia; vazio é fechado.
+         */
+        CampusDays: {
+            /**
+             * Weekdays
+             * @default [
+             *       "breakfast",
+             *       "lunch",
+             *       "dinner"
+             *     ]
+             */
+            weekdays: ("breakfast" | "lunch" | "dinner")[];
+            /**
+             * Saturday
+             * @default []
+             */
+            saturday: ("breakfast" | "lunch" | "dinner")[];
+            /**
+             * Sunday
+             * @default []
+             */
+            sunday: ("breakfast" | "lunch" | "dinner")[];
         };
         /** CampusTransport */
         CampusTransport: {
@@ -2156,6 +2198,26 @@ export interface components {
             basic_references: components["schemas"]["TeachingPlanReference"][];
             /** Complementary References */
             complementary_references: components["schemas"]["TeachingPlanReference"][];
+        };
+        /**
+         * Closure
+         * @description Um período sem atendimento, como o recesso.
+         */
+        Closure: {
+            /**
+             * Campus
+             * @default todos
+             */
+            campus: ("Darcy" | "Gama" | "Ceilandia" | "Planaltina" | "Fazenda") | "todos";
+            /** Starts */
+            starts: string;
+            /** Ends */
+            ends: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /**
          * Comparison
@@ -3123,6 +3185,49 @@ export interface components {
             semester: string;
             /** Classroom Number */
             classroom_number?: string | null;
+        };
+        /**
+         * MealPrices
+         * @description Em centavos.
+         */
+        MealPrices: {
+            /** Breakfast */
+            breakfast: number;
+            /** Lunch */
+            lunch: number;
+            /** Dinner */
+            dinner: number;
+        };
+        /** MealTime */
+        MealTime: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+        };
+        /** MealTimes */
+        MealTimes: {
+            /**
+             * @default {
+             *       "start": "07:00",
+             *       "end": "09:30"
+             *     }
+             */
+            breakfast: components["schemas"]["MealTime"];
+            /**
+             * @default {
+             *       "start": "11:00",
+             *       "end": "14:30"
+             *     }
+             */
+            lunch: components["schemas"]["MealTime"];
+            /**
+             * @default {
+             *       "start": "17:00",
+             *       "end": "19:30"
+             *     }
+             */
+            dinner: components["schemas"]["MealTime"];
         };
         /** MenuSection */
         MenuSection: {
@@ -4261,6 +4366,123 @@ export interface components {
             /** Resolved */
             resolved: boolean;
         };
+        /** RestaurantConfig */
+        RestaurantConfig: {
+            /**
+             * @default {
+             *       "breakfast": {
+             *         "end": "09:30",
+             *         "start": "07:00"
+             *       },
+             *       "lunch": {
+             *         "end": "14:30",
+             *         "start": "11:00"
+             *       },
+             *       "dinner": {
+             *         "end": "19:30",
+             *         "start": "17:00"
+             *       }
+             *     }
+             */
+            times: components["schemas"]["MealTimes"];
+            /**
+             * @default {
+             *       "breakfast": 200,
+             *       "lunch": 450,
+             *       "dinner": 450
+             *     }
+             */
+            group_2: components["schemas"]["MealPrices"];
+            /**
+             * @default {
+             *       "breakfast": 150,
+             *       "lunch": 250,
+             *       "dinner": 250
+             *     }
+             */
+            group_4: components["schemas"]["MealPrices"];
+            /**
+             * Low Balance
+             * @default true
+             */
+            low_balance: boolean;
+            /**
+             * Campuses
+             * @default {
+             *       "Darcy": {
+             *         "saturday": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ],
+             *         "sunday": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ],
+             *         "weekdays": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ]
+             *       },
+             *       "Gama": {
+             *         "saturday": [],
+             *         "sunday": [],
+             *         "weekdays": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ]
+             *       },
+             *       "Ceilandia": {
+             *         "saturday": [
+             *           "breakfast",
+             *           "lunch"
+             *         ],
+             *         "sunday": [],
+             *         "weekdays": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ]
+             *       },
+             *       "Planaltina": {
+             *         "saturday": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ],
+             *         "sunday": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ],
+             *         "weekdays": [
+             *           "breakfast",
+             *           "lunch",
+             *           "dinner"
+             *         ]
+             *       },
+             *       "Fazenda": {
+             *         "saturday": [],
+             *         "sunday": [],
+             *         "weekdays": [
+             *           "breakfast",
+             *           "lunch"
+             *         ]
+             *       }
+             *     }
+             */
+            campuses: {
+                [key: string]: components["schemas"]["CampusDays"];
+            };
+            /**
+             * Closures
+             * @default []
+             */
+            closures: components["schemas"]["Closure"][];
+        };
         /** RestaurantCredentials */
         RestaurantCredentials: {
             /** Token */
@@ -5022,16 +5244,16 @@ export interface components {
             total_cursos: number;
             /** Total Campi */
             total_campi: number;
-            /** Ingressantes */
-            ingressantes: number;
             /** Matriculados */
             matriculados: number;
+            /** Ingressantes */
+            ingressantes?: number | null;
             /** Concluintes */
-            concluintes: number;
+            concluintes?: number | null;
             /** Trancados */
-            trancados: number;
+            trancados?: number | null;
             /** Evadidos */
-            evadidos: number;
+            evadidos?: number | null;
             /** Taxa Media Formacao */
             taxa_media_formacao?: number | null;
             /** Taxa Media Evasao */
@@ -7039,6 +7261,8 @@ export interface operations {
                 completed?: string[];
                 /** @description Nas recomendações: as turmas do aluno como `CODIGO:AAAA.P:MENCAO:SITUACAO` (menção e situação podem vir vazias). O navegador as tem da lista de turmas; o servidor não guarda o histórico. */
                 history?: string[];
+                /** @description Só as matérias com turma no semestre. Se nenhuma encontrada tiver, todas vêm, com a lista de turmas vazia. */
+                offered?: boolean;
             };
             header?: {
                 /** @description `no-cache` (ou `max-age=0`) busca na origem antes de responder; `max-age=N` aceita cache de até N s; `stale-if-error[=N]` devolve o cache se a origem falhar; `only-if-cached` nunca busca (504 sem cache). */

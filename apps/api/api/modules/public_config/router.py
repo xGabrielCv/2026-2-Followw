@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from unb_browser import SemesterCalendar
 
 from api.academic_calendar import collected_calendar, read_custom_calendar
-from api.account_menu import PublicAccountGroup, public_menu, read_account_menu
+from api.account_menu import (
+    InstallCard,
+    PublicAccountGroup,
+    public_menu,
+    read_account_menu,
+)
 from api.app_entry import AppEntry, read_entry
 from api.cache import NoStore
 from api.campus_transport import CampusTransport, read_transport
@@ -38,6 +43,7 @@ from api.public_cache import public_json
 from api.rate_limit import publish_quota
 from api.recap_config import RecapConfig, read_recap
 from api.resilience import SingleFlight
+from api.restaurant_config import RestaurantConfig, read_restaurant
 from api.semester_alert import SemesterAlertConfig, read_alert
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
 from api.system_banner import PublicBanner, public_banner
@@ -112,8 +118,11 @@ class AppConfig(BaseModel):
     campus_transport: CampusTransport | None = None
     entry: AppEntry = Field(default_factory=AppEntry)
     recap: RecapConfig = Field(default_factory=RecapConfig)
+    restaurant: RestaurantConfig = Field(default_factory=RestaurantConfig)
     # os grupos da Conta no Perfil, só com o que está à mostra
     account: list[PublicAccountGroup] = Field(default_factory=list)
+    # o lugar, no Perfil, do convite para instalar o app
+    install_card: InstallCard = Field(default_factory=lambda: "top")
 
 
 async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
@@ -144,6 +153,7 @@ async def get_config(request: Request, db: DatabaseDep) -> Response:
     async def read(session: AsyncSession) -> AppConfig:
         links = await texts(session)
         resolved_menu, resolved_flags = await menu_and_flags(session)
+        account = await read_account_menu(session)
         # ferramenta ligada sem link aparece como "em breve"
         return AppConfig(
             menu=resolved_menu,
@@ -185,7 +195,9 @@ async def get_config(request: Request, db: DatabaseDep) -> Response:
             campus_transport=read_transport(),
             entry=await read_entry(session),
             recap=await read_recap(session),
-            account=public_menu(await read_account_menu(session)),
+            restaurant=await read_restaurant(session),
+            account=public_menu(account),
+            install_card=account.install_card,
         )
 
     return await public_json(request, "config", lambda: db.read(read))

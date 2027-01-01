@@ -4,13 +4,18 @@ import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import {
     cardIsExpired,
+    closureOn,
     currentOrNextMeal,
+    DEFAULT_RESTAURANT,
     emptyMenuReason,
+    emptyMenuText,
     fallbackMenuSelection,
     formatMenuDay,
     highlightMenu,
     insufficientMealBalance,
-    offeredMeals
+    offeredMeals,
+    previewMenuMeals,
+    type RestaurantSettings
 } from '#/lib/restaurant';
 import { nowInBrasilia } from '#/lib/schedule';
 
@@ -181,5 +186,126 @@ describe('estados vazios e fallback do RU por campus', () => {
             'Darcy'
         );
         expect(selection).toEqual({ date: '2026-10-05', meal: 'lunch' });
+    });
+});
+
+describe('o que o painel muda no RU', () => {
+    const settings = (changes: Partial<RestaurantSettings>): RestaurantSettings => ({
+        ...DEFAULT_RESTAURANT,
+        ...changes
+    });
+    const recess = settings({
+        closures: [
+            { campus: 'Gama', starts: '2026-10-05', ends: '2026-10-09', message: 'Obra.' },
+            { campus: 'todos', starts: '2026-12-24', ends: '2026-12-24', message: '' }
+        ]
+    });
+    const published: DailyMenu = {
+        date: '2026-10-06',
+        breakfast: null,
+        lunch: [section('main_dish', 'Frango')],
+        dinner: null
+    };
+
+    test('o horário novo muda qual é a próxima refeição', () => {
+        const later = settings({
+            times: { ...DEFAULT_RESTAURANT.times, lunch: { start: '11:00', end: '15:00' } }
+        });
+        const now = { date: '2026-10-05', weekday: 1, time: '14:45' };
+        expect(currentOrNextMeal(now).meal.key).toBe('dinner');
+        expect(currentOrNextMeal(now, later).meal).toEqual({
+            key: 'lunch',
+            label: 'Almoço',
+            start: '11:00',
+            end: '15:00'
+        });
+    });
+
+    test('o preço novo vale no aviso de saldo, que também pode ser desligado', () => {
+        const now = { date: '2026-10-05', weekday: 1, time: '12:00' };
+        const dearer = settings({ group_2: { breakfast: 300, lunch: 610, dinner: 610 } });
+        expect(insufficientMealBalance('5.00', 2, now)).toBeNull();
+        expect(insufficientMealBalance('5.00', 2, now, dearer)?.price).toBe(6.1);
+        expect(
+            insufficientMealBalance('0.00', 2, now, settings({ low_balance: false }))
+        ).toBeNull();
+    });
+
+    test('o fechamento vale nos dois extremos, só no campus marcado', () => {
+        expect(closureOn('Gama', '2026-10-04', recess)).toBeUndefined();
+        expect(closureOn('Gama', '2026-10-05', recess)?.message).toBe('Obra.');
+        expect(closureOn('Gama', '2026-10-09', recess)?.message).toBe('Obra.');
+        expect(closureOn('Gama', '2026-10-10', recess)).toBeUndefined();
+        expect(closureOn('Darcy', '2026-10-06', recess)).toBeUndefined();
+        expect(closureOn('Darcy', '2026-12-24', recess)).toBeDefined();
+    });
+
+    test('fechado, não oferece nada e vence o cardápio já publicado', () => {
+        expect(offeredMeals('Gama', '2026-10-06', recess)).toEqual([]);
+        expect(emptyMenuReason(published, 'Gama', '2026-10-06', 'lunch', recess)).toBe('closure');
+        const now = { date: '2026-10-05', weekday: 1, time: '12:00' };
+        const dishes = (campus: 'Gama' | 'Darcy') =>
+            previewMenuMeals([published], '2026-10-06', now, campus, recess).map(
+                (meal) => meal.dish
+            );
+        expect(dishes('Darcy')).toContain('Frango');
+        expect(dishes('Gama')).toEqual([undefined, undefined, undefined]);
+        expect(
+            fallbackMenuSelection(
+                [published],
+                '2026-10-05',
+                { date: '2026-10-05', meal: 'lunch' },
+                'Gama',
+                recess
+            )
+        ).toBeNull();
+    });
+
+    test('diz o período e o motivo do fechamento', () => {
+        expect(emptyMenuText('closure', 'Gama', '2026-10-06', undefined, recess)).toEqual({
+            title: 'RU fechado',
+            description: 'Sem atendimento de 05/10 a 09/10. Obra.'
+        });
+        expect(emptyMenuText('closure', 'Darcy', '2026-12-24', undefined, recess).description).toBe(
+            'Sem atendimento em 24/12.'
+        );
+    });
+
+    // o texto antigo era fixo por campus: dizia que Ceilândia fechava "aos domingos" mesmo que o
+    // dia fosse outro
+    test.each([
+        ['Gama', '2026-10-03', 'Sem refeições aos fins de semana'],
+        ['Fazenda', '2026-10-04', 'Sem refeições aos fins de semana'],
+        ['Ceilandia', '2026-10-04', 'Sem refeições aos domingos']
+    ] as const)('%s fechado em %s: %s', (campus, date, title) => {
+        expect(emptyMenuText('campus_closed', campus, date).title).toBe(title);
+    });
+
+    test('a refeição que falta é dita só nos dias em que falta', () => {
+        const dinner = { key: 'dinner', label: 'Jantar' } as const;
+        expect(emptyMenuText('meal_not_offered', 'Ceilandia', '2026-10-03', dinner)).toEqual({
+            title: 'Sem jantar aos sábados',
+            description: 'Este campus não oferece jantar aos sábados.'
+        });
+        expect(emptyMenuText('meal_not_offered', 'Fazenda', '2026-10-05', dinner)).toEqual({
+            title: 'Sem jantar neste campus',
+            description: 'Este campus não oferece jantar.'
+        });
+    });
+
+    test('campus sem nenhum dia marcado aparece fechado, sem dizer um dia errado', () => {
+        const shut = settings({
+            campuses: {
+                ...DEFAULT_RESTAURANT.campuses,
+                Gama: { weekdays: [], saturday: [], sunday: [] }
+            }
+        });
+        expect(emptyMenuReason(undefined, 'Gama', '2026-10-05', 'lunch', shut)).toBe(
+            'campus_closed'
+        );
+        expect(emptyMenuText('campus_closed', 'Gama', '2026-10-05', undefined, shut)).toEqual({
+            title: 'Sem refeições neste campus',
+            description: 'Este campus não tem atendimento.'
+        });
     });
 });

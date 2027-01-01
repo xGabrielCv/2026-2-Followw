@@ -7,10 +7,10 @@ import {
     parseAsStringLiteral
 } from 'nuqs/server';
 
-import type { MealKey } from '#/lib/restaurant';
+import type { MealKey, RestaurantSettings } from '#/lib/restaurant';
 import type { Campus } from '#/queries/restaurant';
 
-import { currentOrNextMeal, MEAL_TIMES } from '#/lib/restaurant';
+import { currentOrNextMeal, MEALS, mealTimes } from '#/lib/restaurant';
 import { nowInBrasilia } from '#/lib/schedule';
 import { publicPageHead } from '#/lib/seo';
 import { CAMPUS_LABELS, CAMPUS_OPTIONS } from '#/queries/restaurant';
@@ -27,7 +27,7 @@ const parseAsDay = createParser({
 
 export const restaurantSearchParsers = {
     date: parseAsDay,
-    meal: parseAsStringLiteral(MEAL_TIMES.map(({ key }) => key)),
+    meal: parseAsStringLiteral(MEALS.map(({ key }) => key)),
     campus: parseAsStringLiteral(CAMPUS_OPTIONS)
 };
 
@@ -46,9 +46,10 @@ export interface RestaurantSelection {
 
 export function restaurantSelection(
     search: RestaurantSearch,
-    campus: Campus = 'Darcy'
+    campus: Campus = 'Darcy',
+    settings?: RestaurantSettings
 ): RestaurantSelection {
-    const initial = currentOrNextMeal(nowInBrasilia());
+    const initial = currentOrNextMeal(nowInBrasilia(), settings);
     return {
         date: search.date ?? initial.date,
         meal: search.meal ?? initial.meal.key,
@@ -65,8 +66,12 @@ export function restaurantSharePath(selection: RestaurantSelection, path = '/ru'
     return `${path}?${params}`;
 }
 
-export function restaurantPageHead(selection: RestaurantSelection, filtered = true) {
-    const meal = MEAL_TIMES.find(({ key }) => key === selection.meal)!;
+export function restaurantPageHead(
+    selection: RestaurantSelection,
+    filtered = true,
+    settings?: RestaurantSettings
+) {
+    const meal = mealTimes(settings).find(({ key }) => key === selection.meal)!;
     const date = selection.date.split('-').toReversed().join('/');
     return publicPageHead({
         path: '/ru',

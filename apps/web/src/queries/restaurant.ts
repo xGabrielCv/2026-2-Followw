@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 
+import type { RestaurantSettings } from '#/lib/restaurant';
 import type { Day } from '#/lib/schedule';
 import type { components, operations } from '#/queries/schema.gen.ts';
 
@@ -78,18 +79,22 @@ export const menuQueryOptions = (options: Parameters<typeof weeklyMenuQueryOptio
 export function useMenuPreview({
     campus,
     date,
-    now
+    now,
+    settings,
+    enabled = true
 }: {
     campus: Campus;
     date: string;
     now: Day & { time: string };
+    settings?: RestaurantSettings;
+    enabled?: boolean;
 }) {
-    const current = useQuery(weeklyMenuQueryOptions({ campus, date }));
+    const current = useQuery({ ...weeklyMenuQueryOptions({ campus, date }), enabled });
     const nextMonday = addDays(weekDays(date, 7)[0].date, 7);
-    const needsNextWeek = date === now.date && currentOrNextMeal(now).date >= nextMonday;
+    const needsNextWeek = date === now.date && currentOrNextMeal(now, settings).date >= nextMonday;
     const next = useQuery({
         ...weeklyMenuQueryOptions({ campus, date: nextMonday }),
-        enabled: needsNextWeek
+        enabled: enabled && needsNextWeek
     });
     return {
         menus: [...(current.data ?? []), ...(needsNextWeek ? (next.data ?? []) : [])],

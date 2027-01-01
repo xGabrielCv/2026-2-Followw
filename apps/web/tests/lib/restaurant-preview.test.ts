@@ -16,7 +16,7 @@ function menu(date: string): DailyMenu {
 const date = '2026-11-10';
 const menus = [menu(date), menu('2026-11-11')];
 const preview = (time: string, data = menus) =>
-    previewMenuMeals(data, date, { date, weekday: 2, time }).map(
+    previewMenuMeals(data, date, { date, weekday: 2, time }, 'Darcy').map(
         (meal) => `${meal.date}:${meal.key}:${meal.dish}`
     );
 
@@ -35,11 +35,16 @@ describe('previewMenuMeals', () => {
     });
 
     test('refeição sem cardápio publicado vem sem prato, sem pular para outra', () => {
-        const result = previewMenuMeals([{ ...menu(date), lunch: null }], date, {
+        const result = previewMenuMeals(
+            [{ ...menu(date), lunch: null }],
             date,
-            weekday: 2,
-            time: '12:00'
-        });
+            {
+                date,
+                weekday: 2,
+                time: '12:00'
+            },
+            'Darcy'
+        );
 
         expect(result).toHaveLength(1);
         expect(result[0].key).toBe('lunch');
@@ -48,7 +53,7 @@ describe('previewMenuMeals', () => {
 
     test('outro dia retorna as três refeições daquele dia', () => {
         expect(
-            previewMenuMeals(menus, '2026-11-11', { date, weekday: 2, time: '08:00' }).map(
+            previewMenuMeals(menus, '2026-11-11', { date, weekday: 2, time: '08:00' }, 'Darcy').map(
                 (meal) => `${meal.date}:${meal.key}:${meal.dish}`
             )
         ).toEqual([

@@ -5,7 +5,7 @@ const OPTIONS = {
     // Início do app
     anonymous_page: 'Página inicial sem conta', logged_page: 'Página inicial com conta', ui_scale_auto: 'Tamanho da tela no automático',
     ui_scale_mobile: 'Tamanho da tela no celular', ui_scale_desktop: 'Tamanho da tela no computador', dpo_preliminar_padrao: 'Prévia do Anuário por padrão',
-    home_summer_countdown: 'Contagem do verão na Início', wrapped_period: 'Período do Wrapped', wrapped_opens: 'Wrapped abre em', wrapped_closes: 'Wrapped fecha em',
+    home_summer_countdown: 'Contagem do verão na Início', home_hidden: 'Escondido na Início', community_campus: 'Campus com que a Comunidade abre', wrapped_period: 'Período do Wrapped', wrapped_opens: 'Wrapped abre em', wrapped_closes: 'Wrapped fecha em',
     // Limites
     lost_storage_gb: 'Espaço dos achados (GB)', lost_archive_days: 'Dias até arquivar achados', lost_expiry_days: 'Dias até apagar achados', lost_photos: 'Fotos por achado',
     lost_total_mb: 'MB por achado', materials_file_mb: 'MB por arquivo de material', materials_per_subject: 'Arquivos por matéria', materials_subject_mb: 'MB por matéria',
@@ -44,6 +44,10 @@ const OPTIONS = {
     // Vínculos
     allow_switch: 'Permite trocar de vínculo', auto_single: 'Entra direto com um só vínculo', hide_unsupported: 'Esconde vínculos sem suporte', hide_inactive: 'Esconde vínculos inativos',
     remember_days: 'Dias lembrando a escolha',
+    // Restaurante universitário
+    times: 'Horários', start: 'começa', end: 'termina', breakfast: 'café da manhã', lunch: 'almoço', dinner: 'jantar', group_2: 'Preço no Grupo 2 (centavos)',
+    group_4: 'Preço no Grupo 4 (centavos)', low_balance: 'Aviso de saldo baixo', campuses: 'Dias de cada campus', campus: 'campus', weekdays: 'segunda a sexta',
+    saturday: 'sábado', sunday: 'domingo', closures: 'Fechamentos',
     // Monitor de vagas
     registrations_open: 'Cadastro aberto', require_login: 'Exige conta', collection_paused: 'Leitura pausada', sending_paused: 'Envio pausado', auto_semester: 'Semestre automático',
     auto_dates: 'Datas automáticas', starts_at: 'Começa em', ends_at: 'Termina em', read_from_hour: 'Lê a partir das', read_until_hour: 'Lê até as', workers: 'Leituras ao mesmo tempo',
@@ -82,6 +86,8 @@ const VALUES = {
     monthly: 'todo mês', dates: 'nas datas escolhidas', always: 'sempre', month: 'pelo mês', after_classes: 'depois das aulas', date: 'numa data',
     mark: 'só marca', hold: 'segura para análise', block: 'barra', incluir: 'incluir a prévia', fechados: 'só anos fechados',
     whatsnew: 'novidades', alert: 'lembrete do semestre', share: 'convite de compartilhar', event: 'aviso de atualização', reminder: 'lembrete',
+    noticias: 'Últimas notícias', lembretes: 'Lembretes', ru: 'Cardápio do RU', semestre: 'Semestre', desempenho: 'Desempenho',
+    meu: 'o do aluno', todos: 'todos', breakfast: 'café da manhã', lunch: 'almoço', dinner: 'jantar',
     first_day: 'primeiro dia', last_day: 'último dia', mid_semester: 'meio do semestre', post_semester: 'depois do semestre',
 };
 const TARGETS = {
@@ -92,7 +98,11 @@ const TARGETS = {
 
 export const TARGET_OPTIONS = Object.entries(TARGETS).sort(([, a], [, b]) => a.localeCompare(b, 'pt-BR'));
 export const targetName = (code) => TARGETS[code] || code;
-const translate = (value) => (Array.isArray(value) ? value.map(translate) : (typeof value === 'string' && VALUES[value]) || value);
+const translate = (value) => {
+    if (Array.isArray(value)) return value.map(translate);
+    if (value && typeof value === 'object') return Object.entries(value).map(([key, item]) => `${OPTIONS[key] || key} ${[optionValue([key], item)].flat().join(', ') || '—'}`).join(', ');
+    return (typeof value === 'string' && VALUES[value]) || value;
+};
 /** Os códigos que as opções guardam viram texto; o que a pessoa digitou (títulos, sites) fica como está. */
 export const optionValue = (path, value) => (/title|message|body|text|domains|repo|branch/.test(path.at(-1)) ? value : translate(value));
 export const optionName = (path) => path.map((part) => OPTIONS[part] || part).join(' › ');
