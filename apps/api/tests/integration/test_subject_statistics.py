@@ -476,6 +476,33 @@ def test_duas_pessoas_liberam_mesma_turma_sem_duplicar_indices_e_revogam_separad
         assert session.scalar(select(Classroom)).statistics == _shares(70)
 
 
+def test_desfazer_vale_mesmo_se_a_turma_perdeu_o_indice(
+    client, database, cookies, stub_sigaa
+):
+    """Quem desfaz a liberação não pode depender do que o índice da turma virou depois."""
+    with database.begin() as session:
+        session.add(Subject(code="FGA0003", name="A"))
+        ana = Professor(name="ANA SOUZA", siape=123)
+        session.add(ana)
+        _classroom(session, "FGA0003", "01", "2025.1", _shares(70), ana, shared=False)
+    stub_sigaa.classrooms.list_classrooms.return_value = [
+        SigaaClassroom(
+            id="TURMA01",
+            number="01",
+            semester="2025.1",
+            subject=SigaaSubject(code="FGA0003", name="A"),
+        )
+    ]
+    client.cookies.update(cookies(refresh=CREDENCIAIS))
+    keys = client.put("/me/statistics-sharing", json={"shared": True}).json()["keys"]
+    assert keys
+    with database.begin() as session:
+        session.scalar(select(Classroom)).statistics = None
+    client.put("/me/statistics-sharing", json={"shared": False, "keys": keys})
+    with database() as session:
+        assert session.scalars(select(SharedStatistics)).all() == []
+
+
 def test_compartilhamento_include_closing_pega_turma_consolidada_sem_duplicar_semestres_diferentes(
     client, database, cookies, stub_sigaa
 ):

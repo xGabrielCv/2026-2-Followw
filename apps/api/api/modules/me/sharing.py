@@ -142,7 +142,10 @@ async def _share(
     classrooms: list,
     shared: bool,
 ) -> tuple[int, dict[uuid.UUID, str]]:
-    """Grava (ou apaga) a liberação de cada turma com índice; devolve quantas."""
+    """Grava a liberação de cada turma com índice (ou desfaz as suas); devolve quantas."""
+    if not shared:
+        await _withdraw(session, classrooms, keys_in)
+        return 0, {}
     if not classrooms:
         return 0, {}
     with_statistics = list(
@@ -155,49 +158,51 @@ async def _share(
     if not with_statistics:
         return 0, {}
     minted: dict[uuid.UUID, str] = {}
-    if shared:
-        existing = set(
-            await session.scalars(
-                select(SharedStatistics.sharer_key).where(
-                    SharedStatistics.classroom_id.in_(with_statistics)
-                )
+    existing = set(
+        await session.scalars(
+            select(SharedStatistics.sharer_key).where(
+                SharedStatistics.classroom_id.in_(with_statistics)
             )
         )
-        rows = []
-        for id_ in with_statistics:
-            known = keys_in.get(id_)
-            if known and resource_key(known) in existing:
-                continue  # já liberada com esta chave: não conta duas vezes
-            fresh = secrets.token_hex(32)
-            minted[id_] = fresh
-            rows.append({"classroom_id": id_, "sharer_key": resource_key(fresh)})
-        if rows:
-            set_context(
-                scope="statistics_share",
-                share_keys=",".join(row["sharer_key"] for row in rows),
-            )
-            await apply_context(session)
-            await session.execute(
-                insert(SharedStatistics).values(rows).on_conflict_do_nothing()
-            )
-    else:
+    )
+    rows = []
+    for id_ in with_statistics:
+        known = keys_in.get(id_)
+        if known and resource_key(known) in existing:
+            continue  # já liberada com esta chave: não conta duas vezes
+        fresh = secrets.token_hex(32)
+        minted[id_] = fresh
+        rows.append({"classroom_id": id_, "sharer_key": resource_key(fresh)})
+    if rows:
         set_context(
             scope="statistics_share",
-            share_keys=",".join(resource_key(key) for key in keys_in.values()),
+            share_keys=",".join(row["sharer_key"] for row in rows),
         )
         await apply_context(session)
-        # Só a liberação de quem tem a chave: outro aluno que liberou a mesma turma continua valendo.
-        pairs = [
-            (id_, resource_key(known))
-            for id_ in classrooms
-            if (known := keys_in.get(id_))
-        ]
-        if pairs:
-            await session.execute(
-                delete(SharedStatistics).where(
-                    tuple_(
-                        SharedStatistics.classroom_id, SharedStatistics.sharer_key
-                    ).in_(pairs)
-                )
-            )
+        await session.execute(
+            insert(SharedStatistics).values(rows).on_conflict_do_nothing()
+        )
     return len(with_statistics), minted
+
+
+async def _withdraw(
+    session: AsyncSession, classrooms: list, keys_in: dict[uuid.UUID, str]
+) -> None:
+    """Desfaz as liberações de quem tem a chave, qualquer que seja o índice da turma agora.
+
+    Outro aluno que liberou a mesma turma continua valendo.
+    """
+    pairs = [
+        (id_, resource_key(known)) for id_ in classrooms if (known := keys_in.get(id_))
+    ]
+    if not pairs:
+        return
+    set_context(scope="statistics_share", share_keys=",".join(key for _, key in pairs))
+    await apply_context(session)
+    await session.execute(
+        delete(SharedStatistics).where(
+            tuple_(SharedStatistics.classroom_id, SharedStatistics.sharer_key).in_(
+                pairs
+            )
+        )
+    )
