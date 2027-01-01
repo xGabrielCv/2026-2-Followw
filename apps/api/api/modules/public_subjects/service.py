@@ -124,6 +124,7 @@ class PublicSubjectService:
         account: Account | None = None,
         completed: frozenset[str] = frozenset(),
         history: tuple[HistoryItem, ...] = (),
+        offered: bool = False,
     ) -> list[CatalogSubject]:
         if q is None and code is None and unit is None:
             if account is None:
@@ -138,18 +139,32 @@ class PublicSubjectService:
             # Sem login não há escrita nenhuma: transação só de leitura.
             return await self._db.read(
                 lambda session: _search(
-                    session, q, code, unit, semester, None, create_missing=False
+                    session,
+                    q,
+                    code,
+                    unit,
+                    semester,
+                    None,
+                    create_missing=False,
+                    offered=offered,
                 )
             )
         result, needs_write = await self._db.read(
             lambda session: _search_with_status(
-                session, q, code, unit, semester, profile
+                session, q, code, unit, semester, profile, offered
             )
         )
         if needs_write:
             return await self._db.write(
                 lambda session: _search(
-                    session, q, code, unit, semester, profile, create_missing=True
+                    session,
+                    q,
+                    code,
+                    unit,
+                    semester,
+                    profile,
+                    create_missing=True,
+                    offered=offered,
                 )
             )
         return result
@@ -162,12 +177,21 @@ async def _search_with_status(
     unit: int | str | None,
     semester: str | None,
     profile: SigaaProfile,
+    offered: bool,
 ) -> tuple[list[CatalogSubject], bool]:
     found = await enrollment(session, profile, create_missing=False)
     if found.course is None and profile.course and profile.unit:
         return [], True
     return await _search(
-        session, q, code, unit, semester, profile, create_missing=False, resolved=found
+        session,
+        q,
+        code,
+        unit,
+        semester,
+        profile,
+        create_missing=False,
+        resolved=found,
+        offered=offered,
     ), False
 
 
@@ -181,6 +205,7 @@ async def _search(
     *,
     create_missing: bool = True,
     resolved=None,
+    offered: bool = False,
 ) -> list[CatalogSubject]:
     repository = SubjectCatalogRepository(session)
     unit_id = await find_unit_id(session, unit)
@@ -196,13 +221,17 @@ async def _search(
             curriculum = await RecommendationRepository(session).components(
                 curriculum_id
             )
-    subjects = await repository.list_subjects(
-        q=q,
-        code=code,
-        unit_id=unit_id,
-        semester=semester,
-        curriculum_id=curriculum_id,
-    )
+    filters = {
+        "q": q,
+        "code": code,
+        "unit_id": unit_id,
+        "semester": semester,
+        "curriculum_id": curriculum_id,
+    }
+    subjects = await repository.list_subjects(**filters, offered=offered)
+    if offered and not subjects:
+        # A matéria existe, só não tem turma: quem buscou precisa saber disso, e não "nada encontrado".
+        subjects = await repository.list_subjects(**filters)
     return await _catalog(session, curriculum, subjects, semester, curriculum_id)
 
 

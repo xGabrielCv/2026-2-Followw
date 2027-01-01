@@ -281,8 +281,12 @@ class SubjectCatalogRepository:
         unit_id: int | None = None,
         semester: str | None = None,
         curriculum_id: UUID | None = None,
+        offered: bool = False,
     ) -> list[Subject]:
-        """Cada componente com as turmas de `semester` (o regular ativo mais recente, se omitido)."""
+        """Cada componente com as turmas de `semester` (o regular ativo mais recente, se omitido).
+
+        `offered` deixa só quem tem turma nesse semestre.
+        """
         semester = semester or await self.latest_semester()
         query = select(Subject).order_by(Subject.code)
         if code is not None:
@@ -293,9 +297,10 @@ class SubjectCatalogRepository:
             query = query.where(Subject.unit_id == unit_id)
         if q is not None:
             query = query.where(_matches_query(q, semester, curriculum_id))
-        offered = selectinload(
-            Subject.classrooms.and_(
-                Classroom.semester == semester, Classroom.offer_active.is_(True)
+        active = (Classroom.semester == semester, Classroom.offer_active.is_(True))
+        if offered:
+            query = query.where(
+                Subject.code.in_(select(Classroom.subject_code).where(*active))
             )
-        )
-        return list(await self._session.scalars(query.options(offered)))
+        classrooms = selectinload(Subject.classrooms.and_(*active))
+        return list(await self._session.scalars(query.options(classrooms)))

@@ -239,6 +239,57 @@ def test_com_login_materias_trazem_o_tipo_da_matriz(
     stub_sigaa.profile.get_profile.assert_not_awaited()
 
 
+def test_so_ofertadas_deixa_de_fora_o_que_nao_tem_turma(client, catalog, database):
+    with database.begin() as session:
+        session.add_all(
+            [
+                Classroom(subject_code="MAT0025", number="01", semester="2026.2"),
+                Classroom(subject_code="MAT0031", number="01", semester="2026.1"),
+                Classroom(
+                    subject_code="FGA0001",
+                    number="01",
+                    semester="2026.2",
+                    offer_active=False,
+                ),
+            ]
+        )
+
+    def codes(q, **params):
+        found = _search(client, q=q, type="subjects", semester="2026.2", **params)
+        return [
+            (subject["code"], len(subject["classrooms"]))
+            for subject in found["subjects"]
+        ]
+
+    assert codes("matematica") == [("MAT0025", 1), ("MAT0031", 0)]
+    assert codes("matematica", offered=True) == [("MAT0025", 1)]
+    # nenhuma com turma: a matéria existe, e a tela precisa dizer isso
+    assert codes("calculo", offered=True) == [("FGA0001", 0)]
+    assert codes("nada parecido", offered=True) == []
+
+
+def test_busca_repetida_sem_login_vem_do_json_pronto(client, catalog, monkeypatch):
+    from api.modules.public_search.service import SearchService
+
+    calls = []
+    original = SearchService.search
+
+    async def search(self, *args, **kwargs):
+        calls.append(args)
+        return await original(self, *args, **kwargs)
+
+    monkeypatch.setattr(SearchService, "search", search)
+    first = client.get(URL, params={"q": "matematica"})
+    again = client.get(URL, params={"q": "matematica"})
+    assert first.json() == again.json() and len(calls) == 1
+    assert again.headers["cache-control"] == "no-store"
+    assert again.headers["vary"].startswith("Cookie, Authorization")
+    # outro pedido não recebe a resposta deste
+    for other in ({"type": "courses"}, {"unit": 518}, {"offered": True}):
+        client.get(URL, params={"q": "matematica"} | other)
+    assert len(calls) == 4
+
+
 def test_openapi_documenta_a_busca(client):
     schema = client.get("/openapi.json").json()
     operation = schema["paths"]["/public/search"]["get"]

@@ -46,10 +46,12 @@ class SearchService:
         unit: int | str | None,
         account: Account | None,
         semester: str | None = None,
+        *,
+        offered: bool = False,
     ) -> SearchResult:
         searches: dict[SearchType, Callable[[], Awaitable[Any]]] = {
             "subjects": lambda: self._subjects.search(
-                q, unit=unit, semester=semester, account=account
+                q, unit=unit, semester=semester, account=account, offered=offered
             ),
             "courses": lambda: self._courses.list_courses(
                 q, unit, 1, COURSES_PAGE_SIZE
