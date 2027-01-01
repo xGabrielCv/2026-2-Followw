@@ -9,10 +9,10 @@ import type { UserProfile } from '#/queries/me';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
 import { MatrixSelector } from '#/components/graduation/MatrixSelector';
+import { NumberInput } from '#/components/NumberInput';
 import { IntegralizationNotice } from '#/components/profile/IntegralizationNotice';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -399,16 +399,13 @@ export function IntegralizationSimulator({
                             <label htmlFor="extra-optional-hours" className="text-xs font-medium">
                                 Horas extras como optativa (h)
                             </label>
-                            <Input
+                            <NumberInput
                                 id="extra-optional-hours"
-                                type="number"
-                                min={0}
                                 max={1200}
                                 step={15}
+                                empty={0}
                                 value={extraOptional}
-                                onChange={(event) =>
-                                    setExtraOptional(Math.max(0, Number(event.target.value) || 0))
-                                }
+                                onValue={setExtraOptional}
                             />
                             <div className="flex flex-wrap gap-1">
                                 {EXTRA_PRESETS.map((preset) => (
@@ -431,18 +428,13 @@ export function IntegralizationSimulator({
                             >
                                 Horas extras complementares (h)
                             </label>
-                            <Input
+                            <NumberInput
                                 id="extra-complementary-hours"
-                                type="number"
-                                min={0}
                                 max={600}
                                 step={15}
+                                empty={0}
                                 value={extraComplementary}
-                                onChange={(event) =>
-                                    setExtraComplementary(
-                                        Math.max(0, Number(event.target.value) || 0)
-                                    )
-                                }
+                                onValue={setExtraComplementary}
                             />
                             <div className="flex flex-wrap gap-1">
                                 {EXTRA_PRESETS.map((preset) => (

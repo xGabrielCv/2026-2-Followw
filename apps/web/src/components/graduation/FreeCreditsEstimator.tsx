@@ -2,8 +2,8 @@ import { Info, Layers } from 'lucide-react';
 import { useState } from 'react';
 
 import { hours } from '#/components/graduation/Sections';
+import { NumberInput } from '#/components/NumberInput';
 import { Card } from '#/components/ui/card';
-import { Input } from '#/components/ui/input';
 import { useAppConfig } from '#/queries/app-config';
 
 export function FreeCreditsEstimator({
@@ -47,16 +47,13 @@ export function FreeCreditsEstimator({
                     <label htmlFor="free-credits-input" className="font-medium text-foreground">
                         Créditos livres (15h/cred)
                     </label>
-                    <Input
+                    <NumberInput
                         id="free-credits-input"
-                        type="number"
-                        min={0}
                         max={60}
                         step={1}
+                        empty={0}
                         value={freeCredits}
-                        onChange={(event) =>
-                            setFreeCredits(Math.max(0, Number(event.target.value) || 0))
-                        }
+                        onValue={setFreeCredits}
                     />
                     <span className="text-[11px] text-muted-foreground">
                         {hours(freeHours)} equivalentes
@@ -66,32 +63,26 @@ export function FreeCreditsEstimator({
                     <label htmlFor="ext-hours-input" className="font-medium text-foreground">
                         Horas de extensão (ACE)
                     </label>
-                    <Input
+                    <NumberInput
                         id="ext-hours-input"
-                        type="number"
-                        min={0}
                         max={800}
                         step={15}
+                        empty={0}
                         value={extensionHours}
-                        onChange={(event) =>
-                            setExtensionHours(Math.max(0, Number(event.target.value) || 0))
-                        }
+                        onValue={setExtensionHours}
                     />
                 </div>
                 <div className="flex flex-col gap-1">
                     <label htmlFor="comp-hours-input" className="font-medium text-foreground">
                         Atividades complementares (h)
                     </label>
-                    <Input
+                    <NumberInput
                         id="comp-hours-input"
-                        type="number"
-                        min={0}
                         max={600}
                         step={15}
+                        empty={0}
                         value={complementaryHours}
-                        onChange={(event) =>
-                            setComplementaryHours(Math.max(0, Number(event.target.value) || 0))
-                        }
+                        onValue={setComplementaryHours}
                     />
                 </div>
             </div>
@@ -102,7 +93,7 @@ export function FreeCreditsEstimator({
                 </span>
                 {totalPending > 0 && (
                     <span>
-                        Saldo frente ao pendente no SIGAA ({hours(totalPending)}):{' '}
+                        Saldo frente ao que falta ({hours(totalPending)}):{' '}
                         <strong className="text-foreground">
                             {remaining === 0
                                 ? 'coberto (estimativa)'
