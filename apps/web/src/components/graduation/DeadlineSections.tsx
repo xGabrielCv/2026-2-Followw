@@ -365,7 +365,7 @@ export function FlowHeatSection({ data }: { data: Ready }) {
                             heat(item.percent, item.total > 0)
                         )}
                     >
-                        <span className="text-[10px] text-muted-foreground">{item.period}º</span>
+                        <span className="text-[10px]">{item.period}º</span>
                         <span className="text-sm font-semibold tabular-nums">{item.percent}%</span>
                         {item.late > 0 && (
                             <span className="text-[10px] font-medium text-destructive">

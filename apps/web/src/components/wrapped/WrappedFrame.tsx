@@ -22,7 +22,7 @@ export function WrappedFrame({
     const transition = useCardTransition('close');
 
     return (
-        <div className="fixed inset-0 flex items-center justify-center gap-6 overflow-hidden bg-wrapped-ink max-sm:max-h-dvh">
+        <main className="fixed inset-0 flex items-center justify-center gap-6 overflow-hidden bg-wrapped-ink max-sm:max-h-dvh">
             <div
                 aria-hidden
                 className={cn(
@@ -54,6 +54,6 @@ export function WrappedFrame({
             <div className="relative z-10 hidden w-12 shrink-0 flex-col gap-3 sm:flex">
                 {controls}
             </div>
-        </div>
+        </main>
     );
 }

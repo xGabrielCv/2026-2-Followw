@@ -19,7 +19,7 @@ export function SubjectColorPicker({ code, automatic }: { code: string; automati
                     Cor na agenda
                 </span>
                 <fieldset
-                    className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+                    className="flex min-w-0 flex-1 flex-wrap items-center"
                     aria-label="Cor da matéria"
                 >
                     {SUBJECT_COLORS.map((color, index) => (
@@ -30,16 +30,21 @@ export function SubjectColorPicker({ code, automatic }: { code: string; automati
                             aria-label={`Cor ${index + 1}`}
                             disabled={disabled}
                             onClick={() => setColor(code, index)}
-                            className={cn(
-                                'flex size-5 items-center justify-center rounded-full transition-transform outline-none hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
-                                color.solid,
-                                index === current &&
-                                    'ring-2 ring-foreground ring-offset-1 ring-offset-card'
-                            )}
+                            // a bolinha é pequena; a área de toque vai até a vizinha
+                            className="group flex size-7 items-center justify-center rounded-full outline-none disabled:opacity-50"
                         >
-                            {index === current && (
-                                <Check className="size-3 text-background" aria-hidden="true" />
-                            )}
+                            <span
+                                className={cn(
+                                    'flex size-5 items-center justify-center rounded-full transition-transform group-hover:scale-110 group-focus-visible:ring-3 group-focus-visible:ring-ring/50',
+                                    color.solid,
+                                    index === current &&
+                                        'ring-2 ring-foreground ring-offset-1 ring-offset-card'
+                                )}
+                            >
+                                {index === current && (
+                                    <Check className="size-3 text-background" aria-hidden="true" />
+                                )}
+                            </span>
                         </button>
                     ))}
                 </fieldset>

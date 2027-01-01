@@ -249,12 +249,16 @@ function HistorySection({ history }: { history: HistoryStatistics }) {
                     {GRADES.map((grade) => (
                         <div key={grade} className="flex items-center gap-3 text-sm">
                             <dt className="w-7 shrink-0 font-semibold">{grade}</dt>
-                            <Progress
-                                className="flex-1"
-                                value={percent(history.grades[grade], top)}
-                                aria-label={`Menção ${grade}`}
-                            />
-                            <dd className="w-6 text-right tabular-nums">{history.grades[grade]}</dd>
+                            <dd className="flex flex-1 items-center gap-3">
+                                <Progress
+                                    className="flex-1"
+                                    value={percent(history.grades[grade], top)}
+                                    aria-label={`Menção ${grade}`}
+                                />
+                                <span className="w-6 text-right tabular-nums">
+                                    {history.grades[grade]}
+                                </span>
+                            </dd>
                         </div>
                     ))}
                 </dl>

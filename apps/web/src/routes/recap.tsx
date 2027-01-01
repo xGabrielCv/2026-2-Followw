@@ -110,7 +110,7 @@ function RecapPage() {
             : 'Nenhum recap disponível agora.';
     }
     return (
-        <div className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-wrapped-purple px-8 text-center text-white">
+        <main className="fixed inset-0 flex flex-col items-center justify-center gap-6 bg-wrapped-purple px-8 text-center text-white">
             <output className="text-2xl font-black tracking-tight text-balance">{message}</output>
             {checking && <SkipAttendance onSkip={() => setSkipped(true)} />}
             <Link
@@ -119,6 +119,6 @@ function RecapPage() {
             >
                 Voltar ao início
             </Link>
-        </div>
+        </main>
     );
 }

@@ -64,14 +64,14 @@ export const ClassCard: React.FC<ClassCardProps> = ({
     const body = (
         <>
             <div className="pointer-events-none relative flex items-center gap-2">
-                <h3
+                <h2
                     className={cn(
                         'min-w-0 flex-1 text-sm leading-snug font-semibold',
                         compact ? 'line-clamp-1' : 'line-clamp-2'
                     )}
                 >
                     {title}
-                </h3>
+                </h2>
                 {indicator}
             </div>
             <div className="pointer-events-none relative flex items-center gap-1 text-xs text-muted-foreground">

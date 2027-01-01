@@ -13,9 +13,9 @@ export const LoginPromptCard: React.FC = () => {
                 </div>
 
                 <div className="flex-1">
-                    <h3 className="text-lg font-bold tracking-tight text-foreground">
+                    <h2 className="text-lg font-bold tracking-tight text-foreground">
                         Acesse com sua Matrícula UnB
-                    </h3>
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         Conecte sua conta do SIGAA para ver suas turmas, horários e muito mais.
                     </p>

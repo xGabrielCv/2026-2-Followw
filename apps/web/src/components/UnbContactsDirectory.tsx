@@ -22,12 +22,12 @@ export function UnbContactsDirectory() {
                     <Card key={contact.unit} size="sm" className="gap-1.5 px-4 text-xs">
                         <p className="text-sm font-semibold text-foreground">{contact.unit}</p>
                         <p className="text-muted-foreground">{contact.description}</p>
-                        <ul className="flex flex-col gap-1">
+                        <ul className="flex flex-col">
                             {contact.emails.map((email) => (
                                 <li key={email}>
                                     <a
                                         href={`mailto:${email}`}
-                                        className="inline-flex items-center gap-1.5 break-all text-primary hover:underline"
+                                        className="inline-flex min-h-7 items-center gap-1.5 break-all text-primary hover:underline"
                                     >
                                         <Mail className="size-3.5 shrink-0" aria-hidden="true" />
                                         {email}
@@ -38,7 +38,7 @@ export function UnbContactsDirectory() {
                                 <li key={phone}>
                                     <a
                                         href={phoneHref(phone)}
-                                        className="inline-flex items-center gap-1.5 text-primary tabular-nums hover:underline"
+                                        className="inline-flex min-h-7 items-center gap-1.5 text-primary tabular-nums hover:underline"
                                     >
                                         <Phone className="size-3.5 shrink-0" aria-hidden="true" />
                                         {phone}
@@ -51,7 +51,7 @@ export function UnbContactsDirectory() {
                             target="_blank"
                             rel="noopener noreferrer"
                             referrerPolicy="no-referrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline underline-offset-4"
+                            className="inline-flex min-h-7 items-center gap-1 self-start text-[11px] text-muted-foreground underline underline-offset-4"
                         >
                             Fonte oficial
                             <ExternalLink className="size-3" aria-hidden="true" />
