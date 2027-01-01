@@ -16,6 +16,7 @@ import type { Campus } from '#/queries/groups';
 
 import { NewPostDialog } from '#/components/community/NewPostDialog';
 import { PausedNotice } from '#/components/community/PausedNotice';
+import { Disclosure } from '#/components/Disclosure';
 import { ErrorCard, ErrorState, StaleDataNotice } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoadingText } from '#/components/LoadingText';
@@ -26,10 +27,11 @@ import { Button } from '#/components/ui/button';
 import { useIsOwn } from '#/lib/author';
 import { CAMPUS_LABELS, CAMPUSES, campusOfUnit } from '#/lib/campus';
 import { useDebounced } from '#/lib/debounce';
+import { loadConfig } from '#/lib/entry';
 import { POST_KIND_LABELS, TOPIC_LABELS, TOPICS } from '#/lib/forum-kinds';
 import { relativeTime } from '#/lib/relative-time';
 import { cn } from '#/lib/shadcn';
-import { useFeaturePaused } from '#/queries/app-config';
+import { useAppConfig, useFeaturePaused } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { forumListQueryOptions } from '#/queries/community';
 import { loadQuery } from '#/queries/load';
@@ -40,6 +42,15 @@ const KINDS = [ALL, 'duvida', 'dica', 'experiencia', 'recurso', 'post'] as const
 const TOPIC_OPTIONS = [ALL, ...TOPICS] as const;
 const ORDERS = ['recent', 'active', 'unanswered', 'unresolved', 'resolved'] as const;
 const CAMPUS_OPTIONS = [ALL, ...CAMPUSES] as const;
+const ORDER_LABELS = {
+    recent: 'Mais recentes',
+    active: 'Movimentadas',
+    unanswered: 'Sem resposta',
+    unresolved: 'Dúvidas abertas',
+    resolved: 'Resolvidas'
+};
+const MY_SUBJECTS = 'Das minhas matérias';
+const MY_COURSE = 'Só do meu curso';
 
 const comunidadeParsers = {
     q: parseAsString.withDefault(''),
@@ -64,8 +75,12 @@ export const Route = createFileRoute('/_app/comunidade')({
     }),
     // A primeira página das conversas vai pronta no HTML; o LCP não espera o JavaScript.
     loader: async ({ context: { queryClient }, deps }) => {
-        const user = await loadQuery(queryClient, meQueryOptions);
-        if (deps.minhas) return;
+        const [user, config] = await Promise.all([
+            loadQuery(queryClient, meQueryOptions),
+            loadConfig(queryClient)
+        ]);
+        const openAll = config?.entry?.community_campus === 'todos';
+        if (deps.minhas) return { openAll };
         const text = (deps.q ?? '').trim();
         await queryClient
             .infiniteQuery(
@@ -74,13 +89,15 @@ export const Route = createFileRoute('/_app/comunidade')({
                         kind: deps.kind ?? ALL,
                         topic: deps.topic ?? ALL,
                         order: deps.order ?? 'recent',
-                        campus: deps.region ?? campusOfUnit(user?.unit?.id) ?? ALL,
+                        campus:
+                            deps.region ?? (openAll ? ALL : (campusOfUnit(user?.unit?.id) ?? ALL)),
                         course: deps.course ? user?.course?.id : undefined,
                         q: text.length >= 3 ? text : undefined
                     })
                 )
             )
             .catch(noop);
+        return { openAll };
     },
     head: () => ({ meta: [{ title: 'Dúvidas e posts | Followw' }] }),
     staticData: {
@@ -119,11 +136,23 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
     const [writing, setWriting] = useState(false);
     const paused = useFeaturePaused('forum');
     const { data: user } = useSuspenseQuery(meQueryOptions);
-    const campus = search.region ?? myCampus ?? ALL;
+    // o painel escolhe se a lista abre no campus do aluno ou em todos; o servidor já veio assim
+    const loaded = Route.useLoaderData({ select: (data) => data?.openAll });
+    const { entry } = useAppConfig();
+    const openAll = entry ? entry.community_campus === 'todos' : loaded;
+    const campus = search.region ?? (openAll ? ALL : (myCampus ?? ALL));
     const text = useDebounced(search.q.trim());
     // "das minhas matérias": os códigos vêm das turmas salvas no navegador, não do servidor
     const { data: current } = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     const mySubjects = [...new Set((current ?? []).map((c) => c.subject.code))].toSorted();
+
+    const active = [
+        search.topic === ALL || search.kind === 'duvida' ? null : TOPIC_LABELS[search.topic],
+        search.order === 'recent' ? null : ORDER_LABELS[search.order],
+        campus === ALL ? null : CAMPUS_LABELS[campus],
+        user && search.minhas ? MY_SUBJECTS : null,
+        courseId != null && search.course ? MY_COURSE : null
+    ].filter((label) => label !== null);
 
     return (
         <div className="flex flex-col gap-4 pb-8">
@@ -144,7 +173,7 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
             </div>
             {user && paused && <PausedNotice feature="forum" />}
             <SearchHint value={search.q} />
-            <div className="-my-2 flex flex-col">
+            <div className="-my-2">
                 <TabFilter
                     label="Tipo"
                     value={search.kind}
@@ -159,58 +188,78 @@ function Community({ campus: myCampus, courseId }: { campus?: Campus; courseId?:
                     }}
                     onChange={(kind) => void setSearch({ kind: kind === ALL ? null : kind })}
                 />
-                {search.kind !== 'duvida' && (
+            </div>
+            {/* seis linhas de filtro tomavam metade do celular antes da primeira conversa */}
+            <Disclosure
+                summaryClassName="font-semibold"
+                summary={
+                    <>
+                        Mais filtros
+                        {active.length > 0 && (
+                            <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                {active.join(' · ')}
+                            </span>
+                        )}
+                    </>
+                }
+            >
+                <div className="mt-3 flex flex-col gap-1.5">
+                    {search.kind !== 'duvida' && (
+                        <TabFilter
+                            showLabel
+                            label="Assunto"
+                            value={search.topic}
+                            options={TOPIC_OPTIONS}
+                            labels={{ all: 'Todos os assuntos', ...TOPIC_LABELS }}
+                            onChange={(topic) =>
+                                void setSearch({ topic: topic === ALL ? null : topic })
+                            }
+                        />
+                    )}
                     <TabFilter
-                        label="Assunto"
-                        value={search.topic}
-                        options={TOPIC_OPTIONS}
-                        labels={{ all: 'Todos os assuntos', ...TOPIC_LABELS }}
-                        onChange={(topic) =>
-                            void setSearch({ topic: topic === ALL ? null : topic })
+                        showLabel
+                        label="Ordem"
+                        value={search.order}
+                        options={ORDERS}
+                        labels={ORDER_LABELS}
+                        onChange={(order) =>
+                            void setSearch({ order: order === 'recent' ? null : order })
                         }
                     />
-                )}
-                <TabFilter
-                    label="Ordem"
-                    value={search.order}
-                    options={ORDERS}
-                    labels={{
-                        recent: 'Mais recentes',
-                        active: 'Movimentadas',
-                        unanswered: 'Sem resposta',
-                        unresolved: 'Dúvidas abertas',
-                        resolved: 'Resolvidas'
-                    }}
-                    onChange={(order) =>
-                        void setSearch({ order: order === 'recent' ? null : order })
-                    }
-                />
-                <TabFilter
-                    label="Campus"
-                    value={campus}
-                    options={CAMPUS_OPTIONS}
-                    labels={{ all: 'Todos os campi', ...CAMPUS_LABELS }}
-                    onChange={(region) => void setSearch({ region })}
-                />
-                {user && (
                     <TabFilter
-                        label="Matérias"
-                        value={search.minhas ? 'mine' : 'all'}
-                        options={['all', 'mine'] as const}
-                        labels={{ all: 'Todas as matérias', mine: 'Das minhas matérias' }}
-                        onChange={(value) => void setSearch({ minhas: value === 'mine' || null })}
+                        showLabel
+                        label="Campus"
+                        value={campus}
+                        options={CAMPUS_OPTIONS}
+                        labels={{ all: 'Todos os campi', ...CAMPUS_LABELS }}
+                        onChange={(region) => void setSearch({ region })}
                     />
-                )}
-                {courseId != null && (
-                    <TabFilter
-                        label="Curso"
-                        value={search.course ? 'mine' : 'all'}
-                        options={['all', 'mine'] as const}
-                        labels={{ all: 'Todos os cursos', mine: 'Só do meu curso' }}
-                        onChange={(value) => void setSearch({ course: value === 'mine' || null })}
-                    />
-                )}
-            </div>
+                    {user && (
+                        <TabFilter
+                            showLabel
+                            label="Matérias"
+                            value={search.minhas ? 'mine' : 'all'}
+                            options={['all', 'mine'] as const}
+                            labels={{ all: 'Todas as matérias', mine: MY_SUBJECTS }}
+                            onChange={(value) =>
+                                void setSearch({ minhas: value === 'mine' || null })
+                            }
+                        />
+                    )}
+                    {courseId != null && (
+                        <TabFilter
+                            showLabel
+                            label="Curso"
+                            value={search.course ? 'mine' : 'all'}
+                            options={['all', 'mine'] as const}
+                            labels={{ all: 'Todos os cursos', mine: MY_COURSE }}
+                            onChange={(value) =>
+                                void setSearch({ course: value === 'mine' || null })
+                            }
+                        />
+                    )}
+                </div>
+            </Disclosure>
             {user && search.minhas && mySubjects.length === 0 ? (
                 <p className="rounded-2xl bg-card p-4 text-center text-sm text-muted-foreground">
                     {current

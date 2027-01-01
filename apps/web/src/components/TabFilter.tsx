@@ -8,6 +8,8 @@ interface TabFilterProps<T extends string> {
     labels?: Partial<Record<T, string>>;
     onChange: (value: T) => void;
     className?: string;
+    // o nome do filtro à vista, quando há vários juntos
+    showLabel?: boolean;
     // classe extra de uma opção, como o verde do semestre futuro
     optionClassName?: (option: T) => string | undefined;
 }
@@ -24,9 +26,10 @@ export function TabFilter<T extends string>({
     labels,
     onChange,
     className,
+    showLabel,
     optionClassName
 }: TabFilterProps<T>) {
-    return (
+    const filter = (
         <fieldset
             className={cn(
                 'flex min-w-0 items-center gap-1 overflow-x-auto py-1 max-md:no-scrollbar',
@@ -46,5 +49,14 @@ export function TabFilter<T extends string>({
                 </Button>
             ))}
         </fieldset>
+    );
+    if (!showLabel) return filter;
+    return (
+        <div className="min-w-0">
+            <span className="px-1 text-xs text-muted-foreground" aria-hidden="true">
+                {label}
+            </span>
+            {filter}
+        </div>
     );
 }
