@@ -8,11 +8,18 @@ import type { UserProfile } from '#/queries/me';
 import { OfferedAs } from '#/components/curriculum/OfferedAs';
 import { Disclosure } from '#/components/Disclosure';
 import { GraduationEstimateNotice } from '#/components/graduation/GraduationNotice';
+import { NumberInput } from '#/components/NumberInput';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
 import { planningModel, planGraduation, SCENARIOS } from '#/lib/curriculum/graduation';
 import { projectedSemester } from '#/lib/curriculum/statistics';
-import { termHours, totalHours, withElectives } from '#/lib/graduation-plan';
+import {
+    forecast,
+    forecastText,
+    termHours,
+    totalHours,
+    withElectives
+} from '#/lib/graduation-plan';
 import { accountStore, flushLocalStorage } from '#/lib/local-storage';
 import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
@@ -29,6 +36,7 @@ export function GraduationPlanner({
     registration,
     curriculum,
     workload,
+    estimated = false,
     maxWorkload,
     completedCodes
 }: {
@@ -39,6 +47,8 @@ export function GraduationPlanner({
     registration: string;
     curriculum: CourseCurriculum;
     workload: UserProfile['workload'];
+    /** as horas saíram da matriz e do histórico, não do perfil do SIGAA */
+    estimated?: boolean;
     maxWorkload: number | null;
     completedCodes: string[];
 }) {
@@ -126,9 +136,6 @@ export function GraduationPlanner({
         [model, state]
     );
 
-    const end = (terms: number) =>
-        semester && terms > 0 ? projectedSemester(semester, terms) : undefined;
-
     return (
         <section className="flex flex-col gap-3">
             <SectionHeader title="Planejar a formatura" />
@@ -136,7 +143,7 @@ export function GraduationPlanner({
             {totalHours(plan) === 0 && (
                 <p className="text-sm text-muted-foreground">
                     O conjunto de disciplinas selecionadas está completo. Confira também as
-                    pendências do SIGAA abaixo.
+                    pendências abaixo.
                 </p>
             )}
             <p className="text-sm text-muted-foreground">
@@ -149,9 +156,9 @@ export function GraduationPlanner({
             </p>
             <div className="grid grid-cols-1 gap-2 desk:grid-cols-3">
                 {[
-                    ['Obrigatórias pendentes no SIGAA', workload?.pending_mandatory],
-                    ['Optativas pendentes no SIGAA', workload?.pending_optional],
-                    ['Complementares pendentes no SIGAA', workload?.pending_complementary]
+                    ['Obrigatórias pendentes', workload?.pending_mandatory],
+                    ['Optativas pendentes', workload?.pending_optional],
+                    ['Complementares pendentes', workload?.pending_complementary]
                 ].map(([label, hours]) => (
                     <div key={label} className="rounded-xl bg-card p-3 ring-1 ring-foreground/8">
                         <p className="text-xs text-muted-foreground">{label}</p>
@@ -164,8 +171,10 @@ export function GraduationPlanner({
                 ))}
             </div>
             <p className="text-xs text-muted-foreground">
-                Pendências acima vêm do perfil do SIGAA e não mudam com esta simulação. Marcações
-                manuais precisam de confirmação oficial.
+                {estimated
+                    ? 'As pendências acima são estimadas pela matriz e pelo seu histórico, e não mudam com esta simulação. Confira as oficiais no SIGAA.'
+                    : 'As pendências acima vêm do perfil do SIGAA e não mudam com esta simulação.'}{' '}
+                Marcações manuais precisam de confirmação oficial.
             </p>
             {additional.length > 0 && (
                 <Disclosure
@@ -214,9 +223,9 @@ export function GraduationPlanner({
                             {option.terms.length}{' '}
                             {option.terms.length === 1 ? 'semestre' : 'semestres'}
                         </span>
-                        {end(option.terms.length) && (
+                        {semester && option.terms.length > 0 && (
                             <span className="text-xs text-muted-foreground">
-                                até {end(option.terms.length)}
+                                até {forecastText(forecast(option, semester))}
                             </span>
                         )}
                     </div>
@@ -233,24 +242,15 @@ export function GraduationPlanner({
                 <label htmlFor={`${id}-hours`} className="font-medium">
                     Horas por semestre
                 </label>
-                <input
+                <NumberInput
                     id={`${id}-hours`}
-                    type="number"
-                    min="30"
+                    className="w-24"
+                    min={30}
                     max={maxWorkload ?? 1000}
-                    step="30"
-                    value={maxHours ?? ''}
-                    onChange={(event) => {
-                        const value = Number(event.target.value);
-                        if (!event.target.value) save({ maxHours: null });
-                        else if (
-                            Number.isFinite(value) &&
-                            value >= 30 &&
-                            value <= (maxWorkload ?? 1000)
-                        )
-                            save({ maxHours: value });
-                    }}
-                    className="h-8 w-24 rounded-lg border border-input bg-background px-2"
+                    step={30}
+                    empty={null}
+                    value={maxHours}
+                    onValue={(value) => save({ maxHours: value })}
                 />
             </div>
             <p className="text-xs text-muted-foreground">

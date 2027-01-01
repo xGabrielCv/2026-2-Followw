@@ -140,7 +140,11 @@ export function useGraduationData() {
         user: effectiveUser,
         rawUser: user,
         workload: effectiveWorkload,
+        /** as horas vêm da matriz e do histórico, não do perfil do SIGAA */
+        estimatedHours: effectiveWorkload != null && (selectedId !== undefined || !user?.workload),
         matrix: activeMatrix,
+        matrixQuery,
+        historyQuery: history,
         matrixComing: enabled && (!hydrated || stillComing(matrixQuery)),
         automaticMatrix: hydrated ? automatic.data : undefined,
         selectedMatrixId: selectedId,

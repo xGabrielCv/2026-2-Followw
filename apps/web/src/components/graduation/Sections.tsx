@@ -58,7 +58,7 @@ export function disclaimer({ planning }: Pick<Ready, 'planning'>): string {
     const electives =
         planning.state.optional === undefined
             ? 'As optativas ficam fora da conta, porque o SIGAA não informou quantas horas faltam.'
-            : 'As optativas que faltam no SIGAA entram no espaço que sobra em cada semestre, contadas como matérias de 60h.';
+            : 'As optativas que faltam entram no espaço que sobra em cada semestre, contadas como matérias de 60h.';
     return `Estimativa por regras: as obrigatórias seguem os pré-requisitos e correquisitos do fluxo. ${electives} Não confirma oferta, vagas nem complementares. Confira sempre no SIGAA.`;
 }
 

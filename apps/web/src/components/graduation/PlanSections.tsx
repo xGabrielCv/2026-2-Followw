@@ -458,9 +458,9 @@ export function ProgressSection({ data }: { data: Ready }) {
                         );
                     })()}
                     <Note>
-                        {data.selectedMatrixId === undefined
-                            ? 'As horas vêm do perfil do SIGAA.'
-                            : 'As horas são estimadas para a matriz que você escolheu.'}{' '}
+                        {data.estimatedHours
+                            ? 'As horas são estimadas pela matriz e pelo seu histórico.'
+                            : 'As horas vêm do perfil do SIGAA.'}{' '}
                         A lista do que ainda dá para cursar está em Optativas e complementares.
                     </Note>
                 </Card>
@@ -795,7 +795,11 @@ export function ChecklistSection({ data }: { data: Ready }) {
                                         </span>
                                         {item.auto && (
                                             <span className="text-xs text-muted-foreground">
-                                                Automático, pelo SIGAA:{' '}
+                                                Automático,{' '}
+                                                {data.estimatedHours
+                                                    ? 'estimado pela matriz'
+                                                    : 'pelo SIGAA'}
+                                                :{' '}
                                                 {auto === null
                                                     ? 'sem dado'
                                                     : auto
@@ -962,7 +966,9 @@ export function FreeHoursSection({ data }: { data: Ready }) {
             </label>
             {rows.length === 0 ? (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                    O SIGAA não mostra horas de optativas ou complementares pendentes.
+                    {data.workload
+                        ? 'Não há horas de optativas nem de complementares pendentes.'
+                        : 'O SIGAA não informou as horas de optativas e complementares.'}
                 </p>
             ) : (
                 rows.map((row) => (

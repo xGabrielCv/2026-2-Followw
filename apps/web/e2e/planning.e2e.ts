@@ -16,7 +16,9 @@ test('planejamento inclui optativa, respeita carga e restaura preferências loca
     await page.getByText('Incluir optativas e componentes complementares', { exact: true }).click();
     await page.getByRole('checkbox', { name: /FGA0001/ }).check();
     await page.getByLabel('Matérias por semestre', { exact: true }).selectOption('4');
-    await page.getByLabel('Horas por semestre', { exact: true }).fill('120');
+    // tecla por tecla: "1" e "12" ainda não cabem no mínimo de 30h
+    await page.getByLabel('Horas por semestre', { exact: true }).click();
+    await page.keyboard.type('120');
     await expect(page.getByRole('list', { name: 'Semestres simulados' })).toContainText('FGA0001');
     const simulated = page.getByRole('list', { name: 'Semestres simulados' });
     // só o texto de horas de cada semestre (o rótulo "2027.1" fica colado nele no textContent)
@@ -33,6 +35,25 @@ test('planejamento inclui optativa, respeita carga e restaura preferências loca
     await expect(page.getByRole('checkbox', { name: /FGA0001/ })).toBeChecked();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true
+    );
+});
+
+test('o planejador do curso e a previsão de formatura dão a mesma data', async ({ page }) => {
+    await login(page);
+    await page.goto('/formatura/previsao');
+    await ready(page);
+    const notice = page.getByRole('button', { name: 'Continuar', exact: true });
+    if (await notice.isVisible()) await notice.click();
+    const main = page.getByRole('main');
+    await expect(main).toContainText('de optativas');
+    const date = (await main.innerText()).match(/Previsão de formatura\s+(20\d\d\.[12])/)?.[1];
+    expect(date).toBeTruthy();
+    await page.goto('/cursos/1/estatisticas');
+    await ready(page);
+    // o SIGAA simulado não informa as horas: as duas telas estimam pela mesma matriz
+    await expect(page.getByText(/estimadas pela matriz e pelo seu histórico/)).toBeVisible();
+    await expect(page.locator('div:has(> span:text-is("Normal (5 matérias)"))')).toContainText(
+        `até ${date}`
     );
 });
 

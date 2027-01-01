@@ -97,7 +97,7 @@ test('fluxo completo: nada a planejar', () => {
         <GraduationPlanner {...details} model={modelo()} state={tudoConcluido} semester="2026.2" />
     );
     expect(page.container.textContent).toContain('disciplinas selecionadas está completo');
-    expect(page.getByText('Optativas pendentes no SIGAA')).toBeDefined();
+    expect(page.getByText('Optativas pendentes')).toBeDefined();
 });
 
 test('mostra as pendências do SIGAA sem que a simulação as altere', () => {
@@ -111,9 +111,7 @@ test('mostra as pendências do SIGAA sem que a simulação as altere', () => {
     dom.testing.fireEvent.change(page.getByLabelText('Matérias por semestre'), {
         target: { value: '3' }
     });
-    expect(page.getByText('Complementares pendentes no SIGAA').nextSibling?.textContent).toBe(
-        '60h'
-    );
+    expect(page.getByText('Complementares pendentes').nextSibling?.textContent).toBe('60h');
 });
 
 test('as optativas que faltam no SIGAA aparecem nos semestres e adiam o fim', () => {
