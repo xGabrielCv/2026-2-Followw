@@ -28,6 +28,7 @@ const ICONS = {
     approvals: 'M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z',
     whatsnew: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
     wrapped: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2M17 3l4 0 0 4',
+    accountmenu: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21c0-4 3-6 8-6 M15 18h6 M18 15v6',
     recap: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M8 14h8',
     vinculos: 'M9 8a3 3 0 1 0 0-.1 M3 20c0-4 3-6 6-6s6 2 6 6 M17 6a2.5 2.5 0 1 0 0-.1 M16 13c3 0 5 2 5 5',
     updatepopups: 'M12 2a6 6 0 00-6 6v4l-2 3h16l-2-3V8a6 6 0 00-6-6zm-2 17a2 2 0 004 0z',
@@ -44,7 +45,7 @@ const ICONS = {
 export const PAGES = {
     overview: 'Visão geral', usage: 'Uso e estatísticas', operations: 'Operações e atividade', breakdown: 'Distribuições', sync: 'Sincronização e catálogos', curricula: 'Matrizes curriculares', links: 'Links do app', deploy: 'Deploy', notify: 'Notificações', seatmonitor: 'Monitor de vagas', devices: 'Outros aparelhos', entry: 'Entrada e aparência',
     community: 'Central da comunidade', moderation: 'Moderação', approvals: 'Aprovação de envios', data: 'Conteúdo compartilhado', support: 'Chamados de suporte', accounts: 'Equipe administrativa', system: 'Sistema e armazenamento',
-    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', wrapped: 'Wrapped', recap: 'Recap mensal', vinculos: 'Vínculos', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
+    whatsnew: 'Novidades', updatepopups: 'Avisos de atualização', accountmenu: 'Conta do Perfil', wrapped: 'Wrapped', recap: 'Recap mensal', vinculos: 'Vínculos', network: 'Rede', audit: 'Auditoria', logs: 'Registros técnicos', limits: 'Limites da comunidade', demo: 'Dados de demonstração', database: 'Banco de dados · CloudBeaver Community', security: 'Segurança da administração', search: 'Buscar no painel',
 };
 
 export function installIcons() {
@@ -373,6 +374,7 @@ const ACTIONS = {
     'admin.legacy_owner_imported': 'Owner antigo importado', 'app_entry.change': 'Início do app alterado', 'app_entry.wrapped': 'Janela do Wrapped alterada',
     'links.change': 'Regras de vínculo alteradas', 'materials.rejections.clear': 'Envios barrados apagados da lista', 'menu.layout': 'Grupos de cartões reorganizados',
     'notice.photos.cleanup': 'Fotos antigas de achados apagadas', 'operations.shutdown': 'Parada do Followw pedida', 'recap.change': 'Recap mensal alterado',
+    'account_menu.change': 'Conta do Perfil alterada', 'account_menu.reset': 'Conta do Perfil restaurada',
     'remote_access.admin': 'Painel em outros aparelhos alterado', 'remote_access.autostart': 'Início com o computador alterado', 'remote_access.change': 'Acesso de outros aparelhos alterado',
     'remote_access.devices_cleared': 'Aparelhos de teste apagados', 'remote_access.notify': 'Aviso de teste enviado', 'seat_monitor.purge': 'Aparelhos do monitor apagados',
     'seat_monitor.run': 'Leitura de vagas pedida', 'seat_monitor.settings': 'Monitor de vagas alterado', 'seat_monitor.simulate': 'Vaga de teste simulada',

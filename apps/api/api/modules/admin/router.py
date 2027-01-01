@@ -17,6 +17,7 @@ from api.db.models import SystemText
 from api.flags import MENU_GROUPS
 from api.flags import flags as read_all_flags
 from api.modules.admin import auth, network, protections
+from api.modules.admin.account_menu import router as account_menu_router
 from api.modules.admin.accounts import AdminAccountsDep
 from api.modules.admin.audit import AuditQuery, AuditServiceDep, LogPage
 from api.modules.admin.auth import AdminDep
@@ -135,6 +136,7 @@ async def dashboard_asset(
         "dashboard-update-popups.js",
         "dashboard-wrapped.js",
         "dashboard-recap.js",
+        "dashboard-account-menu.js",
         "dashboard-vinculos.js",
         "dashboard-search.js",
         "dashboard-links.js",
@@ -776,6 +778,7 @@ from api.modules.support.staff import router as tickets_router
 
 api.include_router(tickets_router, prefix="/tickets")
 api.include_router(recap_router, prefix="/recap")
+api.include_router(account_menu_router, prefix="/account-menu")
 api.include_router(vinculos_router, prefix="/vinculos")
 api.include_router(statistics_router, prefix="/statistics")
 api.include_router(operations_router, prefix="/operations")
