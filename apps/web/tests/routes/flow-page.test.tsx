@@ -640,7 +640,7 @@ describe('fluxograma integrado', () => {
         );
         const page = await renderPage('/cursos/42');
         await page.findByRole('heading', { name: 'CURSO TESTE' });
-        await page.findByRole('button', { name: 'A, Base. Ver requisitos' });
+        await page.findByRole('button', { name: 'A, Base, 60 h · 4 créditos. Ver requisitos' });
         expect(page.getByRole('button', { name: /A, Base/ }).textContent).toContain(
             '60 h · 4 créditos'
         );

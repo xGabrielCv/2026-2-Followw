@@ -5,7 +5,6 @@ import type { CalendarEntry } from '#/queries/events';
 
 import { Button } from '#/components/ui/button';
 import { ENTRY_KINDS, isNoClass, monthLabel, monthWeeks } from '#/lib/agenda';
-import { plural } from '#/lib/plural';
 import { cn } from '#/lib/shadcn';
 
 const WEEKDAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
@@ -116,12 +115,13 @@ function DayCell({
         }))
     ];
     const hidden = chips.length - MAX_CHIPS;
+    // quem ouve a tela recebe o tipo, que na tela é a cor, e também o que não coube no quadrado
     const summary = [
-        marks.entries.length && plural(marks.entries.length, 'lançamento', 'lançamentos'),
-        holiday?.name
-    ]
-        .filter(Boolean)
-        .join(', ');
+        ...marks.entries.map(
+            (entry) => `${entry.title} (${ENTRY_KINDS[entry.kind ?? 'evento'].label.toLowerCase()})`
+        ),
+        ...marks.academic.map((event) => event.name)
+    ].join(', ');
 
     return (
         <button

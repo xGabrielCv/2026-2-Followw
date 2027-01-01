@@ -71,7 +71,7 @@ describe('ProfileIdentity', () => {
     test('mostra matrícula copiável ao lado do curso, sem e-mail', () => {
         const markup = renderToStaticMarkup(<ProfileIdentity user={user} />);
         expect(markup).toContain('202600001');
-        expect(markup).toContain('aria-label="Copiar matrícula"');
+        expect(markup).toMatch(/aria-label="Copiar matrícula \d+"/);
         expect(markup).not.toContain('mailto:');
     });
 

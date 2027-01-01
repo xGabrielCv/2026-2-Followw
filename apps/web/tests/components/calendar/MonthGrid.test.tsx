@@ -45,7 +45,7 @@ function render(calls: { selected: string[]; months: number[] }, month = '2026-1
 test('mostra o mês com os lançamentos, sem marcar as aulas', () => {
     const page = render({ selected: [], months: [] });
     expect(page.getByRole('heading', { name: 'Novembro de 2026' })).toBeDefined();
-    expect(page.getByRole('button', { name: /^20: 1 lançamento/ }).textContent).toContain(
+    expect(page.getByRole('button', { name: /^20: Prova 2 \(prova\)/ }).textContent).toContain(
         'Prova 2'
     );
     const monday = page.getByRole('button', { name: '9' });
@@ -64,7 +64,7 @@ test('clicar no dia o escolhe e as setas trocam o mês', () => {
     const calls = { selected: [] as string[], months: [] as number[] };
     const page = render(calls);
     const { fireEvent } = dom.testing;
-    fireEvent.click(page.getByRole('button', { name: /^20: 1 lançamento/ }));
+    fireEvent.click(page.getByRole('button', { name: /^20: Prova 2 \(prova\)/ }));
     fireEvent.click(page.getByRole('button', { name: 'Próximo mês' }));
     fireEvent.click(page.getByRole('button', { name: 'Mês anterior' }));
     expect(calls).toEqual({ selected: ['2026-11-20'], months: [1, -1] });

@@ -33,6 +33,7 @@ export function SubjectCard({
 }) {
     const subject = node.subject;
     const name = titleCase(subject.name);
+    const load = `${hoursText(subject.hours)} · ${creditText(subject.hours, compact ? 'short' : 'long')}`;
     function highlight(event: React.PointerEvent) {
         if (event.pointerType !== 'touch') onHover(subject.code);
     }
@@ -50,7 +51,7 @@ export function SubjectCard({
                     stateStyles[state ?? 'pending'],
                     selected && 'ring-2 ring-primary ring-offset-2 ring-offset-background'
                 )}
-                aria-label={`${subject.code}, ${name}${state ? `, ${stateLabels[state]}` : ''}${selected ? ', matéria selecionada' : ''}. Ver requisitos`}
+                aria-label={`${subject.code}, ${name}${state ? `, ${stateLabels[state]}` : ''}, ${load}${selected ? ', matéria selecionada' : ''}. Ver requisitos`}
             >
                 <span className="text-xs text-muted-foreground">{subject.code}</span>
                 <span
@@ -65,8 +66,7 @@ export function SubjectCard({
                     {name}
                 </span>
                 <span className="mt-auto max-w-full self-end text-right text-xs text-muted-foreground">
-                    {hoursText(subject.hours)} ·{' '}
-                    {creditText(subject.hours, compact ? 'short' : 'long')}
+                    {load}
                 </span>
             </DialogTrigger>
             <DialogContent showCloseButton={false} className="max-h-dvh overflow-y-auto">

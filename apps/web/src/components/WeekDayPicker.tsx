@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Day } from '#/lib/schedule';
 
 import { Button } from '#/components/ui/button';
+import { dayLabel } from '#/lib/agenda';
 import { cn } from '#/lib/shadcn';
 
 const WEEKDAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
@@ -88,7 +89,7 @@ function DayButtons({ days, selectedDate, onSelect }: Omit<WeekDayPickerProps, '
                         type="button"
                         variant={isActive ? 'ghost' : 'outline'}
                         onClick={() => onSelect(day)}
-                        aria-label={day.date}
+                        aria-label={`${WEEKDAYS[day.weekday]} ${Number(day.date.slice(8))}: ${dayLabel(day.date)}`}
                         aria-pressed={isActive}
                         className={cn(
                             'h-16 min-w-0 flex-1 flex-col gap-1 px-0',

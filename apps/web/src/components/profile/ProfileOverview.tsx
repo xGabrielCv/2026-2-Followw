@@ -244,7 +244,7 @@ function RegistrationCopy({ value }: { value: string }) {
         <button
             type="button"
             onClick={copy}
-            aria-label={label}
+            aria-label={`${label} ${value}`}
             title={label}
             className={cn(
                 'mt-0.5 flex items-center gap-1 text-sm tabular-nums',

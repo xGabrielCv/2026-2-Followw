@@ -231,7 +231,6 @@ function GroupedClassroomCard({ item, onOpen }: { item: GroupedClassroom; onOpen
             type="button"
             onClick={onOpen}
             className="flex w-full items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-card ring-1 ring-foreground/8 transition-colors outline-none hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`Grupos de ${item.name}, turma ${item.number}`}
         >
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -252,7 +251,14 @@ function GroupedClassroomCard({ item, onOpen }: { item: GroupedClassroom; onOpen
                 )}
             >
                 <WhatsAppIcon className="size-3.5" />
-                {item.groups > 0 ? item.groups : 'Sem grupo'}
+                {item.groups > 0 ? (
+                    <>
+                        {item.groups}
+                        <span className="sr-only">{item.groups === 1 ? ' grupo' : ' grupos'}</span>
+                    </>
+                ) : (
+                    'Sem grupo'
+                )}
             </span>
         </button>
     );
