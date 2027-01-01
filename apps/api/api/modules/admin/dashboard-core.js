@@ -38,20 +38,50 @@ function refusal(status, detail) {
     return `Nada foi salvo. Confira: ${fields.join('; ')}.`;
 }
 
-export async function call(path, options = {}, _retried = false) {
+const sending = new Map();
+
+/** Dois toques no mesmo botão são um pedido só: com internet lenta, o aluno recebia duas respostas iguais. */
+export function call(path, options = {}, _retried = false) {
+    if (!options.method || options.method === 'GET' || options.body instanceof FormData) return request(path, options, _retried);
+    const key = `${options.method} ${path} ${options.body ?? ''}`;
+    if (!sending.has(key)) sending.set(key, request(path, options, _retried).finally(() => sending.delete(key)));
+    return sending.get(key);
+}
+
+const never = () => new Promise(() => {});
+
+let opening = 0;
+/** Detalhe de um item: quem toca em outro antes de o primeiro chegar só vê o último. */
+export async function callDetail(path) {
+    const turn = ++opening;
+    const answer = await call(path).catch((error) => { if (turn === opening) throw error; });
+    return turn === opening ? answer : never();
+}
+
+/**
+ * O navegador explica a falta de conexão em inglês. Num envio, a resposta pode ter se perdido depois de
+ * gravar: repetir às cegas duplicaria. Leitura cancelada é de uma tela que já não existe, e ninguém a espera.
+ */
+const unanswered = (write) => (error) => {
+    if (error.name === 'AbortError') return never();
+    throw new TypeError(write ? 'O servidor não respondeu. Atualize a tela para ver se a mudança foi feita antes de repetir.' : 'Sem conexão com o servidor. Confira a internet e tente de novo.');
+};
+
+async function request(path, options, _retried) {
+    const write = Boolean(options.method) && options.method !== 'GET';
     const headers = { ...options.headers, 'X-Admin-Request': '1' };
     if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
-    const response = await fetch(base + path, { ...options, signal: options.signal ?? ((!options.method || options.method === 'GET') ? readSignal : undefined), headers, credentials: 'same-origin', cache: 'no-store' });
+    const response = await fetch(base + path, { ...options, signal: options.signal ?? (write ? undefined : readSignal), headers, credentials: 'same-origin', cache: 'no-store' }).catch(unanswered(write));
     if (response.status === 401 && response.headers.get('X-Admin-Session') === 'expired') document.dispatchEvent(new Event('admin:expired'));
     if (response.status === 403 && response.headers.get('X-Admin-Step-Up') === 'mfa' && !_retried && path !== '/self/mfa-check') {
         const renewed = await promptStepUpMfa();
-        if (renewed) return call(path, options, true);
+        if (renewed) return request(path, options, true);
     }
     if (!response.ok) {
         const body = await response.json().catch(() => null);
         throw new Error(typeof body?.detail === 'string' ? body.detail : refusal(response.status, body?.detail));
     }
-    return response.status === 204 ? null : response.json();
+    return response.status === 204 ? null : response.json().catch(unanswered(write));
 }
 
 export function promptStepUpMfa() {

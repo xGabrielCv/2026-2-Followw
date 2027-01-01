@@ -84,8 +84,18 @@ test('aluno abre chamado sem login, o atendimento responde e o aluno vê a respo
     const drawer = desk.getByRole('dialog', { name: 'Detalhes' });
     await expect(drawer).toContainText('A agenda do dia fica em branco');
     await drawer.getByLabel('Mensagem').fill('Obrigado! Corrigimos na versão de hoje.');
-    await drawer.getByRole('button', { name: 'Responder ao aluno' }).click();
+    // internet lenta e dois toques no botão: o aluno recebe uma resposta só
+    let replies = 0;
+    await desk.route('**/reply', async (route) => {
+        replies += 1;
+        await new Promise((resolve) => {
+            setTimeout(resolve, 600);
+        });
+        await route.continue();
+    });
+    await drawer.getByRole('button', { name: 'Responder ao aluno' }).dblclick();
     await expect(desk.locator('#notice')).toContainText('Resposta enviada');
+    expect(replies).toBe(1);
     await desk.screenshot({ path: `${artifacts}/support-admin-queue.png`, fullPage: true });
 
     // ---- aluno vê a resposta

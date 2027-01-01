@@ -1,4 +1,4 @@
-import { call, closeDrawer, confirmation, currentUser, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
+import { call, callDetail, closeDrawer, confirmation, currentUser, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
 const STATUS = { open: 'Aberto', in_review: 'Em análise', waiting_student: 'Aguardando aluno', answered: 'Respondido', resolved: 'Resolvido', closed: 'Encerrado' };
@@ -17,7 +17,7 @@ const select = (label, key, options, emptyLabel = 'Todos') => el('label', {}, la
 
 async function open(id, render) {
     const [ticket, team] = await Promise.all([
-        call(`/tickets/${id}`),
+        callDetail(`/tickets/${id}`),
         hasPermission('accounts') ? call('/accounts').catch(() => []) : Promise.resolve([]),
     ]);
     const field = el('textarea', { rows: 4, maxlength: 4000, 'aria-label': 'Mensagem', placeholder: 'Resposta ao aluno ou nota interna' });

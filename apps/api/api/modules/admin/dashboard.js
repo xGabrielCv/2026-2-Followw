@@ -1,5 +1,5 @@
 import { alertPanel, sharingPolicyPanel } from './dashboard-alert.js';
-import { $, base, call, closeDrawer, confirmation, downloadData, el, hasPermission, lastPage, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
+import { $, base, call, callDetail, closeDrawer, confirmation, downloadData, el, hasPermission, lastPage, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
 import { bytes, chart, donut, fieldName, fieldValue, fmt, hbars, installDecorator, installIcons, meter, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 import { initializeAuth } from './dashboard-auth.js';
 import { accountsView, securityView } from './dashboard-accounts.js';
@@ -293,7 +293,7 @@ async function remove(kind, id) {
 }
 
 async function showDetail(kind, id) {
-  const item = await call(`/content/${kind}/${id}`);
+  const item = await callDetail(`/content/${kind}/${id}`);
   openDrawer(
     el("h2", {}, LABELS[kind]),
     el("p", { class:"muted" }, "Conteúdo já destrancado para leitura. Quem publicou continua anônimo."),

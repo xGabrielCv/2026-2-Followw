@@ -1,5 +1,5 @@
 // Central da comunidade: tudo o que os alunos enviam, com cartões, conferência, edição e filtros.
-import { $, call, confirmation, closeDrawer, downloadData, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
+import { $, call, callDetail, confirmation, closeDrawer, downloadData, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
 import { chart, fmt, pageHeader, tile } from './dashboard-ui.js';
 import { attachments } from './dashboard-files.js';
 import { moderationView } from './dashboard-moderation.js';
@@ -42,7 +42,7 @@ async function scanFile(item, holder) {
 
 async function openItem(item, refresh) {
     let detail = null;
-    if (!item.pending) { try { detail = await call(`/community/item/${item.kind}/${item.id}`); } catch (error) { notice(error.message, true); return; } }
+    if (!item.pending) { try { detail = await callDetail(`/community/item/${item.kind}/${item.id}`); } catch (error) { notice(error.message, true); return; } }
     const canEdit = detail && Object.keys(detail.edit).length > 0;
     const inputs = {};
     const form = canEdit ? el('form', { class: 'field-stack' },

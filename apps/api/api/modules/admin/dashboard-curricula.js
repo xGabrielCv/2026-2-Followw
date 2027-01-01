@@ -1,4 +1,4 @@
-import { call, confirmation, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { call, callDetail, confirmation, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { fmt, pageHeader, tile } from './dashboard-ui.js';
 
 const PAGE_SIZE = 40;
@@ -48,7 +48,7 @@ function matches(row) {
 
 async function openMatrix(row) {
     let detail;
-    try { detail = await call(`/curricula/${row.id}`); }
+    try { detail = await callDetail(`/curricula/${row.id}`); }
     catch (error) { notice(error.message, true); return; }
     const groups = new Map();
     for (const subject of detail.subjects) {
