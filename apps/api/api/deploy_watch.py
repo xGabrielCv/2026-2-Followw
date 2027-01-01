@@ -223,7 +223,7 @@ def _rate_limit_message(response: httpx.Response) -> str | None:
     if response.headers.get("x-ratelimit-remaining") == "0":
         reset = response.headers.get("x-ratelimit-reset")
         when = ""
-        if reset and reset.isdigit():
+        if reset and reset.isdecimal():
             when = datetime.fromtimestamp(int(reset), UTC).strftime(
                 " depois das %H:%M UTC"
             )

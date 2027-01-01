@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.crypto import matches
 from api.db.main import DatabaseDep
+from api.db.pagination import paginate
 from api.inline import inline
 from api.modules.admin import auth
 from api.modules.admin.models import AdminAccount
@@ -169,7 +170,7 @@ class StaffService:
             query = query.order_by(Ticket.updated_at.desc(), Ticket.number.desc())
             if q:
                 number_q = q.removeprefix("#").strip()
-                wanted_num = int(number_q) if number_q.isdigit() else None
+                wanted_num = int(number_q) if number_q.isdecimal() else None
                 # Título cifrado: a busca decifra só uma janela recente, em memória.
                 rows = [
                     row
@@ -180,19 +181,7 @@ class StaffService:
                 total = len(rows)
                 rows = rows[(page - 1) * page_size : page * page_size]
             else:
-                total = (
-                    await session.scalar(
-                        select(func.count()).select_from(
-                            query.order_by(None).subquery()
-                        )
-                    )
-                    or 0
-                )
-                rows = list(
-                    await session.scalars(
-                        query.offset((page - 1) * page_size).limit(page_size)
-                    )
-                )
+                rows, total = await paginate(session, query, page, page_size)
             names = await _names(
                 session, {r.assigned_to for r in rows if r.assigned_to}
             )

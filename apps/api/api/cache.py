@@ -62,9 +62,11 @@ NO_DIRECTIVES = CacheControl()
 
 
 def _seconds(value: str | None) -> timedelta | None:
-    if value is None or not value.isdigit():
+    # `isdecimal`: "²" passa em `isdigit`, mas não vira número.
+    if value is None or not value.isdecimal():
         return None
-    return timedelta(seconds=int(value))
+    # Dez algarismos já são séculos; sem o corte, um número enorme derrubaria o pedido.
+    return timedelta(seconds=int(value[:10]))
 
 
 def age(synced_at: datetime) -> timedelta:

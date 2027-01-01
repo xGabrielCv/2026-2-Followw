@@ -55,7 +55,7 @@ def _read_end_semesters(
                     continue
                 sigaa_raw = (row.get("curriculum_sigaa_id") or "").strip()
                 code_raw = (row.get("subject_code") or "").strip().upper()
-                if not sigaa_raw.isdigit() or not code_raw:
+                if not sigaa_raw.isdecimal() or not code_raw:
                     continue
                 key = (int(sigaa_raw), normalize(code_raw))
                 prev = result.get(key)

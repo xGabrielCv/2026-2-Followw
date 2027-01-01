@@ -23,6 +23,12 @@ AGORA = datetime.now(UTC)
         ("only-if-cached", CacheControl(only_if_cached=True)),
         # Valor inválido vale como diretiva ausente.
         ("max-age=abc, max-age=-1, private", CacheControl()),
+        ("max-age=²", CacheControl()),
+        # Um número enorme vale como "qualquer idade", sem derrubar o pedido.
+        (
+            "max-age=" + "9" * 5000,
+            CacheControl(max_age=timedelta(seconds=9_999_999_999)),
+        ),
     ],
 )
 def test_le_as_diretivas_da_requisicao(header, esperado):

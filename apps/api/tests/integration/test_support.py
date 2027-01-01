@@ -612,6 +612,14 @@ def test_filtros_e_busca_da_fila(client, roles):
     assert get("?q=simulador")["items"][0]["category"] == "praise"
     assert get("?assignee=none")["total"] == 2
     assert get("?status=closed")["total"] == 0
+    # "²" parece algarismo mas não é número, e uma página absurda passa do que o banco conta
+    assert get("?q=%C2%B2")["total"] == 0
+    assert get(f"?page={10**30}") == {
+        "items": [],
+        "total": 2,
+        "page": 10**30,
+        "page_size": 25,
+    }
     assert (
         http.get("/admin/api/tickets?category=nada", headers=HEADERS).status_code == 422
     )
