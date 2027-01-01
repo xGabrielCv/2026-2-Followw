@@ -85,6 +85,13 @@ def test_relatorio_diario_tem_tudo_em_palavras():
     assert msg.title.startswith("📋 Resumo de ontem")
 
 
+@pytest.mark.parametrize("evento", ["relatorio_diario", "relatorio_semanal"])
+def test_relatorio_concorda_com_uma_pessoa_so(evento):
+    ctx = notify.sample_context(evento)
+    assert "• 1 pessoa usou o app" in notify.render(evento, ctx | {"users": 1}).body
+    assert "• 2 pessoas usaram o app" in notify.render(evento, ctx | {"users": 2}).body
+
+
 def test_relatorio_destaca_problemas():
     ctx = notify.sample_context("relatorio_diario") | {
         "checks_ok": 1300,
@@ -97,6 +104,7 @@ def test_relatorio_destaca_problemas():
     assert corpo.startswith("🟠 Atenção")
     assert "o site caiu" in corpo and "tem link quebrado" in corpo
     assert "quinta às 14:32" in corpo
+    assert "Ficou no ar 90,3% do tempo" in corpo
 
 
 def test_vem_desligado_por_padrao_e_com_protecoes_ligadas():
@@ -287,6 +295,23 @@ async def test_vigia_avisa_a_queda_uma_vez_e_depois_a_volta():
     assert "Ficou fora do ar" in enviados[1][1]["message"]
     dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
     assert dia["incidents"] and dia["checks"] == 10 and dia["ok"] == 4
+
+
+async def test_teste_antes_da_primeira_medicao_nao_quebra_o_vigia_do_dia():
+    """Quem testa o aviso antes de ligar a vigia cria o dia; as medições seguem contando."""
+    agora = datetime(2026, 12, 19, 15, 0, tzinfo=UTC)
+    async with _cliente([]) as cliente:
+        notifier = _SemRelatorio()
+        await notifier.publish("teste", manual=True, client=cliente, now=agora)
+        for minuto in range(1, 4):
+            await tick(
+                notifier,
+                Probes(site_ok=True, db_ok=True, memory=40, disk=40, bans=0),
+                agora + timedelta(minutes=minuto),
+                client=cliente,
+            )
+    dia = next(iter(notify._MEMORY_STATE["state"]["days"].values()))
+    assert (dia["checks"], dia["ok"], dia["incidents"]) == (3, 3, [])
 
 
 async def test_banco_fora_nao_gera_aviso_duplicado_de_site_fora():

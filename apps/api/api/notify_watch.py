@@ -28,6 +28,7 @@ from api.notify import (
     Notifier,
     NotifyConfig,
     _as_datetime,
+    day_of,
     now_brt,
     span,
     with_state,
@@ -130,13 +131,6 @@ async def measure(db: Database) -> Probes:
     return probes
 
 
-def _day(state: dict[str, Any], moment: datetime) -> dict[str, Any]:
-    key = moment.astimezone(BRASILIA).date().isoformat()
-    return state["days"].setdefault(
-        key, {"checks": 0, "ok": 0, "incidents": [], "sent": 0}
-    )
-
-
 def _since_seconds(item: dict[str, Any], now: datetime) -> float:
     since = _as_datetime(item.get("since"))
     return (now - since).total_seconds() if since else 0.0
@@ -184,7 +178,7 @@ async def tick(
             return False  # outro processo já fez este minuto
         pending.clear()
         state["extra"]["tick"] = now.isoformat()
-        day = _day(state, now)
+        day = day_of(state, now)
         # se o banco está fora, o site também cai por causa dele: conta só o banco
         site_bad = None if probes.db_ok is False else _flag(probes.site_ok)
         if probes.site_ok is not None and probes.db_ok is not False:

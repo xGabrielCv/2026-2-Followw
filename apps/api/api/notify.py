@@ -656,7 +656,9 @@ def _report_body(ctx: dict[str, Any], weekly: bool) -> tuple[str, str]:
         lines.append("• Ainda não tenho medições suficientes.")
     else:
         lines.append(
-            f"• Ficou no ar {uptime:.1f}% do tempo".replace(".0%", "%")
+            "• Ficou no ar "
+            + f"{uptime:.1f}".removesuffix(".0").replace(".", ",")
+            + "% do tempo"
             + (f" ({span((total - ok) * 60)} fora)" if total - ok else "")
         )
         lines.append(
@@ -669,10 +671,12 @@ def _report_body(ctx: dict[str, Any], weekly: bool) -> tuple[str, str]:
     lines += ["", "👥 Uso"]
     if ctx.get("users") is None:
         lines.append("• sem dado")
-    elif weekly:
-        lines.append(f"• {int(_num(ctx, 'users'))} pessoas usaram o app na semana")
     else:
-        lines.append(f"• {int(_num(ctx, 'users'))} pessoas usaram o app")
+        users = int(_num(ctx, "users"))
+        lines.append(
+            f"• {users} {'pessoa usou' if users == 1 else 'pessoas usaram'} o app"
+            + (" na semana" if weekly else "")
+        )
     pending = int(_num(ctx, "pending"))
     lines.append(
         f"• {pending} envio{'s' if pending != 1 else ''} esperando você aprovar"
@@ -902,8 +906,13 @@ async def with_state[T](
     return result
 
 
-def _today(state: dict[str, Any], moment: datetime) -> dict[str, Any]:
-    return state["days"].setdefault(moment.astimezone(BRASILIA).date().isoformat(), {})
+def day_of(state: dict[str, Any], moment: datetime) -> dict[str, Any]:
+    """O dia no estado, sempre com todos os contadores, não importa quem o criou primeiro."""
+    day = state["days"].setdefault(moment.astimezone(BRASILIA).date().isoformat(), {})
+    for name, empty in {"checks": 0, "ok": 0, "sent": 0}.items():
+        day.setdefault(name, empty)
+    day.setdefault("incidents", [])
+    return day
 
 
 def _digest(message: Message) -> str:
@@ -1039,7 +1048,7 @@ class Notifier:
         reserved_bucket: dict[str, str] = {}
 
         def decide(state: dict[str, Any]) -> str:
-            day = _today(state, moment)
+            day = day_of(state, moment)
 
             def blocked(reason: str, *, record: bool = False) -> str:
                 counts = day.setdefault("blocked", {})
@@ -1149,11 +1158,8 @@ class Notifier:
                     burst = state["extra"].get("burst")
                     if burst_stamp and isinstance(burst, list) and burst_stamp in burst:
                         burst.remove(burst_stamp)
-            day = state["days"].setdefault(
-                moment.astimezone(BRASILIA).date().isoformat(), {}
-            )
             if sent_id and not manual:
-                day["sent"] = day.get("sent", 0) + 1
+                day_of(state, moment)["sent"] += 1
 
         await with_state(self.db, finish)
         return "enviada" if sent_id else "falhou"
