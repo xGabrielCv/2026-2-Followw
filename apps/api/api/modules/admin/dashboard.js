@@ -270,7 +270,7 @@ async function data() {
       el("button", { type:"button", class:"danger", disabled:!page.items.length, onclick:removeSelected }, "Apagar selecionados"),
       el("button", { type:"button", disabled:!page.items.length, onclick:() => downloadData(`followw-${d.kind}`, page.items, "csv") }, "Exportar CSV")),
     el("div", { class:"panel" }, page.items.length ? tableWrap(el("table", {},
-      el("thead", {}, el("tr", {}, el("th", { "aria-label":"Seleção" }), el("th", {}, "Conteúdo"), el("th", {}, "Marcadores"), el("th", {}, "Criado em"), el("th", {}))),
+      el("thead", {}, el("tr", {}, el("th", {}, el("span", { class:"sr-only" }, "Seleção")), el("th", {}, "Conteúdo"), el("th", {}, "Marcadores"), el("th", {}, "Criado em"), el("th", {}, "Ações"))),
       el("tbody", {}, page.items.map((row) => el("tr", { class:"click", tabindex:0, onkeydown:(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); showDetail(d.kind, row.id); } }, onclick:() => showDetail(d.kind, row.id) },
         el("td", {}, box(row)),
         el("td", {}, el("strong", {}, row.title), row.detail ? el("div", { class:"muted clip" }, row.detail) : null),

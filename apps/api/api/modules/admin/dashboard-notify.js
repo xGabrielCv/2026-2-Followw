@@ -134,7 +134,7 @@ function settingsForm(data, render) {
         el('h3', {}, 'Tipos de aviso'),
         el('p', { class: 'muted' }, 'Ligue só o que você quer receber. Toque em “Ver mensagem” para ler como cada aviso chega.'),
         el('table', { class: 'notify-events' },
-            el('thead', {}, el('tr', {}, ['Ligado', 'Aviso', 'Tópico', 'Não repetir antes de', ''].map((label) => el('th', {}, label)))),
+            el('thead', {}, el('tr', {}, ['Ligado', 'Aviso', 'Tópico', 'Não repetir antes de', 'Ações'].map((label) => el('th', {}, label)))),
             el('tbody', {}, rows))),
     el('section', { class: 'panel' },
         el('h3', {}, 'Horários'),
@@ -221,8 +221,8 @@ function subscribePanel(data) {
         el('ol', {},
             el('li', {}, 'Instale o app ', el('strong', {}, 'ntfy'), ' (Android ou iPhone).'),
             el('li', {}, 'Em “Configurações” do app, adicione o servidor ', el('code', {}, info.server_url || '(endereço do servidor de notificações)'), ', com usuário ', el('code', {}, info.user), '. ', info.password_hint),
-            el('li', {}, 'Toque em “+” e inscreva-se nos três tópicos:'),
-            el('ul', {}, Object.values(info.topics).map((topic) => el('li', {}, el('code', {}, topic.name), ` — ${topic.label}`)))),
+            el('li', {}, 'Toque em “+” e inscreva-se nos três tópicos:',
+                el('ul', {}, Object.values(info.topics).map((topic) => el('li', {}, el('code', {}, topic.name), ` — ${topic.label}`))))),
         el('p', { class: 'muted' }, server.detail));
 }
 

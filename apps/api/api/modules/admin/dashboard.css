@@ -91,6 +91,7 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.click, tr.clickable { cursor: pointer; }
 tr.click:hover td, tr.clickable:hover, tr.clickable:focus-visible { background: var(--side); outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .clip { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 11px; background: var(--side); border: 1px solid var(--line); margin: 0 4px 2px 0; max-width: 100%; overflow-wrap: anywhere; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
@@ -177,7 +178,7 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; }
 /* ---- Cabeçalho de página e atalhos ---- */
 .page-heading { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 20px; padding: 0; }
 .page-heading .grow { flex: 1 1 320px; }
-.page-heading h1 { font-size: 28px; }
+.page-heading h2 { font-size: 28px; line-height: 1.3; margin: 0; letter-spacing: -.025em; }
 .section-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: row; gap: 6px; flex-wrap: nowrap; overflow-x: auto; height: auto; padding: 10px 0; margin: -6px 0; border: 0; background: var(--bg); scrollbar-width: thin; }
 .section-nav button { flex-shrink: 0; border-radius: 999px; padding: 6px 14px; font-size: 13px; background: var(--panel); }
 main section, main form, main [id], main > .panel, main .grid > .panel, main > .grid { scroll-margin-top: 4.5rem; }
@@ -301,7 +302,7 @@ tr.current td { background: color-mix(in srgb, var(--primary-soft) 45%, transpar
   table.stack td::before { content: attr(data-label); color: var(--muted); font-size: 12px; text-align: left; }
   table.stack td:not([data-label])::before { content: none; }
   table.stack .clip { max-width: 100%; white-space: normal; }
-  .page-heading h1 { font-size: 23px; }
+  .page-heading h2 { font-size: 23px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
@@ -350,7 +351,6 @@ button.primary .help:hover { color: inherit; background: transparent; opacity: 1
 .qr-box svg { width: 180px; height: 180px; }
 .qr-box figcaption { font-size: 12px; }
 .checklist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
-.checklist li.missing { opacity: .75; }
 .checklist small { display: block; }
 .guide details { margin: 10px 0; }
 .guide summary { cursor: pointer; font-weight: 600; }

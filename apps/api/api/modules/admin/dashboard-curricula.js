@@ -105,7 +105,7 @@ function results(rows, rerender) {
             })), 'csv') }, 'Exportar CSV')),
         found.length
             ? el('div', { class: 'table-scroll' }, el('table', { class: 'matrices' },
-                el('thead', {}, el('tr', {}, ['Curso', 'Matriz', 'SIGAA', 'No app', 'Matérias', 'Avaliação', ''].map((title) => el('th', {}, title)))),
+                el('thead', {}, el('tr', {}, ['Curso', 'Matriz', 'SIGAA', 'No app', 'Matérias', 'Avaliação', 'Ações'].map((title) => el('th', {}, title)))),
                 el('tbody', {}, found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(rowNode))))
             : el('p', { class: 'muted' }, 'Nenhuma matriz com estes filtros.'),
         el('div', { class: 'pager' },

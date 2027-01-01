@@ -110,7 +110,7 @@ export async function securityView(render) {
         el('section', { class: 'panel' }, el('h2', {}, `Minhas sessões ativas (${sessions.length})`),
             el('p', { class: 'muted' }, 'Sessões duram até 4 horas e não guardam IP. Você pode encerrar qualquer acesso individualmente.'),
             sessions.length ? el('div', { class: 'table-scroll' }, el('table', {},
-                el('thead', {}, el('tr', {}, ['Sessão', 'Iniciada em', 'MFA confirmado em', 'Expira em', ''].map((h) => el('th', {}, h)))),
+                el('thead', {}, el('tr', {}, ['Sessão', 'Iniciada em', 'MFA confirmado em', 'Expira em', 'Ações'].map((h) => el('th', {}, h)))),
                 el('tbody', {}, sessions.map((s) => el('tr', {},
                     el('td', {}, s.current ? el('span', { class: 'badge ok' }, 'Este navegador') : el('span', { class: 'muted' }, s.id.slice(0, 8))),
                     el('td', {}, when(s.created_at)),

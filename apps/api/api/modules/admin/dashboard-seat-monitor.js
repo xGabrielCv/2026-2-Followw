@@ -149,7 +149,7 @@ function classes(data, render) {
         el('h3', {}, 'Turmas acompanhadas'),
         el('p', { class: 'muted' }, 'Só estas turmas são consultadas. Quem pede a mesma turma aparece somado: não há como saber quem é.'),
         el('table', {},
-            el('thead', {}, el('tr', {}, ['Matéria', 'Turma', 'Unidade', 'Acompanham', 'Ocupação', 'Lida às', 'Último aviso', ''].map((label) => el('th', {}, label)))),
+            el('thead', {}, el('tr', {}, ['Matéria', 'Turma', 'Unidade', 'Acompanham', 'Ocupação', 'Lida às', 'Último aviso', 'Ações'].map((label) => el('th', {}, label)))),
             el('tbody', {}, data.watched.map((item) => el('tr', {},
                 el('td', {}, `${item.code} · ${item.name}`),
                 el('td', {}, item.number || 'qualquer'),

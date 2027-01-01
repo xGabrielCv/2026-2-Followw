@@ -202,7 +202,7 @@ export function oneOf(...options) {
 
 export function pageHeader(title, description, ...actions) {
     return el('header', { class: 'page-heading' },
-        el('div', { class: 'grow' }, el('h1', {}, title), description ? el('p', { class: 'muted' }, description) : null),
+        el('div', { class: 'grow' }, el('h2', {}, title), description ? el('p', { class: 'muted' }, description) : null),
         actions.length ? el('div', { class: 'toolbar' }, ...actions) : null);
 }
 

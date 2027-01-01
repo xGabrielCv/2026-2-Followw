@@ -73,7 +73,7 @@ export async function auditView(render) {
     const pages = Math.max(1, Math.ceil(result.total / result.page_size));
     return [pageHeader('Auditoria', 'O que a administração fez e por quê. Só leitura. As datas do filtro usam o horário UTC.'),
         el('div', { class: 'panel' }, filters,
-            result.items.length ? el('div', { class: 'table-scroll', tabindex: 0, 'aria-label': 'Registros de auditoria' }, el('table', {},
+            result.items.length ? el('div', { class: 'table-scroll', tabindex: 0, role: 'region', 'aria-label': 'Registros de auditoria' }, el('table', {},
                 el('thead', {}, el('tr', {}, ['Quando', 'Conta / cargo', 'Ação', 'Alvo', 'Justificativa ou mudança'].map((label) => el('th', {}, label)))),
                 el('tbody', {}, result.items.map((item) => el('tr', {}, el('td', {}, when(item.created_at)), el('td', {}, [item.actor || 'Registro antigo', ROLES[item.actor_role] || item.actor_role].filter(Boolean).join(' · ')), el('td', {}, el('span', { title: item.action }, actionName(item.action))), el('td', {}, el('span', { title: item.target_type || '' }, [targetName(item.target_type), (item.target_type === 'flag' && FLAG_INFO[item.target_id]?.[0]) || item.target_id].filter(Boolean).join(' · ') || '—')), el('td', {}, detailCell(item)))))))
                 : el('p', { role: 'status', class: 'muted' }, 'Nenhum registro corresponde aos filtros.'),
