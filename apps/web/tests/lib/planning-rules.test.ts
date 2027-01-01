@@ -12,6 +12,7 @@ import { mentionFor, scoreSummary } from '#/lib/classroom-scores';
 import { MAX_TERMS, planGraduation } from '#/lib/curriculum/graduation';
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
 import { flowStatistics } from '#/lib/curriculum/statistics';
+import { withElectives } from '#/lib/graduation-plan';
 import { simulateIntegralization } from '#/lib/integralization-simulation';
 import { iraGoal } from '#/lib/ira-goal';
 import { DEFAULT_PREFERENCES, type Shift, suggestSchedules } from '#/lib/schedule-optimizer';
@@ -545,7 +546,8 @@ test('plano de formatura: nenhum semestre fura requisito, limite ou conta de hor
             outside_equivalences: outside
         });
         const done = new Set(some(codes, random() * 0.6));
-        const state = academicState([], 2, done);
+        const electives = pick([0, 0, 60, 90, 240, 615]);
+        const state = withElectives(academicState([], 2, done), electives);
         const maxSubjects = between(1, 6);
         const maxHours = pick([null, 120, 240, 360]);
         const failures = some(codes, 0.05);
@@ -556,10 +558,16 @@ test('plano de formatura: nenhum semestre fura requisito, limite ou conta de hor
         const met = ({ prerequisites }: FlowSubject) =>
             !prerequisites?.length ||
             prerequisites.some((group) => group.every(({ code }) => counts(code)));
-        for (const { subjects, failed, hours } of plan.terms) {
+        let left = electives;
+        for (const { subjects, failed, hours, optional } of plan.terms) {
             const all = [...subjects, ...failed];
-            expect(all.length).toBeLessThanOrEqual(maxSubjects);
-            if (maxHours !== null) expect(hours).toBeLessThanOrEqual(maxHours);
+            expect(all.length + optional.subjects).toBeLessThanOrEqual(maxSubjects);
+            if (maxHours !== null) expect(hours + optional.hours).toBeLessThanOrEqual(maxHours);
+            left -= optional.hours;
+            // nenhuma optativa espera se ainda havia vaga e horas para ela
+            const room = (maxHours ?? Infinity) - hours - optional.hours;
+            if (left > 0 && all.length + optional.subjects < maxSubjects)
+                expect(room).toBeLessThan(Math.min(60, left));
             expect(hours).toBe(sum(all.map((item) => item.hours ?? 0)));
             for (const item of all) {
                 expect(passed.has(item.code)).toBe(false);
@@ -567,9 +575,11 @@ test('plano de formatura: nenhum semestre fura requisito, limite ou conta de hor
             }
             for (const { code } of subjects) passed.add(code);
         }
+        expect(plan.optionalLeft).toBe(left);
         // tudo entra, cada matéria uma vez, e nenhum plano é mais curto do que a cadeia deixa
         if (plan.terms.length === MAX_TERMS) return; // o plano para no vigésimo semestre
         expect(plan.blocked).toEqual([]);
+        expect(left).toBe(0);
         expect([...passed].toSorted()).toEqual([...codes].toSorted());
         expect(plan.remainingHours).toBe(
             sum(model.subjects.filter(({ code }) => !done.has(code)).map((item) => item.hours ?? 0))

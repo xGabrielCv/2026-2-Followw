@@ -6,6 +6,8 @@ export type FlowSubject = CurriculumSubject & { name: string; period: number };
 export type StateOf = ((subject: FlowSubject) => AcademicState) & {
     approved?: ReadonlySet<string>;
     taken?: ReadonlySet<string>;
+    /** Horas de optativas que ainda faltam pelo SIGAA, fora as que estão em curso. */
+    optional?: number;
 };
 export interface FlowEdge {
     id: string;

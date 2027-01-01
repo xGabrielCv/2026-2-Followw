@@ -1,4 +1,5 @@
 import type { AcademicState, CurriculumModel, FlowSubject, StateOf } from '#/lib/curriculum/types';
+import type { Classroom } from '#/queries/classrooms';
 import type { UserProfile } from '#/queries/me';
 
 import {
@@ -9,6 +10,7 @@ import {
 } from '#/lib/curriculum/graduation';
 import { doneSoFar, requirementMet, withinReach } from '#/lib/curriculum/relations';
 import { possibleGroups, projectedSemester } from '#/lib/curriculum/statistics';
+import { projectedCategoryHours } from '#/lib/profile';
 import { covered, effectiveEquivalences } from '#/queries/subjects';
 
 export { SCENARIOS };
@@ -17,8 +19,13 @@ export interface Forecast {
     semesters: number;
     /** Último semestre letivo, contando a partir do semestre em andamento. */
     lastSemester: string | null;
+    /** obrigatórias que faltam */
     subjects: number;
     hours: number;
+    /** horas de optativas que faltam, já dentro dos semestres acima */
+    optional: number;
+    /** optativas que nem cabem nos semestres simulados: a data também vira um mínimo */
+    optionalLeft: number;
     /** Obrigatórias que o plano não conseguiu encaixar: com alguma, a data é só um mínimo. */
     blocked: GraduationPlan['blocked'];
 }
@@ -33,16 +40,64 @@ export function forecast(plan: GraduationPlan, current: string): Forecast {
                 : null,
         subjects: plan.remainingSubjects,
         hours: plan.remainingHours,
+        optional: plan.optionalHours,
+        optionalLeft: plan.optionalLeft,
         blocked: plan.blocked
     };
 }
 
+/** Obrigatórias e optativas que faltam, em horas. */
+export const totalHours = (plan: GraduationPlan) => plan.remainingHours + plan.optionalHours;
+
+/** Horas de um semestre do plano, com as optativas. */
+export const termHours = (term: GraduationPlan['terms'][number]) =>
+    term.hours + term.optional.hours;
+
+/** Matérias de um semestre do plano: as que passam, as que reprovam e as optativas. */
+export const termSubjects = (term: GraduationPlan['terms'][number]) =>
+    term.subjects.length + term.failed.length + term.optional.subjects;
+
+/**
+ * Horas de optativas que faltam depois do semestre em andamento. O SIGAA só abate a optativa quando
+ * ela termina, então as que estão em curso saem aqui, menos as `dropped` (trancadas). A que cobre uma
+ * obrigatória do fluxo conta lá, não aqui. Sem as horas do SIGAA, não há o que contar.
+ */
+export function pendingElectives(
+    user: Pick<UserProfile, 'workload' | 'elective_max_workload'>,
+    history: readonly Classroom[],
+    model: CurriculumModel,
+    dropped: ReadonlySet<string> = new Set()
+): number | undefined {
+    if (!user.workload) return undefined;
+    const running = projectedCategoryHours(
+        history.filter(
+            ({ current, subject: { code } }) =>
+                !current ||
+                (!dropped.has(code) && !model.subjects.some((subject) => counts(subject, code)))
+        ),
+        user.elective_max_workload ?? null
+    );
+    return Math.max(0, user.workload.pending_optional - running.optional);
+}
+
+/** O mesmo estado, com outras horas de optativas por cursar. */
+export const withElectives = (state: StateOf, optional: number | undefined): StateOf =>
+    Object.assign((subject: FlowSubject) => state(subject), {
+        approved: state.approved,
+        taken: state.taken,
+        optional
+    });
+
 /** A previsão em texto curto. Se alguma matéria ficou fora do plano, a data vira "ou depois". */
 export function forecastText(
-    { lastSemester, blocked }: Pick<Forecast, 'lastSemester' | 'blocked'>,
+    {
+        lastSemester,
+        blocked,
+        optionalLeft
+    }: Pick<Forecast, 'lastSemester' | 'blocked'> & Partial<Pick<Forecast, 'optionalLeft'>>,
     empty = 'sem pendências'
 ): string {
-    if (blocked.length === 0) return lastSemester ?? empty;
+    if (blocked.length === 0 && !optionalLeft) return lastSemester ?? empty;
     return lastSemester ? `${lastSemester} ou depois` : 'sem previsão';
 }
 
@@ -58,7 +113,8 @@ export function averagePace(
     current: string
 ): Forecast {
     const plan = planGraduation(model, state, { maxSubjects: 12, maxHours: null, failures: [] });
-    const byHours = average > 0 ? Math.ceil(plan.remainingHours / average) : 0;
+    // a média conta tudo em que a pessoa passou, então o que falta inclui as optativas
+    const byHours = average > 0 ? Math.ceil(totalHours(plan) / average) : 0;
     const semesters = Math.max(plan.remainingSemesters, byHours);
     return {
         ...forecast(plan, current),
@@ -247,6 +303,8 @@ export interface LockGraduation {
     after: Forecast;
     extraSemesters: number;
     extraHours: number;
+    /** horas de optativas que voltam a faltar */
+    extraOptional: number;
     /** trancadas que fazem parte do fluxo obrigatório (refazer atrasa o plano) */
     inFlow: FlowSubject[];
     /** trancadas fora do fluxo obrigatório (optativas e módulo livre) */
@@ -260,14 +318,16 @@ const counts = (subject: FlowSubject, code: string) =>
 
 /**
  * O que trancar muda na formatura: a obrigatória trancada volta para a lista de pendentes e entra de
- * novo no plano; o que não é do fluxo só deixa de contar horas.
+ * novo no plano, e a optativa volta a faltar nas horas.
  */
 export function lockGraduation(
     model: CurriculumModel,
     state: StateOf,
     codes: readonly string[],
     current: string,
-    scenario: Scenario = SCENARIOS[1].scenario
+    scenario: Scenario = SCENARIOS[1].scenario,
+    /** optativas que passam a faltar sem as trancadas (`pendingElectives`) */
+    optional: number | undefined = state.optional
 ): LockGraduation {
     const base = planGraduation(model, state, scenario);
     // a obrigatória trancada não conta como cursada: sai do "em curso" e volta ao plano. Vale também
@@ -284,7 +344,7 @@ export function lockGraduation(
     const afterState: StateOf = Object.assign(
         (subject: FlowSubject) =>
             inFlow.includes(subject) ? ('pending' as const) : state(subject),
-        { approved: state.approved, taken }
+        { approved: state.approved, taken, optional }
     );
     const after = planGraduation(model, afterState, scenario);
     return {
@@ -292,6 +352,7 @@ export function lockGraduation(
         after: forecast(after, current),
         extraSemesters: after.remainingSemesters - base.remainingSemesters,
         extraHours: after.remainingHours - base.remainingHours,
+        extraOptional: after.optionalHours - base.optionalHours,
         inFlow,
         outside: codes.filter(
             (code) => !model.byCode.has(code) && !inFlow.some((subject) => counts(subject, code))
@@ -311,14 +372,15 @@ export function paceFor(
     model: CurriculumModel,
     state: StateOf,
     semesters: number,
-    limit = 12
+    { limit = 12, maxHours = null }: { limit?: number; maxHours?: number | null } = {}
 ): { maxSubjects: number; plan: GraduationPlan } | null {
     const blocked = alwaysBlocked(model, state);
     for (let maxSubjects = 1; maxSubjects <= limit; maxSubjects++) {
-        const plan = planGraduation(model, state, { maxSubjects, maxHours: null, failures: [] });
+        const plan = planGraduation(model, state, { maxSubjects, maxHours, failures: [] });
         if (
-            plan.remainingSubjects === 0 ||
-            (plan.remainingSemesters <= semesters && plan.blocked.length <= blocked)
+            plan.remainingSemesters <= semesters &&
+            plan.blocked.length <= blocked &&
+            plan.optionalLeft === 0
         )
             return { maxSubjects, plan };
     }
@@ -484,7 +546,8 @@ export function recoveryPace(
         });
         if (
             plan.remainingSemesters <= reference.remainingSemesters &&
-            plan.blocked.length <= blocked
+            plan.blocked.length <= blocked &&
+            plan.optionalLeft <= reference.optionalLeft
         )
             return { maxSubjects, base: forecast(reference, current) };
     }

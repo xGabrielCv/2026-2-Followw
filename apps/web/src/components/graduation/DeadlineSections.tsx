@@ -8,7 +8,14 @@ import { TabFilter } from '#/components/TabFilter';
 import { Card } from '#/components/ui/card';
 import { semestersBetween } from '#/lib/cohort';
 import { projectedSemester } from '#/lib/curriculum/statistics';
-import { forecastText, paceFor, planFor, SCENARIOS, subjectStatus } from '#/lib/graduation-plan';
+import {
+    forecastText,
+    paceFor,
+    planFor,
+    SCENARIOS,
+    subjectStatus,
+    totalHours
+} from '#/lib/graduation-plan';
 import { plural } from '#/lib/plural';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
@@ -47,7 +54,7 @@ export function DeadlineSection({ data }: { data: Ready }) {
                 // cada semestre extra representa reprovar e refazer: soma ao que falta
                 const remaining = plan.remainingSemesters + Number(failed);
                 const margin = left === null ? null : left - remaining;
-                const blocked = plan.blocked.length > 0;
+                const blocked = plan.blocked.length > 0 || plan.optionalLeft > 0;
                 const kind: Margin =
                     remaining === 0
                         ? blocked
@@ -67,7 +74,8 @@ export function DeadlineSection({ data }: { data: Ready }) {
                     last: forecastText({
                         lastSemester:
                             remaining > 0 ? projectedSemester(data.semester, remaining) : null,
-                        blocked: plan.blocked
+                        blocked: plan.blocked,
+                        optionalLeft: plan.optionalLeft
                     })
                 };
             }),
@@ -81,8 +89,9 @@ export function DeadlineSection({ data }: { data: Ready }) {
         () =>
             left === null
                 ? null
-                : (paceFor(data.planning.model, data.planning.state, left - Number(failed), 10)
-                      ?.maxSubjects ?? null),
+                : (paceFor(data.planning.model, data.planning.state, left - Number(failed), {
+                      limit: 10
+                  })?.maxSubjects ?? null),
         [data.planning, left, failed]
     );
 
@@ -185,8 +194,8 @@ export function DeadlineSection({ data }: { data: Ready }) {
             </Card>
             <BlockedNote blocked={reference.blocked} />
             <Card className="gap-1 bg-primary/5 p-3 text-sm ring-primary/20">
-                {reference.remainingSubjects === 0 ? (
-                    <p>Nenhuma obrigatória pendente além das que você está cursando.</p>
+                {totalHours(reference) === 0 ? (
+                    <p>Nada pendente além do que você está cursando.</p>
                 ) : minimum === null ? (
                     <p>
                         Nem com 10 matérias por semestre a conta fecha dentro do prazo: procure a
@@ -195,7 +204,8 @@ export function DeadlineSection({ data }: { data: Ready }) {
                 ) : (
                     <p>
                         Para caber no prazo, o mínimo é{' '}
-                        <strong>{plural(minimum, 'matéria', 'matérias')} por semestre</strong>.
+                        <strong>{plural(minimum, 'matéria', 'matérias')} por semestre</strong>
+                        {reference.optionalHours > 0 && ', contando as optativas que faltam'}.
                     </p>
                 )}
             </Card>

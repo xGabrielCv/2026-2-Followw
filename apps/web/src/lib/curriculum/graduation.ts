@@ -26,12 +26,17 @@ export function planningModel(
 }
 
 /**
- * Projeção dos semestres que faltam, só com o fluxo obrigatório do curso e o histórico do aluno.
+ * Projeção dos semestres que faltam, com o fluxo obrigatório do curso e o histórico do aluno.
  * É uma estimativa por regras: respeita pré-requisitos (qualquer grupo alternativo inteiro
  * cumprido) e correquisitos (no mesmo semestre ou antes), a carga escolhida e as reprovações que o
- * aluno quiser simular. NÃO confirma integralização, optativas, complementares, vagas, oferta por
- * semestre; requisitos externos só valem quando confirmados no histórico ou manualmente.
+ * aluno quiser simular. As horas de optativas que faltam entram no espaço que sobra em cada
+ * semestre: sem elas, a data sairia anos antes da real em muitos cursos. NÃO confirma
+ * integralização, complementares, vagas, oferta por semestre; requisitos externos só valem quando
+ * confirmados no histórico ou manualmente.
  */
+
+/** O aluno ainda não escolheu as optativas: cada uma conta como a matéria mais comum da UnB. */
+export const ELECTIVE_HOURS = 60;
 
 export interface Scenario {
     /** quantidade máxima de matérias por semestre */
@@ -53,14 +58,21 @@ export interface Term {
     subjects: FlowSubject[];
     /** matérias reprovadas neste semestre (simulação) */
     failed: FlowSubject[];
+    /** só das matérias acima; as optativas têm a conta delas */
     hours: number;
+    /** optativas à escolha do aluno que cabem neste semestre */
+    optional: { subjects: number; hours: number };
 }
 
 export interface GraduationPlan {
     terms: Term[];
     remainingSemesters: number;
+    /** obrigatórias que faltam */
     remainingSubjects: number;
     remainingHours: number;
+    /** horas de optativas que faltam, e as que não couberam nos semestres simulados */
+    optionalHours: number;
+    optionalLeft: number;
     /** matérias que mais atrasam: maior cadeia de dependentes por trás delas */
     bottlenecks: { code: string; name: string; chain: number; unlocks: number }[];
     /** não entraram no plano e por quê (ciclo, dado faltando) */
@@ -148,6 +160,24 @@ export function dependencyChains(model: CurriculumModel): Map<string, number> {
     return chain;
 }
 
+/** Optativas que cabem nas vagas e nas horas que sobram de um semestre. */
+function electivesThatFit(
+    left: number,
+    used: { subjects: number; hours: number },
+    limit: Scenario
+) {
+    const electives = { subjects: 0, hours: 0 };
+    const cap = limit.maxHours ?? Infinity;
+    while (left > electives.hours && used.subjects + electives.subjects < limit.maxSubjects) {
+        // com um teto menor que uma matéria comum, a optativa é do tamanho do teto
+        const next = Math.min(ELECTIVE_HOURS, left - electives.hours, cap);
+        if (used.hours + electives.hours + next > cap) break;
+        electives.subjects += 1;
+        electives.hours += next;
+    }
+    return electives;
+}
+
 type Order = (a: FlowSubject, b: FlowSubject) => number;
 const byHours: Order = (a, b) => (b.hours ?? 0) - (a.hours ?? 0);
 const byFlow: Order = (a, b) => a.period - b.period || a.code.localeCompare(b.code);
@@ -184,6 +214,7 @@ export function planGraduation(
     completeEquivalences(model.subjects, { taken, done });
     const open = model.subjects.filter((subject) => !done.has(subject.code));
     const remainingHours = open.reduce((total, subject) => total + (subject.hours ?? 0), 0);
+    const optionalHours = Math.max(0, state.optional ?? 0);
 
     const byChain: Order = (a, b) => (chain.get(b.code) ?? 0) - (chain.get(a.code) ?? 0);
     const byUnlocks: Order = (a, b) =>
@@ -203,7 +234,8 @@ export function planGraduation(
         // quem reprova no semestre em andamento já gastou essa tentativa: no próximo, só repete
         const failedOnce = new Set(failedNow.map((subject) => subject.code));
         const terms: Term[] = [];
-        while (pending.size > 0 && terms.length < MAX_TERMS) {
+        let electives = optionalHours;
+        while ((pending.size > 0 || electives > 0) && terms.length < MAX_TERMS) {
             const candidates = [...pending.values()]
                 .filter((subject) => groupsMet(subject.prerequisites, met))
                 .toSorted((a, b) => order(a, b) || byFlow(a, b));
@@ -237,7 +269,14 @@ export function planGraduation(
                     hours += item.hours ?? 0;
                 }
             }
-            if (chosen.size === 0) break;
+            // as obrigatórias escolhem primeiro; as optativas ficam com o que sobra
+            const optional = electivesThatFit(
+                electives,
+                { subjects: chosen.size, hours },
+                scenario
+            );
+            electives -= optional.hours;
+            if (chosen.size === 0 && optional.subjects === 0) break;
             const attempted = [...chosen.values()];
             const failed = attempted.filter(
                 ({ code }) => scenario.failures.includes(code) && !failedOnce.has(code)
@@ -250,9 +289,9 @@ export function planGraduation(
             }
             completeEquivalences([...pending.values()], sofar);
             for (const code of pending.keys()) if (sofar.done.has(code)) pending.delete(code);
-            terms.push({ index: terms.length + 1, subjects: passed, failed, hours });
+            terms.push({ index: terms.length + 1, subjects: passed, failed, hours, optional });
         }
-        return { terms, pending, met, ...sofar };
+        return { terms, pending, electives, met, ...sofar };
     };
 
     // primeiro o que destrava a cadeia mais longa. Com teto de horas apertado, começar pelas
@@ -263,7 +302,10 @@ export function planGraduation(
         schedule((a, b) => byHours(a, b) || byChain(a, b))
     ];
     const [best] = plans.toSorted(
-        (a, b) => a.pending.size - b.pending.size || a.terms.length - b.terms.length
+        (a, b) =>
+            a.pending.size - b.pending.size ||
+            a.electives - b.electives ||
+            a.terms.length - b.terms.length
     );
     const { terms, pending, met } = best;
 
@@ -313,6 +355,8 @@ export function planGraduation(
         remainingSemesters: terms.length,
         remainingSubjects: open.length,
         remainingHours,
+        optionalHours,
+        optionalLeft: best.electives,
         bottlenecks,
         blocked
     };
