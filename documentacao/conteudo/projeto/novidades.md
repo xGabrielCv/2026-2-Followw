@@ -15,6 +15,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   opções dele. Cada item tem uma frase que diz o que faz, e um grupo sem nada disponível não aparece.
 - **Por que pedimos a senha, mais claro:** a explicação da tela de entrada ganhou o mesmo formato da política de
   privacidade. Os textos sobre dados no app e nesta documentação dizem a mesma coisa.
+- **Internet ruim não derruba a tela:** se um pedaço do app não baixa, só ele dá lugar a um aviso, e o resto continua.
+  Sem internet, Turmas e RU abrem direto na própria tela. [Sem internet](../recursos/offline.md).
 - **Previsão de formatura mais realista:** as horas de optativas que faltam agora entram no plano, semestre a semestre.
   Antes, a data podia sair cedo demais. [Como é feita](../recursos/planejamento-formatura.md#como-a-previsao-e-feita).
 - **Requisito com código antigo:** quando a matéria exigida saiu da matriz, o plano procura no cadastro do SIGAA quem vale
