@@ -1,28 +1,28 @@
 """Texto de dentro do arquivo, para o filtro de dados pessoais (nada disto é guardado)."""
 
-import html
 import re
 import zipfile
+from collections.abc import Callable
+from contextlib import suppress
 from io import BytesIO
 
 from pypdf import PdfReader
 
 from api.modules.materials import office
+from api.modules.materials.xml_reader import InvalidXml, walk
 
 _MAX_CHARS = 400_000
-_TAGS = re.compile(r"<[^>]+>")
 # Partes com o texto que a pessoa vê em DOCX, PPTX e XLSX.
 _OFFICE_PARTS = re.compile(
     r"^(word/(document|header\d*|footer\d*|footnotes|endnotes)|ppt/(slides/slide\d+|notesSlides/notesSlide\d+))\.xml$"
 )
 _SHEET = re.compile(r"^xl/worksheets/sheet\d+\.xml$")
 _MAX_PART = 16 * 1024 * 1024
-_SHARED = re.compile(r"<(?:\w+:)?si\b[^>]*?(?:/>|>(.*?)</(?:\w+:)?si>)", re.DOTALL)
-_ROW = re.compile(r"<(?:\w+:)?row\b[^>]*>(.*?)</(?:\w+:)?row>", re.DOTALL)
-_CELL = re.compile(r"<(?:\w+:)?c\b([^>]*?)(?:/>|>(.*?)</(?:\w+:)?c>)", re.DOTALL)
-_VALUE = re.compile(r"<(?:\w+:)?v\b[^>]*>(.*?)</(?:\w+:)?v>", re.DOTALL)
-_INLINE = re.compile(r"<(?:\w+:)?is\b[^>]*>(.*?)</(?:\w+:)?is>", re.DOTALL)
-_COLUMN = re.compile(r'\br="([A-Z]{1,3})\d+"')
+_COLUMN = re.compile(r"([A-Z]{1,3})\d+")
+
+
+class _Enough(Exception):
+    """O texto já chegou ao limite: não há por que ler o resto."""
 
 
 def extract(data: bytes, mime: str) -> str:
@@ -61,8 +61,15 @@ def _office(data: bytes) -> str:
                 continue
             raw = office.read_zip_entry_safe(data, info, _MAX_PART)
             # Um número pode vir partido em vários trechos: parágrafos viram linhas, o resto cola.
-            markup = re.sub(r"</(w:p|a:p|si)>", "\n", raw.decode("utf-8", "ignore"))
-            parts.append(html.unescape(_TAGS.sub("", markup)))
+            pieces: list[str] = []
+            _read(
+                raw,
+                end=lambda tag, pieces=pieces: (
+                    pieces.append("\n") if tag in {"p", "si"} else None
+                ),
+                text=pieces.append,
+            )
+            parts.append("".join(pieces))
             size += len(parts[-1])
             if size >= _MAX_CHARS:
                 break
@@ -76,59 +83,110 @@ def _sheets(data: bytes) -> str:
     """
     with zipfile.ZipFile(BytesIO(data)) as archive:
         entries = {info.filename: info for info in archive.infolist()}
-    shared = [
-        _plain(match.group(1) or "")
-        for match in _SHARED.finditer(_part(data, entries.get("xl/sharedStrings.xml")))
-    ]
+    shared = _shared_strings(_part(data, entries.get("xl/sharedStrings.xml")))
     parts = ["\n".join(shared)[:_MAX_CHARS]]
     size = len(parts[0])
     for name in sorted(entries):
         if size >= _MAX_CHARS or not _SHEET.match(name):
             continue
-        rows: list[str] = []
-        columns: dict[str, list[str]] = {}
-        for row in _ROW.finditer(_part(data, entries[name])):
-            cells = []
-            for cell in _CELL.finditer(row.group(1)):
-                if value := _cell(cell.group(1), cell.group(2) or "", shared):
-                    cells.append(value)
-                    if column := _COLUMN.search(cell.group(1)):
-                        columns.setdefault(column.group(1), []).append(value)
-            if cells:
-                rows.append(" | ".join(cells) + " |")
-                size += len(rows[-1])
-            if size >= _MAX_CHARS:
-                break
+        sheet = _Sheet(shared, _MAX_CHARS - size)
+        _read(_part(data, entries[name]), sheet.start, sheet.end, sheet.text)
+        size += sheet.size
         parts += [
-            "\n".join(rows),
-            *(" | ".join(items) + " |" for items in columns.values()),
+            "\n".join(sheet.rows),
+            *(" | ".join(items) + " |" for items in sheet.columns.values()),
         ]
     # Cada valor aparece duas vezes, na linha e na coluna.
     return "\n".join(parts)[: 3 * _MAX_CHARS]
 
 
-def _part(data: bytes, info: zipfile.ZipInfo | None) -> str:
+def _shared_strings(content: bytes) -> list[str]:
+    shared: list[str] = []
+    pieces: list[str] = []
+
+    def end(tag: str) -> None:
+        if tag == "si":
+            shared.append("".join(pieces).strip()[:_MAX_CHARS])
+            pieces.clear()
+
+    _read(content, end=end, text=pieces.append)
+    return shared
+
+
+class _Sheet:
+    """As linhas e as colunas de uma planilha, com o texto de cada célula."""
+
+    def __init__(self, shared: list[str], room: int) -> None:
+        self.rows: list[str] = []
+        self.columns: dict[str, list[str]] = {}
+        self.size = 0
+        self._shared = shared
+        self._room = room
+        self._cells: list[str] = []
+        self._cell: dict[str, str] = {}
+        self._inline: list[str] | None = None
+        self._value: list[str] = []
+        self._reading: list[str] | None = None
+
+    def start(self, tag: str, attributes: dict[str, str]) -> None:
+        if tag == "c":
+            self._cell, self._inline, self._value = attributes, None, []
+        elif tag == "is":
+            self._reading = self._inline = []
+        elif tag == "v":
+            self._reading = self._value
+
+    def text(self, value: str) -> None:
+        if self._reading is not None:
+            self._reading.append(value)
+
+    def end(self, tag: str) -> None:
+        if tag in {"is", "v"}:
+            self._reading = None
+        elif tag == "c":
+            self._close_cell()
+        elif tag == "row":
+            self._close_row()
+
+    def _close_row(self) -> None:
+        if self._cells:
+            self.rows.append(" | ".join(self._cells) + " |")
+            self._cells = []
+
+    def _close_cell(self) -> None:
+        text = "".join(self._value if self._inline is None else self._inline).strip()
+        if self._inline is None and self._cell.get("t") == "s":
+            # `int` recusa um número de milhares de algarismos, e isso desligaria a leitura da planilha
+            index = int(text) if text.isdecimal() and len(text) < 10 else -1
+            text = self._shared[index] if 0 <= index < len(self._shared) else ""
+        if not text:
+            return
+        self._cells.append(text)
+        if column := _COLUMN.fullmatch(self._cell.get("r", "")):
+            self.columns.setdefault(column[1], []).append(text)
+        # Conta a cada célula: muitas delas podem apontar para o mesmo texto enorme.
+        self.size += len(text)
+        if self.size >= self._room:
+            self._close_row()
+            raise _Enough
+
+
+def _read(
+    content: bytes,
+    start: Callable[[str, dict[str, str]], None] = lambda _tag, _attributes: None,
+    end: Callable[[str], None] | None = None,
+    text: Callable[[str], None] | None = None,
+) -> None:
+    """Uma parte ilegível não apaga o que já se leu dela nem o que as outras têm."""
+    with suppress(InvalidXml, _Enough):
+        walk(content, start, end, text)
+
+
+def _part(data: bytes, info: zipfile.ZipInfo | None) -> bytes:
     """Uma parte grande demais ou ilegível não apaga o que as outras têm."""
     if info is None:
-        return ""
+        return b""
     try:
-        return office.read_zip_entry_safe(data, info, _MAX_PART).decode(
-            "utf-8", "ignore"
-        )
-    except office.InvalidOffice, office.ZipEntryTooLarge:
-        return ""
-
-
-def _plain(markup: str) -> str:
-    return html.unescape(_TAGS.sub("", markup)).strip()
-
-
-def _cell(attributes: str, content: str, shared: list[str]) -> str:
-    if inline := _INLINE.search(content):
-        return _plain(inline.group(1))
-    if not (value := _VALUE.search(content)):
-        return ""
-    text = _plain(value.group(1))
-    if re.search(r'\bt="s"', attributes):
-        return shared[int(text)] if text.isdigit() and int(text) < len(shared) else ""
-    return text
+        return office.read_zip_entry_safe(data, info, _MAX_PART)
+    except office.InvalidOffice:
+        return b""

@@ -14,6 +14,8 @@ from io import BytesIO
 
 from PIL import Image, ImageOps
 
+from api.modules.materials.xml_reader import InvalidXml, walk
+
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -43,36 +45,46 @@ _FORBIDDEN_TYPE = re.compile(
 )
 # Campos do Word que buscam ou executam algo fora do documento.
 _FIELDS = re.compile(
-    rb"(ddeauto|\bdde\b|includetext|includepicture|\blink\b|\bimport\b|autoopen)",
-    re.IGNORECASE,
+    r"(ddeauto|\bdde\b|includetext|includepicture|\blink\b|\bimport\b|autoopen)",
+    re.IGNORECASE | re.ASCII,
 )
-_FIELD_ELEMENT = re.compile(
-    rb"<w:instrText[^>]*>([^<]*)</w:instrText>|w:instr=\"([^\"]*)\""
-)
-# Fórmula do Excel no estilo DDE (`=cmd|'/c ...'!A1`) ou que busca recurso externo (`WEBSERVICE`/`RTD`).
-_DDE_FORMULA = re.compile(rb"<f[^>]*>[^<]*\|[^<]*!")
+_FIELD_TEXT = {"instrText", "delInstrText"}
+_FORMULAS = {
+    "f",
+    "formula",
+    "formula1",
+    "formula2",
+    "definedName",
+    "calculatedColumnFormula",
+    "totalsRowFormula",
+}
+# Função do Excel que busca recurso externo.
 _EXTERNAL_FORMULA = re.compile(
-    rb"<f[^>]*>[^<]*\b(?:webservice|filterxml|rtd)\s*\(", re.IGNORECASE
+    r"\b(?:webservice|filterxml|rtd)\s*\(", re.IGNORECASE | re.ASCII
 )
+# O que está entre aspas é texto: um endereço com "link" ou um `"|"` não são comando.
+_QUOTED = re.compile(r'"[^"\n]*"')
 _DOCTYPE = re.compile(rb"<!(doctype|entity)", re.IGNORECASE)
-_EXTERNAL = re.compile(rb'TargetMode\s*=\s*"External"', re.IGNORECASE)
-_REL_TYPE = re.compile(rb'Type\s*=\s*"([^"]+)"')
 # Partes de comentários e listas de autores/revisores que expõem nomes reais de alunos.
 _DROPPED_AUTHOR_PARTS = re.compile(
     r"^(word/(comments[^/]*|people)\.xml|ppt/(comments/.*|commentauthors\.xml)|"
     r"xl/(comments[^/]*\.xml|threadedcomments/.*|persons/.*))$",
     re.IGNORECASE,
 )
-_DROPPED_REL = re.compile(
-    rb"<Relationship\b[^>]*(?:comments|people|commentAuthors|threadedComment|person)[^>]*/>",
-    re.IGNORECASE,
+# Nenhuma destas expressões passa de uma etiqueta para a outra (`[^<>]`): o tempo cresce com o tamanho.
+_RELATIONSHIP = re.compile(rb"<Relationship\b[^<>]*/>", re.IGNORECASE)
+_AUTHOR_RELATION = re.compile(
+    rb"comments|people|commentAuthors|threadedComment|person", re.IGNORECASE
 )
-_DROPPED_CONTENT_TYPE = re.compile(
-    rb"<Override\b[^>]*PartName\s*=\s*\"/(?:word/(?:comments|people)|ppt/(?:comments|commentAuthors)|xl/(?:comments|threadedComments|persons))[^\"]*\"[^>]*/>",
+_OVERRIDE = re.compile(rb"<Override\b[^<>]*/>", re.IGNORECASE)
+_AUTHOR_OVERRIDE = re.compile(
+    rb"PartName\s*=\s*[\"']/(?:word/(?:comments|people)|ppt/(?:comments|commentAuthors)|"
+    rb"xl/(?:comments|threadedComments|persons))",
     re.IGNORECASE,
 )
 _AUTHOR_ATTR = re.compile(
-    rb'\b((?:[A-Za-z0-9_]+:)?(?:author|initials|userId|providerId))\s*=\s*"[^"]*"'
+    rb"\b((?:[A-Za-z0-9_]+:)?(?:author|initials|userId|providerId))\s*=\s*"
+    rb"(?:\"[^\"]*\"|'[^']*')"
 )
 _MEDIA_PATH = re.compile(r"^(?:word|ppt|xl)/media/", re.IGNORECASE)
 _MAX_MEDIA_PIXELS = 40_000_000
@@ -241,10 +253,18 @@ def sanitize_office(data: bytes, mime: str) -> bytes:
 
 def _strip_xml_authors(lowered: str, content: bytes) -> bytes:
     if lowered == "[content_types].xml":
-        return _DROPPED_CONTENT_TYPE.sub(b"", content)
+        return _without(_OVERRIDE, _AUTHOR_OVERRIDE, content)
     if lowered.endswith(".rels"):
-        return _DROPPED_REL.sub(b"", content)
+        return _without(_RELATIONSHIP, _AUTHOR_RELATION, content)
     return _AUTHOR_ATTR.sub(rb'\1=""', content)
+
+
+def _without(
+    element: re.Pattern[bytes], unwanted: re.Pattern[bytes], content: bytes
+) -> bytes:
+    return element.sub(
+        lambda match: b"" if unwanted.search(match[0]) else match[0], content
+    )
 
 
 def _strip_media_metadata(content: bytes) -> bytes:
@@ -294,22 +314,63 @@ def _check_xml(name: str, content: bytes) -> None:
         content.decode("utf-8", "ignore")
     ):
         raise InvalidOffice("O documento contém macros ou objetos embutidos.")
-    if name.endswith(".rels"):
-        for relation in re.findall(rb"<Relationship\b[^>]*>", content):
-            if not _EXTERNAL.search(relation):
-                continue
-            kind = _REL_TYPE.search(relation)
-            # Só link de hipertexto comum; qualquer outro vínculo externo busca dado fora do arquivo.
-            if not kind or not kind.group(1).endswith(b"/hyperlink"):
-                raise InvalidOffice("O documento busca conteúdo externo.")
-        return
-    for match in _FIELD_ELEMENT.finditer(content):
-        instruction = match.group(1) or match.group(2) or b""
-        if _FIELDS.search(instruction):
-            raise InvalidOffice(
-                "O documento usa campos que executam ou buscam conteúdo."
+    links = name.endswith(".rels")
+    # Um campo do Word pode vir partido em vários trechos: vale o que eles dizem juntos.
+    fields: list[str] = []
+    formula: list[str] = []
+    reading: list[str] | None = None
+
+    def start(tag: str, attributes: dict[str, str]) -> None:
+        nonlocal reading
+        if links:
+            _check_relation(attributes)
+        elif tag == "fldChar":
+            fields.append("\n")
+        elif tag in _FIELD_TEXT:
+            reading = fields
+        elif tag == "fldSimple":
+            fields.extend(
+                f"\n{value}\n"
+                for key, value in attributes.items()
+                if key.rpartition(":")[2] == "instr"
             )
-    if _DDE_FORMULA.search(content) or _EXTERNAL_FORMULA.search(content):
+        elif tag in _FORMULAS:
+            reading = formula
+
+    def end(tag: str) -> None:
+        nonlocal reading
+        if tag in _FIELD_TEXT:
+            reading = None
+        elif tag in _FORMULAS:
+            reading = None
+            _check_formula("".join(formula))
+            formula.clear()
+
+    def text(value: str) -> None:
+        if reading is not None:
+            reading.append(value)
+
+    try:
+        walk(content, start, end, text)
+    except InvalidXml as error:
+        raise InvalidOffice(f"Documento inválido: {error}.") from error
+    if _FIELDS.search(_QUOTED.sub('""', "".join(fields))):
+        raise InvalidOffice("O documento usa campos que executam ou buscam conteúdo.")
+
+
+def _check_relation(attributes: dict[str, str]) -> None:
+    """Só link de hipertexto comum; qualquer outro vínculo externo busca dado fora do arquivo."""
+    if attributes.get("TargetMode", "").strip().lower() == "external" and not (
+        attributes.get("Type", "").endswith("/hyperlink")
+    ):
+        raise InvalidOffice("O documento busca conteúdo externo.")
+
+
+def _check_formula(formula: str) -> None:
+    """Fórmula que executa comando (DDE, no estilo `=cmd|'/c ...'!A1`) ou busca recurso externo."""
+    formula = _QUOTED.sub('""', formula)
+    _, pipe, item = formula.partition("|")
+    if (pipe and "!" in item) or _EXTERNAL_FORMULA.search(formula):
         raise InvalidOffice(
             "O documento usa fórmulas que executam comandos ou buscam conteúdo externo."
         )

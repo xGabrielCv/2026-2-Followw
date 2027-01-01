@@ -1,7 +1,10 @@
 """Validação estrita de DOCX, PPTX, XLSX e texto puro, com pacotes sintéticos montados em memória."""
 
+import time
+import tracemalloc
 import warnings
 import zipfile
+from contextlib import suppress
 from io import BytesIO
 
 import pytest
@@ -196,6 +199,85 @@ def test_formula_dde_do_excel_e_recusada_e_formula_comum_nao():
     assert sanitize(
         pacote(office.XLSX, conteudo=b"<c><f>SUM(A1:A9)</f></c>"), office.XLSX
     )
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        # o campo partido em trechos, como o próprio Word grava
+        (
+            b'<w:p><w:fldChar w:fldCharType="begin"/><w:instrText> DDE</w:instrText>'
+            b"<w:instrText>AUTO cmd </w:instrText></w:p>"
+        ),
+        b"<w:p><w:instrText> &#68;&#68;&#69;AUTO cmd </w:instrText></w:p>",
+        b"<w:p><w:instrText><![CDATA[DDEAUTO cmd]]></w:instrText></w:p>",
+        b"<w:fldSimple w:instr='INCLUDETEXT x'/>",
+        b"<z:p><z:instrText>INCLUDEPICTURE x</z:instrText></z:p>",
+        "<w:p><w:instrText>DDEAUTO cmd</w:instrText></w:p>".encode("utf-16"),
+        b'<?xml version="1.0" encoding="utf-7"?><a/>',
+        b"<a><b></a>",
+    ],
+)
+def test_campo_disfarcado_do_word_tambem_e_recusado(xml):
+    with pytest.raises(InvalidFile):
+        sanitize(pacote(conteudo=xml), office.DOCX)
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        b"<c><f>cmd&#124;'/c calc'!A1</f></c>",
+        b"<c><f><![CDATA[cmd|'/c calc'!A1]]></f></c>",
+        b"<x:c><x:f>cmd|'/c calc'!A1</x:f></x:c>",
+        b'<c><f>cmd|"/c calc"!A1</f></c>',
+        b"<definedName name='a'>cmd|'/c calc'!A1</definedName>",
+        b"<c><f>WEB<!-- -->SERVICE(A1)</f></c>",
+    ],
+)
+def test_formula_disfarcada_do_excel_tambem_e_recusada(xml):
+    with pytest.raises(InvalidFile):
+        sanitize(pacote(office.XLSX, conteudo=xml), office.XLSX)
+
+
+def test_vinculo_externo_entre_aspas_simples_tambem_e_recusado():
+    vinculo = relacao(BASE + "attachedTemplate", "http://exemplo.test/x").replace(
+        b'TargetMode="External"', b"TargetMode='External'"
+    )
+    with pytest.raises(InvalidFile):
+        sanitize(pacote(extra={"word/_rels/settings.xml.rels": vinculo}), office.DOCX)
+
+
+def test_texto_entre_aspas_nao_e_confundido_com_comando():
+    endereco = (
+        b'<w:p><w:instrText> HYPERLINK "https://unb.br/link/import" </w:instrText>'
+        b'<w:fldSimple w:instr=" HYPERLINK &quot;https://unb.br/link&quot; "/></w:p>'
+    )
+    assert sanitize(pacote(conteudo=endereco), office.DOCX)
+    junta = b'<c><f>A1&amp;" | "&amp;Notas!B2</f></c>'
+    assert sanitize(pacote(office.XLSX, conteudo=junta), office.XLSX)
+
+
+@pytest.mark.parametrize(
+    ("parte", "xml"),
+    [
+        ("xl/_rels/workbook.xml.rels", b"<Relationship " * 10_000),
+        ("xl/worksheets/sheet1.xml", b"<a><f>" + b"|" * 300_000 + b"</f></a>"),
+        ("xl/sharedStrings.xml", b"<sst>" + b"<si></si >" * 40_000 + b"</sst>"),
+        ("xl/worksheets/sheet1.xml", b"<s>" + b"<row></row >" * 40_000 + b"</s>"),
+        ("xl/worksheets/sheet1.xml", b"<a>" * 200_000),
+    ],
+    ids=["relacao", "barras", "textos", "linhas", "aninhado"],
+)
+def test_documento_feito_para_travar_e_conferido_depressa(monkeypatch, parte, xml):
+    from api.modules.materials.text import extract
+
+    monkeypatch.setattr(office, "_MAX_RATIO", 10**9)
+    dados = pacote(office.XLSX, extra={parte: xml})
+    inicio = time.perf_counter()
+    with suppress(InvalidFile):
+        sanitize(dados, office.XLSX)
+    extract(dados, office.XLSX)
+    assert time.perf_counter() - inicio < 3
 
 
 def test_scanner_rejeita_openaction_e_aa_perigosos_em_pdf_e_relata_saude_clamav(
@@ -503,6 +585,27 @@ def test_planilha_com_matricula_nas_celulas_e_barrada():
         '<row r="1"><c r="A1" t="inlineStr"><is><t>CPF: 123.456.789-09</t></is></c></row>'
     )
     assert "cpf_formatted" in _achados(embutido)
+
+
+@pytest.mark.parametrize("indice", ["²", "9" * 5000, "-1"])
+def test_celula_malfeita_nao_esconde_o_resto_da_planilha(indice):
+    celulas = (
+        f'<row r="1"><c r="A1" t="s"><v>{indice}</v></c>'
+        '<c r="B1" t="inlineStr"><is><t>CPF: 123.456.789-09</t></is></c ></row >'
+    )
+    assert "cpf_formatted" in _achados(_planilha(celulas, ("a", "b")))
+
+
+def test_celulas_que_repetem_um_texto_enorme_nao_enchem_a_memoria():
+    from api.modules.materials.text import extract
+
+    celulas = "".join(f'<c r="A{n}" t="s"><v>0</v></c>' for n in range(400))
+    dados = _planilha(f'<row r="1">{celulas}</row>', ("a" * 300_000,))
+    tracemalloc.start()
+    extract(dados, office.XLSX)
+    _, pico = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert pico < 30 * 1024 * 1024
 
 
 def test_planilha_de_notas_sem_identificacao_passa():
