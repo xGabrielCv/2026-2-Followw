@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import api.main as main_module
 from api.core.config import settings
-from api.main import app  # noqa: F401  garante que o módulo foi importado
+from api.main import app
 
 
 def test_httpx_logs_silenciados():
@@ -112,3 +112,12 @@ def test_cors_libera_origens_configuradas_com_credenciais(client):
 def test_cors_nao_libera_origem_desconhecida(client):
     response = client.get("/docs", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_a_partida_sai_da_varredura_do_coletor():
+    import gc
+
+    from fastapi.testclient import TestClient
+
+    with TestClient(app):
+        assert gc.get_freeze_count() > 100_000

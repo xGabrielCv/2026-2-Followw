@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -159,6 +160,17 @@ tags_metadata = [
 ]
 
 
+def spare_startup_from_gc() -> None:
+    """Tira da varredura completa do coletor o que a partida carregou (rotas, modelos, tipos).
+
+    São centenas de milhares de objetos que vivem até o fim do processo. Revisitá-los parava o laço
+    de eventos, e com ele todos os pedidos, por uns 100 ms de cada vez.
+    """
+    if gc.get_freeze_count() == 0:
+        gc.collect()
+        gc.freeze()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """O agendador de sincronização vive com o processo; nos testes fica desligado."""
@@ -225,6 +237,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
         else None
     )
+    spare_startup_from_gc()
     try:
         yield
     finally:
