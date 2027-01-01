@@ -24,6 +24,7 @@ import { layoutScript } from '#/lib/layout';
 import { observeLocalStorage, selectLocalAccount } from '#/lib/local-storage';
 import { initializeLocalVault } from '#/lib/local-vault';
 import { scaleScript } from '#/lib/scale';
+import { ignoreSecondTap } from '#/lib/second-tap';
 import { themeScript } from '#/lib/theme';
 import { observeViewport } from '#/lib/viewport';
 import { useSessionRefresh } from '#/queries/auth';
@@ -85,6 +86,7 @@ function RootComponent() {
     useSessionRefresh();
     useEntry();
     useEffect(observeViewport, []);
+    useEffect(ignoreSecondTap, []);
     useEffect(observeLocalStorage, []);
     useEffect(() => {
         document.body.dataset.appReady = 'true';
