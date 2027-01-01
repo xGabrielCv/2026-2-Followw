@@ -166,6 +166,52 @@ test('corrupção não substitui arquivo existente por vazio', async () => {
     expect(storage.getItem('followw:encrypted-vault')).toBe('v1.invalido.adulterado');
 });
 
+test('cofre ilegível: recomeçar volta a salvar, com o que foi feito desde a abertura', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem('followw:encrypted-vault', 'v1.invalido.adulterado');
+    const vault = new LocalVault(storage, key);
+    let warnings = 0;
+    vault.subscribe(() => warnings++);
+    await vault.initialize().catch(() => {});
+    expect([vault.unreadable, vault.error, warnings]).toEqual([true, true, 1]);
+    vault.set('followw:marks', { aula: 'falta' });
+    await vault.startOver();
+    expect([vault.unreadable, vault.error, warnings]).toEqual([false, false, 2]);
+
+    const reopened = new LocalVault(storage, async () => vault['key']!);
+    await reopened.initialize();
+    expect(reopened.get('followw:marks')).toEqual({ aula: 'falta' });
+    // cofre que abre não é descartado por engano
+    await reopened.startOver();
+    expect(reopened.get('followw:marks')).toEqual({ aula: 'falta' });
+});
+
+test('chave perdida: a tela que já estava aberta é avisada, e Entendi tira o aviso', async () => {
+    const storage = new MemoryStorage();
+    // o mesmo que `deviceKey` faz ao criar outra chave com um cofre antigo guardado
+    const vault = new LocalVault(storage, async () => {
+        storage.setItem('followw:device-key-lost', 'true');
+        return key();
+    });
+    const seen: boolean[] = [];
+    vault.subscribe(() => seen.push(vault.keyLost));
+    await vault.initialize();
+    expect(seen).toEqual([true]);
+    vault.acknowledgeKeyLoss();
+    expect(seen).toEqual([true, false]);
+    expect(vault.error).toBe(false);
+});
+
+test('sem a chave do aparelho (IndexedDB bloqueado), recomeçar não se oferece nem apaga nada', async () => {
+    const storage = new MemoryStorage();
+    storage.setItem('followw:encrypted-vault', 'v1.guardado.antes');
+    const vault = new LocalVault(storage, () => Promise.reject(new Error('bloqueado')));
+    await vault.initialize().catch(() => {});
+    expect([vault.unreadable, vault.error]).toEqual([false, true]);
+    await vault.startOver();
+    expect(storage.getItem('followw:encrypted-vault')).toBe('v1.guardado.antes');
+});
+
 test('registro legado ilegível é preservado cifrado para recuperação e limpeza acadêmica', async () => {
     const storage = new MemoryStorage();
     const source = 'followw:settings:251000001';

@@ -7,6 +7,10 @@ const KEY_ID = 'followw-device-key-v1';
 export const RETENTION_KEY = 'followw:retention-days';
 export const RETENTION_DAYS = [7, 30, 90, 400] as const;
 export const DEFAULT_RETENTION_DAYS = 30;
+/** O navegador apagou a chave do aparelho; fica até a pessoa ler o aviso. */
+const KEY_LOST = 'followw:device-key-lost';
+/** `{}` cifrado: versão, IV de 12 bytes e 2 bytes com o selo de 16, em base64. */
+const EMPTY_VAULT_LENGTH = 'v1.'.length + 16 + '.'.length + 24;
 const DAY = 86400_000;
 const PUBLIC_KEYS = new Set([
     'followw:theme',
@@ -21,6 +25,7 @@ const PUBLIC_KEYS = new Set([
     'followw:session-version',
     'followw:whats-new-seen',
     'followw:update-popups',
+    KEY_LOST,
     RETENTION_KEY
 ]);
 
@@ -46,6 +51,23 @@ const encode = (bytes: Uint8Array) => {
 };
 const decode = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 
+/**
+ * Chave nova: nada do que a antiga cifrou abre mais, aqui ou em outro lugar. Sem espaço no aparelho, o
+ * navegador pode apagar o IndexedDB, onde a chave fica, e manter o resto; o cofre que sobrou travaria o
+ * app para sempre.
+ */
+function dropUnreadable() {
+    try {
+        const sealed = localStorage.getItem(VAULT_KEY);
+        if (sealed === null) return;
+        localStorage.removeItem(VAULT_KEY);
+        // cofre vazio: nada se perdeu, e o aviso só assustaria
+        if (sealed.length > EMPTY_VAULT_LENGTH) localStorage.setItem(KEY_LOST, 'true');
+    } catch {
+        // sem localStorage não há cofre para descartar
+    }
+}
+
 export async function deviceKey(): Promise<CryptoKey> {
     const existing = await get<CryptoKey>(KEY_ID);
     if (existing) return existing;
@@ -53,7 +75,12 @@ export async function deviceKey(): Promise<CryptoKey> {
         'encrypt',
         'decrypt'
     ]);
-    await update<CryptoKey>(KEY_ID, (current) => current ?? created);
+    let isNew = false;
+    await update<CryptoKey>(KEY_ID, (current) => {
+        isNew = current === undefined;
+        return current ?? created;
+    });
+    if (isNew) dropUnreadable();
     return (await get<CryptoKey>(KEY_ID))!;
 }
 
@@ -146,6 +173,8 @@ export class LocalVault {
     private key?: CryptoKey;
     private listeners = new Set<() => void>();
     error = false;
+    /** A chave abriu, mas o que está guardado não se lê: só recomeçar resolve. */
+    unreadable = false;
     subscribe = (listener: () => void) => {
         this.listeners.add(listener);
         return () => {
@@ -155,6 +184,9 @@ export class LocalVault {
     private setError(value: boolean) {
         if (this.error === value) return;
         this.error = value;
+        this.notify();
+    }
+    private notify() {
         for (const listener of this.listeners) listener();
     }
     get ready() {
@@ -181,7 +213,12 @@ export class LocalVault {
     private async restore() {
         try {
             this.key = await this.loadKey();
-            const values = await this.read();
+            // a perda da chave só se descobre aqui, com a tela já desenhada sem o aviso
+            if (this.keyLost) this.notify();
+            const values = await this.read().catch((error: unknown) => {
+                this.unreadable = true;
+                throw error;
+            });
             const legacy: string[] = [];
             for (let index = 0; index < this.storage.length; index++) {
                 const key = this.storage.key(index);
@@ -216,6 +253,26 @@ export class LocalVault {
                 'Não foi possível abrir o armazenamento protegido. Os dados existentes foram preservados.'
             );
         }
+    }
+
+    /** O navegador perdeu a chave, e o que havia aqui foi descartado: a pessoa precisa saber. */
+    get keyLost() {
+        return this.storage.getItem(KEY_LOST) !== null;
+    }
+
+    acknowledgeKeyLoss() {
+        this.storage.removeItem(KEY_LOST);
+        this.notify();
+    }
+
+    /** Descarta o cofre ilegível e começa outro, com o que foi feito desde que a página abriu. */
+    async startOver() {
+        if (!this.unreadable) return;
+        this.storage.removeItem(VAULT_KEY);
+        this.unreadable = false;
+        this.initializing = undefined;
+        await this.initialize();
+        this.setError(false);
     }
 
     get(key: string): unknown {
