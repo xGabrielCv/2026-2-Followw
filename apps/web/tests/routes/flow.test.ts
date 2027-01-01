@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { getCurrentSemester } from '#/calendar';
 import { validateFlowSearch } from '#/lib/curriculum/navigation';
+import { curriculumQueryOptions } from '#/queries/curriculum';
 import { Route } from '#/routes/_app/cursos.$id';
+import { Route as StatisticsRoute } from '#/routes/_app/cursos.$id_.estatisticas';
 
 import { callRoute, fakeQueryClient, runLoader, useBrowserEnvironment } from '../helpers/route';
 
@@ -90,6 +92,29 @@ describe('rota de curso (/cursos/$id)', () => {
             '/classrooms',
             { params: { query: { semester: 'all' } } }
         ]);
+    });
+    test('a matriz pré-carregada é a mesma que a página pede, sem baixar duas vezes', async () => {
+        const user = {
+            course: { id: 42 },
+            entry_semester: '2024.2',
+            workload: { total: 3480 }
+        };
+        for (const route of [Route, StatisticsRoute]) {
+            const keys: unknown[] = [];
+            // oxlint-disable-next-line eslint/no-await-in-loop -- uma página por vez
+            await runLoader(route, {
+                params: { id: 42 },
+                context: {
+                    queryClient: fakeQueryClient((key) => {
+                        keys.push(key);
+                        return key[1] === '/me' ? user : [];
+                    })
+                }
+            });
+            expect(keys).toContainEqual(
+                curriculumQueryOptions(42, '2024.2', undefined, 3480).queryKey
+            );
+        }
     });
     test.each([null, { course: null, entry_semester: '2024.2' }])(
         'consulta o curso público do caminho sem exigir matrícula em um curso (%p)',

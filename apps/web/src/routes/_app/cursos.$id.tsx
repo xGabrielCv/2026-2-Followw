@@ -37,7 +37,7 @@ export const Route = createFileRoute('/_app/cursos/$id')({
     },
     loader: async ({ context: { queryClient }, params: { id: courseId } }) => {
         const user = await loadQuery(queryClient, meQueryOptions);
-        const { ownCourse, loggedIn, entrySemester } = flowTarget(user, courseId);
+        const { ownCourse, loggedIn, entrySemester, totalWorkload } = flowTarget(user, courseId);
         const [course] = await Promise.all([
             ownCourse
                 ? user?.course
@@ -45,7 +45,13 @@ export const Route = createFileRoute('/_app/cursos/$id')({
             entrySemester &&
                 loadQuery(
                     queryClient,
-                    curriculumQueryOptions(courseId, entrySemester, undefined, null, !ownCourse)
+                    curriculumQueryOptions(
+                        courseId,
+                        entrySemester,
+                        undefined,
+                        totalWorkload,
+                        !ownCourse
+                    )
                 ).catch(noop),
             loggedIn && entrySemester && loadPersonal(queryClient, allClassroomsQueryOptions)
         ]);
