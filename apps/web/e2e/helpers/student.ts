@@ -1,7 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
+// só confirma que a tela respondeu: quem mede o tempo de abertura é performance.e2e.ts, e um computador
+// ocupado com a suíte inteira às vezes passa dos 5 s do padrão
 export async function ready(page: Page) {
-    await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true');
+    await expect(page.locator('body')).toHaveAttribute('data-app-ready', 'true', {
+        timeout: 15_000
+    });
 }
 
 // lembretes sorteados atrapalhariam as jornadas: começam silenciados, salvo quando a jornada os testa
