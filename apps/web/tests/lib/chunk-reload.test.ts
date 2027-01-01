@@ -1,6 +1,6 @@
 import { describe, expect, setSystemTime, test } from 'bun:test';
 
-import { reloadOnPreloadError } from '#/lib/chunk-reload';
+import { reloadOnPreloadError, untilReload } from '#/lib/chunk-reload';
 
 function setup(stored?: string) {
     const listeners = new Map<string, (event: Event) => void>();
@@ -104,5 +104,22 @@ describe('recarga por chunk ausente', () => {
         reloadOnPreloadError(target, null);
 
         expect(listeners.size).toBe(0);
+    });
+});
+
+describe('arquivo entregue vazio porque a recarga assumiu a falha', () => {
+    test('o que chegou passa direto', async () => {
+        expect(await untilReload('arquivo')).toBe('arquivo');
+    });
+
+    test('espera a recarga, mas não para sempre', async () => {
+        const waiting = Promise.resolve(untilReload(undefined, 30)).then(
+            () => 'chegou',
+            (error: Error) => error.message
+        );
+        expect(await Promise.race([waiting, Bun.sleep(5).then(() => 'esperando')])).toBe(
+            'esperando'
+        );
+        expect(await waiting).toBe('O arquivo não baixou');
     });
 });

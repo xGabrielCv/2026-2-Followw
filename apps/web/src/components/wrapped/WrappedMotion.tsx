@@ -15,7 +15,7 @@ export function WrappedMotion({ children }: { children: React.ReactNode }) {
         () =>
             import('#/lib/motion-features')
                 .then((module) => module.default)
-                .then(untilReload)
+                .then((features) => untilReload(features))
                 .catch(() => {
                     setMissing(true);
                     return new Promise<Features>(() => {});

@@ -4,6 +4,7 @@ const RELOAD_KEY = 'followw:chunk-reload';
 const RELOAD_INTERVAL = 30_000;
 const LEAVING_FOR = 30_000;
 const SAVE_LIMIT = 1000;
+const RELOAD_LIMIT = 5000;
 
 /** Recarrega depois de o aparelho guardar o que acabou de mudar: a gravação cifrada não é imediata. */
 export const reloadAfterSaving = (
@@ -19,10 +20,17 @@ export const reloadAfterSaving = (
 
 /**
  * Quando a recarga abaixo assume a falha, o Vite entrega `undefined` no lugar do arquivo. Quem o
- * pediu espera a página recarregar, em vez de desenhar a tela sem ele.
+ * pediu espera a página recarregar, em vez de desenhar a tela sem ele. Se ela não recarregar (a
+ * pessoa estava saindo e desistiu), a falha segue, para não carregar sem fim.
  */
-export const untilReload = <File>(file: File | undefined): File | Promise<File> =>
-    file ?? new Promise<File>(() => {});
+export const untilReload = <File>(
+    file: File | undefined,
+    limit = RELOAD_LIMIT
+): File | Promise<File> =>
+    file ??
+    new Promise<File>((_, reject) => {
+        setTimeout(() => reject(new Error('O arquivo não baixou')), limit);
+    });
 
 /** Após um deploy, chunks antigos somem: recarrega a página uma vez para pegar o build novo. */
 export function reloadOnPreloadError(

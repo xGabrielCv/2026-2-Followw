@@ -23,7 +23,7 @@ export const late = <Props extends object>(
 ) =>
     lazy(() =>
         load()
-            .then(untilReload)
+            .then((component) => untilReload(component))
             .then(
                 (component) => ({ default: component }),
                 () => ({ default: Missing })
