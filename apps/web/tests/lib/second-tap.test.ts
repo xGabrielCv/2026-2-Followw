@@ -18,10 +18,17 @@ beforeEach(() => {
 });
 
 const at = (id: string) => document.querySelector(`#${id}`)!;
-function tap(target: Element, timeStamp: number, x = 100, y = 100, detail = 1) {
+function tap(
+    target: Element,
+    timeStamp: number,
+    x = 100,
+    y = 100,
+    { detail = 1, pointerType = 'touch' } = {}
+) {
     for (const type of detail ? ['pointerdown', 'mousedown', 'click'] : ['click']) {
         const event = new Event(type, { bubbles: true, cancelable: true });
-        for (const [key, value] of Object.entries({ timeStamp, clientX: x, clientY: y, detail }))
+        const values = { timeStamp, clientX: x, clientY: y, detail, pointerType };
+        for (const [key, value] of Object.entries(values))
             Object.defineProperty(event, key, { value });
         target.dispatchEvent(event);
     }
@@ -50,7 +57,23 @@ test('tocar rápido no mesmo botão, em outro lugar ou pelo teclado continua val
     tap(at('cancelar'), 1200, 115, 100);
     under = at('cancelar');
     tap(at('enviar'), 1300, 300, 300);
-    tap(at('cancelar'), 1400, 300, 300, 0);
+    tap(at('cancelar'), 1400, 300, 300, { detail: 0 });
     expect(clicks).toEqual(['enviar', 'enviar', 'cancelar', 'enviar', 'cancelar']);
+    stop();
+});
+
+test('com o mouse, levar o ponteiro a outro botão já não é duplo clique', () => {
+    const stop = ignoreSecondTap();
+    const mouse = { pointerType: 'mouse' };
+    under = at('enviar');
+    tap(at('enviar'), 1000, 100, 100, mouse);
+    under = at('cancelar');
+    tap(at('cancelar'), 1100, 102, 101, mouse);
+    expect(clicks).toEqual(['enviar']);
+    under = at('enviar');
+    tap(at('enviar'), 2000, 100, 100, mouse);
+    under = at('cancelar');
+    tap(at('cancelar'), 2100, 112, 100, mouse);
+    expect(clicks).toEqual(['enviar', 'enviar', 'cancelar']);
     stop();
 });
