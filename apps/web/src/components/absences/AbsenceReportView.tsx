@@ -104,7 +104,9 @@ export function AbsenceReportView({
     const view = withMarks(data, current);
     const report = absenceReport(view, workload);
     const issues = inconsistencies(data, current);
-    const [unit, setUnit] = useState<AbsenceUnit>(defaultUnit);
+    // até a pessoa escolher, vale a do painel, que pode chegar depois da tela
+    const [picked, setPicked] = useState<AbsenceUnit | null>(null);
+    const unit = picked ?? defaultUnit;
     const fmt = makeFormat(unit, report.lessonLength);
     const [calendar, setCalendar] = useState(false);
     const [lessonsOpen, setLessonsOpen] = useState(false);
@@ -134,7 +136,7 @@ export function AbsenceReportView({
     return (
         <div className="flex flex-col gap-3">
             <Banner report={report} fmt={fmt} />
-            <UnitSwitch unit={unit} onChange={setUnit} />
+            <UnitSwitch unit={unit} onChange={setPicked} />
             <FrequencySummary data={view} />
             <Consistency issues={issues} hasMarks={Object.keys(current).length > 0} />
 
