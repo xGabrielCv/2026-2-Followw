@@ -26,6 +26,20 @@ histórico e o fluxo do seu curso, calculados no seu aparelho: nada disso é env
 
 Quem entrou no mesmo semestre também aparece em **Estatísticas comparadas**, na aba **Quem entrou comigo**.
 
+## Como a previsão é feita
+
+- **Obrigatórias primeiro.** Cada semestre respeita pré-requisitos, correquisitos, o limite de horas do seu curso e o
+  número de matérias do ritmo escolhido. Entram antes as que destravam mais coisas.
+- **Optativas contam.** As horas de optativas que faltam ocupam o espaço que sobra em cada semestre, em matérias de 60h
+  **à sua escolha**, e a formatura só chega quando elas também terminam. Complementares aparecem à parte, porque
+  costumam vir de atividades, não de turmas.
+- **Equivalências do cadastro.** Se um requisito usa um código antigo ou de fora da matriz, o app procura no cadastro
+  público do SIGAA quem vale por ele. Quando o cadastro não diz, a matéria fica fora do plano, com o motivo.
+- **Horas do SIGAA ou estimadas.** Se o SIGAA não informa quantas horas faltam, o app estima pela matriz e pelo seu
+  histórico, e a tela avisa.
+- **Mesma data em todo lugar.** A previsão daqui, o planejador na página do curso e o simulador de trancamento fazem a
+  mesma conta.
+
 Além das opções, vale conhecer alguns ajustes:
 
 - Em **Previsão de formatura** e **Trajetória mais curta** há o bloco **E se eu reprovar em alguma matéria?**: escolha
@@ -44,8 +58,9 @@ Além das opções, vale conhecer alguns ajustes:
     enviar dados de cada aluno, o que o Followw não faz.
 
 !!! warning "É uma estimativa"
-    O plano respeita pré-requisitos e correquisitos do fluxo obrigatório, mas **não confirma a oferta de turmas, as
-    vagas, as optativas nem as complementares**. Confira sempre no SIGAA e com a coordenação do seu curso.
+    O plano respeita pré-requisitos e correquisitos do fluxo obrigatório e conta as horas de optativas que faltam, mas
+    **não confirma a oferta de turmas, as vagas, quais optativas você vai cursar nem as complementares**. Confira sempre
+    no SIGAA e com a coordenação do seu curso.
 
 O Planejamento de formatura precisa que o curso e o semestre de ingresso estejam no seu perfil, o que já acontece
 quando você entra com o SIGAA.

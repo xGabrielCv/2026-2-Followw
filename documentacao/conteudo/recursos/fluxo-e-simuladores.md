@@ -13,7 +13,8 @@ aparelho.
 ## Simulador de IRA e MP
 
 Veja como mudariam o seu **IRA** e a sua **MP** se você tirar determinadas menções nas matérias em andamento ou
-futuras. Também é possível projetar a **integralização** do curso no início do semestre seguinte.
+futuras. Também é possível projetar a **integralização** do curso no início do semestre seguinte. Se o SIGAA não
+informa as horas que faltam, a projeção usa a matriz do curso e o seu histórico, e a tela avisa que é estimada.
 
 !!! warning "É uma projeção"
     Os cálculos são indicativos. Equivalências, trancamentos e regras específicas do curso podem mudar o resultado.
@@ -67,8 +68,8 @@ Marque uma ou mais matérias do semestre que você pensa em trancar e compare tr
 - **Se continuar e reprovar** (MI, II ou SR): o IRA cai.
 
 Uma frase resume quando trancar compensa (em geral, só quando você teme reprovar) e há uma tabela, menção por
-menção, para quem quer o detalhe. Aparecem ainda a MP e o efeito na formatura: se a matéria é obrigatória do seu
-fluxo, ela volta para a lista de pendentes e o app mostra quanto a previsão recua.
+menção, para quem quer o detalhe. Aparecem ainda a MP e o efeito na formatura: a obrigatória volta para a lista de
+pendentes, as horas da optativa voltam a faltar, e o app mostra quanto a previsão recua.
 
 Um quadro resume as regras da Resolução CEPE 93/2018: o trancamento de disciplina deve ser pedido antes de 50% do
 semestre e não vale para todas as matérias ao mesmo tempo; o trancamento geral do semestre, antes de 75%, sem impacto
