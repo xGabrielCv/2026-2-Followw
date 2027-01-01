@@ -52,7 +52,7 @@ _TTL = 15.0
 Address = IPv4Address | IPv6Address
 
 
-def _is_exempt(path: str) -> bool:
+def is_exempt(path: str) -> bool:
     return path in {"/admin", "/health"} or path.startswith(("/admin/", "/health/"))
 
 
@@ -494,7 +494,7 @@ class NetworkGuardMiddleware:
             await self.app(scope, receive, send)
             return
         path = get_route_path(scope)
-        if _is_exempt(path):
+        if is_exempt(path):
             await self.app(scope, receive, send)
             return
         request = Request(scope)

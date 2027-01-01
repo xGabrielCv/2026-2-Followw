@@ -276,19 +276,23 @@ def test_lista_publica_e_simulador(rede, monkeypatch):
         "reason": "Saídas da rede Tor",
     }
     assert simular(address=BRASILEIRO)["blocked"] is False
+    # o painel e a verificação de saúde ficam de fora: o simulador não pode dizer o contrário
+    for caminho in ("/admin", "/admin/api/network", "/health/live"):
+        assert simular(address="9.9.9.9", path=caminho)["blocked"] is False
+        assert rede.como("9.9.9.9", caminho).status_code != 403
     assert simular(address="127.0.0.1")["blocked"] is False
 
 
 def test_isencoes_exatas_mescla_de_faixas_e_dobra_progressiva(rede):
     from ipaddress import ip_address
 
-    from api.network_guard import Ranges, _is_exempt
+    from api.network_guard import Ranges, is_exempt
 
-    assert _is_exempt("/admin") is True
-    assert _is_exempt("/admin/api/network") is True
-    assert _is_exempt("/admin.php") is False
-    assert _is_exempt("/health/live") is True
-    assert _is_exempt("/healthcheck") is False
+    assert is_exempt("/admin") is True
+    assert is_exempt("/admin/api/network") is True
+    assert is_exempt("/admin.php") is False
+    assert is_exempt("/health/live") is True
+    assert is_exempt("/healthcheck") is False
 
     faixas = Ranges("10.0.0.0/25\n10.0.0.64/26\n10.0.0.128/25")
     assert ip_address("10.0.0.1") in faixas

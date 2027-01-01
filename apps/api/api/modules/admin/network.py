@@ -429,6 +429,11 @@ async def simulate(body: Simulation, db: DatabaseDep) -> SimulationResult:
             return SimulationResult(
                 blocked=False, reason="Rede interna: nunca é bloqueada."
             )
+        if guard.is_exempt(body.path):
+            return SimulationResult(
+                blocked=False,
+                reason="O painel e a verificação de saúde nunca são bloqueados.",
+            )
         if address in state.allow:
             return SimulationResult(
                 blocked=False, reason="Está na lista de sempre liberados."
