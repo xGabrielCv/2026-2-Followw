@@ -9,8 +9,10 @@ import { ProfessorDetailsSection } from '#/components/professor/ProfessorDetails
 import { ProfessorHeader } from '#/components/professor/ProfessorHeader';
 import { titleCase } from '#/lib/profile';
 import { ApiError } from '#/queries/errors';
-import { loadQuery } from '#/queries/load';
+import { loadExtra, loadQuery } from '#/queries/load';
+import { professorOutcomesQueryOptions } from '#/queries/outcomes';
 import { professorQueryOptions } from '#/queries/professors';
+import { professorReviewsQueryOptions } from '#/queries/reviews';
 
 // mesmo limite do `Path` da API; fora dele o docente não existe
 const MAX_SIAPE = 2 ** 31 - 1;
@@ -27,6 +29,10 @@ export const Route = createFileRoute('/_app/professores_/$siape')({
         stringify: ({ siape }) => ({ siape: String(siape) })
     },
     loader: async ({ context: { queryClient }, params: { siape } }) => {
+        const extras = [
+            loadExtra(queryClient, professorReviewsQueryOptions(siape)),
+            loadExtra(queryClient, professorOutcomesQueryOptions(siape))
+        ];
         const professor = await loadQuery(queryClient, professorQueryOptions(siape)).catch(
             (error) => {
                 if (error instanceof ApiError && error.isNotFound) {
@@ -34,6 +40,7 @@ export const Route = createFileRoute('/_app/professores_/$siape')({
                 }
             }
         );
+        await Promise.all(extras);
         return { professorName: professor?.name };
     },
     head: ({ loaderData }) => ({

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useHydrated } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import type { OutcomeRates, ProfessorOutcome } from '#/queries/outcomes';
@@ -206,9 +206,7 @@ export function SubjectOutcomesSection({
 
 /** No perfil do docente: o índice geral e o de cada matéria com dados. */
 export function ProfessorOutcomesSection({ siape }: { siape: number }) {
-    const hydrated = useHydrated();
     const query = useQuery(professorOutcomesQueryOptions(siape));
-    const loading = !hydrated || query.isPending;
     const { overall, subjects } = query.data ?? { overall: null, subjects: [] };
     return (
         <section
@@ -216,7 +214,7 @@ export function ProfessorOutcomesSection({ siape }: { siape: number }) {
             className="flex flex-col gap-3 rounded-2xl bg-card p-4"
         >
             <h2 className="text-base font-semibold">Aprovação e reprovação</h2>
-            {loading ? (
+            {query.isPending ? (
                 // o lugar da frase de quem ainda não tem dados, que é o caso mais comum
                 <div className="min-h-10 sm:min-h-5">
                     <LoadingText>Carregando índices de reprovação...</LoadingText>

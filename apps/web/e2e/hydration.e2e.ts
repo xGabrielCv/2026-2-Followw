@@ -27,6 +27,8 @@ const SCREENS = [
     '/mural-unb',
     '/guias',
     '/achados-e-perdidos',
+    '/professores/1000001',
+    '/cursos/1',
     '/suporte',
     '/privacidade'
 ];
@@ -78,6 +80,14 @@ test('reabrir telas com dados salvos no navegador não refaz a página', async (
     }
     expect(mismatches).toEqual([]);
     expect(jumping).toEqual([]);
+});
+
+test('a nota do docente já vem na primeira resposta', async ({ request }) => {
+    const page = await (await request.get('/professores/1000001')).text();
+    expect(page).toContain('Nota média');
+    expect(page).toContain('Aprovação e reprovação');
+    expect(page).not.toContain('Carregando avaliações');
+    expect(page).not.toContain('Carregando índices');
 });
 
 test('o que se digita antes de a tela terminar de carregar não se perde', async ({ page }) => {
