@@ -16,7 +16,7 @@ import { flushLocalStorage, localAccount, localStorageRepository } from '#/lib/l
 import { initializeLocalVault } from '#/lib/local-vault';
 import { announceBlocked } from '#/lib/personal-block';
 import { communityRequest } from '#/queries/community-permissions';
-import { toApiError } from '#/queries/errors.ts';
+import { ApiError, toApiError } from '#/queries/errors.ts';
 
 // a API fica em /api da mesma origem; no SSR o fetch exige URL absoluta, e a origem provisória é
 // trocada pelo destino interno configurado (veja `ssrMiddleware`)
@@ -158,9 +158,19 @@ const pendingAuthors = new Map<string, string>();
 const authorMiddleware: Middleware = {
     async onRequest({ request, id }) {
         const account = localAccount();
-        if (typeof indexedDB !== 'undefined') await initializeLocalVault();
+        // o cofre fechado não impede ler o site, só publicar
+        const closed = await initializeLocalVault().then(
+            () => false,
+            () => true
+        );
         const where = route(request);
         const key = authorKey(where);
+        // a chave da publicação se perderia, e ninguém conseguiria editar nem apagar depois
+        if (closed && key && where.method === 'POST')
+            throw new ApiError(
+                0,
+                'Este navegador não conseguiu guardar a chave da publicação, e sem ela você não poderia editar nem apagar depois. Nada foi enviado.'
+            );
         if (key && where.method === 'POST') pendingAuthors.set(id, account);
         if (key) request.headers.set('X-Followw-Author', key);
         // quem abriu a conversa prova isso ao responder (a chave do post nunca sai de outro jeito)
