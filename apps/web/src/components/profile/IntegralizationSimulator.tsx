@@ -85,9 +85,14 @@ export function IntegralizationSimulator({
     });
     const activeMatrix = selectedId !== undefined ? alternate.data : automatic.data;
 
-    const { user: effectiveUser, freeLeft } = useMemo(() => {
-        const official = { user, freeLeft: undefined };
-        if (!activeMatrix || selectedId === undefined) return official;
+    const {
+        user: effectiveUser,
+        freeLeft,
+        byMatrix
+    } = useMemo(() => {
+        const official = { user, freeLeft: undefined, byMatrix: false };
+        // sem as horas do SIGAA, vale a mesma estimativa do planejamento de formatura
+        if (!activeMatrix || (selectedId === undefined && user.workload)) return official;
         const estimated = estimatedProgressBreakdown(
             activeMatrix,
             buildCompletedMap(classrooms, codes)
@@ -95,6 +100,7 @@ export function IntegralizationSimulator({
         if (!estimated) return official;
         const limit = activeMatrix.elective_max_workload;
         return {
+            byMatrix: true,
             // na matriz alternativa, o que já ocupou o módulo livre é o que a estimativa contou
             freeLeft: limit == null ? null : Math.max(0, limit - estimated.done.free),
             user: {
@@ -109,7 +115,8 @@ export function IntegralizationSimulator({
                     complementary: estimated.required.complementary
                 },
                 elective_max_workload: limit ?? user.elective_max_workload,
-                integralization: estimated.sigaaRounded
+                // o percentual que o SIGAA exibe é o da matriz da pessoa, não o da escolhida aqui
+                integralization: selectedId === undefined ? user.integralization : null
             }
         };
     }, [user, activeMatrix, selectedId, classrooms, codes]);
@@ -179,6 +186,7 @@ export function IntegralizationSimulator({
             <p className="text-sm text-muted-foreground">
                 Simule os resultados de {semester} para o início de {nextRegularSemester(semester)}.
                 A projeção usa sua carga horária total e as pendências por categoria da matriz.
+                {byMatrix && ' As horas são estimadas pela matriz e pelo seu histórico.'}
             </p>
             <GraduationEstimateNotice className="border-info/40 bg-info/10">
                 <strong>Ferramenta de estimativa.</strong> No fim do semestre, horas de disciplinas
