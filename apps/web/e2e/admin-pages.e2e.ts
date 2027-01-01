@@ -65,7 +65,8 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
                 ];
             });
             problems.push(...found.map((problem) => `${view} em ${viewport.width}px: ${problem}`));
-            header.add((await page.locator('nav').boundingBox())!.height);
+            const menu = page.getByRole('navigation', { name: 'Seções', exact: true });
+            header.add((await menu.boundingBox())!.height);
         }
         // uma página curta não pode esticar o cabeçalho do celular
         expect([...header], `cabeçalho em ${viewport.width}px`).toHaveLength(1);
