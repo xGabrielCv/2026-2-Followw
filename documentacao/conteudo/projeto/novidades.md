@@ -13,6 +13,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Perfil mais organizado:** a parte **Conta** junta as opções em poucos grupos: Meu curso, Documentos acadêmicos,
   Retrospectivas, Estatísticas acadêmicas, Aparência e visualização e Dados e privacidade. Toque em um para abrir as
   opções dele. Cada item tem uma frase que diz o que faz, e um grupo sem nada disponível não aparece.
+- **Busca mais leve:** a página Buscar baixa só as matérias com turma no semestre. Numa busca curta, como "est", são menos da
+  metade dos dados, e o resultado aparece antes.
 - **Por que pedimos a senha, mais claro:** a explicação da tela de entrada ganhou o mesmo formato da política de
   privacidade. Os textos sobre dados no app e nesta documentação dizem a mesma coisa.
 - **Internet ruim não derruba a tela:** se um pedaço do app não baixa, só ele dá lugar a um aviso, e o resto continua.
