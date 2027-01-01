@@ -6,13 +6,14 @@ são decodificadas e salvas de novo, sem EXIF (onde fica o GPS e o aparelho). PD
 só com as páginas: saem autor, programa, XMP, JavaScript, anexos, formulários e anotações.
 """
 
+import zlib
 from io import BytesIO
 
 from PIL import Image, ImageOps
 from pypdf import PdfReader, PdfWriter
-from pypdf.errors import PdfReadError
+from pypdf.errors import LimitReachedError, PyPdfError
 
-from api.modules.materials import office
+from api.modules.materials import office, scanner
 
 EXTENSIONS = {
     "application/pdf": ".pdf",
@@ -198,7 +199,16 @@ def _pdf(data: bytes) -> bytes:
                 "PDF com ações externas (Launch/RichMedia) ou arquivos embutidos não é aceito."
             )
         writer = PdfWriter()
+        seen_streams: set[int] = set()
+        total_expanded = 0
         for page in reader.pages:
+            for stream in scanner.iter_unique_content_streams(page, seen_streams):
+                raw = scanner.read_pdf_stream_safe(
+                    stream, scanner._MAX_PDF_STREAM_BYTES
+                )
+                total_expanded += len(raw)
+                if total_expanded > scanner._MAX_PDF_TOTAL_BYTES:
+                    raise InvalidFile("PDF excede o limite seguro de descompressão.")
             # Ações ao abrir a página, metadados XMP por página e EXIF de JPEGs não vão junto.
             page.pop("/AA", None)
             page.pop("/Metadata", None)
@@ -212,5 +222,15 @@ def _pdf(data: bytes) -> bytes:
         return output.getvalue()
     except InvalidFile:
         raise
-    except (PdfReadError, OSError, ValueError, KeyError, TypeError) as error:
+    except LimitReachedError as error:
+        raise InvalidFile("PDF excede o limite seguro de descompressão.") from error
+    except (
+        PyPdfError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RecursionError,
+        zlib.error,
+    ) as error:
         raise InvalidFile("PDF corrompido ou inválido.") from error

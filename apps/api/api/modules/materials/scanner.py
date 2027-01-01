@@ -2,13 +2,16 @@
 
 import re
 import zipfile
+import zlib
+from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BytesIO
 
 import olefile
 import yara_x
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import LimitReachedError, PyPdfError
+from pypdf.generic import ArrayObject, IndirectObject
 
 from api.modules.materials import office
 
@@ -120,8 +123,15 @@ _FORBIDDEN_PDF_ACTIONS = frozenset(
         "/ImportData",
         "/GoToR",
         "/GoToE",
+        "/JavaScript",
+        "/JS",
     }
 )
+_MAX_PDF_PAGES = 300
+_MAX_PDF_STREAM_BYTES = 16 * 1024 * 1024
+_MAX_PDF_TOTAL_BYTES = 64 * 1024 * 1024
+_MAX_PDF_CONTENT_REFS = 500
+_MAX_PDF_FILTER_CHAIN = 3
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _OLE_DANGEROUS_STREAMS = frozenset(
     {"macros", "vba", "_vba_project", "objectpool", "\x01ole10native", "package"}
@@ -185,11 +195,11 @@ def _check_pdf_action(action: object) -> None:
     action_obj = action.get_object() if hasattr(action, "get_object") else action
     if not isinstance(action_obj, dict):
         return
-    if action_obj.get("/S") in _FORBIDDEN_PDF_ACTIONS:
+    if action_obj.get("/S") in _FORBIDDEN_PDF_ACTIONS or "/JS" in action_obj:
         raise ScanRejected(
             "pdf-inspector",
             "pdf_forbidden_action",
-            "PDF com ações externas (Launch/RichMedia) não é aceito.",
+            "PDF com ações externas ou script (Launch/RichMedia/JavaScript) não é aceito.",
         )
     uri = action_obj.get("/URI")
     if isinstance(uri, str) and _FORBIDDEN_PDF_URI.match(uri):
@@ -208,6 +218,68 @@ def _check_pdf_additional_actions(container: dict) -> None:
             _check_pdf_action(value)
 
 
+def iter_unique_content_streams(page, seen_ids: set[int]) -> Iterator[object]:
+    """Percorre streams de /Contents descomprimindo cada objeto indireto no máximo uma vez."""
+    if "/Contents" not in page:
+        return
+    ref = page.raw_get("/Contents")
+    if isinstance(ref, IndirectObject):
+        if ref.idnum in seen_ids:
+            return
+        resolved = ref.get_object()
+        if isinstance(resolved, ArrayObject):
+            target = resolved
+        else:
+            seen_ids.add(ref.idnum)
+            if resolved is not None and hasattr(resolved, "get_data"):
+                yield resolved
+            return
+    elif isinstance(ref, ArrayObject):
+        target = ref
+    else:
+        if hasattr(ref, "get_data"):
+            yield ref
+        return
+
+    if len(target) > _MAX_PDF_CONTENT_REFS:
+        raise LimitReachedError("Quantidade excessiva de referências em /Contents.")
+    for item in target:
+        if isinstance(item, IndirectObject):
+            if item.idnum in seen_ids:
+                continue
+            seen_ids.add(item.idnum)
+            stream = item.get_object()
+        else:
+            stream = item
+        if stream is not None and hasattr(stream, "get_data"):
+            yield stream
+
+
+def read_pdf_stream_safe(stream: object, limit_bytes: int) -> bytes:
+    """Descomprime um stream de PDF com teto rígido para evitar bombas de memória/CPU."""
+    if isinstance(stream, dict):
+        flt = stream.get("/Filter")
+        if isinstance(flt, list) and len(flt) > _MAX_PDF_FILTER_CHAIN:
+            raise LimitReachedError("Cadeia excessiva de filtros no PDF.")
+        raw_encoded = getattr(stream, "_data", None)
+        if (
+            flt == "/FlateDecode"
+            and "/DecodeParms" not in stream
+            and isinstance(raw_encoded, (bytes, bytearray))
+        ):
+            decompressor = zlib.decompressobj()
+            out = decompressor.decompress(raw_encoded, limit_bytes + 1)
+            if len(out) > limit_bytes or decompressor.unconsumed_tail:
+                raise LimitReachedError("Stream descomprimido excede o limite seguro.")
+            return out
+    data = stream.get_data()  # type: ignore[union-attr]
+    if not isinstance(data, (bytes, bytearray)):
+        return b""
+    if len(data) > limit_bytes:
+        raise LimitReachedError("Stream descomprimido excede o limite seguro.")
+    return bytes(data)
+
+
 def _inspect_pdf_deep(data: bytes) -> None:
     # Polyglot: %PDF- precisa abrir o arquivo (permite apenas BOM UTF-8 eventual).
     head = data.lstrip(b"\xef\xbb\xbf")
@@ -219,68 +291,95 @@ def _inspect_pdf_deep(data: bytes) -> None:
         )
     try:
         reader = PdfReader(BytesIO(data))
-    except (PdfReadError, OSError, ValueError, KeyError, TypeError) as error:
+        if reader.is_encrypted:
+            raise ScanRejected(
+                "pdf-inspector",
+                "pdf_encrypted",
+                "PDF protegido por senha não é aceito.",
+            )
+
+        if len(reader.pages) > _MAX_PDF_PAGES:
+            raise ScanRejected(
+                "pdf-inspector",
+                "pdf_page_limit",
+                f"PDF com mais de {_MAX_PDF_PAGES} páginas.",
+            )
+
+        root = reader.trailer.get("/Root")
+        root_obj = root.get_object() if hasattr(root, "get_object") else root
+        if isinstance(root_obj, dict):
+            names = root_obj.get("/Names")
+            names_obj = names.get_object() if hasattr(names, "get_object") else names
+            if isinstance(names_obj, dict) and "/EmbeddedFiles" in names_obj:
+                raise ScanRejected(
+                    "pdf-inspector",
+                    "pdf_embedded_files",
+                    "PDF com arquivos embutidos não é aceito.",
+                )
+            acro = root_obj.get("/AcroForm")
+            acro_obj = acro.get_object() if hasattr(acro, "get_object") else acro
+            if isinstance(acro_obj, dict) and "/XFA" in acro_obj:
+                raise ScanRejected(
+                    "pdf-inspector",
+                    "pdf_xfa_form",
+                    "PDF com formulário dinâmico XFA não é aceito.",
+                )
+            _check_pdf_action(root_obj.get("/OpenAction"))
+            _check_pdf_additional_actions(root_obj)
+
+        seen_streams: set[int] = set()
+        total_expanded = 0
+        for page in reader.pages[:_MAX_PDF_PAGES]:
+            _check_pdf_additional_actions(page)
+            annots = page.get("/Annots")
+            annot_list = (
+                annots.get_object() if hasattr(annots, "get_object") else annots
+            )
+            if isinstance(annot_list, list):
+                for ref in annot_list[:200]:
+                    annot = ref.get_object() if hasattr(ref, "get_object") else ref
+                    if not isinstance(annot, dict):
+                        continue
+                    _check_pdf_action(annot.get("/A"))
+                    _check_pdf_additional_actions(annot)
+            # Varrer streams únicos descomprimidos (barra payloads em FlateDecode sem repetir o mesmo objeto).
+            for stream in iter_unique_content_streams(page, seen_streams):
+                raw = read_pdf_stream_safe(stream, _MAX_PDF_STREAM_BYTES)
+                total_expanded += len(raw)
+                if total_expanded > _MAX_PDF_TOTAL_BYTES:
+                    raise ScanRejected(
+                        "pdf-inspector",
+                        "pdf_bomb",
+                        "PDF excede o limite seguro de descompressão.",
+                    )
+                if raw:
+                    finding = _run_yara(raw)
+                    if finding is not None:
+                        raise ScanRejected(
+                            finding.engine, finding.reason_code, finding.detail
+                        )
+    except ScanRejected:
+        raise
+    except LimitReachedError as error:
+        raise ScanRejected(
+            "pdf-inspector",
+            "pdf_bomb",
+            "PDF excede o limite seguro de descompressão.",
+        ) from error
+    except (
+        PyPdfError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RecursionError,
+        zlib.error,
+    ) as error:
         raise ScanRejected(
             "pdf-inspector",
             "pdf_corrupted",
             "PDF corrompido ou inválido.",
         ) from error
-
-    if reader.is_encrypted:
-        raise ScanRejected(
-            "pdf-inspector",
-            "pdf_encrypted",
-            "PDF protegido por senha não é aceito.",
-        )
-
-    if len(reader.pages) > 300:
-        raise ScanRejected(
-            "pdf-inspector", "pdf_page_limit", "PDF com mais de 300 páginas."
-        )
-
-    root = reader.trailer.get("/Root")
-    root_obj = root.get_object() if hasattr(root, "get_object") else root
-    if isinstance(root_obj, dict):
-        names = root_obj.get("/Names")
-        names_obj = names.get_object() if hasattr(names, "get_object") else names
-        if isinstance(names_obj, dict) and "/EmbeddedFiles" in names_obj:
-            raise ScanRejected(
-                "pdf-inspector",
-                "pdf_embedded_files",
-                "PDF com arquivos embutidos não é aceito.",
-            )
-        acro = root_obj.get("/AcroForm")
-        acro_obj = acro.get_object() if hasattr(acro, "get_object") else acro
-        if isinstance(acro_obj, dict) and "/XFA" in acro_obj:
-            raise ScanRejected(
-                "pdf-inspector",
-                "pdf_xfa_form",
-                "PDF com formulário dinâmico XFA não é aceito.",
-            )
-        _check_pdf_action(root_obj.get("/OpenAction"))
-        _check_pdf_additional_actions(root_obj)
-
-    for page in reader.pages[:300]:
-        _check_pdf_additional_actions(page)
-        annots = page.get("/Annots")
-        annot_list = annots.get_object() if hasattr(annots, "get_object") else annots
-        if isinstance(annot_list, list):
-            for ref in annot_list[:200]:
-                annot = ref.get_object() if hasattr(ref, "get_object") else ref
-                if not isinstance(annot, dict):
-                    continue
-                _check_pdf_action(annot.get("/A"))
-                _check_pdf_additional_actions(annot)
-        # Varrer fluxo de conteúdo descomprimido para evitar payloads comprimidos em FlateDecode.
-        try:
-            contents = page.get_contents()
-            raw = contents.get_data() if contents is not None else b""
-        except PdfReadError, OSError, ValueError, KeyError, TypeError, AttributeError:
-            raw = b""
-        if raw:
-            finding = _run_yara(raw)
-            if finding is not None:
-                raise ScanRejected(finding.engine, finding.reason_code, finding.detail)
 
 
 def _inspect_office_deep(data: bytes) -> None:

@@ -1,17 +1,24 @@
 """Texto de dentro do arquivo, para o filtro de dados pessoais (nada disto é guardado)."""
 
 import re
+import time
 import zipfile
 from collections.abc import Callable
 from contextlib import suppress
 from io import BytesIO
 
 from pypdf import PdfReader
+from pypdf.errors import LimitReachedError
+from pypdf.generic import ArrayObject, IndirectObject
 
-from api.modules.materials import office
+from api.modules.materials import office, scanner
 from api.modules.materials.xml_reader import InvalidXml, walk
 
 _MAX_CHARS = 400_000
+_MAX_PDF_PAGES = 300
+_MAX_PDF_TEXT_STREAM_BYTES = 4 * 1024 * 1024
+_MAX_PDF_TEXT_REFS = 200
+_MAX_PDF_TEXT_SECONDS = 2.0
 # Partes com o texto que a pessoa vê em DOCX, PPTX e XLSX.
 _OFFICE_PARTS = re.compile(
     r"^(word/(document|header\d*|footer\d*|footnotes|endnotes)|ppt/(slides/slide\d+|notesSlides/notesSlide\d+))\.xml$"
@@ -41,10 +48,48 @@ def extract(data: bytes, mime: str) -> str:
     return ""
 
 
+def _page_contents_key(page) -> tuple[int, ...] | None:
+    if "/Contents" not in page:
+        return ()
+    ref = page.raw_get("/Contents")
+    if isinstance(ref, IndirectObject):
+        return (ref.idnum,)
+    if isinstance(ref, ArrayObject):
+        if len(ref) > _MAX_PDF_TEXT_REFS:
+            return None
+        if all(isinstance(item, IndirectObject) for item in ref):
+            return tuple(item.idnum for item in ref)
+    return ()
+
+
 def _pdf(data: bytes) -> str:
     parts: list[str] = []
     size = 0
-    for page in PdfReader(BytesIO(data)).pages:
+    deadline = time.monotonic() + _MAX_PDF_TEXT_SECONDS
+    seen_pages: set[tuple[int, ...]] = set()
+    seen_streams: set[int] = set()
+    for page in PdfReader(BytesIO(data)).pages[:_MAX_PDF_PAGES]:
+        if time.monotonic() > deadline:
+            break
+        key = _page_contents_key(page)
+        if key is None:
+            continue
+        if key:
+            if key in seen_pages:
+                continue
+            seen_pages.add(key)
+        try:
+            page_bytes = 0
+            for stream in scanner.iter_unique_content_streams(page, seen_streams):
+                page_bytes += len(
+                    scanner.read_pdf_stream_safe(stream, _MAX_PDF_TEXT_STREAM_BYTES)
+                )
+                if page_bytes > _MAX_PDF_TEXT_STREAM_BYTES:
+                    raise LimitReachedError("página grande demais")
+        except LimitReachedError:
+            continue
+        if time.monotonic() > deadline:
+            break
         parts.append(page.extract_text() or "")
         size += len(parts[-1])
         if size >= _MAX_CHARS:

@@ -626,3 +626,153 @@ def test_imagem_so_passa_pelo_decodificador_do_tipo_declarado(disfarce, mime):
     Image.new("RGB", (4, 4), "red").save(saida, format=disfarce)
     with pytest.raises(InvalidFile):
         sanitize(saida.getvalue(), mime)
+
+
+def _montar_pdf(objetos: list[bytes], root_num: int = 1) -> bytes:
+    buf = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for i, obj in enumerate(objetos, 1):
+        offsets.append(len(buf))
+        buf.extend(f"{i} 0 obj\n".encode() + obj + b"\nendobj\n")
+    xref = len(buf)
+    buf.extend(f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode())
+    for off in offsets[1:]:
+        buf.extend(f"{off:010d} 00000 n \n".encode())
+    buf.extend(
+        f"trailer\n<< /Size {len(objetos) + 1} /Root {root_num} 0 R >>\n"
+        f"startxref\n{xref}\n%%EOF\n".encode()
+    )
+    return bytes(buf)
+
+
+def test_pdf_circular_e_recusado_sem_excecao_crua():
+    from api.modules.materials import scanner
+
+    pdf = _montar_pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [2 0 R] /Count 1 >>",
+        ]
+    )
+    with pytest.raises(scanner.ScanRejected) as erro:
+        scanner.scan_raw(pdf, "application/pdf")
+    assert erro.value.reason_code == "pdf_corrupted"
+    with pytest.raises(InvalidFile):
+        sanitize(pdf, "application/pdf")
+
+
+def test_pdf_bomba_flate_e_referencias_repetidas_sao_recusados_depressa():
+    import zlib
+
+    from api.modules.materials import scanner
+
+    bomba = zlib.compress(b" " * (50 * 1024 * 1024))
+    objetos = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids ["
+        + b" ".join(f"{i + 3} 0 R".encode() for i in range(100))
+        + b"] /Count 100 >>",
+    ]
+    for _ in range(100):
+        objetos.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 103 0 R >>"
+        )
+    objetos.append(
+        f"<< /Filter /FlateDecode /Length {len(bomba)} >>\nstream\n".encode()
+        + bomba
+        + b"\nendstream"
+    )
+    pdf_bomba = _montar_pdf(objetos)
+    inicio = time.perf_counter()
+    with pytest.raises(scanner.ScanRejected) as erro:
+        scanner.scan_raw(pdf_bomba, "application/pdf")
+    assert erro.value.reason_code == "pdf_bomb"
+    assert time.perf_counter() - inicio < 0.5
+    with pytest.raises(InvalidFile, match="descompress"):
+        sanitize(pdf_bomba, "application/pdf")
+
+    refs = b" ".join([b"4 0 R"] * 501)
+    chunk = zlib.compress(b"BT /F1 12 Tf (oi) Tj ET\n")
+    pdf_refs = _montar_pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ["
+            + refs
+            + b"] >>",
+            f"<< /Filter /FlateDecode /Length {len(chunk)} >>\nstream\n".encode()
+            + chunk
+            + b"\nendstream",
+        ]
+    )
+    with pytest.raises(scanner.ScanRejected) as erro_refs:
+        scanner.scan_raw(pdf_refs, "application/pdf")
+    assert erro_refs.value.reason_code == "pdf_bomb"
+
+
+def test_pdf_com_javascript_hex_em_anotacao_e_recusado():
+    from api.modules.materials import scanner
+
+    pdf = _montar_pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>",
+            b"<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] /A << /S /#4a#61#76#61#53#63#72#69#70#74 /#4a#53 (alert(1)) >> >>",
+        ]
+    )
+    with pytest.raises(scanner.ScanRejected) as erro:
+        scanner.scan_raw(pdf, "application/pdf")
+    assert erro.value.reason_code == "pdf_forbidden_action"
+
+
+def test_pdf_texto_repetido_nao_reextrai_o_mesmo_stream_em_varias_paginas():
+    import zlib
+
+    from api.modules.materials.text import extract
+
+    pesado = zlib.compress(b"BT /F1 12 Tf " + b"() Tj " * 300_000 + b"ET\n")
+    objetos = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids ["
+        + b" ".join(f"{i + 4} 0 R".encode() for i in range(100))
+        + b"] /Count 100 >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for _ in range(100):
+        objetos.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 104 0 R >>"
+        )
+    objetos.append(
+        f"<< /Filter /FlateDecode /Length {len(pesado)} >>\nstream\n".encode()
+        + pesado
+        + b"\nendstream"
+    )
+    pdf = _montar_pdf(objetos)
+    inicio = time.perf_counter()
+    assert extract(pdf, "application/pdf") == ""
+    assert time.perf_counter() - inicio < 2.5
+
+
+def test_pdf_legitimo_com_texto_passa_varredura_sanitizacao_e_extracao():
+    import zlib
+
+    from api.modules.materials import scanner
+    from api.modules.materials.text import extract
+
+    stream = zlib.compress(b"BT /F1 12 Tf (CPF: 123.456.789-09) Tj ET\n")
+    pdf = _montar_pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            f"<< /Filter /FlateDecode /Length {len(stream)} >>\nstream\n".encode()
+            + stream
+            + b"\nendstream",
+        ]
+    )
+    scanner.scan_raw(pdf, "application/pdf")
+    limpo = sanitize(pdf, "application/pdf")
+    scanner.verify_clean(limpo, "application/pdf")
+    assert "123.456.789-09" in extract(limpo, "application/pdf")
