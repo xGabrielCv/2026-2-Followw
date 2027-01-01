@@ -20,6 +20,7 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Toque duplo sem susto:** tocar duas vezes num botão não fecha mais a janela que acabou de abrir.
 - **Melhor com leitor de tela:** os dias do RU e do Calendário, as matérias do fluxo, os docentes e os grupos são lidos com
   tudo o que aparece escrito neles. A busca de curso do simulador do PAS e do comparador anuncia cada opção.
+- **Página do docente na hora:** a nota e os índices de aprovação já vêm com a página, sem "carregando".
 - **Alvos maiores:** as cores das matérias e os contatos da UnB ficaram mais fáceis de tocar.
 - **Busca que não muda de ideia:** ela espera saber o semestre antes de responder, em vez de mostrar o resultado de um e
   trocar pelo de outro. Em **Todos**, os estágios ficam depois dos resultados.
