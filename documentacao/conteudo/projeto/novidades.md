@@ -10,6 +10,11 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Perfil mais organizado:** a parte **Conta** junta as opções em poucos grupos: Meu curso, Documentos acadêmicos,
+  Retrospectivas, Estatísticas acadêmicas, Aparência e visualização e Dados e privacidade. Toque em um para abrir as
+  opções dele. Cada item tem uma frase que diz o que faz, e um grupo sem nada disponível não aparece.
+- **Por que pedimos a senha, mais claro:** a explicação da tela de entrada ganhou o mesmo formato da política de
+  privacidade. Os textos sobre dados no app e nesta documentação dizem a mesma coisa.
 - **Previsão de formatura mais realista:** as horas de optativas que faltam agora entram no plano, semestre a semestre.
   Antes, a data podia sair cedo demais. [Como é feita](../recursos/planejamento-formatura.md#como-a-previsao-e-feita).
 - **Requisito com código antigo:** quando a matéria exigida saiu da matriz, o plano procura no cadastro do SIGAA quem vale
@@ -57,7 +62,8 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   no Outlook ou no calendário do celular. [Como funciona](../recursos/calendario.md#levar-para-outra-agenda).
 - **Provas e entregas na Início:** o que os professores publicaram no SIGAA aparece junto dos seus lembretes.
 - **Notícias novas marcadas:** na **Início**, um selo mostra as notícias das turmas que você ainda não viu.
-- **Tema à vista:** escolha entre **Sistema**, **Claro** e **Escuro** no **Perfil** ou, sem entrar na conta, na aba **Mais**.
+- **Tema à vista:** escolha entre **Sistema**, **Claro** e **Escuro** em **Perfil → Aparência e visualização** ou, sem
+  entrar na conta, na aba **Mais**.
 - **Textos mais fáceis de ler:** as cores do tema claro ficaram um pouco mais escuras, para o texto se destacar do fundo.
 - **Volta da internet:** ao reabrir o app com a conexão de volta, o aviso de "sem conexão" sai sozinho.
 - **Cardápio do RU:** o nome do campus aparece inteiro, e um link leva ao cardápio oficial, onde ficam os avisos de
@@ -69,21 +75,23 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
   documentos oficiais e corrigidos onde divergiam.
 - **Perfil no SIGAA:** acentos e emojis deixam de sair trocados quando você edita a sua descrição.
 - **Mais rápido:** a primeira visita baixa menos código e a busca de matérias responde em menos tempo.
-- **Exportar meus dados:** em **Perfil → Uso de dados**, baixe uma cópia legível do que o Followw tem sobre você. O
-  arquivo é montado no seu aparelho.
+- **Exportar meus dados:** em **Perfil → Dados e privacidade → Uso de dados**, baixe uma cópia legível do que o
+  Followw tem sobre você. O arquivo é montado no seu aparelho.
 - **Por que pedimos a senha:** a tela de entrada e a política de privacidade explicam o motivo e como ela é protegida.
 - **Fluxo de outros cursos:** passa a mostrar a matriz ativa mais recente. O do seu curso continua o do seu ingresso.
-- **Atestado de matrícula e notas:** agora ficam no **Perfil**, junto da carteirinha e do histórico, com prévia e
-  opção de imprimir ou salvar em PDF. O app não guarda esses documentos.
-- **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão. Nas férias, a contagem até o semestre regular aparece sempre.
+- **Atestado de matrícula e notas:** agora ficam no **Perfil** (o atestado em Documentos acadêmicos, as notas em Meu
+  curso), com prévia e opção de imprimir ou salvar em PDF. O app não guarda esses documentos.
+- **Contagem até o verão:** a tela **Início** pode mostrar quantos dias faltam para as aulas de verão. Nas férias, a
+  contagem até o semestre regular aparece sempre.
 - **Turmas sem aula ministrada:** a frequência agora aparece como 0% de andamento em vez de falhar quando o SIGAA
   ainda deixa a barra vazia.
 - **Matrizes e disciplinas atualizadas:** o catálogo público acompanha a versão mais recente do projeto original.
-- **Recap do mês:** em certos períodos, um cartão na tela **Início** abre algumas cartas sobre o seu mês (horas de aula
-  previstas, matérias, dia mais puxado e, quando há chamada lançada, a sua presença), no estilo do Wrapped. No fim dá
-  para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Conta → Recap do mês**.
-  É calculado no seu aparelho. Se um mês do histórico estiver indisponível, o app informa e
-  mantém o mês solicitado. A presença considera chamadas lançadas até o dia da consulta. A presença é buscada enquanto você está no Início; se demorar, dá para abrir sem ela.
+- **Recap do mês:** em certos períodos, um cartão na tela **Início** abre algumas cartas sobre o seu mês (horas de
+  aula previstas, matérias, dia mais puxado e, quando há chamada lançada, a sua presença), no estilo do Wrapped. No
+  fim dá para compartilhar, baixar ou ver de novo, e os recaps de meses anteriores ficam em **Perfil → Retrospectivas
+  → Recap do mês**. É calculado no seu aparelho. Se um mês do histórico estiver indisponível, o app informa e mantém o
+  mês solicitado. A presença considera chamadas lançadas até o dia da consulta. A presença é buscada enquanto você
+  está no Início; se demorar, dá para abrir sem ela.
 - **Segurança:** correções e componentes atualizados.
 - **Cursos com o mesmo nome:** a modalidade (presencial ou a distância) passa a valer na escolha do curso, e alunos
   de mestrado e doutorado sem curso no SIGAA conseguem abrir o perfil. O Wrapped avisa quando a lista de colegas veio
@@ -95,10 +103,14 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 - **Início sem internet:** a tela **Início** volta a abrir sem conexão, e recarregar a página não muda mais de tela.
 - **Leitura do SIGAA mais completa:** níveis de pós-graduação (Lato Sensu, Stricto Sensu e Doutorado), turmas só com
   notícias e turmas sem docente listado.
-- **Wrapped (retrospectiva do período):** resumo visual calculado inteiramente no seu aparelho, com opção de conferência dos números lidos e comparação opcional com as mesmas turmas ou com o Anuário DPO.
-- **Simulador de notas do PAS e Comparador de cursos e turnos:** modos por argumentos padronizados, boletim, questões e meta ("quanto preciso tirar?"), além de comparação lado a lado com dados públicos do Cebraspe e do Anuário DPO.
-- **Mural UnB, ranking de concorrência e PDF da grade:** favoritos locais no Mural, ranking público de procura por curso/campus e exportação da grade montada em PDF.
-- **Simulador de faltas e trancamento:** cenários de trancamento de disciplina e trancamento geral com regras da Resolução CEPE 93/2018.
+- **Wrapped (retrospectiva do período):** resumo visual calculado inteiramente no seu aparelho, com opção de
+  conferência dos números lidos e comparação opcional com as mesmas turmas ou com o Anuário DPO.
+- **Simulador de notas do PAS e Comparador de cursos e turnos:** modos por argumentos padronizados, boletim, questões
+  e meta ("quanto preciso tirar?"), além de comparação lado a lado com dados públicos do Cebraspe e do Anuário DPO.
+- **Mural UnB, ranking de concorrência e PDF da grade:** favoritos locais no Mural, ranking público de procura por
+  curso/campus e exportação da grade montada em PDF.
+- **Simulador de faltas e trancamento:** cenários de trancamento de disciplina e trancamento geral com regras da
+  Resolução CEPE 93/2018.
 - **Comunidade mais bem cuidada:** a moderação confere os envios com mais rapidez, e os links dos serviços da UnB são
   verificados todo dia.
 

@@ -96,5 +96,6 @@ séries do Anuário DPO lado a lado (com selo de prévia quando houver edição 
 ## Wrapped (retrospectiva)
 
 Quando a janela do período está aberta, o **Wrapped** monta sua retrospectiva diretamente no navegador — matérias,
-horas, presença, menções e personalidade acadêmica — sem enviar o resultado ao servidor. Em configurações de
-conferência, é possível ver de onde saiu cada número. Se sair uma menção nova depois, o Wrapped é refeito sozinho.
+horas, presença, menções e personalidade acadêmica — sem enviar o resultado ao servidor. Para ver de novo, abra
+**Perfil → Retrospectivas → Wrapped**. A página de conferência, quando está ligada, mostra de onde saiu cada número.
+Se sair uma menção nova depois, o Wrapped é refeito sozinho.

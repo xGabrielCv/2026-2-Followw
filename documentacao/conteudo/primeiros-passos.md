@@ -32,17 +32,17 @@ no seu aparelho, em um cofre cifrado. Saiba mais em [Privacidade](privacidade.md
 ### Mais de um vínculo
 
 Se a sua conta tem mais de um vínculo na UnB (por exemplo, graduação e mestrado) e a opção estiver disponível, o
-Followw pergunta qual usar. A escolha fica só no seu navegador, e você pode trocar depois em **Perfil → Trocar de
-vínculo**, sem digitar a senha de novo. Por enquanto, apenas vínculos de aluno funcionam.
+Followw pergunta qual usar. A escolha fica só no seu navegador, e você pode trocar depois em **Perfil → Meu curso →
+Trocar de vínculo**, sem digitar a senha de novo. Por enquanto, apenas vínculos de aluno funcionam.
 
 O aparelho pode lembrar a escolha, cifrada, para não perguntar de novo quando a sessão expirar. Ao sair da conta, ela é
 apagada.
 
 ## Seus documentos
 
-Em **Perfil**, dá para abrir e salvar a carteirinha, o histórico, o **atestado de matrícula** e as **suas notas**. O
-atestado e as notas abrem numa prévia, com o botão **Imprimir ou salvar PDF**. É preciso estar conectado: o app não
-guarda esses documentos.
+Em **Perfil → Documentos acadêmicos**, dá para abrir e salvar a carteirinha, o histórico e o **atestado de
+matrícula**. As **suas notas** ficam em **Perfil → Meu curso**. O atestado e as notas abrem numa prévia, com o botão
+**Imprimir ou salvar PDF**. É preciso estar conectado: o app não guarda esses documentos.
 
 ## Publicar na comunidade
 
