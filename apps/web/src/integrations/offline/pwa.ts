@@ -13,12 +13,16 @@ const clientOnly = (plugins: Plugin[]): Plugin[] =>
     }));
 
 // O workbox serializa esta função dentro do sw.js: não pode referenciar nada de fora dela.
-// URL nunca visitada: cai na página pai (/turmas/x → /turmas) ou na home.
-const fallbackToParentPage = async ({ request }: { request: Request }) => {
+// Sem rede, a própria página se estiver guardada; senão a página pai (/turmas/x → /turmas) ou a Início.
+export const savedPage = async ({ request }: { request: Request }) => {
     const path = new URL(request.url).pathname;
     const parent = path.replace(/\/[^/]+\/?$/, '') || '/';
     const options = { ignoreSearch: true };
-    return (await caches.match(parent, options)) ?? (await caches.match('/', options));
+    return (
+        (await caches.match(path, options)) ??
+        (await caches.match(parent, options)) ??
+        (await caches.match('/', options))
+    );
 };
 
 // Só shells obtidos sem cookies pelo warmPages ficam no Cache Storage.
@@ -57,7 +61,7 @@ export const pwaPlugins = (buildId: string) =>
                         options: {
                             cacheName: pagesCacheName(buildId),
                             matchOptions: { ignoreSearch: true },
-                            plugins: [{ handlerDidError: fallbackToParentPage }]
+                            plugins: [{ handlerDidError: savedPage }]
                         }
                     }
                 ]

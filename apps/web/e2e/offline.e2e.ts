@@ -1,4 +1,5 @@
-import { omitsCookies } from './helpers/engine';
+/* oxlint-disable no-await-in-loop -- a mesma aba abre uma página de cada vez */
+import { omitsCookies, onPageError } from './helpers/engine';
 import { login, ready } from './helpers/student';
 import { expect, test } from './helpers/test';
 
@@ -107,5 +108,18 @@ test('PWA reabre turmas offline com cache cifrado e shells sem matrícula', asyn
         page.getByRole('heading', { name: 'ESTRUTURAS DE DADOS 1', exact: true })
     ).toBeVisible();
     await expect(page.getByText('Você está offline', { exact: true })).toBeVisible();
+
+    // cada página guardada abre com a própria tela: com a da Início, o app redesenhava tudo
+    const errors: string[] = [];
+    onPageError(page, (message) => errors.push(message));
+    for (const [path, title] of [
+        ['/turmas', 'Minhas Turmas'],
+        ['/ru', 'Cardápio']
+    ]) {
+        await page.goto(path);
+        await ready(page);
+        await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+        expect(errors, path).toEqual([]);
+    }
     await context.setOffline(false);
 });
