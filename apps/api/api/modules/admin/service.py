@@ -709,7 +709,8 @@ class AdminService:
     async def detail(self, kind: ContentType, content_id: uuid.UUID) -> dict[str, Any]:
         """Todos os campos do item, decifrados, menos as chaves anônimas de autoria."""
         model = _MODELS[kind]
-        hidden = {"author_key", "uploader_key", "token_hash", "storage_key", "sha256"}
+        # pelo fim do nome, e não por uma lista: uma coluna nova já nasce escondida
+        hidden = ("_key", "_hash", "sha256")
 
         async def read(session: AsyncSession) -> dict[str, Any]:
             item = await session.get(model, content_id)
@@ -718,7 +719,7 @@ class AdminService:
             data = {
                 column.key: getattr(item, column.key)
                 for column in model.__mapper__.column_attrs
-                if column.key not in hidden
+                if not column.key.endswith(hidden)
             }
             if kind == "notice":
                 data["photo_count"] = await session.scalar(

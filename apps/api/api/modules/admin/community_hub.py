@@ -48,6 +48,7 @@ from api.modules.admin.demo import _unavailable
 from api.modules.admin.mfa import totp_counter
 from api.modules.admin.models import AdminAccount
 from api.modules.admin.service import _MODELS, _row, _with_photos, log
+from api.modules.class_groups.service import GroupLink
 from api.modules.community.review_queue import (
     KINDS as APPROVAL_KINDS,
 )
@@ -453,7 +454,7 @@ async def items(
     kind: HubKind,
     state: Filter = "novo",
     q: Annotated[str | None, Query(max_length=100)] = None,
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=50)] = 20,
     order: Literal["newest", "oldest"] = "newest",
 ) -> dict[str, Any]:
@@ -671,8 +672,6 @@ def _apply(kind: str, item: Any, fields: dict[str, str]) -> list[str]:
                 ) from None
         return changed
     for name, value in fields.items():
-        if name == "url" and not value.lower().startswith("https://"):
-            raise HTTPException(422, "O link precisa começar com https://.")
         if name in {"title", "body", "summary"} and not value:
             raise HTTPException(422, "Este campo não pode ficar vazio.")
         stored = value or (
@@ -683,6 +682,17 @@ def _apply(kind: str, item: Any, fields: dict[str, str]) -> list[str]:
         if (getattr(item, name) or "") != (stored or ""):
             setattr(item, name, stored)
             changed.append(name)
+    if kind == "group" and changed:
+        # A mesma regra do envio: só link da plataforma escolhida, e senha só no Aprender 3.
+        try:
+            link = GroupLink(
+                platform=item.platform, url=item.url, password=item.password
+            )
+        except ValidationError:
+            raise HTTPException(
+                422, "O link precisa ser da plataforma do grupo."
+            ) from None
+        item.url, item.password = link.url, link.password
     return changed
 
 

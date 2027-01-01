@@ -12,9 +12,12 @@ from api.core.config import settings
 from api.db.models import (
     AdminLog,
     Classroom,
+    ClassroomGroup,
     ForumPost,
+    MaterialRequest,
     ModerationReview,
     Report,
+    Subject,
 )
 from api.modules.community.review_queue import KINDS
 
@@ -703,3 +706,52 @@ def test_extensao_perigosa_no_nome_e_sinalizada_e_configuravel(owner, client, al
     assert salvo["spam"]["blocked_extensions"] == ["bat", "exe"]
     config["spam"]["blocked_extensions"] = ["não válido"]
     assert client.put(f"{HUB}/settings", json=config, headers=H).status_code == 422
+
+
+def test_link_de_grupo_editado_segue_a_regra_da_plataforma(owner, client, database):
+    with database.begin() as session:
+        session.add(Subject(code="FGA0030", name="Matéria de teste"))
+        session.flush()
+        turma = Classroom(subject_code="FGA0030", semester="2026.2", number="02")
+        session.add(turma)
+        session.flush()
+        grupo = ClassroomGroup(
+            classroom_id=turma.id,
+            position=0,
+            platform="telegram",
+            url="https://t.me/turma",
+        )
+        session.add(grupo)
+        session.flush()
+        grupo_id = grupo.id
+
+    def editar(**campos):
+        return client.put(
+            f"{HUB}/item/group/{grupo_id}", json={"fields": campos}, headers=H
+        )
+
+    for link in (
+        "https://exemplo.com/golpe",
+        "https://t.me.exemplo.com/turma",
+        "http://t.me/turma",
+    ):
+        assert editar(url=link).status_code == 422, link
+    assert editar(url="https://t.me/turma_nova").status_code == 200
+    with database() as session:
+        assert session.get(ClassroomGroup, grupo_id).url == "https://t.me/turma_nova"
+
+
+def test_detalhe_nunca_mostra_a_chave_anonima_de_quem_enviou(owner, client, database):
+    with database.begin() as session:
+        session.add(Subject(code="FGA0030", name="Matéria de teste"))
+        session.flush()
+        pedido = MaterialRequest(
+            subject_code="FGA0030", kind="lista", requester_key="segredo-de-autoria"
+        )
+        session.add(pedido)
+        session.flush()
+        pedido_id = pedido.id
+    resposta = client.get(f"/admin/api/content/material_request/{pedido_id}", headers=H)
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["subject_code"] == "FGA0030"
+    assert "segredo-de-autoria" not in resposta.text
