@@ -219,14 +219,17 @@ function noticeTab(data, render) {
     const shownBody = el('span', { class: 'pre-line' });
     const error = el('p', { class: 'error' });
     let timer;
+    let asked = 0;
     const preview = async () => {
+        const turn = ++asked;
         try {
             const result = await call('/seat-monitor/preview', { method: 'POST', body: JSON.stringify({ notice_title: title.value, notice_body: body.value }) });
+            if (turn !== asked) return;
             shownTitle.textContent = result.title;
             shownBody.textContent = result.body;
             error.textContent = '';
         } catch (failure) {
-            error.textContent = failure.message;
+            if (turn === asked) error.textContent = failure.message;
         }
     };
     for (const input of [title, body]) input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(preview, 400); });
@@ -304,6 +307,7 @@ function test(data, render) {
     void (offer?.semester === data.semester ? Promise.resolve(offer) : call('/seat-monitor/offer')).then((result) => {
         offer = result;
         codes.replaceChildren(...result.subjects.map((s) => el('option', { value: s.code }, s.name)));
+        fill();
     }).catch(() => notice('Não foi possível carregar a oferta.', true));
 
     return [
