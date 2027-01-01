@@ -44,7 +44,11 @@ for (const [width, height] of [
             expect(await clippedText(page)).toEqual([]);
             // pelo botão em metade delas; pelo voltar do aparelho na outra
             if (slug.length % 2 === 0) await page.goBack();
-            else await dialog.getByRole('button', { name: 'Concluir' }).click();
+            else {
+                // a linha de trás pode cair sob o botão Concluir; o app ignora duplo clique rápido
+                await page.waitForTimeout(400);
+                await dialog.getByRole('button', { name: 'Concluir' }).click();
+            }
             await expect(dialog).toBeHidden();
             await expect(page).toHaveURL(/\/perfil$/);
             // a página rola e a próxima linha cai no mesmo ponto: mais rápido que uma pessoa, seria
