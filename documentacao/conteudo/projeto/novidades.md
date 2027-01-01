@@ -10,6 +10,18 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Previsão de formatura mais realista:** as horas de optativas que faltam agora entram no plano, semestre a semestre.
+  Antes, a data podia sair cedo demais. [Como é feita](../recursos/planejamento-formatura.md#como-a-previsao-e-feita).
+- **Requisito com código antigo:** quando a matéria exigida saiu da matriz, o plano procura no cadastro do SIGAA quem vale
+  por ela, em vez de deixar a matéria de fora.
+- **Mesma data em todas as telas:** a página do curso e o Planejamento de formatura usam as mesmas horas. Se o SIGAA não
+  informa quantas faltam, a tela diz que o número é estimado.
+- **Horário com dois blocos no mesmo turno:** a turma que tem aula, intervalo e outra aula aparece com os dois horários,
+  e não com um só que ocupava o intervalo.
+- **Aviso quando o navegador apaga seus dados:** com pouco espaço, ele pode apagar a chave que abre o que você guardou. O
+  app explica o que se perdeu e volta a salvar. [Como se proteger](../faq.md#o-navegador-apagou-meus-dados-o-que-faco).
+- **Campos de horas no celular:** dá para digitar o número direto, sem ele voltar ao valor antigo.
+- **Frequência explicada:** a tela da turma diz que a aula ainda sem registro conta como presença.
 - **Melhor no iPhone:** o atestado e as notas, que podiam abrir em branco no Safari, agora aparecem. Tocar num campo não
   amplia mais a página, e trocar de tela depressa não deixa a página vazia.
 - **Melhor no Firefox:** depois do aviso de dado pessoal, o texto que você escreveu volta à tela para corrigir, e sair de
