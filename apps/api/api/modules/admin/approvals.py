@@ -18,6 +18,7 @@ from api.db.context import apply_context, set_context
 from api.db.main import DatabaseDep
 from api.db.models import (
     Classroom,
+    Course,
     ForumPost,
     ForumReply,
     LostItem,
@@ -29,6 +30,7 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
+from api.modules.admin import app_names as names
 from api.modules.admin import auth
 from api.modules.admin.moderation import Decision, decide
 from api.modules.admin.service import log
@@ -87,51 +89,8 @@ class SubmissionPage(BaseModel):
     counts: dict[str, int]
 
 
-# Como o aplicativo escreve o que é guardado com código.
-_NAMES = {
-    "categoria": {
-        "matricula": "Matrícula",
-        "estagio": "Estágio",
-        "documentos": "Documentos",
-        "auxilios": "Auxílios",
-        "sigaa": "SIGAA",
-        "campus": "Campus",
-        "intercambio": "Intercâmbio",
-        "pesquisa": "Pesquisa e IC",
-        "extensao": "Extensão",
-        "bolsas": "Bolsas",
-        "saude": "Saúde e apoio",
-        "vida": "Vida no campus",
-        "outros": "Outros",
-    },
-    "campus": {
-        "darcy": "Darcy Ribeiro",
-        "gama": "Gama",
-        "ceilandia": "Ceilândia",
-        "planaltina": "Planaltina",
-        "other": "Outro",
-    },
-    "tipo": {
-        "prova": "Prova",
-        "lista": "Lista",
-        "resumo": "Resumo",
-        "anotacao": "Anotação",
-        "outro": "Outro",
-    },
-    "entrega": {
-        "portaria": "Portaria ou segurança local",
-        "central": "Central da DISEG · OCA 2",
-        "other": "Outro local de entrega",
-    },
-}
-
-
 def _fields(**values: object) -> dict[str, str]:
-    return {
-        key.replace("_", " "): _NAMES.get(key, {}).get(str(value), str(value))
-        for key, value in values.items()
-        if value
-    }
+    return {key.replace("_", " "): str(value) for key, value in values.items() if value}
 
 
 async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
@@ -140,15 +99,19 @@ async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
     match row.kind:
         case "forum_post":
             title, detail = data["title"], data["body"]
+            course = (
+                await session.get(Course, data["course_id"])
+                if data.get("course_id")
+                else None
+            )
             fields = _fields(
-                tipo={
-                    "duvida": "Dúvida",
-                    "dica": "Dica de matéria",
-                    "experiencia": "Experiência",
-                    "recurso": "Indicação de material",
-                }.get(data["kind"], "Post"),
-                campus=data.get("campus"),
+                tipo=names.POST_KINDS.get(data["kind"], "Post"),
+                campus=names.CAMPUSES.get(data.get("campus")),
+                curso=course.name if course else None,
                 matéria=data.get("subject"),
+                assunto=names.TOPICS.get(data.get("topic")),
+                semestre=data.get("semester"),
+                dificuldade=data.get("difficulty"),
             )
         case "forum_reply":
             post = await session.get(ForumPost, uuid.UUID(row.target_id))
@@ -165,24 +128,33 @@ async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
             title = (
                 f"Nota {data['rating']} · {professor.name if professor else 'docente'}"
             )
-            detail = data.get("comment")
+            # todo texto livre aparece: quem aprova precisa ler o que vai ao ar
+            detail = "\n\n".join(
+                f"{label}{written}"
+                for label, key in (
+                    ("", "comment"),
+                    ("Dica: ", "tips"),
+                    ("Como avalia: ", "assessment_notes"),
+                )
+                if (written := data.get(key))
+            )
             criteria = data.get("criteria") or {}
             fields = _fields(
                 matéria=data.get("subject"),
                 semestre=data.get("semester"),
-                chamada={
-                    "cobra": "cobra chamada",
-                    "nao_cobra": "não cobra",
-                    "varia": "varia",
-                }.get(data.get("attendance")),
-                clareza=criteria.get("clarity"),
-                organização=criteria.get("organization"),
-                avaliação=criteria.get("assessment"),
+                chamada=names.ATTENDANCE.get(data.get("attendance")),
+                cursaria_de_novo=names.RETAKE.get(data.get("would_retake")),
+                modalidade=names.MODALITIES.get(data.get("modality")),
+                avaliações=names.several(
+                    names.ASSESSMENTS, data.get("assessment_types")
+                ),
+                marcas=names.several(names.TAGS, data.get("tags")),
+                **{label: criteria.get(key) for key, label in names.CRITERIA.items()},
             )
         case "material":
             title = f"{row.target_id} · {data['title']}"
             fields = _fields(
-                tipo=data.get("kind"),
+                tipo=names.MATERIAL_KINDS.get(data.get("kind")),
                 semestre=data.get("semester"),
                 turma=data.get("classroom_number"),
                 docentes=", ".join(data.get("professors") or []),
@@ -200,10 +172,11 @@ async def _view(session: AsyncSession, row: PendingSubmission) -> Submission:
                 detail = data.get("description")
                 fields = _fields(
                     situação="Perdido" if data["kind"] == "lost" else "Encontrado",
-                    campus=data.get("other_campus") or data["campus"],
+                    campus=data.get("other_campus") or names.CAMPUSES[data["campus"]],
                     cor=data.get("other_color") or data.get("color"),
                     local=data.get("other_place") or data.get("place"),
-                    entrega=data.get("other_handoff") or data.get("handoff"),
+                    entrega=data.get("other_handoff")
+                    or names.HANDOFFS.get(data.get("handoff")),
                     dia=data["day"],
                 )
                 photos = len(data["photos"])
@@ -241,7 +214,7 @@ def _tutorial_view(row: Tutorial) -> Submission:
         action="new",
         title=row.title,
         detail=f"{row.summary}\n\n{row.body}",
-        fields=_fields(categoria=row.category),
+        fields=_fields(categoria=names.CATEGORIES.get(row.category, row.category)),
         created_at=row.created_at,
     )
 
@@ -591,7 +564,10 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                 for key, value in values.items():
                     setattr(material, key, value)
             else:
-                from api.modules.materials.service import oldest_semester
+                from api.modules.materials.service import (
+                    oldest_semester,
+                    total_cap,
+                )
 
                 await session.execute(
                     text("SELECT pg_advisory_xact_lock(hashtext('materials:global'))")
@@ -633,10 +609,7 @@ async def _publish(session: AsyncSession, row: PendingSubmission) -> None:
                     )
                     or 0
                 )
-                if (
-                    int(total_bytes) + row.size
-                    > limits.materials_total_gb * 1024 * 1024 * 1024
-                ):
+                if int(total_bytes) + row.size > total_cap(limits):
                     raise HTTPException(
                         409, "O limite global de arquivos do servidor foi atingido."
                     )
@@ -839,9 +812,9 @@ async def put_settings(
 def _summary(body: ModerationSettings) -> str:
     """O que a auditoria mostra: toda opção da tela aparece, menos as palavras bloqueadas em si."""
     rules = body.personal_data
-    names = {**TYPES, "landline": "telefone fixo"}
+    types = {**TYPES, "landline": "telefone fixo"}
     blocked = [
-        name for key, name in names.items() if rules.enabled and getattr(rules, key)
+        name for key, name in types.items() if rules.enabled and getattr(rules, key)
     ]
     muted = sum(not on for on in rules.formats.values())
     return "; ".join(
