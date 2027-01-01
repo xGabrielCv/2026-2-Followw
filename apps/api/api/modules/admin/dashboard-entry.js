@@ -5,6 +5,9 @@ const PAGES = [['/mais', 'Mais (todas as opções)'], ['/', 'Início'], ['/busca
 const MEMBER = [['/turmas', 'Turmas'], ['/perfil', 'Meu perfil']];
 const DPO_MODES = [['incluir', 'Incluir edição preliminar no destaque (com selo de prévia)'], ['fechados', 'Mostrar apenas anos fechados por padrão']];
 const SUMMER_MODES = [['desligado', 'Não contar (mostra só as datas)'], ['todos', 'Contar para todos'], ['turmas', 'Contar só para quem tem turma no verão']];
+// a agenda do dia não entra: é o que a tela Início tem de próprio
+const HOME_SECTIONS = [['noticias', 'Últimas notícias'], ['lembretes', 'Lembretes'], ['ru', 'Cardápio do RU'], ['semestre', 'Semestre'], ['desempenho', 'Desempenho']];
+const CAMPUS_MODES = [['meu', 'No campus do aluno'], ['todos', 'Com todos os campi']];
 const SCALE_PRESETS = [80, 85, 90, 95, 100, 110];
 const SCALE_MODES = [
     { name: 'ui_scale_auto', label: 'Automático', fallback: 90, hint: 'Segue a largura da tela (padrão 90%).' },
@@ -94,6 +97,8 @@ export async function entryView(render) {
                     ui_scale_desktop: Number(values.get('ui_scale_desktop')),
                     dpo_preliminar_padrao: values.get('dpo_preliminar_padrao'),
                     home_summer_countdown: values.get('home_summer_countdown'),
+                    home_hidden: HOME_SECTIONS.map(([key]) => key).filter((key) => !values.has(`home_${key}`)),
+                    community_campus: values.get('community_campus'),
                     wrapped_period: data.wrapped_period || 'auto',
                     wrapped_opens: data.wrapped_opens || 'auto',
                     wrapped_closes: data.wrapped_closes || 'auto',
@@ -115,6 +120,13 @@ export async function entryView(render) {
         el('h3', {}, 'Verão na tela Início'),
         el('p', { class: 'muted' }, 'Antes de as aulas de verão começarem, o cartão do semestre pode mostrar quantos dias faltam. As datas vêm do calendário (ajustáveis em Calendário).'),
         el('label', { class: 'form-field' }, 'Contagem até as aulas de verão', select('home_summer_countdown', SUMMER_MODES, data.home_summer_countdown || 'desligado')),
+        el('h3', {}, 'O que aparece na Início'),
+        el('p', { class: 'muted' }, 'Desligue o que não quer na primeira tela. A agenda do dia fica sempre. O que for escondido continua na página própria.'),
+        ...HOME_SECTIONS.map(([key, label]) => el('label', { class: 'switch' }, el('span', {}, label),
+            el('input', { type: 'checkbox', role: 'switch', name: `home_${key}`, checked: !data.home_hidden.includes(key), disabled: !editable, 'aria-label': label }))),
+        el('h3', {}, 'Dúvidas e posts'),
+        el('p', { class: 'muted' }, 'A lista da Comunidade abre filtrada pelo campus do aluno. Com poucas conversas, abrir com todos evita uma tela vazia. Cada pessoa troca na hora.'),
+        el('label', { class: 'form-field' }, 'Campus com que a lista abre', select('community_campus', CAMPUS_MODES, data.community_campus)),
         el('h3', {}, 'Tamanho padrão por visualização'),
         el('p', { class: 'muted' }, 'Proporção inicial do app em cada modo (75% a 120%). Cada pessoa pode ajustar a sua no aparelho.'),
         ...SCALE_MODES.map(scaleRow),

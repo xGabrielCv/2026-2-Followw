@@ -12,6 +12,7 @@ import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
 import { ssrRequest } from '#/queries/ssr';
 
+export type HomeSection = NonNullable<AppConfig['entry']>['home_hidden'][number];
 export type EntryPage = NonNullable<AppConfig['entry']>['logged_page'];
 
 const OPENED = 'followw:opened';
@@ -50,6 +51,31 @@ export function startsNavigation(headers: Pick<Headers, 'get'>): boolean {
     return !/max-age=0|no-cache/i.test(headers.get('cache-control') ?? '');
 }
 
+// uma leitura por pedido de página, sem passar pelo cache: o que está nele vai dentro do HTML, e a
+// configuração inteira pesaria mais que a própria tela
+const serverConfigs = new WeakMap<QueryClient, Promise<AppConfig | undefined>>();
+
+async function serverConfig(queryClient: QueryClient) {
+    const ready = queryClient.getQueryData<AppConfig>(appConfigQueryOptions.queryKey);
+    if (ready) return ready;
+    let request = serverConfigs.get(queryClient);
+    if (!request) {
+        request = apiClient.GET('/public/config').then(
+            ({ data }) => data,
+            () => undefined
+        );
+        serverConfigs.set(queryClient, request);
+    }
+    return request;
+}
+
+/** O que o painel define para a tela que vai abrir; o servidor espera, para ela já sair pronta. */
+export async function loadConfig(queryClient: QueryClient): Promise<AppConfig | undefined> {
+    return typeof window === 'undefined'
+        ? serverConfig(queryClient)
+        : queryClient.getQueryData<AppConfig>(appConfigQueryOptions.queryKey);
+}
+
 /** Resolve o destino inicial antes de renderizar o Início (SSR e primeira abertura no cliente). */
 export async function resolveEntryRedirect({
     queryClient,
@@ -74,7 +100,7 @@ export async function resolveEntryRedirect({
         const ssr = isServer ? await ssrRequest() : null;
         if (ssr && !startsNavigation(ssr.getRequest().headers)) return undefined;
         const configPromise = isServer
-            ? loadQuery(queryClient, appConfigQueryOptions).catch(() => undefined)
+            ? serverConfig(queryClient)
             : Promise.resolve(queryClient.getQueryData<AppConfig>(appConfigQueryOptions.queryKey))
                   .then(async (cached) => cached ?? (await apiClient.GET('/public/config')).data)
                   .catch(() => undefined);

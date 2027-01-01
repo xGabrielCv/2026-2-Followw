@@ -18,11 +18,13 @@ import { usePageState } from '#/components/PageState';
 import { useAgenda } from '#/components/schedule/useAgenda';
 import { academicEventsOn, entriesOn } from '#/lib/agenda';
 import { useBrasiliaClock } from '#/lib/clock';
-import { resolveEntryRedirect } from '#/lib/entry';
+import { loadConfig, resolveEntryRedirect } from '#/lib/entry';
 import { dayOverview, nowInBrasilia } from '#/lib/schedule';
 import { publicPageHead } from '#/lib/seo';
+import { useRestaurantSettings } from '#/lib/use-restaurant-settings';
 import { useSummerCountdown } from '#/lib/use-summer-countdown';
 import { useAgendaEntries } from '#/queries/agenda';
+import { useAppConfig } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { loadPersonal, loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
@@ -88,12 +90,17 @@ export const Route = createFileRoute('/_app/')({
     }),
     loader: async ({ context: { queryClient } }) => {
         const now = nowInBrasilia();
-        const user = await loadQuery(queryClient, meQueryOptions);
+        const [user, config] = await Promise.all([
+            loadQuery(queryClient, meQueryOptions),
+            loadConfig(queryClient)
+        ]);
+        const hidden = config?.entry?.home_hidden ?? [];
         await Promise.all([
-            loadQuery(queryClient, menuQueryOptions({ date: now.date, user })).catch(noop),
+            !hidden.includes('ru') &&
+                loadQuery(queryClient, menuQueryOptions({ date: now.date, user })).catch(noop),
             user && loadPersonal(queryClient, classroomsQueryOptions)
         ]);
-        return { now };
+        return { now, hidden, restaurant: config?.restaurant };
     },
     staticData: { header: HomeHeader, wide: true },
     errorComponent: ErrorState,
@@ -104,6 +111,13 @@ function useNow() {
     // sem loaderData quando a rota falha, e o header ainda renderiza
     const loaded = Route.useLoaderData({ select: (data) => data?.now });
     return useBrasiliaClock(loaded);
+}
+
+/** O que o painel escondeu: o servidor já manda a tela sem isso, e a mudança vale na hora. */
+function useHiddenSections() {
+    const loaded = Route.useLoaderData({ select: (data) => data?.hidden });
+    const { entry } = useAppConfig();
+    return new Set(entry?.home_hidden ?? loaded);
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -130,6 +144,7 @@ function HomeHeader() {
 
 function HomePage() {
     const { now, date, isToday, label, select } = useSelectedDay();
+    const hidden = useHiddenSections();
 
     const { data: user } = useSuspenseQuery(meQueryOptions);
     const classroomsQuery = useQuery({
@@ -139,7 +154,16 @@ function HomePage() {
     // o cache salvo pode voltar antes de esta parte hidratar; o servidor nunca traz as turmas
     const saved = useHydrated() ? classroomsQuery.data : undefined;
     const classrooms = saved ?? [];
-    const menu = useMenuPreview({ campus: campusOf(user?.unit?.code), date, now });
+    const restaurant = useRestaurantSettings(
+        Route.useLoaderData({ select: (data) => data?.restaurant })
+    );
+    const menu = useMenuPreview({
+        campus: campusOf(user?.unit?.code),
+        date,
+        now,
+        settings: restaurant,
+        enabled: !hidden.has('ru')
+    });
     const { entries } = useAgendaEntries(Boolean(user && classrooms.length));
 
     const countSummer = useSummerCountdown(now.date, Boolean(user));
@@ -151,20 +175,24 @@ function HomePage() {
     // RU, semestre e desempenho: à direita no computador, no fim da página no celular
     const side = (
         <>
-            <PublicInfoSection
-                campus={campusOf(user?.unit?.code)}
-                menus={menu.menus}
-                date={date}
-                now={now}
-                isLoading={menu.isLoading}
-                isLoadingError={menu.isLoadingError}
-                day={label}
-            />
+            {!hidden.has('ru') && (
+                <PublicInfoSection
+                    campus={campusOf(user?.unit?.code)}
+                    menus={menu.menus}
+                    date={date}
+                    now={now}
+                    settings={restaurant}
+                    isLoading={menu.isLoading}
+                    isLoadingError={menu.isLoadingError}
+                    day={label}
+                />
+            )}
             <HomeInsights
                 date={now.date}
                 user={user}
                 classrooms={saved}
                 countSummer={countSummer}
+                hidden={hidden}
             />
         </>
     );
@@ -182,7 +210,7 @@ function HomePage() {
                         <WrappedGuestCard />
                     </Suspense>
                 )}
-                {user && (
+                {user && !hidden.has('noticias') && (
                     <LatePart
                         placeholder={
                             <NewsFrame>
@@ -208,7 +236,9 @@ function HomePage() {
                     colorOf={colorOf}
                 />
                 {user && classes.length > 0 && <DaySummary overview={overview} isToday={isToday} />}
-                <RemindersSection entries={entries} today={now.date} />
+                {!hidden.has('lembretes') && (
+                    <RemindersSection entries={entries} today={now.date} />
+                )}
             </div>
             <aside aria-label="Resumo" className="flex flex-col gap-6">
                 {side}

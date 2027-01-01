@@ -2,7 +2,7 @@
 
 import json
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -30,6 +30,8 @@ PublicPage = Literal[
     "/simulador-pas",
 ]
 MemberPage = PublicPage | Literal["/turmas", "/perfil"]
+# a agenda do dia fica de fora: é o motivo de a tela existir
+HomeSection = Literal["noticias", "lembretes", "ru", "semestre", "desempenho"]
 
 _WINDOW = r"^(auto|\d{4}-\d{2}-\d{2}|(100|[1-9]?\d)%(@\d{4}\.\d)?)$"
 
@@ -46,6 +48,10 @@ class AppEntry(BaseModel):
     dpo_preliminar_padrao: Literal["incluir", "fechados"] = "incluir"
     # contagem até as aulas de verão no cartão da Início: ninguém, todos ou só quem tem turma
     home_summer_countdown: Literal["desligado", "todos", "turmas"] = "desligado"
+    # o que a Início não mostra
+    home_hidden: Annotated[list[HomeSection], Field(max_length=5)] = []
+    # o campus com que a Comunidade abre: o do aluno ou todos
+    community_campus: Literal["meu", "todos"] = "meu"
     # período do Wrapped: `auto` segue o calendário; ou um ano (`2026`) ou semestre (`2026.2`)
     wrapped_period: str = Field(default="auto", pattern=r"^(auto|\d{4}(\.[123])?)$")
     # quando o Wrapped abre e fecha: `auto` (sem restrição), uma data (`2026-12-20`) ou um
@@ -53,6 +59,11 @@ class AppEntry(BaseModel):
     # do semestre regular seguinte. `98%@2026.2` escolhe o semestre (inclusive o de férias)
     wrapped_opens: str = Field(default="98%", pattern=_WINDOW)
     wrapped_closes: str = Field(default="10%", pattern=_WINDOW)
+
+    @field_validator("home_hidden")
+    @classmethod
+    def _once_each(cls, value: list[HomeSection]) -> list[HomeSection]:
+        return sorted(set(value))
 
     @field_validator("wrapped_opens", "wrapped_closes")
     @classmethod

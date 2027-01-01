@@ -84,6 +84,8 @@ export function useAppConfig() {
         dataExport: data?.flags?.data_export !== false,
         passwordExplainer: data?.flags?.password_explainer !== false,
         summerCountdown: data?.entry?.home_summer_countdown ?? ('desligado' as const),
+        entry: data?.entry,
+        doneNotice: data?.flags?.done_notice !== false,
         // pedidos de material: o admin pode desligar a aba e o atendimento
         materialRequests: data?.flags?.material_requests !== false,
         alert: data?.alert,

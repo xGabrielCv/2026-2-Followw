@@ -198,6 +198,8 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_desktop": 100,
         "dpo_preliminar_padrao": "incluir",
         "home_summer_countdown": "desligado",
+        "home_hidden": [],
+        "community_campus": "meu",
         "wrapped_period": "auto",
         "wrapped_opens": "98%",
         "wrapped_closes": "10%",
@@ -210,6 +212,8 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         "ui_scale_desktop": 104,
         "dpo_preliminar_padrao": "incluir",
         "home_summer_countdown": "turmas",
+        "home_hidden": ["desempenho", "ru"],
+        "community_campus": "todos",
         "wrapped_period": "2026.2",
         "wrapped_opens": "98%",
         "wrapped_closes": "2027-03-25",
@@ -219,6 +223,21 @@ def test_pagina_inicial_e_tamanho_saem_do_painel_para_o_app(roles):
         == 200
     )
     assert client.get("/public/config").json()["entry"] == novo
+    # a agenda do dia não se esconde, e a mesma seção não entra duas vezes
+    assert (
+        client.put(
+            "/admin/api/app-entry",
+            json=novo | {"home_hidden": ["agenda"]},
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
+    repetido = client.put(
+        "/admin/api/app-entry",
+        json=novo | {"home_hidden": ["ru", "ru"]},
+        headers=HEADERS,
+    )
+    assert repetido.json()["home_hidden"] == ["ru"]
     periodo_invalido = novo | {"wrapped_period": "ano passado"}
     assert (
         client.put(

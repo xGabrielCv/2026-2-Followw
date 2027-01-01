@@ -53,6 +53,7 @@ FLAGS: dict[str, str] = {
     "calendar_file": "Calendário: baixar arquivo para outra agenda (.ics)",
     "background_sync": "Carregamento em segundo plano (turmas, frequência e postagens antes de abrir)",
     "password_explainer": "Explicação 'Por que pedimos a senha do SIGAA?' no login",
+    "done_notice": "Confirmação na tela depois de publicar, editar ou apagar na Comunidade",
     "telemetry": "Contagem de uso com consentimento",
     "current_plan": "Adicionar turmas do semestre atual no simulador (fora da matrícula)",
     "absence_hours": "Simulador de faltas abre contando por hora-aula (o padrão é por dia)",
@@ -1184,6 +1185,13 @@ async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) ->
     defaults = MENU_GROUPS.get(group)
     if defaults is None:
         raise HTTPException(422, "Seção desconhecida.")
+    # A trava vem antes da leitura: duas seções salvas ao mesmo tempo não se apagam.
+    statement = insert(SystemText).values(key=_MENU_ORDER_KEY, value="{}")
+    await session.execute(
+        statement.on_conflict_do_nothing(index_elements=[SystemText.key])
+    )
+    row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
+    assert row is not None
     current_groups = await menu_order(session)
     if group in COMPATIBLE_MENU_TABS:
         expected = current_groups[group]
@@ -1191,12 +1199,6 @@ async def save_menu_order(session: AsyncSession, group: str, keys: list[str]) ->
             raise HTTPException(422, "Envie cada cartão da seção uma vez.")
     elif len(keys) != len(defaults) or set(keys) != set(defaults):
         raise HTTPException(422, "Envie cada cartão da seção uma vez.")
-    statement = insert(SystemText).values(key=_MENU_ORDER_KEY, value="{}")
-    await session.execute(
-        statement.on_conflict_do_nothing(index_elements=[SystemText.key])
-    )
-    row = await session.get(SystemText, _MENU_ORDER_KEY, with_for_update=True)
-    assert row is not None
     current_groups[group] = keys
     row.value = json.dumps(current_groups, ensure_ascii=False)
 

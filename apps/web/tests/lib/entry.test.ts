@@ -67,6 +67,8 @@ const entryConfig = (anonymous_page: '/mais' | '/', logged_page: '/' | '/turmas'
         ui_scale_desktop: 100,
         dpo_preliminar_padrao: 'incluir' as const,
         home_summer_countdown: 'desligado' as const,
+        home_hidden: [],
+        community_campus: 'meu' as const,
         wrapped_period: 'auto',
         wrapped_opens: '98%',
         wrapped_closes: '10%'
