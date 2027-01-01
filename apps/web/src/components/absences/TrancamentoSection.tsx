@@ -10,7 +10,7 @@ import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { simulationClassrooms, simulationKey } from '#/lib/academic-simulation';
 import { groupBySemester } from '#/lib/classroom-details';
-import { forecastText, lockGraduation } from '#/lib/graduation-plan';
+import { forecastText, lockGraduation, pendingElectives } from '#/lib/graduation-plan';
 import { currentRegularSemester } from '#/lib/offer';
 import { titleCase } from '#/lib/profile';
 import { nowInBrasilia } from '#/lib/schedule';
@@ -191,15 +191,22 @@ export function TrancamentoSection({
     const data = useGraduationData();
     const graduation = useMemo(
         () =>
-            data.planning && selected.length > 0
+            data.planning && data.user && data.history && selected.length > 0
                 ? lockGraduation(
                       data.planning.model,
                       data.planning.state,
                       selected.map((item) => item.subject.code),
-                      current
+                      current,
+                      undefined,
+                      pendingElectives(
+                          data.user,
+                          data.history,
+                          data.planning.model,
+                          new Set(selected.map((item) => item.subject.code))
+                      )
                   )
                 : null,
-        [data.planning, selected, current]
+        [data.planning, data.user, data.history, selected, current]
     );
 
     const toggle = (key: string) =>
@@ -322,8 +329,8 @@ export function TrancamentoSection({
                                 {mpScenarios && impact.locked.mp !== null && (
                                     <p className="text-sm text-muted-foreground">
                                         <strong className="text-foreground">MP:</strong> trancando
-                                        fica em {number(impact.locked.mp)}; passando, entre{' '}
-                                        {range(mpScenarios.pass)}; reprovando, entre{' '}
+                                        fica em {number(impact.locked.mp)}; passando, de{' '}
+                                        {range(mpScenarios.pass)}; reprovando, de{' '}
                                         {range(mpScenarios.fail)}.
                                     </p>
                                 )}
@@ -402,7 +409,7 @@ export function TrancamentoSection({
                         <h2 className="text-sm font-semibold">Impacto na formatura</h2>
                         {graduation ? (
                             <>
-                                {graduation.inFlow.length > 0 ? (
+                                {graduation.inFlow.length > 0 && (
                                     <p className="text-sm">
                                         {graduation.inFlow
                                             .map((item) => titleCase(item.name))
@@ -412,25 +419,26 @@ export function TrancamentoSection({
                                             : 'são obrigatórias'}{' '}
                                         no seu fluxo e volta
                                         {graduation.inFlow.length === 1 ? '' : 'm'} para a lista de
-                                        pendentes.
-                                        {graduation.extraSemesters > 0
-                                            ? ` A previsão sai de ${forecastText(graduation.before, 'agora')} para ${forecastText(graduation.after)}, ${graduation.extraSemesters === 1 ? '1 semestre a mais' : `${graduation.extraSemesters} semestres a mais`}.`
-                                            : ' Pelo plano normal, a previsão de formatura não muda.'}{' '}
-                                        Faltam {graduation.extraHours.toLocaleString('pt-BR')}h a
-                                        mais.
-                                    </p>
-                                ) : (
-                                    <p className="text-sm">
-                                        As matérias escolhidas não fazem parte das obrigatórias do
-                                        fluxo, então a previsão de formatura não muda.
+                                        pendentes: {graduation.extraHours.toLocaleString('pt-BR')}h
+                                        de obrigatórias a mais.
                                     </p>
                                 )}
                                 {graduation.outside.length > 0 && (
-                                    <p className="text-xs text-muted-foreground">
-                                        As horas de {graduation.outside.join(', ')} deixam de contar
-                                        como optativa ou módulo livre neste semestre.
+                                    <p className="text-sm">
+                                        {graduation.outside.join(', ')}{' '}
+                                        {graduation.outside.length === 1
+                                            ? 'não é obrigatória'
+                                            : 'não são obrigatórias'}{' '}
+                                        no seu fluxo.
+                                        {graduation.extraOptional > 0 &&
+                                            ` Voltam a faltar ${graduation.extraOptional.toLocaleString('pt-BR')}h de optativas.`}
                                     </p>
                                 )}
+                                <p className="text-sm">
+                                    {graduation.extraSemesters > 0
+                                        ? `A previsão sai de ${forecastText(graduation.before, 'agora')} para ${forecastText(graduation.after)}, ${graduation.extraSemesters === 1 ? '1 semestre a mais' : `${graduation.extraSemesters} semestres a mais`}.`
+                                        : 'No ritmo normal, a previsão de formatura não muda.'}
+                                </p>
                             </>
                         ) : (
                             <p className="text-sm text-muted-foreground">
