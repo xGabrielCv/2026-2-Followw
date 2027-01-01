@@ -726,11 +726,22 @@ def test_pdf_com_javascript_hex_em_anotacao_e_recusado():
     assert erro.value.reason_code == "pdf_forbidden_action"
 
 
-def test_pdf_texto_repetido_nao_reextrai_o_mesmo_stream_em_varias_paginas():
+def test_pdf_texto_repetido_nao_reextrai_o_mesmo_stream_em_varias_paginas(monkeypatch):
     import zlib
+
+    from pypdf._page import PageObject
 
     from api.modules.materials.text import extract
 
+    chamadas = 0
+    original = PageObject.extract_text
+
+    def contar(self, *args, **kwargs):
+        nonlocal chamadas
+        chamadas += 1
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PageObject, "extract_text", contar)
     pesado = zlib.compress(b"BT /F1 12 Tf " + b"() Tj " * 300_000 + b"ET\n")
     objetos = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -751,7 +762,8 @@ def test_pdf_texto_repetido_nao_reextrai_o_mesmo_stream_em_varias_paginas():
     pdf = _montar_pdf(objetos)
     inicio = time.perf_counter()
     assert extract(pdf, "application/pdf") == ""
-    assert time.perf_counter() - inicio < 2.5
+    assert chamadas == 1
+    assert time.perf_counter() - inicio < 10
 
 
 def test_pdf_legitimo_com_texto_passa_varredura_sanitizacao_e_extracao():
