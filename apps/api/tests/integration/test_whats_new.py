@@ -118,6 +118,67 @@ def test_so_quem_configura_mexe_no_aviso(client):
     assert client.get(BASE).status_code in (401, 403)
 
 
+def test_erro_ao_trocar_repositorio_nao_vaza_release_do_repositorio_anterior(
+    monkeypatch, tmp_path
+):
+    import asyncio
+
+    import httpx
+
+    monkeypatch.setenv("CAMPUS_TRANSPORT_DATA_DIR", str(tmp_path))
+    antiga = whats_new.ReleaseCache(
+        checked_at=datetime.now(UTC),
+        repo="dono/repo-antigo",
+        release=whats_new.Release(tag="v9.9.9", name="Antiga"),
+    )
+    whats_new.write_cache(antiga)
+
+    class _Falha:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def get(self, _url):
+            raise httpx.ConnectError("sem rede")
+
+    monkeypatch.setattr(whats_new.httpx, "AsyncClient", _Falha)
+    novo = asyncio.run(whats_new.fetch_release("dono/repo-novo"))
+    assert novo.repo == "dono/repo-novo"
+    assert novo.release is None
+    assert novo.error is not None
+
+
+def test_callback_de_atualizacao_cancelada_nao_levanta_cancelled_error(
+    monkeypatch, tmp_path
+):
+    import asyncio
+
+    monkeypatch.setenv("CAMPUS_TRANSPORT_DATA_DIR", str(tmp_path))
+
+    async def rodar():
+        async def demorado(_repo):
+            await asyncio.sleep(10)
+            return whats_new.ReleaseCache(checked_at=datetime.now(UTC), repo="a/b")
+
+        monkeypatch.setattr(whats_new, "refresh", demorado)
+        whats_new._refreshing = None
+        whats_new.refresh_in_background(
+            whats_new.WhatsNewConfig(source="release", display="normal", repo="a/b")
+        )
+        task = whats_new._refreshing
+        assert task is not None
+        task.cancel()
+        await asyncio.sleep(0)
+        assert task.cancelled()
+
+    asyncio.run(rodar())
+
+
 def test_falha_do_github_guarda_o_erro_e_preserva_a_ultima_release(
     monkeypatch, tmp_path
 ):

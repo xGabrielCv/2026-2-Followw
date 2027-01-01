@@ -46,7 +46,9 @@ EQUIVALENCE_RESPONSES = TTLCache(ttl=3600, stale_ttl=86400, max_entries=2)
 SEARCH_RESPONSES = TTLCache(
     ttl=60, stale_ttl=600, max_entries=512, max_bytes=32 * 1024 * 1024
 )
-COMPARISON_RESPONSES = TTLCache(ttl=60, stale_ttl=600, max_entries=256)
+COMPARISON_RESPONSES = TTLCache(
+    ttl=60, stale_ttl=600, max_entries=256, max_bytes=16 * 1024 * 1024
+)
 
 _GRADES = "|".join(grade.value for grade in Grade)
 _STATUSES = "|".join(status.value for status in ClassroomStatus)

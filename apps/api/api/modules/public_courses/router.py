@@ -26,7 +26,9 @@ _INDICATORS_FLIGHT = SingleFlight()
 CATALOG_COURSES_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=4)
 PAS_PARAMS_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=4)
 INDICATORS_CATALOG_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=8)
-COURSE_INDICATORS_CACHE = TTLCache(ttl=300, stale_ttl=3600, max_entries=512)
+COURSE_INDICATORS_CACHE = TTLCache(
+    ttl=300, stale_ttl=3600, max_entries=512, max_bytes=16 * 1024 * 1024
+)
 
 
 @router.get(
@@ -229,6 +231,7 @@ async def get_curriculum(
         int,
         Path(
             gt=0,
+            le=2**31 - 1,
             description="ID local do curso no Followw (courses.id), distinto do ID do SIGAA.",
         ),
     ],
@@ -243,6 +246,7 @@ async def get_curriculum(
         int | None,
         Query(
             gt=0,
+            le=2**31 - 1,
             description="ID no SIGAA de outra matriz com a mesma vigência selecionada.",
         ),
     ] = None,
@@ -250,6 +254,7 @@ async def get_curriculum(
         int | None,
         Query(
             gt=0,
+            le=2**31 - 1,
             description="Carga horária total exigida do aluno: prefere a matriz que fecha com ela.",
         ),
     ] = None,

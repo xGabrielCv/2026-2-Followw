@@ -137,22 +137,35 @@ async def fetch_release(repo: str) -> ReleaseCache:
         if len(response.content) > MAX_DOWNLOAD:
             raise ValueError("Resposta grande demais.")
         data = response.json()
+        if not isinstance(data, dict):
+            raise TypeError("Resposta inválida.")
+        url = str(data.get("html_url") or "")
+        if url and not url.startswith("https://github.com/"):
+            url = ""
         release = Release(
             tag=str(data.get("tag_name") or "")[:80],
             name=str(data.get("name") or "")[:160],
             body=str(data.get("body") or "")[:MAX_BODY],
-            url=str(data.get("html_url") or ""),
+            url=url,
             published_at=data.get("published_at"),
         )
         if not release.tag:
             raise ValueError("Release sem versão.")
         return ReleaseCache(checked_at=now, repo=repo, release=release)
-    except httpx.HTTPError, OSError, TimeoutError, ValueError, ValidationError:
+    except (
+        httpx.HTTPError,
+        OSError,
+        TimeoutError,
+        TypeError,
+        ValueError,
+        ValidationError,
+    ):
+        prev = read_cache()
         return ReleaseCache(
             checked_at=now,
             repo=repo,
             error="Não foi possível consultar o GitHub agora.",
-            release=(read_cache().release if read_cache() else None),
+            release=(prev.release if prev and prev.repo == repo else None),
         )
 
 
@@ -182,7 +195,9 @@ def refresh_in_background(config: WhatsNewConfig) -> None:
     if not is_stale(read_cache(), config.repo, datetime.now(UTC)):
         return
     _refreshing = asyncio.create_task(refresh(config.repo))
-    _refreshing.add_done_callback(lambda task: task.exception())
+    _refreshing.add_done_callback(
+        lambda task: None if task.cancelled() else task.exception()
+    )
 
 
 def _key(*parts: str) -> str:

@@ -859,3 +859,33 @@ def test_catalogo_prioriza_a_ativa_mais_recente_so_quando_pedido(catalog):
     assert _get(catalog, latest_active=True).json()["sigaa_id"] == 301
     escolhida = _get(catalog, latest_active=True, curriculum_sigaa_id=101)
     assert escolhida.json()["sigaa_id"] == 101
+
+
+def test_inteiros_acima_de_32_bits_em_cursos_e_curriculo_retornam_422(client):
+    enorme = 10**20
+    assert (
+        client.get(
+            f"/public/courses/{enorme}/curriculum?entry_semester=2026.1"
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            f"/public/courses/1/curriculum?entry_semester=2026.1&curriculum_sigaa_id={enorme}"
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            f"/public/courses/1/curriculum?entry_semester=2026.1&total_workload={enorme}"
+        ).status_code
+        == 422
+    )
+
+
+def test_caches_publicos_de_cursos_e_comparacao_tem_teto_em_bytes():
+    from api.modules.public_courses import router as courses_router
+    from api.modules.public_subjects import router as subjects_router
+
+    assert courses_router.COURSE_INDICATORS_CACHE._max_bytes == 16 * 1024 * 1024
+    assert subjects_router.COMPARISON_RESPONSES._max_bytes == 16 * 1024 * 1024

@@ -7,6 +7,7 @@ from pydantic import (
     Field,
     StringConstraints,
     TypeAdapter,
+    ValidationError,
     field_validator,
 )
 from sqlalchemy import func
@@ -232,7 +233,12 @@ _DEFAULTS = [
 
 async def read_channels(session: AsyncSession) -> list[OfficialChannel]:
     row = await session.get(SystemText, KEY)
-    return _CHANNELS.validate_json(row.value) if row else _DEFAULTS
+    if row is None:
+        return _DEFAULTS
+    try:
+        return _CHANNELS.validate_json(row.value)
+    except ValidationError, ValueError:
+        return _DEFAULTS
 
 
 async def save_channels(session: AsyncSession, channels: list[OfficialChannel]) -> None:

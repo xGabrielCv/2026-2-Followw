@@ -186,6 +186,12 @@ async def update_settings(
         body.starts_at and body.ends_at and body.ends_at <= body.starts_at
     ):
         raise HTTPException(422, "O fim precisa ser depois do início.")
+    if not body.announce_auto and (
+        body.announce_starts_at
+        and body.announce_ends_at
+        and body.announce_ends_at <= body.announce_starts_at
+    ):
+        raise HTTPException(422, "O fim do aviso precisa ser depois do início.")
     if body.test_mode and runtime.environment == "production":
         raise HTTPException(422, "O modo de teste não existe em produção.")
 

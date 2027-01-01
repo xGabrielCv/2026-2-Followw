@@ -152,3 +152,16 @@ def test_apagar_tudo_muda_a_geracao_e_o_formulario_antigo_nao_a_volta(painel):
     )
     agora = client.get(BASE, headers=HEADERS).json()["settings"]
     assert agora["generation"] == antigo["generation"] + 1
+
+
+def test_datas_manuais_do_aviso_exigem_fim_depois_do_inicio(painel):
+    client, cookies, *_ = painel
+    como(client, cookies["owner"])
+    now = datetime.now(UTC)
+    invalido = {
+        "announce_auto": False,
+        "announce_starts_at": (now + timedelta(days=10)).isoformat(),
+        "announce_ends_at": (now + timedelta(days=5)).isoformat(),
+    }
+    res = client.put(f"{BASE}/settings", json=invalido, headers=HEADERS)
+    assert res.status_code == 422

@@ -125,6 +125,15 @@ def test_carrega_dados_das_turmas_do_aluno_e_apaga_so_os_ficticios(
     assert status["materials"] >= 2
     assert status["posts"] == 5
     assert status["tutorials"] == 4
+    with database() as session:
+        posts = session.scalars(select(ForumPost)).all()
+        for post in posts:
+            reais = session.scalar(
+                select(func.count())
+                .select_from(ForumReply)
+                .where(ForumReply.post_id == post.id)
+            )
+            assert post.reply_count == reais
     materiais = logado.get("/materials/FGA0030").json()["items"]
     assert logado.get(f"/materials/FGA0030/{materiais[0]['id']}").status_code == 200
     assert len(logado.get("/tutorials").json()) == 3

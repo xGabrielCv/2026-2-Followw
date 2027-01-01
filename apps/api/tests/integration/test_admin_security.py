@@ -1057,6 +1057,17 @@ def test_apenas_configurador_publica_canais_com_fonte_da_unb(roles):
     assert client.get("/public/config/version").json() != before
 
 
+def test_canais_oficiais_invalidos_no_banco_retornam_padrao(client, database):
+    from api import unb_channels
+    from api.db.models import SystemText
+
+    with database.begin() as session:
+        session.add(SystemText(key=unb_channels.KEY, value="{json quebrado"))
+    res = client.get("/public/config")
+    assert res.status_code == 200
+    assert len(res.json()["unb_channels"]) == len(unb_channels._DEFAULTS)
+
+
 def test_cartas_extras_do_wrapped_nascem_desligadas_e_o_painel_liga_uma_a_uma(owner):
     client = owner["client"]
     inicial = client.get("/admin/api/flags", headers=HEADERS)
