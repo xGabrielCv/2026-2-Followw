@@ -457,6 +457,7 @@ def test_curriculo_por_ingresso_traz_materias_agrupadas_e_requisitos(catalog):
                 ],
             },
         ],
+        "outside_equivalences": {},
         "complementary": [
             {
                 "code": "COMPLEMENTAR",
@@ -500,6 +501,28 @@ def test_equivalencia_citada_so_pela_materia_antiga_entra_no_curriculo(
         [{"code": "CIC0001", "subject": {"code": "CIC0001", "name": "JÁ CITADA"}}],
         [{"code": "FGA0161", "subject": {"code": "FGA0161", "name": "ANTIGA"}}],
     ]
+
+
+def test_requisito_fora_da_matriz_diz_quem_vale_por_ele(catalog, database):
+    assert _get(catalog).json()["outside_equivalences"] == {}
+    with database.begin() as session:
+        session.add_all(
+            [
+                Subject(
+                    code="MAT0003",
+                    name="ANTIGA",
+                    equivalences=[["FGA0001"], ["FGA0002", "MAT0009"]],
+                ),
+                # sem equivalente, não há o que dizer
+                Subject(code="MAT0001", name="SEM EQUIVALENTE", equivalences=None),
+                Subject(code="MAT0002", name="VAZIA", equivalences=[]),
+                # ninguém a exige nesta matriz
+                Subject(code="MAT0777", name="ALHEIA", equivalences=[["FGA0001"]]),
+            ]
+        )
+    assert _get(catalog).json()["outside_equivalences"] == {
+        "MAT0003": [["FGA0001"], ["FGA0002", "MAT0009"]]
+    }
 
 
 def _displayed(client):

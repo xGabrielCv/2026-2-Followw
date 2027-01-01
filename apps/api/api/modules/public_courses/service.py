@@ -110,6 +110,8 @@ class CourseCurriculum(CurriculumOption):
     entry_semester: str
     periods: list[CurriculumPeriod]
     complementary: list[CurriculumSubject]
+    # Requisito de fora da matriz -> os grupos que valem por ele no cadastro.
+    outside_equivalences: dict[str, Requirements] = Field(default_factory=dict)
     total_workload: int | None = None
     required_workload: int | None = None
     optional_min_workload: int | None = None
@@ -360,6 +362,15 @@ async def _load(
     )
     codes |= {code for items in reverse.values() for code in items}
     refs = await catalog.subject_references(codes)
+    required = {
+        normalize(code)
+        for _, subject in components
+        if subject
+        for rules in (subject.prerequisites, subject.corequisites)
+        for group in rules or []
+        for code in group
+    }
+    outside = await catalog.equivalences(required - matrix)
     offers = await catalog.requirement_offers(codes, None)
     semester = await ClassroomRepository(session).offer_semester()
     current = (await catalog.requirement_offers(codes | matrix, semester)).semester
@@ -400,6 +411,7 @@ async def _load(
             for period, items in sorted(periods.items())
         ],
         complementary=complementary,
+        outside_equivalences=outside,
         total_workload=selected.total_workload,
         required_workload=selected.required_workload,
         optional_min_workload=selected.optional_min_workload,

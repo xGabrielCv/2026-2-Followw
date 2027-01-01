@@ -2107,6 +2107,10 @@ export interface components {
             periods: components["schemas"]["CurriculumPeriod"][];
             /** Complementary */
             complementary: components["schemas"]["CurriculumSubject"][];
+            /** Outside Equivalences */
+            outside_equivalences?: {
+                [key: string]: string[][];
+            };
             /** Total Workload */
             total_workload?: number | null;
             /** Required Workload */

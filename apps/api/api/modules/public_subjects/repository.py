@@ -11,6 +11,7 @@ from api.db.models import (
     Classroom,
     ClassroomProfessor,
     Professor,
+    Requirements,
     Subject,
 )
 from api.db.search import all_terms, contains_term, in_list, lookup_sql
@@ -144,6 +145,17 @@ class SubjectCatalogRepository:
                 and code in direct[other]
             )
         return refs
+
+    async def equivalences(self, codes: set[str]) -> dict[str, Requirements]:
+        """Os grupos que valem por cada uma de `codes`, só das que têm algum."""
+        if not codes:
+            return {}
+        rows = await self._session.execute(
+            select(Subject.code, Subject.equivalences)
+            .where(Subject.code.in_(codes), Subject.equivalences.is_not(None))
+            .order_by(Subject.code)
+        )
+        return {code: groups for code, groups in rows if groups}
 
     async def reverse_equivalences(self, codes: set[str]) -> dict[str, list[str]]:
         """Quem cita sozinha uma de `codes` como equivalente: `X ≡ (A)` dá `A -> [X]`."""
