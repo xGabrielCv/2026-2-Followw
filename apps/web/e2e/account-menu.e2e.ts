@@ -168,6 +168,59 @@ test('o painel esconde, muda e devolve os grupos e as opções da Conta', async 
     expect(failures).toEqual([]);
 });
 
+test('o convite para instalar fica no topo do Perfil, e o painel muda o lugar', async ({
+    browser
+}) => {
+    const admin = await (await browser.newContext()).newPage();
+    await setupOwner(admin);
+    const student = await (
+        await browser.newContext({ viewport: { width: 390, height: 844 } })
+    ).newPage();
+    await login(student);
+    // como o navegador que demora a dizer que o app pode ser instalado
+    const offer = () =>
+        student.evaluate(() => {
+            window.dispatchEvent(
+                Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+                    prompt: async () => {},
+                    userChoice: Promise.resolve({ outcome: 'dismissed' })
+                })
+            );
+        });
+    const invite = student.getByRole('region', { name: 'Instalar Followw' });
+    const top = async (name: string) =>
+        (await student.getByRole('region', { name, exact: true }).boundingBox())!.y;
+    const choose = async (label: string) => {
+        await admin.goto('/api/admin#accountmenu');
+        await admin.getByLabel('Onde o convite aparece').selectOption({ label });
+        await admin.getByRole('button', { name: 'Salvar configuração' }).click();
+        await expect(admin.locator('#notice')).toContainText('Conta do Perfil salva');
+        const fresh = student.waitForResponse((answer) => answer.url().endsWith('/public/config'));
+        await student.goto('/perfil');
+        await fresh;
+        await ready(student);
+        await offer();
+    };
+
+    await student.goto('/perfil');
+    await ready(student);
+    await offer();
+    await expect(invite).toBeVisible();
+    expect(await top('Instalar Followw')).toBeLessThan(await top('Desempenho'));
+
+    await choose('Embaixo, depois da Conta');
+    await expect(invite).toBeVisible();
+    expect(await top('Instalar Followw')).toBeGreaterThan(await top('Conta'));
+
+    await choose('Não mostrar');
+    await expect(student.getByRole('region', { name: 'Conta', exact: true })).toBeVisible();
+    await expect(invite).toHaveCount(0);
+
+    await choose('Em cima, logo abaixo do nome (padrão)');
+    await expect(invite).toBeVisible();
+    expect(await top('Instalar Followw')).toBeLessThan(await top('Desempenho'));
+});
+
 test('a explicação da senha leva à política, e a política volta à entrada', async ({ page }) => {
     await page.goto('/login');
     await ready(page);

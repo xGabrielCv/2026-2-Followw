@@ -18,14 +18,7 @@ let dispose: () => void;
 function initialize(userAgent = safari) {
     Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent });
     dispose = initializeInstallSupport();
-    // como no Perfil: o lugar do topo, os botões da tela e o lugar do fim
-    return dom.testing.render(
-        <>
-            <InstallPromptCard />
-            <button type="button">Editar perfil</button>
-            <InstallPromptCard late />
-        </>
-    );
+    return dom.testing.render(<InstallPromptCard shown />);
 }
 
 beforeEach(() => {
@@ -136,15 +129,12 @@ describe('card de instalação', () => {
         }
     );
 
-    test('o convite sabido ao abrir fica no topo; o que chega depois não empurra os botões', async () => {
-        const before = (page: ReturnType<typeof initialize>) =>
-            Boolean(
-                page
-                    .getByRole('region', { name: 'Instalar Followw' })
-                    .compareDocumentPosition(page.getByRole('button', { name: 'Editar perfil' })) &
-                Node.DOCUMENT_POSITION_FOLLOWING
-            );
-        expect(before(initialize())).toBe(true);
+    test('o convite sabido ao abrir já está no lugar; o que chega depois se abre aos poucos', async () => {
+        const opening = (page: ReturnType<typeof initialize>) =>
+            page
+                .getByRole('region', { name: 'Instalar Followw' })
+                .closest('[class*="starting:grid-rows"]');
+        expect(opening(initialize())).toBeNull();
         dom.testing.cleanup();
         dispose();
         const page = initialize('Mozilla/5.0 (Linux; Android 15) Chrome/141.0.0.0 Mobile');
@@ -157,7 +147,7 @@ describe('card de instalação', () => {
                 })
             );
         });
-        expect(before(page)).toBe(false);
+        expect(opening(page)).not.toBeNull();
         // usa o convite, que o navegador só entrega uma vez
         await dom.testing.act(async () => {
             dom.testing.fireEvent.click(page.getByRole('button', { name: 'Instalar app' }));

@@ -1,7 +1,7 @@
-"""Conta do Perfil: grupos e opções que o app mostra, na ordem e com o nome do painel."""
+"""Perfil: grupos e opções da Conta, na ordem e com o nome do painel, e o convite para instalar."""
 
 import json
-from typing import Annotated, Any, Literal, NamedTuple
+from typing import Annotated, Any, Literal, NamedTuple, get_args
 
 from pydantic import (
     BaseModel,
@@ -46,6 +46,8 @@ ItemKey = Literal[
     "backup",
 ]
 Color = Literal["green", "blue", "purple", "amber", "pink", "gray"]
+# onde fica, no Perfil, o cartão "Tenha o Followw na sua tela inicial"
+InstallCard = Literal["top", "bottom", "off"]
 
 
 class GroupDefault(NamedTuple):
@@ -142,6 +144,7 @@ class AccountMenu(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     groups: list[AccountGroup] = Field(max_length=len(GROUPS))
+    install_card: InstallCard = "top"
 
     @model_validator(mode="after")
     def _check(self):
@@ -209,7 +212,13 @@ def _complete(saved: Any) -> AccountMenu:
             present[group["key"]]["items"].extend(missing)
         else:
             known.append({**group, "items": missing})
-    return AccountMenu.model_validate({"groups": known})
+    place = saved.get("install_card")
+    return AccountMenu.model_validate(
+        {
+            "groups": known,
+            "install_card": place if place in get_args(InstallCard) else "top",
+        }
+    )
 
 
 async def read_account_menu(session: AsyncSession) -> AccountMenu:

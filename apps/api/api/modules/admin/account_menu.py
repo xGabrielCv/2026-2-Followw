@@ -155,6 +155,9 @@ async def overview(db: DatabaseDep) -> AccountMenuOverview:
     return await db.read(read)
 
 
+_INSTALL_CARD = {"top": "em cima", "bottom": "embaixo", "off": "não aparece"}
+
+
 def _summary(config: AccountMenu) -> str:
     """O que ficou escondido, pelo nome; o resto é ordem, cor e texto."""
     hidden = [
@@ -166,7 +169,8 @@ def _summary(config: AccountMenu) -> str:
             if not item.visible
         ),
     ]
-    return "Escondidos: " + ", ".join(hidden) if hidden else "Tudo à mostra"
+    shown = "Escondidos: " + ", ".join(hidden) if hidden else "Tudo à mostra"
+    return f"{shown}. Convite para instalar: {_INSTALL_CARD[config.install_card]}"
 
 
 @router.put("", dependencies=[auth.require_permission("configure")])

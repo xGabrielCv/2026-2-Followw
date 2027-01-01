@@ -205,7 +205,7 @@ def test_restaurar_volta_ao_padrao_e_tudo_fica_na_auditoria(owner, client, datab
     assert set(entries) == {"account_menu.change", "account_menu.reset"}
     assert (
         entries["account_menu.change"]
-        == "Escondidos: Retrospectivas, Backup das configurações"
+        == "Escondidos: Retrospectivas, Backup das configurações. Convite para instalar: em cima"
     )
 
 
@@ -250,6 +250,28 @@ def test_texto_estragado_no_banco_mostra_o_padrao(client, database, value):
     with database.begin() as session:
         session.add(SystemText(key=KEY, value=value))
     assert [item["key"] for item in public(client)] == list(GROUPS)
+
+
+def test_convite_para_instalar_fica_em_cima_ate_o_painel_mudar(owner, client, database):
+    def lugar():
+        return client.get("/public/config").json()["install_card"]
+
+    assert lugar() == "top"
+    config = overview(client)["config"]
+    for escolha in ("bottom", "off", "top"):
+        save(client, config | {"install_card": escolha})
+        assert lugar() == escolha == overview(client)["config"]["install_card"]
+    save(client, config | {"install_card": "meio"}, status=422)
+    save(client, config | {"install_card": "bottom"})
+    assert client.delete(URL, headers=admin.HEADERS).status_code == 204
+    assert lugar() == "top"
+    # salvo antes de a opção existir, ou com um valor que saiu: em cima
+    for antigo in ({}, {"install_card": "aposentado"}):
+        with database.begin() as session:
+            session.merge(
+                SystemText(key=KEY, value=json.dumps({"groups": []} | antigo))
+            )
+        assert lugar() == "top"
 
 
 def ligar(client, flag, enabled=True):

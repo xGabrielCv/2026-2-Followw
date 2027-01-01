@@ -1,4 +1,4 @@
-// Conta do Perfil: que grupos e opções o aluno vê, em que ordem, com que nome e cor.
+// Conta do Perfil: que grupos e opções o aluno vê, em que ordem, com que nome e cor, e onde fica o convite para instalar.
 import { call, confirmation, el, hasPermission, notice } from './dashboard-core.js';
 import { PAGES, pageHeader } from './dashboard-ui.js';
 
@@ -8,6 +8,8 @@ const ICONS = {
     recaps: 'M4 12a8 8 0 1 0 3-6 M4 4v4h4 M12 8v4l3 2', statistics: 'M4 4v16h16 M9 16v-4 M13 16V8 M17 16v-6', appearance: 'M12 4a8 8 0 1 0 0 16c2 0 1-3 3-3h2c2 0 3-2 3-5 0-5-4-8-8-8z M8 12h0 M11 8h0 M15 9h0',
     data: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4', whats_new: 'M4 10v4l11 4V6z M15 9c2 1 2 5 0 6',
 };
+const INVITE = 'Tenha o Followw na sua tela inicial';
+const INVITE_PLACES = [['top', 'Em cima, logo abaixo do nome (padrão)'], ['bottom', 'Embaixo, depois da Conta'], ['off', 'Não mostrar']];
 const BEHAVIOR = [
     ['Esconder um grupo', 'Some a linha inteira e tudo o que está dentro dela. Nada é apagado: ao mostrar de novo, volta como estava.'],
     ['Esconder uma opção', 'Some só ela. As outras do mesmo grupo continuam, e a descrição do grupo muda sozinha.'],
@@ -15,6 +17,7 @@ const BEHAVIOR = [
     ['Quem já mudou uma preferência', 'Continua com a escolha que fez, mesmo sem ver mais a opção. Por isso, Tema e Tamanho da tela costumam ficar à mostra.'],
     ['Compartilhar índices', 'Escondido aqui, continua em Uso de dados: quem já compartilha precisa poder desligar.'],
     ['Uso de dados e Desconectar', 'Sempre à mostra. A política de privacidade indica o caminho até Uso de dados, e sem Desconectar a pessoa ficaria presa na conta.'],
+    [INVITE, 'Só aparece para quem ainda não instalou e em navegador que instala o app. Quem fecha o convite não o vê de novo, qualquer que seja o lugar.'],
     ['Quem não entrou na conta', 'Vê no Mais só tema, visualização e tamanho da tela, com as mesmas regras daqui.'],
 ];
 
@@ -61,12 +64,17 @@ export async function accountMenuView(render) {
     const drawPreview = () => {
         const shown = draft.groups.filter((group) => group.visible && notes[group.key]?.state !== 'off' && (info.group[group.key].direct || seen(group).length));
         const direct = { edit_profile: 'Foto, nome de exibição e bio', whats_new: 'Veja as atualizações do Followw' };
+        const invite = (place) => draft.install_card === place ? el('div', { class: 'account-invite' }, el('b', {}, INVITE), el('small', {}, 'Instalar app')) : null;
         preview.replaceChildren(
-            el('div', { class: 'app' }, el('span', {}, 'Conta'), el('span', {}, 'como o aluno vê')),
+            el('div', { class: 'app' }, el('span', {}, 'Perfil'), el('span', {}, 'como o aluno vê')),
+            invite('top') || '',
+            el('div', { class: 'account-above' }, 'Desempenho e Progresso'),
+            el('div', { class: 'app' }, el('span', {}, 'Conta')),
             ...shown.map((group) => el('details', { class: 'account-row' },
                 el('summary', {}, tileIcon(group.key, group.color), el('div', {}, el('b', {}, nameOf(group)), el('small', {}, info.group[group.key].direct ? group.description.trim() || direct[group.key] : summaryOf(group)))),
                 el('ul', {}, info.group[group.key].direct ? el('li', {}, 'Abre direto, sem opções dentro.') : seen(group).map((item) => el('li', {}, info.item[item.key].label, notes[item.key]?.state === 'paused' ? el('small', {}, ' (pausado)') : null))))),
-            el('div', { class: 'account-row account-exit' }, el('b', {}, 'Desconectar')));
+            el('div', { class: 'account-row account-exit' }, el('b', {}, 'Desconectar')),
+            invite('bottom') || '');
         const hidden = draft.groups.length - shown.length;
         status.replaceChildren(
             el('span', {}, `${shown.length} ${shown.length === 1 ? 'grupo à mostra' : 'grupos à mostra'}`),
@@ -158,7 +166,7 @@ export async function accountMenuView(render) {
     draw();
 
     return [
-        pageHeader('Conta do Perfil', 'O que o aluno encontra em Perfil, Conta: grupos, opções, ordem, nomes e cores.'),
+        pageHeader('Conta do Perfil', 'O que o aluno encontra no Perfil: grupos, opções, ordem, nomes e cores da Conta, e onde fica o convite para instalar o app.'),
         el('form', { class: 'field-stack', onsubmit: async (event) => {
             event.preventDefault();
             const submit = event.submitter;
@@ -173,6 +181,12 @@ export async function accountMenuView(render) {
             }
         } },
         el('div', { class: 'grid top account-layout' },
+            el('div', { class: 'grid' }, el('section', { class: 'panel' },
+                el('h3', {}, INVITE),
+                el('p', { class: 'muted' }, 'O cartão com o botão Instalar app. Muda só o lugar dele no Perfil.'),
+                el('label', { class: 'form-field' }, 'Onde o convite aparece',
+                    el('select', { disabled: !editable, 'aria-label': 'Onde o convite aparece', onchange: (event) => { draft.install_card = event.target.value; drawPreview(); } },
+                        INVITE_PLACES.map(([value, name]) => el('option', { value, selected: draft.install_card === value }, name))))),
             el('section', { class: 'panel' },
                 el('h3', {}, 'Grupos e opções'),
                 el('p', { class: 'muted' }, 'Abra um grupo para esconder, mudar a ordem, trocar o nome ou mover uma opção para outro lugar.'),
@@ -180,7 +194,7 @@ export async function accountMenuView(render) {
                     action('Mostrar tudo', 'Marca todos os grupos e todas as opções.', () => { for (const group of draft.groups) { group.visible = true; for (const item of group.items) item.visible = true; } draw(); }),
                     action('Cores por assunto', 'Verde para você e o curso, roxo para retrospectivas e estatísticas, azul para o aplicativo.', paint(standardColor)),
                     action('Uma cor só', 'Todos os ícones em verde, a cor do Followw.', paint(() => 'green'))),
-                list),
+                list)),
             el('section', { class: 'panel account-side' },
                 el('h3', {}, 'Como fica no app'),
                 el('div', { class: 'toolbar' },
@@ -189,8 +203,8 @@ export async function accountMenuView(render) {
                 preview, status)),
         editable ? el('div', { class: 'toolbar' },
             el('button', { type: 'submit', class: 'primary' }, 'Salvar configuração'),
-            el('button', { type: 'button', 'data-help': 'Volta grupos, ordem, nomes, cores e o que aparece ao original.', onclick: async () => {
-                if (!await confirmation('Restaurar a Conta?', 'Grupos, ordem, nomes, cores e visibilidade voltam ao padrão para todos os alunos.', { label: 'Restaurar' })) return;
+            el('button', { type: 'button', 'data-help': 'Volta grupos, ordem, nomes, cores, o que aparece e o lugar do convite ao original.', onclick: async () => {
+                if (!await confirmation('Restaurar a Conta?', 'Grupos, ordem, nomes, cores, visibilidade e o lugar do convite voltam ao padrão para todos os alunos.', { label: 'Restaurar' })) return;
                 try {
                     await call('/account-menu', { method: 'DELETE' });
                     notice('Conta do Perfil no padrão.');

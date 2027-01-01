@@ -15,15 +15,16 @@ import {
 } from '#/integrations/offline/install';
 
 /**
- * O navegador pode levar segundos para dizer que o app é instalável. Sabido ao abrir a tela, o
- * convite fica no topo; se vier depois, vai para o fim, sem empurrar os botões já na tela.
+ * O convite fica onde o painel mandar (por padrão, no topo do Perfil). O navegador pode levar
+ * segundos para dizer que o app é instalável: o que não se sabia ao abrir a tela se abre aos
+ * poucos, sem um salto debaixo do dedo.
  */
-export function InstallPromptCard({ late = false }: { late?: boolean }) {
+export function InstallPromptCard({ shown }: { shown: boolean }) {
     const mode = useSyncExternalStore(subscribeInstallSupport, getInstallMode, () => null);
     const hydrated = useHydrated();
-    const [known] = useState(() => hydrated && getInstallMode() !== null);
+    const [known] = useState(() => shown && hydrated && getInstallMode() !== null);
     const [iosDialogOpen, setIosDialogOpen] = useState(false);
-    if (!mode || known === late) return null;
+    if (!shown || !mode) return null;
 
     const installLabel = (
         <>
@@ -32,7 +33,7 @@ export function InstallPromptCard({ late = false }: { late?: boolean }) {
         </>
     );
 
-    return (
+    const card = (
         <Dialog open={iosDialogOpen} onOpenChange={setIosDialogOpen}>
             <Card as="section" className="relative" aria-label="Instalar Followw">
                 <Button
@@ -66,5 +67,11 @@ export function InstallPromptCard({ late = false }: { late?: boolean }) {
             </Card>
             {mode === 'ios' && <IosInstallTour />}
         </Dialog>
+    );
+    if (known) return card;
+    return (
+        <div className="-m-1 grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none starting:grid-rows-[0fr] starting:opacity-0">
+            <div className="min-h-0 overflow-hidden p-1">{card}</div>
+        </div>
     );
 }

@@ -17,7 +17,7 @@ import { ThemeToggle } from '#/components/ThemeToggle';
 import { buttonVariants } from '#/components/ui/button';
 import { isAccountSlug, type AccountSlug } from '#/lib/account-menu';
 import { localProfile } from '#/lib/local-profile';
-import { appConfigQueryOptions, menuVisible } from '#/queries/app-config';
+import { appConfigQueryOptions, menuVisible, useAppConfigComing } from '#/queries/app-config';
 import { classroomsQueryOptions } from '#/queries/classrooms';
 import { loadQuery } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
@@ -64,6 +64,9 @@ function PerfilPage() {
     const classrooms = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     const settings = useUserSettings();
     const { conta } = Route.useSearch();
+    // só depois de saber o lugar: senão o convite apareceria num e pularia para o outro
+    const waiting = useAppConfigComing();
+    const installPlace = waiting ? undefined : (config?.install_card ?? 'top');
 
     // sessão encerrada por um 401 em qualquer query ou mutation
     if (!user) return <Navigate to="/login" replace />;
@@ -75,7 +78,7 @@ function PerfilPage() {
                 displayName={settings.displayName}
             />
             <div className="my-4 flex flex-col gap-4">
-                <InstallPromptCard />
+                <InstallPromptCard shown={installPlace === 'top'} />
                 <AcademicPerformance
                     user={user}
                     action={
@@ -107,7 +110,7 @@ function PerfilPage() {
                     displayName={settings.displayName}
                     opened={conta}
                 />
-                <InstallPromptCard late />
+                <InstallPromptCard shown={installPlace === 'bottom'} />
             </div>
         </>
     );
