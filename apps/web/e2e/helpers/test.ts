@@ -41,6 +41,9 @@ export const test = base.extend<{ closeWindows: void }>({
         async ({ browser, page }, use) => {
             waitBeforeLeaving(page);
             await use();
+            // uma resposta que o teste ainda atrasava não pode estourar no teste seguinte
+            const pages = browser.contexts().flatMap((context) => context.pages());
+            await Promise.all(pages.map((open) => open.unrouteAll({ behavior: 'ignoreErrors' })));
             await Promise.all(browser.contexts().map((context) => context.close()));
         },
         { auto: true }

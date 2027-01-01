@@ -61,6 +61,11 @@ interface Violation {
 /** O que o axe recusa na tela, com um exemplo de cada. */
 async function problems(page: Page) {
     await page.evaluate(AXE);
+    // botão acendendo ou apagando ainda não tem a cor final
+    await page.evaluate(async () => {
+        const fading = document.getAnimations().filter((item) => item instanceof CSSTransition);
+        await Promise.allSettled(fading.map((item) => item.finished));
+    });
     const found = await page.evaluate<Violation[]>(
         `axe.run({ runOnly: ${JSON.stringify(RULES)}, rules: ${JSON.stringify(IGNORED)} }).then(({ violations }) => violations)`
     );
