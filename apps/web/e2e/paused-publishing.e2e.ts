@@ -54,8 +54,16 @@ test('envios pausados no painel avisam o aluno antes de escrever e deixam apagar
     }
     // oxlint-enable no-await-in-loop
 
+    // a janela pode abrir antes de o servidor contar da pausa
+    await student.route('**/public/config', async (route) => {
+        await new Promise((resolve) => {
+            setTimeout(resolve, 1500);
+        });
+        await route.continue();
+    });
     await openReview();
     await expect(dialog).toContainText('Novas avaliações estão pausadas');
+    await student.unroute('**/public/config');
     await expect(dialog.getByRole('button', { name: 'Atualizar avaliação' })).toHaveCount(0);
     student.once('dialog', (question) => void question.accept());
     await dialog.getByRole('button', { name: 'Apagar avaliação' }).click();

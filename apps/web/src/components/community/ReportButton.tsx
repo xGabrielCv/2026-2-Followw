@@ -147,17 +147,8 @@ export function ReportForm({
     const [reason, setReason] = useState<ReportReason>(options[0] ?? 'ofensivo');
     const [message, setMessage] = useState('');
     const report = useReport();
-    // decidido ao abrir: uma pausa no meio não apaga o que a pessoa escreveu
-    const pausedNow = useFeaturePaused('reports');
-    const [paused] = useState(pausedNow);
+    const paused = useFeaturePaused('reports');
 
-    if (paused)
-        return (
-            <div className="flex flex-col gap-3">
-                <PausedNotice feature="reports" />
-                {support}
-            </div>
-        );
     if (report.isSuccess)
         return (
             <div className="flex flex-col gap-3">
@@ -169,13 +160,21 @@ export function ReportForm({
                 </DialogFooter>
             </div>
         );
+    // a pausa que chega no meio não apaga o que a pessoa escreveu: só o envio sai
+    if (paused && !message)
+        return (
+            <div className="flex flex-col gap-3">
+                <PausedNotice feature="reports" />
+                {support}
+            </div>
+        );
 
     return (
         <form
             className="flex flex-col gap-3"
             onSubmit={(event) => {
                 event.preventDefault();
-                if (report.isPending) return;
+                if (report.isPending || paused) return;
                 report.mutate({
                     body: {
                         target_type: target,
@@ -224,12 +223,13 @@ export function ReportForm({
                     Não foi possível enviar. Tente novamente.
                 </p>
             )}
+            {paused && <PausedNotice feature="reports" />}
             {support}
             <DialogFooter>
                 <Button type="button" variant="ghost" onClick={onDone}>
                     Cancelar
                 </Button>
-                <Button type="submit" variant="destructive" disabled={report.isPending}>
+                <Button type="submit" variant="destructive" disabled={report.isPending || paused}>
                     {report.isPending ? 'Enviando...' : 'Enviar pedido'}
                 </Button>
             </DialogFooter>

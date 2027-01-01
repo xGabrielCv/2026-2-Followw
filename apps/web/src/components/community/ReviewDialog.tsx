@@ -105,9 +105,9 @@ export function ReviewPanel({
     const [siape, setSiape] = useState(professors[0]?.siape);
     const professor = professors.find((item) => item.siape === siape) ?? professors[0];
     const own = useOwnReview(professor?.siape ?? 0, subject);
-    // decidido ao abrir: uma pausa no meio não apaga o que a pessoa escreveu
-    const pausedNow = useFeaturePaused('reviews');
-    const [paused] = useState(pausedNow);
+    const paused = useFeaturePaused('reviews');
+    // a pausa que chega no meio não apaga o que a pessoa escreveu: só o envio sai
+    const [writing, setWriting] = useState(false);
 
     return (
         <>
@@ -131,7 +131,11 @@ export function ReviewPanel({
                             label: titleCase(item.name)
                         }))}
                         value={String(professor?.siape)}
-                        onValueChange={(value) => value && setSiape(Number(value))}
+                        onValueChange={(value) => {
+                            if (!value) return;
+                            setSiape(Number(value));
+                            setWriting(false);
+                        }}
                     >
                         <SelectTrigger id="review-professor" className="w-full">
                             <SelectValue />
@@ -146,13 +150,15 @@ export function ReviewPanel({
                     </Select>
                 </div>
             )}
-            {professor && (!paused || own) && (
+            {professor && (!paused || own || writing) && (
                 <ReviewFields
                     key={`${professor.siape}:${subject ?? ''}`}
                     own={own}
                     professor={professor}
                     subject={subject}
                     paused={paused}
+                    writing={writing}
+                    onWrite={paused || writing ? undefined : () => setWriting(true)}
                     onDone={onDone}
                 />
             )}
@@ -180,6 +186,8 @@ function ReviewFields({
     subject,
     readOnly = false,
     paused = false,
+    writing = false,
+    onWrite,
     onDone
 }: {
     own?: ReviewValues;
@@ -188,6 +196,9 @@ function ReviewFields({
     readOnly?: boolean;
     /** Pausada pelo painel: a própria avaliação só pode ser lida e apagada. */
     paused?: boolean;
+    /** Já mexeu antes da pausa: o texto continua à mão, para copiar ou enviar depois. */
+    writing?: boolean;
+    onWrite?: () => void;
     onDone: () => void;
 }) {
     const [rating, setRating] = useState(own?.rating ?? 70);
@@ -235,7 +246,12 @@ function ReviewFields({
                 );
             }}
         >
-            <fieldset disabled={readOnly || paused} className="flex min-w-0 flex-col gap-4">
+            <fieldset
+                disabled={readOnly || (paused && !writing)}
+                className="flex min-w-0 flex-col gap-4"
+                onInput={onWrite}
+                onClickCapture={onWrite}
+            >
                 {own && !readOnly && !paused && (
                     <p className="text-xs text-muted-foreground">
                         Você já avaliou {titleCase(professor.name)} neste aparelho: salvar troca a
@@ -432,6 +448,7 @@ function ReviewFields({
                     )}
                 </p>
             )}
+            {paused && writing && <PausedNotice feature="reviews" />}
             {!readOnly && (
                 <DialogFooter>
                     {own && (
