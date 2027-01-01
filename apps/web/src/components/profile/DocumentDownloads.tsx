@@ -1,8 +1,8 @@
 import { ClipboardList, Download, Eye, FileCheck, GraduationCap, IdCard } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { PrintPreview } from '#/components/PrintPreview';
-import { Button } from '#/components/ui/button';
+import { SETTING_ROW, SettingText } from '#/components/profile/SettingRow';
 import { Spinner } from '#/components/ui/spinner';
 import { saveFile } from '#/lib/download';
 import { useOnline } from '#/lib/online';
@@ -15,23 +15,23 @@ import {
     type StudentDocument
 } from '#/queries/documents';
 
-const documents = [
-    { document: 'student-card', icon: IdCard },
-    { document: 'transcript', icon: GraduationCap },
-    { document: 'enrollment-certificate', icon: FileCheck },
-    { document: 'grades', icon: ClipboardList }
-] satisfies { document: StudentDocument; icon: typeof IdCard }[];
+const ICONS: Record<StudentDocument, typeof IdCard> = {
+    'student-card': IdCard,
+    transcript: GraduationCap,
+    'enrollment-certificate': FileCheck,
+    grades: ClipboardList
+};
 
-export function DocumentDownloads() {
+/** Um documento por vez: o SIGAA atende um pedido de cada vez por sessão. */
+export function useDocuments() {
     const [pending, setPending] = useState<StudentDocument | null>(null);
-    const [failure, setFailure] = useState<{ document: StudentDocument; message: string } | null>(
+    const [failure, setFailure] = useState<{ document: StudentDocument; text: string } | null>(
         null
     );
     // o documento aberto vive só na memória desta tela e some ao fechar
     const [preview, setPreview] = useState<DocumentFile | null>(null);
-    const online = useOnline();
 
-    async function handleDownload(document: StudentDocument) {
+    async function open(document: StudentDocument) {
         setPending(document);
         setFailure(null);
         try {
@@ -39,76 +39,81 @@ export function DocumentDownloads() {
             if (file.filename) saveFile(file.blob, file.filename);
             else setPreview(file);
         } catch (error) {
-            setFailure({
-                document,
-                message:
-                    documentRefusal(error) ?? 'Não foi possível obter o documento. Tente novamente.'
-            });
+            const text =
+                documentRefusal(error) ?? 'Não foi possível obter o documento. Tente novamente.';
+            setFailure({ document, text });
         } finally {
             setPending(null);
         }
     }
 
+    return { pending, failure, preview, open, close: () => setPreview(null) };
+}
+
+type Documents = ReturnType<typeof useDocuments>;
+
+export function DocumentPreview({ documents }: { documents: Documents }) {
+    if (!documents.preview) return null;
     return (
-        <>
-            {documents.map(({ document, icon: Icon }) => {
-                const info = studentDocuments[document];
-                const { label } = info;
-                const downloads = 'filename' in info;
-                const Action = downloads ? Download : Eye;
-                const isPending = pending === document;
-                const message = failure?.document === document ? failure.message : null;
-                return (
-                    <div
-                        key={document}
-                        className="-mx-3 flex min-h-12 items-center gap-3 px-3 py-2.5"
-                    >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                            <Icon className="size-4" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="block">{label}</span>
-                            <span
-                                role={message ? 'alert' : undefined}
-                                className={cn(
-                                    'block text-xs',
-                                    message ? 'text-destructive' : 'text-muted-foreground'
-                                )}
-                                aria-live="polite"
-                            >
-                                {isPending ? 'Processando documento...' : message}
-                            </span>
-                        </span>
-                        <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="ghost"
-                            disabled={!online || pending !== null}
-                            aria-label={`${downloads ? 'Baixar' : 'Abrir'} ${label.toLowerCase()}`}
-                            aria-busy={isPending}
-                            onClick={() => handleDownload(document)}
+        <PrintPreview
+            file={documents.preview.blob}
+            title={documents.preview.title}
+            onClose={documents.close}
+        />
+    );
+}
+
+/** A linha inteira baixa (PDF pronto) ou abre a prévia para imprimir. */
+export function DocumentRow({
+    document,
+    documents
+}: {
+    document: StudentDocument;
+    documents: Documents;
+}) {
+    const id = useId();
+    const online = useOnline();
+    const info = studentDocuments[document];
+    const downloads = 'filename' in info;
+    const Action = downloads ? Download : Eye;
+    const pending = documents.pending === document;
+    const failure = documents.failure?.document === document ? documents.failure.text : null;
+    let text = downloads ? 'Baixa o PDF do SIGAA' : 'Abre para imprimir ou salvar em PDF';
+    if (!online) text = 'Conecte-se à internet para obter o documento';
+    if (pending) text = 'Preparando o documento...';
+    if (failure) text = failure;
+    return (
+        <div className="-mx-3">
+            <button
+                type="button"
+                className={SETTING_ROW}
+                disabled={!online || documents.pending !== null}
+                aria-label={`${downloads ? 'Baixar' : 'Abrir'} ${info.label.toLowerCase()}`}
+                aria-describedby={id}
+                aria-busy={pending}
+                onClick={() => void documents.open(document)}
+            >
+                <SettingText
+                    icon={ICONS[document]}
+                    title={info.label}
+                    description={
+                        <span
+                            id={id}
+                            aria-live="polite"
+                            className={cn(failure && 'text-destructive')}
                         >
-                            {isPending ? (
-                                <Spinner aria-label="Preparando documento" />
-                            ) : (
-                                <Action aria-hidden="true" className="text-muted-foreground" />
-                            )}
-                        </Button>
-                    </div>
-                );
-            })}
-            {preview && (
-                <PrintPreview
-                    file={preview.blob}
-                    title={preview.title}
-                    onClose={() => setPreview(null)}
+                            {text}
+                        </span>
+                    }
+                    trailing={
+                        pending ? (
+                            <Spinner aria-hidden="true" />
+                        ) : (
+                            <Action aria-hidden="true" className="size-4 text-muted-foreground" />
+                        )
+                    }
                 />
-            )}
-            {!online && (
-                <output className="block py-2 text-xs text-muted-foreground">
-                    Conecte-se à internet para obter os documentos.
-                </output>
-            )}
-        </>
+            </button>
+        </div>
     );
 }

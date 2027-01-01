@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { LayoutMode } from '#/lib/layout';
 
-import { TabFilter } from '#/components/TabFilter';
+import { SettingBlock, SettingOptions } from '#/components/profile/SettingRow';
 import { LAYOUT_LABELS, readLayoutMode, saveLayoutMode, subscribeLayoutMode } from '#/lib/layout';
 
 const MODES: LayoutMode[] = ['auto', 'mobile', 'desktop'];
@@ -14,27 +14,22 @@ export function LayoutModeSetting() {
     const mode = useSyncExternalStore(subscribeLayoutMode, readLayoutMode, () => 'auto' as const);
 
     return (
-        <div className="-mx-3 flex flex-col gap-2 px-3 py-2.5">
-            <div className="flex items-center gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <MonitorSmartphone className="size-4" aria-hidden="true" />
-                </span>
-                <div className="flex min-w-0 flex-col">
-                    <span className="text-sm font-medium">Visualização</span>
-                    <span className="text-xs text-muted-foreground">
-                        {mode === 'auto'
-                            ? 'Escolhida pelo tamanho da tela.'
-                            : `Layout de ${LAYOUT_LABELS[mode].toLowerCase()} neste aparelho.`}
-                    </span>
-                </div>
-            </div>
-            <TabFilter
+        <SettingBlock
+            icon={MonitorSmartphone}
+            title="Visualização"
+            description={
+                mode === 'auto'
+                    ? 'Escolhida pelo tamanho da tela.'
+                    : `Layout de ${LAYOUT_LABELS[mode].toLowerCase()} neste aparelho.`
+            }
+        >
+            <SettingOptions
                 label="Visualização do aplicativo"
                 value={mode}
                 options={MODES}
-                labels={LAYOUT_LABELS}
+                text={(option) => LAYOUT_LABELS[option]}
                 onChange={saveLayoutMode}
             />
-        </div>
+        </SettingBlock>
     );
 }

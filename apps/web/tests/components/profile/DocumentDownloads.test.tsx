@@ -1,26 +1,39 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, test } from 'bun:test';
-import { renderToStaticMarkup } from 'react-dom/server';
 
-import { DocumentDownloads } from '#/components/profile/DocumentDownloads';
+import type { StudentDocument } from '#/queries/documents';
 
-describe('DocumentDownloads', () => {
-    test('oferece os quatro documentos na ordem', () => {
-        const queryClient = new QueryClient();
-        const markup = renderToStaticMarkup(
-            <QueryClientProvider client={queryClient}>
-                <DocumentDownloads />
-            </QueryClientProvider>
-        );
-        expect(markup.match(/<button\b/g)).toHaveLength(4);
-        expect(markup).toContain('aria-label="Baixar carteirinha estudantil"');
-        expect(markup).toContain('aria-label="Baixar histórico acadêmico"');
-        expect(markup).toContain('aria-label="Abrir atestado de matrícula"');
-        expect(markup).toContain('aria-label="Abrir minhas notas"');
-        expect(markup).not.toMatch(/compartilhar/i);
-        expect(markup.indexOf('Carteirinha estudantil')).toBeLessThan(
-            markup.indexOf('Histórico acadêmico')
-        );
-        queryClient.clear();
+import { DocumentRow, useDocuments } from '#/components/profile/DocumentDownloads';
+
+import { useDom } from '../../helpers/dom';
+
+const dom = useDom();
+const DOCUMENTS: StudentDocument[] = [
+    'student-card',
+    'transcript',
+    'enrollment-certificate',
+    'grades'
+];
+
+function Rows() {
+    const documents = useDocuments();
+    return DOCUMENTS.map((document) => (
+        <DocumentRow key={document} document={document} documents={documents} />
+    ));
+}
+
+describe('linhas de documento', () => {
+    test('a linha inteira baixa o PDF pronto ou abre a prévia, e diz qual dos dois', () => {
+        const view = dom.testing.render(<Rows />);
+        for (const [name, description] of [
+            ['Baixar carteirinha estudantil', 'Baixa o PDF do SIGAA'],
+            ['Baixar histórico acadêmico', 'Baixa o PDF do SIGAA'],
+            ['Abrir atestado de matrícula', 'Abre para imprimir ou salvar em PDF'],
+            ['Abrir minhas notas', 'Abre para imprimir ou salvar em PDF']
+        ] as const) {
+            const row = view.getByRole('button', { name });
+            expect(row.textContent).toContain(description);
+        }
+        expect(view.container.textContent).not.toMatch(/compartilhar/i);
+        dom.testing.cleanup();
     });
 });

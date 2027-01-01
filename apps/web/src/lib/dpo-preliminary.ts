@@ -10,17 +10,16 @@ export type DpoPreliminaryMode = (typeof DPO_PRELIMINARY_MODES)[number];
 export const DEFAULT_DPO_PRELIMINARY_MODE: DpoPreliminaryMode = 'padrao';
 
 export const DPO_PRELIMINARY_LABELS: Record<DpoPreliminaryMode, string> = {
-    padrao: 'Seguir padrão da instância',
-    incluir: 'Incluir edição preliminar (prévia)',
-    fechados: 'Mostrar apenas anos fechados'
+    padrao: 'Padrão do Followw',
+    incluir: 'Incluir a prévia',
+    fechados: 'Só anos fechados'
 };
 
-export const DPO_PRELIMINARY_DESCRIPTIONS: Record<DpoPreliminaryMode, string> = {
-    padrao: 'Usa a configuração definida no servidor (com selo de prévia quando preliminar estiver ativa).',
+/** O padrão depende do painel: quem mostra escreve a descrição dele. */
+export const DPO_PRELIMINARY_DESCRIPTIONS: Record<Exclude<DpoPreliminaryMode, 'padrao'>, string> = {
     incluir:
-        'Exibe a edição preliminar mais nova no destaque (2º semestre ainda parcial e evasão herdada do último ano fechado).',
-    fechados:
-        'Oculta a prévia preliminar do destaque principal e considera apenas anos já fechados pelo DPO.'
+        'Mostra o ano mais novo antes do fechamento: o 2º semestre ainda é parcial, e a evasão vem do último ano fechado.',
+    fechados: 'Deixa a prévia de fora e usa só os anos que a UnB já fechou.'
 };
 
 export function isDpoPreliminaryMode(value: unknown): value is DpoPreliminaryMode {

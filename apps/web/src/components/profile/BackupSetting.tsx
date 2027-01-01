@@ -3,16 +3,9 @@ import { useRef, useState } from 'react';
 
 import type { Backup } from '#/lib/backup';
 
+import { Disclosure } from '#/components/Disclosure';
+import { SettingBlock } from '#/components/profile/SettingRow';
 import { Button } from '#/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger
-} from '#/components/ui/dialog';
 import {
     BACKUP_ERRORS,
     backupSummary,
@@ -26,7 +19,6 @@ import { flushLocalStorage } from '#/lib/local-storage';
 
 /** Exporta e importa o que fica só neste aparelho, para trocar de celular sem usar a nuvem. */
 export function BackupSetting({ registration }: { registration: string }) {
-    const [open, setOpen] = useState(false);
     const [pending, setPending] = useState<Backup | null>(null);
     const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
     const input = useRef<HTMLInputElement>(null);
@@ -38,6 +30,7 @@ export function BackupSetting({ registration }: { registration: string }) {
             new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
             `followw-backup-${day}.json`
         );
+        setPending(null);
         setMessage({ error: false, text: 'Backup baixado. Guarde o arquivo num lugar seguro.' });
     };
 
@@ -55,90 +48,47 @@ export function BackupSetting({ registration }: { registration: string }) {
     };
 
     return (
-        <Dialog
-            open={open}
-            onOpenChange={(next) => {
-                setOpen(next);
-                setPending(null);
-                setMessage(null);
-            }}
+        <SettingBlock
+            icon={HardDriveDownload}
+            title="Backup das configurações"
+            description="Leva para outro aparelho o que fica só neste."
         >
-            <DialogTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        className="-mx-3 h-auto min-h-12 max-w-none justify-start gap-3 rounded-none px-3 py-2.5"
-                    />
-                }
-            >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
-                    <HardDriveDownload className="size-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1 text-left">
-                    <span className="block">Backup das configurações</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                        Exportar ou importar o que fica só neste aparelho
-                    </span>
-                </span>
-            </DialogTrigger>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Backup das configurações</DialogTitle>
-                    <DialogDescription>
-                        Configurações, calendário, presenças marcadas, notas anotadas e grades ficam
-                        só neste aparelho. O arquivo exportado contém informações acadêmicas
-                        pessoais em texto aberto: guarde-o com cuidado. Ele não inclui senhas,
-                        cookies, tokens de avaliações, segredos de autoria ou credenciais de suporte
-                        e não passa pela nuvem. Backups antigos podem conter segredos de autoria;
-                        importe apenas arquivos seus.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="flex flex-col gap-3">
-                    <Button onClick={download}>Exportar backup</Button>
-                    <Button variant="outline" onClick={() => input.current?.click()}>
-                        Importar de um arquivo
-                    </Button>
-                    <input
-                        ref={input}
-                        type="file"
-                        accept="application/json,.json"
-                        className="hidden"
-                        aria-label="Arquivo de backup"
-                        onChange={(event) => {
-                            void read(event.target.files?.[0]);
-                            event.target.value = '';
-                        }}
-                    />
-                    {pending && (
-                        <div className="rounded-xl bg-warning/10 p-3 text-sm">
-                            <p className="font-medium text-warning">
-                                Importar substitui o que está neste aparelho:
-                            </p>
-                            <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                                {backupSummary(pending).map((line) => (
-                                    <li key={line}>{line}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
-                    {message && (
-                        <p
-                            role={message.error ? 'alert' : 'status'}
-                            className={
-                                message.error
-                                    ? 'text-sm text-destructive'
-                                    : 'text-sm text-muted-foreground'
-                            }
-                        >
-                            {message.text}
+            <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="min-h-10" onClick={download}>
+                    Exportar
+                </Button>
+                <Button
+                    variant="outline"
+                    className="min-h-10"
+                    onClick={() => input.current?.click()}
+                >
+                    Importar
+                </Button>
+            </div>
+            <input
+                ref={input}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                aria-label="Arquivo de backup"
+                onChange={(event) => {
+                    void read(event.target.files?.[0]);
+                    event.target.value = '';
+                }}
+            />
+            {pending && (
+                <div className="flex flex-col gap-3 rounded-xl bg-warning/10 p-3 text-sm">
+                    <div>
+                        <p className="font-medium text-warning">
+                            Importar substitui o que está neste aparelho:
                         </p>
-                    )}
-                </div>
-                {pending && (
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setPending(null)}>
-                            Cancelar
-                        </Button>
+                        <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+                            {backupSummary(pending).map((line) => (
+                                <li key={line}>{line}</li>
+                            ))}
+                        </ul>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
                         <Button
                             onClick={() => {
                                 importBackup(registration, pending);
@@ -149,9 +99,40 @@ export function BackupSetting({ registration }: { registration: string }) {
                         >
                             Importar e substituir
                         </Button>
-                    </DialogFooter>
-                )}
-            </DialogContent>
-        </Dialog>
+                        <Button variant="outline" onClick={() => setPending(null)}>
+                            Cancelar
+                        </Button>
+                    </div>
+                </div>
+            )}
+            {message && (
+                <p
+                    role={message.error ? 'alert' : 'status'}
+                    className={
+                        message.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+                    }
+                >
+                    {message.text}
+                </p>
+            )}
+            <Disclosure
+                summary="O que vai no arquivo"
+                className="rounded-none bg-transparent p-0 ring-0"
+                summaryClassName="min-h-8 text-xs text-muted-foreground"
+            >
+                <div className="mt-1 flex flex-col gap-2 text-xs text-muted-foreground">
+                    <p>
+                        Vão configurações, calendário, presenças marcadas, notas anotadas e grades.
+                        São informações acadêmicas pessoais em texto aberto: guarde o arquivo com
+                        cuidado.
+                    </p>
+                    <p>
+                        Não vão senhas, cookies, chaves de avaliações, segredos de autoria nem
+                        credenciais de suporte, e nada passa pela nuvem. Backups antigos podem
+                        conter segredos de autoria: importe só arquivos seus.
+                    </p>
+                </div>
+            </Disclosure>
+        </SettingBlock>
     );
 }

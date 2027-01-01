@@ -1,9 +1,10 @@
-import { ImagePlus, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, ImagePlus, Pencil, Trash2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { UserProfile } from '#/queries/me';
 
 import { PhotoCrop } from '#/components/profile/PhotoCrop';
+import { SETTING_ROW, SettingText, settingLabel } from '#/components/profile/SettingRow';
 import { Button } from '#/components/ui/button';
 import {
     Dialog,
@@ -29,30 +30,30 @@ type PhotoEdit = { action: 'keep' | 'remove' } | { action: 'replace'; file: File
 
 export function EditProfile({
     user,
-    displayName
+    displayName,
+    label = 'Editar perfil',
+    description = 'Foto, nome de exibição e bio'
 }: {
     user: UserProfile;
     displayName?: string | null;
+    label?: string;
+    description?: string;
 }) {
+    const id = useId();
     const [open, setOpen] = useState(false);
     const [saving, setSaving] = useState(false);
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger
-                disabled={saving}
-                render={
-                    <Button
-                        variant="ghost"
-                        className="h-auto min-h-12 w-full justify-start gap-3 rounded-none px-3 py-2.5"
-                    />
-                }
-            >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Pencil className="size-4" aria-hidden="true" />
-                </span>
-                <span className="flex-1 text-left">
-                    {saving ? 'Salvando perfil...' : 'Editar perfil'}
-                </span>
+            <DialogTrigger disabled={saving} className={SETTING_ROW} {...settingLabel(id)}>
+                <SettingText
+                    id={id}
+                    icon={Pencil}
+                    title={saving ? 'Salvando perfil...' : label}
+                    description={description}
+                    trailing={
+                        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                    }
+                />
             </DialogTrigger>
             <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg">
                 {open && (
