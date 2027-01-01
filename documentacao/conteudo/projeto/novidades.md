@@ -10,9 +10,18 @@ Cada versão publicada do Followw traz uma nota com as novidades. Há três luga
 
 ## Principais novidades recentes
 
+- **Instalar o app, logo no topo do Perfil:** o convite para pôr o Followw na tela inicial aparece logo abaixo do seu nome.
+- **Janelas da Conta mais confortáveis:** botões maiores no celular, e a bio mostra quantas letras já usou.
+- **Comunidade com menos botões à vista:** os filtros que se usam menos ficam em **Mais filtros**.
+- **RU fechado aparece como fechado:** em recesso ou aviso de fechamento, a tela diz isso em vez de mostrar um cardápio.
+- **Mais documentos aceitos em Materiais:** um DOCX com links comuns não é mais recusado por engano.
 - **Perfil mais organizado:** a parte **Conta** junta as opções em poucos grupos: Meu curso, Documentos acadêmicos,
   Retrospectivas, Estatísticas acadêmicas, Aparência e visualização e Dados e privacidade. Toque em um para abrir as
   opções dele. Cada item tem uma frase que diz o que faz, e um grupo sem nada disponível não aparece.
+- **Busca que entende como você escreve:** "cálculo II" acha Cálculo 2, e siglas como "apc" e "eda 1" funcionam. A matéria
+  mais parecida com o que você digitou vem primeiro. [O que dá para digitar](../recursos/buscar.md#o-que-da-para-digitar).
+- **Confirmação depois de publicar:** ao enviar uma avaliação, um tópico, um material ou um aviso, o app confirma que foi. Se
+  o texto ainda vai ser conferido por uma pessoa, ele diz isso em vez de dizer que já foi publicado.
 - **Busca mais leve:** a página Buscar baixa só as matérias com turma no semestre. Numa busca curta, como "est", são menos da
   metade dos dados, e o resultado aparece antes.
 - **Por que pedimos a senha, mais claro:** a explicação da tela de entrada ganhou o mesmo formato da política de
