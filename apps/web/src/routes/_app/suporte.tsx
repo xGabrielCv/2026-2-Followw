@@ -21,6 +21,7 @@ import {
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
+import { NativeSelect } from '#/components/ui/native-select';
 import { Textarea } from '#/components/ui/textarea';
 import { newKey } from '#/lib/author';
 import { copyText } from '#/lib/clipboard';
@@ -328,8 +329,7 @@ function NewTicketDialog({
                         {linked ? (
                             <label className="flex flex-col gap-1 text-sm font-medium">
                                 Assunto
-                                <select
-                                    className="h-10 min-w-0 rounded-lg border bg-background px-2 font-normal"
+                                <NativeSelect
                                     value={category}
                                     onChange={(event) => {
                                         const next = TICKET_CATEGORIES.find(
@@ -343,7 +343,7 @@ function NewTicketDialog({
                                             {TICKET_CATEGORY_LABELS[option]}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </label>
                         ) : (
                             <>

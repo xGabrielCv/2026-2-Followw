@@ -9,6 +9,7 @@ import { LoadingText } from '#/components/LoadingText';
 import { IraGoalCard } from '#/components/profile/IraGoalCard';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { NativeSelect } from '#/components/ui/native-select';
 import {
     evolutionChartPoints,
     gradeWeights,
@@ -115,9 +116,9 @@ export function AcademicSimulator({
                                         </span>
                                     )}
                                 </span>
-                                <select
+                                <NativeSelect
                                     aria-label={`Menção de ${name}, ${classroom.semester}`}
-                                    className="h-9 shrink-0 rounded-lg border border-input bg-background px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50"
+                                    className="shrink-0"
                                     value={simulationGrade(classroom, overrides) ?? ''}
                                     onChange={(event) => {
                                         const value = event.currentTarget.value;
@@ -130,7 +131,7 @@ export function AcademicSimulator({
                                             {grade}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </label>
                         </li>
                     );

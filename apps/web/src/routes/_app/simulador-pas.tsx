@@ -29,6 +29,7 @@ import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
 import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { courseCampusLabel } from '#/lib/course-search';
 import { fixed } from '#/lib/decimal';
 import { PAS_HELP_TOPICS } from '#/lib/help-topics';
@@ -730,7 +731,7 @@ function PasSimulatorContent() {
                                                 <span className="text-muted-foreground">
                                                     Situação da etapa
                                                 </span>
-                                                <select
+                                                <NativeSelect
                                                     aria-label={`Situação da etapa PAS ${st.stage}`}
                                                     value={st.absent ? 'faltou' : st.status}
                                                     onChange={(e) => {
@@ -744,7 +745,6 @@ function PasSimulatorContent() {
                                                             });
                                                         }
                                                     }}
-                                                    className="h-9 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                                                 >
                                                     <option value="realizada">Já realizada</option>
                                                     <option value="hipotetico">Hipotética</option>
@@ -752,7 +752,7 @@ function PasSimulatorContent() {
                                                         Não realizada
                                                     </option>
                                                     <option value="faltou">Faltou</option>
-                                                </select>
+                                                </NativeSelect>
                                             </label>
 
                                             {!st.absent && st.status !== 'nao_realizada' && (
@@ -761,7 +761,7 @@ function PasSimulatorContent() {
                                                         <span className="text-muted-foreground">
                                                             Fonte desta etapa
                                                         </span>
-                                                        <select
+                                                        <NativeSelect
                                                             aria-label={`Modo da etapa PAS ${st.stage}`}
                                                             value={st.mode}
                                                             onChange={(e) =>
@@ -771,7 +771,6 @@ function PasSimulatorContent() {
                                                                     )
                                                                 })
                                                             }
-                                                            className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                                                         >
                                                             <option value="argumento">
                                                                 AP direto
@@ -782,7 +781,7 @@ function PasSimulatorContent() {
                                                             <option value="questoes">
                                                                 Por questões
                                                             </option>
-                                                        </select>
+                                                        </NativeSelect>
                                                     </label>
 
                                                     {st.mode === 'argumento' ? (
@@ -881,7 +880,7 @@ function PasSimulatorContent() {
                                             compact
                                         />
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         aria-label="Subprograma do PAS"
                                         value={draft.defaultSubprograma}
                                         onChange={(e) => {
@@ -895,21 +894,20 @@ function PasSimulatorContent() {
                                                 }))
                                             }));
                                         }}
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                                     >
                                         {availableSubprogramas.map((sub) => (
                                             <option key={sub} value={sub}>
                                                 Subprograma {sub}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
 
                                 <label className="flex flex-col gap-1 text-xs">
                                     <span className="font-medium text-foreground">
                                         Língua Estrangeira (Parte 1)
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         aria-label="Língua estrangeira"
                                         value={draft.defaultLanguage}
                                         onChange={(e) => {
@@ -923,14 +921,13 @@ function PasSimulatorContent() {
                                                 }))
                                             }));
                                         }}
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                                     >
                                         {PAS_LANGUAGES.map((lang) => (
                                             <option key={lang.id} value={lang.id}>
                                                 {lang.label}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                             </div>
 
@@ -1004,7 +1001,7 @@ function PasSimulatorContent() {
                                                 <span className="text-xs font-semibold text-foreground">
                                                     PAS {st.stage} · Boletim
                                                 </span>
-                                                <select
+                                                <NativeSelect
                                                     aria-label={`Situação boletim PAS ${st.stage}`}
                                                     value={st.absent ? 'faltou' : st.status}
                                                     onChange={(e) => {
@@ -1017,7 +1014,7 @@ function PasSimulatorContent() {
                                                                 status: parseStageStatus(v)
                                                             });
                                                     }}
-                                                    className="h-7 rounded-md border border-border bg-background px-1.5 text-[11px]"
+                                                    className="h-8 text-xs"
                                                 >
                                                     <option value="realizada">Realizada</option>
                                                     <option value="hipotetico">Hipotética</option>
@@ -1025,7 +1022,7 @@ function PasSimulatorContent() {
                                                         Não realizada
                                                     </option>
                                                     <option value="faltou">Faltou</option>
-                                                </select>
+                                                </NativeSelect>
                                             </div>
 
                                             {!st.absent && st.status !== 'nao_realizada' && (
@@ -1035,14 +1032,14 @@ function PasSimulatorContent() {
                                                             <span className="text-muted-foreground">
                                                                 Subprograma
                                                             </span>
-                                                            <select
+                                                            <NativeSelect
                                                                 value={st.subprograma}
                                                                 onChange={(e) =>
                                                                     updateStage(idx, {
                                                                         subprograma: e.target.value
                                                                     })
                                                                 }
-                                                                className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                                                className="h-9 text-xs"
                                                             >
                                                                 {availableSubprogramas.map(
                                                                     (sub) => (
@@ -1054,13 +1051,13 @@ function PasSimulatorContent() {
                                                                         </option>
                                                                     )
                                                                 )}
-                                                            </select>
+                                                            </NativeSelect>
                                                         </label>
                                                         <label className="flex flex-col gap-1 text-[11px]">
                                                             <span className="text-muted-foreground">
                                                                 Cálculo
                                                             </span>
-                                                            <select
+                                                            <NativeSelect
                                                                 value={st.mode}
                                                                 onChange={(e) =>
                                                                     updateStage(idx, {
@@ -1069,7 +1066,7 @@ function PasSimulatorContent() {
                                                                         )
                                                                     })
                                                                 }
-                                                                className="h-8 rounded-lg border border-border bg-background px-2 text-xs"
+                                                                className="h-9 text-xs"
                                                             >
                                                                 <option value="boletim">
                                                                     Boletim (EBP+NR)
@@ -1080,7 +1077,7 @@ function PasSimulatorContent() {
                                                                 <option value="questoes">
                                                                     Por questões
                                                                 </option>
-                                                            </select>
+                                                            </NativeSelect>
                                                         </label>
                                                     </div>
 
@@ -1212,7 +1209,7 @@ function PasSimulatorContent() {
                                     <span className="text-muted-foreground">
                                         Situação PAS {activeQStage.stage}
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         value={activeQStage.absent ? 'faltou' : activeQStage.status}
                                         onChange={(e) => {
                                             const v = e.target.value;
@@ -1224,53 +1221,50 @@ function PasSimulatorContent() {
                                                     status: parseStageStatus(v)
                                                 });
                                         }}
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                                     >
                                         <option value="realizada">Já realizada</option>
                                         <option value="hipotetico">Hipotética (simulação)</option>
                                         <option value="nao_realizada">Ainda não realizada</option>
                                         <option value="faltou">Faltou</option>
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                                 <label className="flex flex-col gap-1 text-xs">
                                     <span className="text-muted-foreground">
                                         Subprograma (Média/DP)
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         value={activeQStage.subprograma}
                                         onChange={(e) =>
                                             updateStage(activeQIdx, {
                                                 subprograma: e.target.value
                                             })
                                         }
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                                     >
                                         {availableSubprogramas.map((sub) => (
                                             <option key={sub} value={sub}>
                                                 {sub}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                                 <label className="flex flex-col gap-1 text-xs">
                                     <span className="text-muted-foreground">
                                         Língua Estrangeira
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         value={activeQStage.language}
                                         onChange={(e) =>
                                             updateStage(activeQIdx, {
                                                 language: parseLanguage(e.target.value)
                                             })
                                         }
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                                     >
                                         {PAS_LANGUAGES.map((l) => (
                                             <option key={l.id} value={l.id}>
                                                 {l.label}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                             </div>
 
@@ -1509,7 +1503,7 @@ function PasSimulatorContent() {
                                     <span className="text-muted-foreground">
                                         Referência da nota de corte
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         value={draft.targetCycleMode}
                                         onChange={(e) =>
                                             updateDraft((p) => ({
@@ -1517,7 +1511,6 @@ function PasSimulatorContent() {
                                                 targetCycleMode: e.target.value
                                             }))
                                         }
-                                        className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                                     >
                                         <option value="latest">
                                             Último ciclo oficial do curso
@@ -1533,7 +1526,7 @@ function PasSimulatorContent() {
                                         <option value="custom">
                                             Digitar nota alvo manualmente
                                         </option>
-                                    </select>
+                                    </NativeSelect>
                                 </label>
 
                                 <a
@@ -1708,7 +1701,8 @@ function PasSimulatorContent() {
                         </Card>
                     )}
                 </div>
-                <div className="min-w-0 desk:sticky desk:top-4 desk:max-h-[calc(100dvh-2rem)] desk:overflow-y-auto">
+                {/* a folga em volta é da borda e da sombra do cartão, que a caixa de rolagem cortava */}
+                <div className="min-w-0 desk:sticky desk:top-2 desk:-m-2 desk:max-h-[calc(100dvh-1rem)] desk:overflow-y-auto desk:p-2">
                     {/* Cartão resumo do resultado calculado */}
                     <Card className="flex flex-col gap-3 p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1885,20 +1879,19 @@ function PasSimulatorContent() {
                         <span className="font-semibold tracking-wide text-muted-foreground uppercase">
                             Modalidade / Cota
                         </span>
-                        <select
+                        <NativeSelect
                             aria-label="Modalidade do corte"
                             value={draft.targetQuotaId}
                             onChange={(e) =>
                                 updateDraft((p) => ({ ...p, targetQuotaId: e.target.value }))
                             }
-                            className="h-10 rounded-xl border border-border bg-background px-2.5 text-xs text-foreground"
                         >
                             {PAS_QUOTA_CHOICES.map(([qid, qlabel]) => (
                                 <option key={qid} value={qid}>
                                     {qlabel}
                                 </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                         {draft.targetQuotaId === 'trans' && (
                             <span className="text-muted-foreground">
                                 Começa no Subprograma 2025–2027 e ainda não tem corte.
@@ -2099,35 +2092,33 @@ function PasSimulatorContent() {
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3 desk:grid-cols-5">
-                        <select
+                        <NativeSelect
                             aria-label="Modalidade de ingresso dos cursos alcançáveis"
                             value={activeReachableQuota}
                             onChange={(e) => setReachableQuota(e.target.value)}
-                            className="col-span-2 h-9 rounded-lg border border-border bg-background px-2 text-xs sm:col-span-3 desk:col-span-2"
+                            className="col-span-2 sm:col-span-3 desk:col-span-2"
                         >
                             {PAS_QUOTA_CHOICES.map(([id, label]) => (
                                 <option key={id} value={id}>
                                     {label}
                                 </option>
                             ))}
-                        </select>
-                        <select
+                        </NativeSelect>
+                        <NativeSelect
                             aria-label="Filtrar campus nos cursos alcançáveis"
                             value={reachableCampus}
                             onChange={(e) => setReachableCampus(e.target.value)}
-                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                         >
                             <option value="todos">Todos os campi</option>
                             <option value="Darcy Ribeiro">Darcy Ribeiro</option>
                             <option value="Gama (FCTE)">Gama (FCTE)</option>
                             <option value="Ceilândia (FCE)">Ceilândia (FCE)</option>
                             <option value="Planaltina (FUP)">Planaltina (FUP)</option>
-                        </select>
-                        <select
+                        </NativeSelect>
+                        <NativeSelect
                             aria-label="Filtrar turno nos cursos alcançáveis"
                             value={reachableShift}
                             onChange={(e) => setReachableShift(e.target.value)}
-                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                         >
                             <option value="todos">Todos os turnos</option>
                             {reachableShifts.map((shift) => (
@@ -2135,12 +2126,11 @@ function PasSimulatorContent() {
                                     {titleCase(shift)}
                                 </option>
                             ))}
-                        </select>
-                        <select
+                        </NativeSelect>
+                        <NativeSelect
                             aria-label="Filtrar grau nos cursos alcançáveis"
                             value={reachableDegree}
                             onChange={(e) => setReachableDegree(e.target.value)}
-                            className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                         >
                             <option value="todos">Todos os graus</option>
                             {reachableDegrees.map((degree) => (
@@ -2148,7 +2138,7 @@ function PasSimulatorContent() {
                                     {degree}
                                 </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                     </div>
                     <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         <input

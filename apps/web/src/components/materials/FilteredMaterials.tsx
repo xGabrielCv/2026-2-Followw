@@ -4,6 +4,7 @@ import type { MaterialItem } from '#/queries/community';
 
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { MATERIAL_KIND_LABELS } from '#/lib/materials';
 import { nameKey } from '#/queries/outcomes';
 
@@ -69,8 +70,7 @@ export function FilteredMaterials({
                 </label>
                 <label className="flex min-w-0 flex-col gap-1 text-xs">
                     Categoria
-                    <select
-                        className="max-w-full rounded-lg border bg-background p-2"
+                    <NativeSelect
                         value={kind}
                         onChange={(event) => {
                             setKind(event.target.value);
@@ -83,12 +83,11 @@ export function FilteredMaterials({
                                 {label}
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </label>
                 <label className="flex min-w-0 flex-col gap-1 text-xs">
                     Semestre
-                    <select
-                        className="max-w-full rounded-lg border bg-background p-2"
+                    <NativeSelect
                         value={semester}
                         onChange={(event) => {
                             setSemester(event.target.value);
@@ -101,12 +100,11 @@ export function FilteredMaterials({
                                 {value}
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </label>
                 <label className="flex min-w-0 flex-col gap-1 text-xs">
                     Ordem
-                    <select
-                        className="max-w-full rounded-lg border bg-background p-2"
+                    <NativeSelect
                         value={order}
                         onChange={(event) => {
                             setOrder(event.target.value);
@@ -115,7 +113,7 @@ export function FilteredMaterials({
                     >
                         <option value="recent">Mais recentes</option>
                         <option value="title">Título</option>
-                    </select>
+                    </NativeSelect>
                 </label>
                 <Button variant="ghost" size="sm" onClick={reset}>
                     Limpar filtros

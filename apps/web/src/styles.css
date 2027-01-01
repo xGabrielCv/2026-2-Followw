@@ -329,6 +329,21 @@
         flex-shrink: 0;
     }
 }
+/* A seta do seletor, com lugar próprio: um cinza que se lê no claro e no escuro. */
+[data-slot='native-select'] {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23788580' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.55rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+}
+/* o fundo do campo é translúcido no escuro; a lista aberta usa as cores do sistema */
+[data-slot='native-select'] option,
+[data-slot='native-select'] optgroup {
+    background-color: Canvas;
+    color: CanvasText;
+}
 /*
  * O iPhone amplia a página inteira ao tocar num campo com letra menor que 16px, e ela continua
  * ampliada depois. Fora de camada de propósito: vale por cima do tamanho que cada campo pede.

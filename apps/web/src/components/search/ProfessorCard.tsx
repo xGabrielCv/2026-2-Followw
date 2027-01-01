@@ -31,7 +31,7 @@ export function ProfessorCard({
                 )}
                 <PersonPhoto src={professor.photo} size="sm" />
                 <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate font-heading text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+                    <span className="line-clamp-2 font-heading text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-primary">
                         {titleCase(professor.name)}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">{label}</span>

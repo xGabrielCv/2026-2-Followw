@@ -21,6 +21,7 @@ import {
     DialogHeader,
     DialogTitle
 } from '#/components/ui/dialog';
+import { NativeSelect } from '#/components/ui/native-select';
 import { fixed } from '#/lib/decimal';
 import {
     preliminaryQueryParam,
@@ -377,13 +378,13 @@ function CoursePasDialog({
                                                 {via === 'vestibular' ? 'Edição:' : 'Ciclo:'}
                                             </span>
                                             {via === 'vestibular' ? (
-                                                <select
+                                                <NativeSelect
                                                     aria-label="Edição do Vestibular"
                                                     value={currentVest?.edicao ?? ''}
                                                     onChange={(event) =>
                                                         setSelectedVest(event.target.value)
                                                     }
-                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                    className="h-9 text-xs"
                                                 >
                                                     {vestHistory.map((entry) => (
                                                         <option
@@ -393,15 +394,15 @@ function CoursePasDialog({
                                                             {entry.edicao}
                                                         </option>
                                                     ))}
-                                                </select>
+                                                </NativeSelect>
                                             ) : (
-                                                <select
+                                                <NativeSelect
                                                     aria-label="Ciclo do PAS"
                                                     value={currentPas?.ciclo ?? ''}
                                                     onChange={(event) =>
                                                         setSelectedCycle(event.target.value)
                                                     }
-                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                    className="h-9 text-xs"
                                                 >
                                                     {history.map((entry) => (
                                                         <option
@@ -411,7 +412,7 @@ function CoursePasDialog({
                                                             {entry.ciclo}
                                                         </option>
                                                     ))}
-                                                </select>
+                                                </NativeSelect>
                                             )}
                                         </label>
                                     </div>
@@ -751,13 +752,13 @@ function CourseStatisticsDialog({
                                         {metricsHistory.length > 1 && (
                                             <label className="flex items-center gap-1.5 text-muted-foreground">
                                                 <span>Ano:</span>
-                                                <select
+                                                <NativeSelect
                                                     aria-label="Ano dos indicadores institucionais"
                                                     value={String(currentMetrics.ano)}
                                                     onChange={(event) =>
                                                         setSelectedYear(event.target.value)
                                                     }
-                                                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
+                                                    className="h-9 text-xs"
                                                 >
                                                     {metricsHistory.map((item) => (
                                                         <option
@@ -768,7 +769,7 @@ function CourseStatisticsDialog({
                                                             {item.preliminar ? ' (prelim.)' : ''}
                                                         </option>
                                                     ))}
-                                                </select>
+                                                </NativeSelect>
                                             </label>
                                         )}
                                     </div>

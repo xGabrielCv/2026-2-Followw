@@ -19,6 +19,7 @@ import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
+import { NativeSelect } from '#/components/ui/native-select';
 import { entryUnreliable } from '#/lib/cohort';
 import { difference, insights } from '#/lib/comparison';
 import {
@@ -452,7 +453,7 @@ function RetentionRankingCard({
                 <h2 className="text-sm font-semibold text-foreground">
                     Ranking público de aprovação e retenção
                 </h2>
-                <select
+                <NativeSelect
                     aria-label="Ordenar ranking de disciplinas"
                     value={sortBy}
                     onChange={(event) => {
@@ -461,12 +462,11 @@ function RetentionRankingCard({
                             setSortBy(val);
                         }
                     }}
-                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                 >
                     <option value="failed">Maior reprovação</option>
                     <option value="approved">Maior aprovação</option>
                     <option value="dropped">Maior trancamento</option>
-                </select>
+                </NativeSelect>
             </div>
             <SearchField
                 value={q}

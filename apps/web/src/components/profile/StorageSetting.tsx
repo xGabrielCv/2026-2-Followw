@@ -13,6 +13,7 @@ import {
     DialogTitle,
     DialogTrigger
 } from '#/components/ui/dialog';
+import { NativeSelect } from '#/components/ui/native-select';
 import { clearOfflineData } from '#/integrations/offline/storage';
 import { localStorageRepository, resetLocalStores } from '#/lib/local-storage';
 import { clearAcademicData, localVault, retentionDays, RETENTION_DAYS } from '#/lib/local-vault';
@@ -118,18 +119,18 @@ export function StorageSetting() {
                         <label htmlFor="retention-days" className="font-medium">
                             Guardar por
                         </label>
-                        <select
+                        <NativeSelect
                             id="retention-days"
                             value={days}
                             onChange={(event) => setDays(Number(event.target.value))}
-                            className="h-10 w-full min-w-0 shrink-0 rounded-lg border border-input bg-background px-3"
+                            className="w-full shrink-0"
                         >
                             {RETENTION_DAYS.map((value) => (
                                 <option key={value} value={value}>
                                     {value} dias{value === 30 ? ' (padrão)' : ''}
                                 </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                         <Button disabled={busy} onClick={() => void save()}>
                             Salvar
                         </Button>

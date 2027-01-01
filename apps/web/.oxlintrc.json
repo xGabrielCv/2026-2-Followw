@@ -20,6 +20,10 @@
     "rules": {
         "react/react-in-jsx-scope": "off",
         "jsx-a11y/anchor-is-valid": "off",
+        "jsx-a11y/label-has-associated-control": [
+            "error",
+            { "controlComponents": ["NativeSelect"] }
+        ],
         "jsx-a11y/no-noninteractive-element-interactions": "off",
         "typescript/no-deprecated": "error",
         "followw/no-classname-concat": "error",

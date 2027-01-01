@@ -11,6 +11,7 @@ import { GraduationEstimateNotice } from '#/components/graduation/GraduationNoti
 import { NumberInput } from '#/components/NumberInput';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
+import { NativeSelect } from '#/components/ui/native-select';
 import { planningModel, planGraduation, SCENARIOS } from '#/lib/curriculum/graduation';
 import { projectedSemester } from '#/lib/curriculum/statistics';
 import {
@@ -260,9 +261,8 @@ export function GraduationPlanner({
                 <label htmlFor={`${id}-load`} className="font-medium">
                     Matérias por semestre
                 </label>
-                <select
+                <NativeSelect
                     id={`${id}-load`}
-                    className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
                     value={maxSubjects}
                     onChange={(event) => setMaxSubjects(Number(event.target.value))}
                 >
@@ -271,15 +271,15 @@ export function GraduationPlanner({
                             {count}
                         </option>
                     ))}
-                </select>
+                </NativeSelect>
             </div>
             <div className="flex items-center justify-between gap-2 text-sm">
                 <label htmlFor={`${id}-fail`} className="font-medium">
                     E se eu reprovar em…
                 </label>
-                <select
+                <NativeSelect
                     id={`${id}-fail`}
-                    className="h-8 max-w-[60%] rounded-lg border border-input bg-background px-2 text-sm"
+                    className="max-w-[60%]"
                     value=""
                     onChange={(event) =>
                         event.target.value &&
@@ -292,7 +292,7 @@ export function GraduationPlanner({
                             {subject.name}
                         </option>
                     ))}
-                </select>
+                </NativeSelect>
             </div>
             {failures.length > 0 && (
                 <div className="flex flex-wrap gap-1">

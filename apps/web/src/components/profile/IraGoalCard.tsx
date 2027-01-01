@@ -7,6 +7,7 @@ import type { Classroom } from '#/queries/classrooms';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { MAX_IRA, iraGoal, iraWeight } from '#/lib/ira-goal';
 import { formatAcademicIndex } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
@@ -98,8 +99,7 @@ export function IraGoalCard({
                             </label>
                             <label className="col-span-3 flex flex-col gap-1 text-xs font-medium sm:col-span-1">
                                 Semestres futuros
-                                <select
-                                    className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
+                                <NativeSelect
                                     value={semesters}
                                     onChange={(event) =>
                                         setSemesters(Number(event.currentTarget.value))
@@ -112,12 +112,11 @@ export function IraGoalCard({
                                                 : `+ ${plural(value, 'semestre', 'semestres')}`}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </label>
                             <label className="col-span-3 flex flex-col gap-1 text-xs font-medium sm:col-span-1">
                                 Horas por semestre
-                                <select
-                                    className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+                                <NativeSelect
                                     value={hours}
                                     disabled={semesters === 0}
                                     onChange={(event) =>
@@ -129,7 +128,7 @@ export function IraGoalCard({
                                             {value}h
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </label>
                         </div>
                         {invalid && (

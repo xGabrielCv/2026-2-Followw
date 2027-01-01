@@ -17,6 +17,7 @@ import { Badge } from '#/components/ui/badge';
 import { Button, buttonVariants } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { Checkbox } from '#/components/ui/checkbox';
+import { NativeSelect } from '#/components/ui/native-select';
 import { flowTarget } from '#/lib/curriculum/target';
 import { schedulePlans } from '#/lib/planned-schedule';
 import { plural } from '#/lib/plural';
@@ -474,18 +475,17 @@ function Select({
     options: readonly (readonly [string, string])[];
 }) {
     return (
-        <select
+        <NativeSelect
             aria-label={label}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            className="h-9 rounded-lg border border-input bg-card px-2 text-sm"
         >
             {options.map(([key, text]) => (
                 <option key={key} value={key}>
                     {text}
                 </option>
             ))}
-        </select>
+        </NativeSelect>
     );
 }
 

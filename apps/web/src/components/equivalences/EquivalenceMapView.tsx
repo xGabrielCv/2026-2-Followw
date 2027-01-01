@@ -11,6 +11,7 @@ import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { ListCard } from '#/components/ListCard';
 import { LoadingText } from '#/components/LoadingText';
 import { SearchField } from '#/components/SearchField';
+import { SelectField } from '#/components/SelectField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
@@ -32,7 +33,6 @@ const VIEWS: View[] = ['curso', 'materia', 'meu'];
 type Sort = 'horas' | 'materias' | 'nome' | 'percentual';
 const SORTS: Sort[] = ['horas', 'percentual', 'materias', 'nome'];
 type SubjectSort = 'cursos' | 'equivalentes' | 'nome';
-const field = 'h-10 min-w-0 rounded-lg border border-input bg-background px-2 text-sm';
 const PAGE = 25;
 
 function why(credit: Credit, names: ReadonlyMap<string, string>): string {
@@ -244,21 +244,18 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
                     setShown(PAGE);
                 }}
             />
-            <label className="flex flex-col gap-1 px-1 text-sm">
-                <span className="text-xs text-muted-foreground">Quais equivalências contar</span>
-                <select
-                    className={field}
-                    value={chain}
-                    onChange={(event) => {
-                        setChain(event.currentTarget.value);
-                        setShown(PAGE);
-                    }}
-                >
-                    <option value="1">Só as diretas (A vale por B)</option>
-                    <option value="2">Diretas e uma em cadeia</option>
-                    <option value="3">Todas, inclusive equivalência de equivalência</option>
-                </select>
-            </label>
+            <SelectField
+                label="Quais equivalências contar"
+                value={chain}
+                onChange={(event) => {
+                    setChain(event.currentTarget.value);
+                    setShown(PAGE);
+                }}
+            >
+                <option value="1">Só as diretas (A vale por B)</option>
+                <option value="2">Diretas e uma em cadeia</option>
+                <option value="3">Todas, inclusive equivalência de equivalência</option>
+            </SelectField>
             <label className="flex items-center gap-2 px-1 text-sm">
                 <input
                     type="checkbox"
@@ -286,62 +283,52 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
 
             {view === 'curso' && (
                 <>
-                    <div className="grid grid-cols-2 gap-3 px-1 text-sm">
-                        <label className="flex flex-col gap-1">
-                            <span className="text-xs text-muted-foreground">Unidade</span>
-                            <select
-                                className={field}
-                                value={unit}
-                                onChange={(event) => {
-                                    setUnit(event.currentTarget.value);
-                                    setShown(PAGE);
-                                }}
-                            >
-                                <option value="">Todas</option>
-                                {units.map((item) => (
-                                    <option key={item} value={item}>
-                                        {item}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label className="flex flex-col gap-1">
-                            <span className="text-xs text-muted-foreground">Ordenar por</span>
-                            <select
-                                className={field}
-                                value={sort}
-                                onChange={(event) => {
-                                    setSort(
-                                        SORTS.find((item) => item === event.currentTarget.value) ??
-                                            'horas'
-                                    );
-                                    setShown(PAGE);
-                                }}
-                            >
-                                <option value="horas">Mais horas aproveitadas</option>
-                                <option value="percentual">Maior parte das obrigatórias</option>
-                                <option value="materias">Mais matérias</option>
-                                <option value="nome">Nome do curso</option>
-                            </select>
-                        </label>
-                        <label className="col-span-2 flex flex-col gap-1">
-                            <span className="text-xs text-muted-foreground">
-                                Mínimo das obrigatórias aproveitado
-                            </span>
-                            <select
-                                className={field}
-                                value={minShare}
-                                onChange={(event) => {
-                                    setMinShare(event.currentTarget.value);
-                                    setShown(PAGE);
-                                }}
-                            >
-                                <option value="0">Qualquer</option>
-                                <option value="0.1">Pelo menos 10%</option>
-                                <option value="0.25">Pelo menos 25%</option>
-                                <option value="0.5">Pelo menos 50%</option>
-                            </select>
-                        </label>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                        <SelectField
+                            label="Unidade"
+                            value={unit}
+                            onChange={(event) => {
+                                setUnit(event.currentTarget.value);
+                                setShown(PAGE);
+                            }}
+                        >
+                            <option value="">Todas</option>
+                            {units.map((item) => (
+                                <option key={item} value={item}>
+                                    {item}
+                                </option>
+                            ))}
+                        </SelectField>
+                        <SelectField
+                            label="Ordenar por"
+                            value={sort}
+                            onChange={(event) => {
+                                setSort(
+                                    SORTS.find((item) => item === event.currentTarget.value) ??
+                                        'horas'
+                                );
+                                setShown(PAGE);
+                            }}
+                        >
+                            <option value="horas">Mais horas</option>
+                            <option value="percentual">Maior porcentagem</option>
+                            <option value="materias">Mais matérias</option>
+                            <option value="nome">Nome do curso</option>
+                        </SelectField>
+                        <SelectField
+                            className="col-span-2"
+                            label="Mínimo das obrigatórias aproveitado"
+                            value={minShare}
+                            onChange={(event) => {
+                                setMinShare(event.currentTarget.value);
+                                setShown(PAGE);
+                            }}
+                        >
+                            <option value="0">Qualquer</option>
+                            <option value="0.1">Pelo menos 10%</option>
+                            <option value="0.25">Pelo menos 25%</option>
+                            <option value="0.5">Pelo menos 50%</option>
+                        </SelectField>
                         <label className="col-span-2 flex items-center gap-2">
                             <input
                                 type="checkbox"
@@ -444,22 +431,19 @@ export function EquivalenceMapView({ data, graph }: { data: Ready; graph: Equiva
 
             {view === 'materia' && (
                 <>
-                    <label className="flex flex-col gap-1 px-1 text-sm">
-                        <span className="text-xs text-muted-foreground">Ordenar por</span>
-                        <select
-                            className={field}
-                            value={subjectSort}
-                            onChange={(event) => {
-                                const next = event.currentTarget.value;
-                                if (next === 'cursos' || next === 'equivalentes' || next === 'nome')
-                                    setSubjectSort(next);
-                            }}
-                        >
-                            <option value="cursos">Vale em mais cursos</option>
-                            <option value="equivalentes">Mais equivalentes</option>
-                            <option value="nome">Nome da matéria</option>
-                        </select>
-                    </label>
+                    <SelectField
+                        label="Ordenar por"
+                        value={subjectSort}
+                        onChange={(event) => {
+                            const next = event.currentTarget.value;
+                            if (next === 'cursos' || next === 'equivalentes' || next === 'nome')
+                                setSubjectSort(next);
+                        }}
+                    >
+                        <option value="cursos">Vale em mais cursos</option>
+                        <option value="equivalentes">Mais equivalentes</option>
+                        <option value="nome">Nome da matéria</option>
+                    </SelectField>
                     <p className="px-1 text-xs text-muted-foreground" aria-live="polite">
                         {plural(subjects.length, 'matéria sua', 'matérias suas')} com equivalente ou
                         em mais de um curso

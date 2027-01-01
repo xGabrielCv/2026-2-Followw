@@ -30,6 +30,7 @@ import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
+import { NativeSelect } from '#/components/ui/native-select';
 import {
     buildComparisonSeries,
     evaluateMetricDiff,
@@ -551,18 +552,17 @@ function CompareCoursesContent() {
                                     <span className="font-medium text-muted-foreground">
                                         Cota (PAS/Vest):
                                     </span>
-                                    <select
+                                    <NativeSelect
                                         aria-label="Modalidade de comparação"
                                         value={quotaId}
                                         onChange={(e) => setQuotaId(e.target.value)}
-                                        className="h-10 max-w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm"
                                     >
                                         {PAS_QUOTA_CHOICES.map(([qid, qlabel]) => (
                                             <option key={qid} value={qid}>
                                                 {qlabel}
                                             </option>
                                         ))}
-                                    </select>
+                                    </NativeSelect>
                                 </label>
                                 <HelpHint
                                     topic={COMPARATOR_HELP_TOPICS.modalidade_ingresso}

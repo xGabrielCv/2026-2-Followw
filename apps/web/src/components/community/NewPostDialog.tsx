@@ -19,6 +19,7 @@ import {
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
+import { NativeSelect } from '#/components/ui/native-select';
 import { Textarea } from '#/components/ui/textarea';
 import { CAMPUS_LABELS, CAMPUSES } from '#/lib/campus';
 import {
@@ -249,9 +250,8 @@ export function NewPostForm({
                     </fieldset>
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="post-semester">Semestre em que cursou (opcional)</Label>
-                        <select
+                        <NativeSelect
                             id="post-semester"
-                            className="h-9 rounded-lg border border-input bg-background px-2 text-sm"
                             value={semester}
                             onChange={(event) => setSemester(event.target.value)}
                         >
@@ -261,7 +261,7 @@ export function NewPostForm({
                                     {value}
                                 </option>
                             ))}
-                        </select>
+                        </NativeSelect>
                     </div>
                 </>
             )}

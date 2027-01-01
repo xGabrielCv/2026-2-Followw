@@ -13,6 +13,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
+import { NativeSelect } from '#/components/ui/native-select';
 import { siteLabels, sites } from '#/lib/lost-item-sites';
 import { addDays, nowInBrasilia } from '#/lib/schedule';
 import { ApiError } from '#/queries/errors';
@@ -97,10 +98,10 @@ export function Options<T extends string>({
     return (
         <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             {label}
-            <select
+            <NativeSelect
                 aria-label={label}
                 required
-                className="h-10 w-full min-w-0 rounded-lg border bg-background px-2 text-sm font-normal text-foreground"
+                className="w-full"
                 value={value}
                 onChange={(event) => {
                     const next = values.find((option) => option === event.target.value);
@@ -117,7 +118,7 @@ export function Options<T extends string>({
                         {labels?.[option] ?? option}
                     </option>
                 ))}
-            </select>
+            </NativeSelect>
         </label>
     );
 }

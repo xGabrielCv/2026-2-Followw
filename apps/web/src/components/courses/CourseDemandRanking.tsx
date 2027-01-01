@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { Card } from '#/components/ui/card';
+import { NativeSelect } from '#/components/ui/native-select';
 import { courseCampusLabel } from '#/lib/course-search';
 import { titleCase } from '#/lib/profile';
 import { allCoursesCatalogQueryOptions } from '#/queries/courses';
@@ -95,26 +96,24 @@ export function CourseDemandRanking() {
                 )}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <select
+                <NativeSelect
                     aria-label="Critério do ranking de cursos"
                     value={mode}
                     onChange={(event) => {
                         const value = event.target.value;
                         if (isRankingMode(value)) setMode(value);
                     }}
-                    className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
                     {Object.entries(MODE_LABELS).map(([id, label]) => (
                         <option key={id} value={id}>
                             {label}
                         </option>
                     ))}
-                </select>
-                <select
+                </NativeSelect>
+                <NativeSelect
                     aria-label="Campus do ranking de cursos"
                     value={campus}
                     onChange={(event) => setCampus(event.target.value)}
-                    className="h-9 rounded-lg border border-border bg-background px-2 text-xs"
                 >
                     <option value="todos">Todos os campi</option>
                     {campi.map((name) => (
@@ -122,7 +121,7 @@ export function CourseDemandRanking() {
                             {name}
                         </option>
                     ))}
-                </select>
+                </NativeSelect>
             </div>
             {rows.length === 0 ? (
                 <p className="text-muted-foreground">Nenhum curso com dado neste filtro.</p>

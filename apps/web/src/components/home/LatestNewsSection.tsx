@@ -93,7 +93,7 @@ function NewsCarousel({ registration, news }: { registration: string; news: Clas
         <Card
             as="section"
             size="sm"
-            className="relative isolate gap-0 overflow-clip py-0"
+            className="relative isolate min-h-42 gap-0 overflow-clip py-0"
             aria-roledescription="carrossel"
             aria-label="Notícias recentes das turmas"
             onMouseEnter={() => setHovered(true)}
@@ -103,7 +103,11 @@ function NewsCarousel({ registration, news }: { registration: string; news: Clas
                 if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
             }}
         >
-            <div aria-live={hovered || focused ? 'polite' : 'off'} aria-atomic="true">
+            <div
+                className="flex flex-1 flex-col"
+                aria-live={hovered || focused ? 'polite' : 'off'}
+                aria-atomic="true"
+            >
                 <NewsContent key={newsKey(news[active])} item={news[active]} unseen={unseen} />
             </div>
             {count > 1 && (
@@ -144,7 +148,7 @@ function NewsContent({
 }) {
     const date = postDateLabel(post);
     return (
-        <div className="relative flex h-32 flex-col gap-2 overflow-hidden px-4 py-3">
+        <div className="relative flex min-h-32 flex-1 flex-col gap-2 overflow-hidden px-4 py-3">
             <Link
                 to="/turmas/$id"
                 params={{ id: classroom.id }}

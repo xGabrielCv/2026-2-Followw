@@ -1,15 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useHydrated } from '@tanstack/react-router';
-import {
-    Check,
-    HandHelping,
-    Hourglass,
-    Plus,
-    Search,
-    TriangleAlert,
-    Upload,
-    X
-} from 'lucide-react';
+import { Check, HandHelping, Hourglass, Plus, TriangleAlert, Upload, X } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import type { RequestItem, SubjectRequests } from '#/queries/community';
@@ -20,6 +11,7 @@ import { ErrorCard } from '#/components/ErrorState';
 import { LoadingText } from '#/components/LoadingText';
 import { UploadMaterialDialog } from '#/components/materials/UploadMaterialDialog';
 import { MinHint } from '#/components/MinHint';
+import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import {
@@ -32,6 +24,7 @@ import {
 } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
 import { Label } from '#/components/ui/label';
+import { NativeSelect } from '#/components/ui/native-select';
 import { useIsOwn } from '#/lib/author';
 import { useDebounced } from '#/lib/debounce';
 import {
@@ -65,9 +58,6 @@ import {
 import { meQueryOptions } from '#/queries/me';
 import { nameKey } from '#/queries/outcomes';
 import { searchQueryOptions } from '#/queries/search';
-
-const selectClass =
-    'h-10 w-full min-w-0 rounded-lg border bg-background px-2 text-sm font-normal text-foreground';
 
 /** Resumo do pedido em uma linha: tipo (ou o texto de "outra atividade"), semestre, docente e estado. */
 export function requestSummary(
@@ -482,8 +472,7 @@ function RequestForm({ initialCode, onDone }: { initialCode?: string; onDone: ()
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-sm font-medium">
                     Semestre (opcional)
-                    <select
-                        className={selectClass}
+                    <NativeSelect
                         value={semester}
                         onChange={(event) => setSemester(event.target.value)}
                     >
@@ -493,12 +482,11 @@ function RequestForm({ initialCode, onDone }: { initialCode?: string; onDone: ()
                                 {item}
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
                     Docente (opcional)
-                    <select
-                        className={selectClass}
+                    <NativeSelect
                         value={professorChoice}
                         disabled={!subject || professors.length === 0}
                         onChange={(event) => setProfessor(event.target.value)}
@@ -513,7 +501,7 @@ function RequestForm({ initialCode, onDone }: { initialCode?: string; onDone: ()
                                 {titleCase(name)}
                             </option>
                         ))}
-                    </select>
+                    </NativeSelect>
                 </label>
             </div>
             {subject && (
@@ -639,21 +627,14 @@ function SubjectPicker({
                 <label htmlFor={`${listId}-input`} className="text-sm font-medium">
                     {mine.length > 0 ? 'Ou busque outra matéria' : 'Matéria (código ou nome)'}
                 </label>
-                <div className="relative">
-                    <Search
-                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        id={`${listId}-input`}
-                        value={text}
-                        maxLength={32}
-                        autoComplete="off"
-                        placeholder="Ex.: FGA 0030 ou estrutura de dados 2"
-                        className="pl-9"
-                        onChange={(event) => setText(event.target.value)}
-                    />
-                </div>
+                <SearchField
+                    id={`${listId}-input`}
+                    value={text}
+                    maxLength={32}
+                    autoComplete="off"
+                    placeholder="Ex.: FGA 0030 ou estrutura de dados 2"
+                    onChange={(event) => setText(event.target.value)}
+                />
                 <MinHint value={text} min={3} />
                 {enabled && search.isPending && <LoadingText>Buscando...</LoadingText>}
                 {enabled && search.isLoadingError && (
