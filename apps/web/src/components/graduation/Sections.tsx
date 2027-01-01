@@ -31,6 +31,9 @@ import {
     requirements,
     SCENARIOS,
     subjectStatus,
+    termHours,
+    termSubjects,
+    totalHours,
     unlockedByEnrolled
 } from '#/lib/graduation-plan';
 import { plural } from '#/lib/plural';
@@ -46,10 +49,30 @@ export const hours = (value: number) => `${value.toLocaleString('pt-BR')}h`;
 export const name = (subject: FlowSubject) => titleCase(subject.name);
 export const fold = (text: string) =>
     text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const perSemester = (plan: GraduationPlan) =>
+    plan.remainingSemesters > 0 ? Math.ceil(totalHours(plan) / plan.remainingSemesters) : 0;
 export const PENDING = new Set<AcademicState>(['pending', 'overdue', 'unknown']);
 
-export const DISCLAIMER =
-    'Estimativa por regras com o fluxo obrigatório: respeita pré-requisitos e correquisitos, mas não confirma oferta, vagas, optativas nem complementares. Confira sempre no SIGAA.';
+/** O que a data cobre e o que não cobre. */
+export function disclaimer({ planning }: Pick<Ready, 'planning'>): string {
+    const electives =
+        planning.state.optional === undefined
+            ? 'As optativas ficam fora da conta, porque o SIGAA não informou quantas horas faltam.'
+            : 'As optativas que faltam no SIGAA entram no espaço que sobra em cada semestre, contadas como matérias de 60h.';
+    return `Estimativa por regras: as obrigatórias seguem os pré-requisitos e correquisitos do fluxo. ${electives} Não confirma oferta, vagas nem complementares. Confira sempre no SIGAA.`;
+}
+
+/** "2 obrigatórias (120h) e 1.260h de optativas" */
+export function loadText({
+    subjects,
+    hours: mandatory,
+    optional
+}: Pick<ReturnType<typeof forecast>, 'subjects' | 'hours' | 'optional'>): string {
+    const electives = optional > 0 ? `${hours(optional)} de optativas` : '';
+    if (subjects === 0) return electives;
+    const required = `${plural(subjects, 'obrigatória', 'obrigatórias')} (${hours(mandatory)})`;
+    return electives ? `${required} e ${electives}` : required;
+}
 
 export function IdealBanner({ children }: { children: React.ReactNode }) {
     return <p className="rounded-xl bg-primary/10 p-3 text-sm">{children}</p>;
@@ -102,12 +125,20 @@ export function BlockedNote({ blocked }: { blocked: GraduationPlan['blocked'] })
     );
 }
 
+function ElectivesLabel({ count }: { count: number }) {
+    return (
+        <span className="min-w-0 text-muted-foreground">
+            {plural(count, 'optativa', 'optativas')} à sua escolha
+        </span>
+    );
+}
+
 export function TermList({ plan, current }: { plan: GraduationPlan; current: string }) {
     if (plan.terms.length === 0)
         return plan.blocked.length > 0 ? (
             <BlockedNote blocked={plan.blocked} />
         ) : (
-            <Note>Não há matérias obrigatórias pendentes no plano.</Note>
+            <Note>Não há matérias pendentes no plano.</Note>
         );
     return (
         <>
@@ -121,12 +152,8 @@ export function TermList({ plan, current }: { plan: GraduationPlan; current: str
                                     {projectedSemester(current, term.index)}
                                 </h3>
                                 <span className="text-xs text-muted-foreground">
-                                    {plural(
-                                        term.subjects.length + term.failed.length,
-                                        'matéria',
-                                        'matérias'
-                                    )}{' '}
-                                    · {hours(term.hours)}
+                                    {plural(termSubjects(term), 'matéria', 'matérias')} ·{' '}
+                                    {hours(termHours(term))}
                                 </span>
                             </div>
                             <ul className="divide-y divide-border px-3 text-sm">
@@ -157,6 +184,14 @@ export function TermList({ plan, current }: { plan: GraduationPlan; current: str
                                         </span>
                                     </li>
                                 ))}
+                                {term.optional.subjects > 0 && (
+                                    <li className="flex justify-between gap-2 py-1.5">
+                                        <ElectivesLabel count={term.optional.subjects} />
+                                        <span className="shrink-0 text-xs text-muted-foreground">
+                                            {hours(term.optional.hours)}
+                                        </span>
+                                    </li>
+                                )}
                             </ul>
                         </Card>
                     </li>
@@ -178,8 +213,8 @@ export function Headline({ plan, current }: { plan: GraduationPlan; current: str
                 {result.blocked.length > 0
                     ? `${plural(result.subjects - result.blocked.length, 'matéria coube', 'matérias couberam')} no plano e ${plural(result.blocked.length, 'ficou', 'ficaram')} de fora. Veja quais abaixo.`
                     : result.lastSemester
-                      ? `${plural(result.semesters, 'semestre', 'semestres')} a partir de ${projectedSemester(current, 1)} · ${plural(result.subjects, 'matéria', 'matérias')} · ${hours(result.hours)}`
-                      : 'Todas as obrigatórias já estão cumpridas ou em curso.'}
+                      ? `${plural(result.semesters, 'semestre', 'semestres')} a partir de ${projectedSemester(current, 1)} · ${loadText(result)}`
+                      : 'Obrigatórias e optativas já estão cumpridas ou em curso.'}
             </p>
         </Card>
     );
@@ -399,14 +434,11 @@ export function ForecastSection({ data }: { data: Ready }) {
             />
             <div className="grid grid-cols-3 gap-2 text-center">
                 {[
-                    { label: 'Matérias', value: String(plan.remainingSubjects) },
-                    { label: 'Horas', value: hours(plan.remainingHours) },
+                    { label: 'Obrigatórias', value: hours(plan.remainingHours) },
+                    { label: 'Optativas', value: hours(plan.optionalHours) },
                     {
                         label: 'Por semestre',
-                        value:
-                            plan.remainingSemesters > 0
-                                ? hours(Math.round(plan.remainingHours / plan.remainingSemesters))
-                                : '—'
+                        value: plan.remainingSemesters > 0 ? hours(perSemester(plan)) : '—'
                     }
                 ].map((item) => (
                     <Card key={item.label} size="sm" className="gap-0 p-2">
@@ -427,7 +459,7 @@ export function ForecastSection({ data }: { data: Ready }) {
                 </ul>
             </Card>
             <TermList plan={plan} current={data.semester} />
-            <Note>{DISCLAIMER}</Note>
+            <Note>{disclaimer(data)}</Note>
             <FlowLink
                 data={data}
                 to="estatisticas"
@@ -493,12 +525,12 @@ export function FastestSection({ data }: { data: Ready }) {
             <p className="rounded-xl bg-primary/10 p-3 text-sm">
                 {saved > 0
                     ? `Pegando sempre o máximo permitido${max ? ` (até ${hours(max)} por semestre)` : ''} e priorizando as matérias que destravam outras, você economiza ${plural(saved, 'semestre', 'semestres')} em relação ao ritmo normal.`
-                    : 'O ritmo normal já é o mais curto possível: as cadeias de pré-requisitos é que definem o prazo.'}
+                    : 'O ritmo normal já é o mais curto possível, pelos pré-requisitos e pela carga que falta.'}
             </p>
             <TermList plan={fast} current={data.semester} />
             <Note>
                 As matérias de cada semestre são ordenadas pela maior cadeia de pré-requisitos por
-                trás delas. {DISCLAIMER}
+                trás delas. {disclaimer(data)}
             </Note>
         </div>
     );
@@ -550,8 +582,8 @@ export function NextTermSection({ data }: { data: Ready }) {
                             Sugestão para {projectedSemester(data.semester, 1)}
                         </p>
                         <p className="text-2xl font-semibold text-primary">
-                            {plural(next.subjects.length, 'matéria', 'matérias')} ·{' '}
-                            {hours(next.hours)}
+                            {plural(termSubjects(next), 'matéria', 'matérias')} ·{' '}
+                            {hours(termHours(next))}
                         </p>
                     </Card>
                     <ListCard>
@@ -568,15 +600,20 @@ export function NextTermSection({ data }: { data: Ready }) {
                                 </span>
                             </div>
                         ))}
-                    </ListCard>
-                    {data.user.period_max_workload != null &&
-                        next.hours > data.user.period_max_workload && (
-                            <p className="rounded-xl bg-warning/10 p-3 text-sm">
-                                Essa sugestão passa do máximo de{' '}
-                                {hours(data.user.period_max_workload)} por semestre do seu curso.
-                                Tire algumas matérias ao montar a grade.
-                            </p>
+                        {next.optional.subjects > 0 && (
+                            <Link
+                                to="/formatura/$secao"
+                                params={{ secao: 'optativas' }}
+                                className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                            >
+                                <ElectivesLabel count={next.optional.subjects} />
+                                <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                                    Ver a lista
+                                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                                </span>
+                            </Link>
                         )}
+                    </ListCard>
                     {others.length > 0 && (
                         <Disclosure
                             summaryClassName="font-semibold"
@@ -602,12 +639,12 @@ export function NextTermSection({ data }: { data: Ready }) {
                 <BlockedNote blocked={plan.blocked} />
             ) : (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                    Não há obrigatórias pendentes para sugerir. Veja as optativas e complementares.
+                    Não há matérias pendentes para sugerir. Confira as complementares.
                 </p>
             )}
             <Note>
                 A sugestão prioriza as matérias que destravam mais outras. A oferta de turmas e os
-                horários você confere no simulador de grades. {DISCLAIMER}
+                horários você confere no simulador de grades. {disclaimer(data)}
             </Note>
         </div>
     );
@@ -994,6 +1031,11 @@ export function AssistantSection({ data }: { data: Ready }) {
                                     : 'Não há obrigatórias pendentes para sugerir.'
                             }
                         />
+                        {(plan.terms[0]?.optional.subjects ?? 0) > 0 && (
+                            <p className="text-sm">
+                                <ElectivesLabel count={plan.terms[0].optional.subjects} />
+                            </p>
+                        )}
                     </>
                 )}
                 {question === 'free' && (
@@ -1067,7 +1109,7 @@ export function AssistantSection({ data }: { data: Ready }) {
                         <strong>
                             {forecastText(
                                 forecast(fastestPlan, data.semester),
-                                'agora: nada obrigatório pendente'
+                                'agora: nada pendente'
                             )}
                         </strong>
                         , pegando o máximo permitido por semestre. No ritmo normal, seria{' '}
@@ -1098,12 +1140,13 @@ export function AssistantSection({ data }: { data: Ready }) {
                         {plan.remainingSemesters > 0 && (
                             <> (até {projectedSemester(data.semester, plan.remainingSemesters)})</>
                         )}
-                        , com {plural(plan.remainingSubjects, 'obrigatória', 'obrigatórias')} e{' '}
-                        {hours(plan.remainingHours)}.
+                        {plan.remainingSemesters > 0 &&
+                            `: ${loadText(forecast(plan, data.semester))}`}
+                        .
                         {plan.blocked.length > 0 &&
                             ` ${plural(plan.blocked.length, 'matéria ficou', 'matérias ficaram')} fora dessa conta por falta de pré-requisito confirmado.`}
                         {requirements(data.user.workload)
-                            .filter((row) => row.pending > 0 && row.id !== 'mandatory')
+                            .filter((row) => row.pending > 0 && row.id === 'complementary')
                             .map(
                                 (row) =>
                                     ` Ainda faltam ${hours(row.pending)} de ${row.label.toLowerCase()}.`
@@ -1128,27 +1171,10 @@ export function AssistantSection({ data }: { data: Ready }) {
                 )}
                 {question === 'perhours' && (
                     <p className="text-sm">
-                        No ritmo normal, cerca de{' '}
-                        <strong>
-                            {hours(
-                                plan.remainingSemesters > 0
-                                    ? Math.ceil(plan.remainingHours / plan.remainingSemesters)
-                                    : 0
-                            )}
-                        </strong>{' '}
-                        por semestre ({plural(plan.remainingSemesters, 'semestre', 'semestres')}).
-                        Para formar o mais cedo possível, cerca de{' '}
-                        <strong>
-                            {hours(
-                                fastestPlan.remainingSemesters > 0
-                                    ? Math.ceil(
-                                          fastestPlan.remainingHours /
-                                              fastestPlan.remainingSemesters
-                                      )
-                                    : 0
-                            )}
-                        </strong>
-                        .
+                        No ritmo normal, cerca de <strong>{hours(perSemester(plan))}</strong> por
+                        semestre ({plural(plan.remainingSemesters, 'semestre', 'semestres')}). Para
+                        formar o mais cedo possível, cerca de{' '}
+                        <strong>{hours(perSemester(fastestPlan))}</strong>.
                     </p>
                 )}
                 {question === 'count' && (
@@ -1439,13 +1465,27 @@ function NeedAnswer({ status }: { status: NonNullable<ReturnType<typeof subjectS
 
 export function TargetSection({ data }: { data: Ready }) {
     const { model, state } = data.planning;
-    const fastest = useMemo(() => planFor(model, state, fastestScenario(null)), [model, state]);
+    const courseMax = data.user.period_max_workload ?? null;
+    const fastest = useMemo(
+        () => planFor(model, state, fastestScenario(courseMax)),
+        [model, state, courseMax]
+    );
     const minimum = Math.max(1, fastest.remainingSemesters);
     const [extra, setExtra] = useState(1);
     const semesters = minimum + extra - 1;
-    const pace = useMemo(() => paceFor(model, state, semesters), [model, state, semesters]);
+    const pace = useMemo(
+        () => paceFor(model, state, semesters, { maxHours: courseMax }),
+        [model, state, semesters, courseMax]
+    );
     const options = Array.from({ length: 8 }, (_, index) => minimum + index);
     const target = projectedSemester(data.semester, semesters);
+    if (fastest.remainingSemesters === 0)
+        return (
+            <div className="flex flex-col gap-3">
+                <TermList plan={fastest} current={data.semester} />
+                <Note>{disclaimer(data)}</Note>
+            </div>
+        );
     return (
         <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 px-1 text-sm">
@@ -1472,32 +1512,23 @@ export function TargetSection({ data }: { data: Ready }) {
                             até {plural(pace.maxSubjects, 'matéria', 'matérias')} por semestre
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {plural(pace.plan.remainingSubjects, 'obrigatória', 'obrigatórias')} em{' '}
-                            {plural(pace.plan.remainingSemesters, 'semestre', 'semestres')} ·{' '}
-                            {hours(pace.plan.remainingHours)}
-                            {pace.plan.remainingSemesters > 0 &&
-                                ` · cerca de ${hours(Math.round(pace.plan.remainingHours / pace.plan.remainingSemesters))} por semestre`}
+                            {loadText(forecast(pace.plan, data.semester))} em{' '}
+                            {plural(pace.plan.remainingSemesters, 'semestre', 'semestres')} · cerca
+                            de {hours(perSemester(pace.plan))} por semestre
+                            {courseMax !== null &&
+                                `, sem passar do máximo de ${hours(courseMax)} do seu curso`}
+                            .
                         </p>
                     </Card>
-                    {data.user.period_max_workload != null &&
-                        pace.plan.terms.some(
-                            (term) => term.hours > (data.user.period_max_workload ?? 0)
-                        ) && (
-                            <p className="rounded-xl bg-warning/10 p-3 text-sm">
-                                Algum semestre desse plano passa do máximo de{' '}
-                                {hours(data.user.period_max_workload)} do seu curso. Escolha um
-                                prazo mais longo ou peça autorização à coordenação.
-                            </p>
-                        )}
                     <TermList plan={pace.plan} current={data.semester} />
                 </>
             ) : (
                 <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                    Em {target} não dá: as cadeias de pré-requisitos pedem pelo menos{' '}
+                    Em {target} não dá: pelos pré-requisitos e pela carga que falta, são pelo menos{' '}
                     {plural(minimum, 'semestre', 'semestres')}.
                 </p>
             )}
-            <Note>{DISCLAIMER}</Note>
+            <Note>{disclaimer(data)}</Note>
         </div>
     );
 }

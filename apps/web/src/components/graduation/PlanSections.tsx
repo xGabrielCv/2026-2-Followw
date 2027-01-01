@@ -7,7 +7,7 @@ import { ErrorCard, StaleDataNotice } from '#/components/ErrorState';
 import { FreeCreditsEstimator } from '#/components/graduation/FreeCreditsEstimator';
 import {
     BlockedNote,
-    DISCLAIMER,
+    disclaimer,
     FlowLink,
     fold,
     hours,
@@ -41,6 +41,7 @@ import {
     recoveryPace,
     requirements,
     SCENARIOS,
+    totalHours,
     type ChecklistAuto
 } from '#/lib/graduation-plan';
 import { accountStore, flushLocalStorage } from '#/lib/local-storage';
@@ -227,7 +228,7 @@ export function FailureSection({ data }: { data: Ready }) {
             )}
             <Note>
                 A carga a mais precisa caber no limite de horas do seu curso e nos horários das
-                turmas. {DISCLAIMER}
+                turmas. {disclaimer(data)}
             </Note>
             <FlowLink
                 data={data}
@@ -845,7 +846,7 @@ export function MyPaceSection({ data }: { data: Ready }) {
     );
     const needed =
         normal.remainingSemesters > 0
-            ? Math.ceil(normal.remainingHours / normal.remainingSemesters)
+            ? Math.ceil(totalHours(normal) / normal.remainingSemesters)
             : 0;
     return (
         <div className="flex flex-col gap-3">
@@ -903,7 +904,7 @@ export function MyPaceSection({ data }: { data: Ready }) {
                     </Card>
                 </>
             )}
-            <Note>A média usa os últimos 4 semestres com aprovação. {DISCLAIMER}</Note>
+            <Note>A média usa os últimos 4 semestres com aprovação. {disclaimer(data)}</Note>
             <FlowLink
                 data={data}
                 to="estatisticas"
@@ -939,7 +940,7 @@ export function FreeHoursSection({ data }: { data: Ready }) {
                     {[0, 1, 2, 3, 4].map((count) => (
                         <option key={count} value={count}>
                             {plural(plan.remainingSemesters + count, 'semestre', 'semestres')}
-                            {count === 0 ? ' (previsão do fluxo)' : ` (+${count})`}
+                            {count === 0 ? ' (ritmo normal)' : ` (+${count})`}
                         </option>
                     ))}
                 </select>
@@ -997,14 +998,14 @@ export function FreeHoursSection({ data }: { data: Ready }) {
             )}
             {last && (
                 <Note>
-                    Previsão do fluxo obrigatório: {forecastText(forecast(plan, data.semester))}.
+                    Previsão no ritmo normal: {forecastText(forecast(plan, data.semester))}.
                 </Note>
             )}
             <FreeCreditsEstimator
                 pendingOptionalHours={data.user.workload?.pending_optional}
                 pendingComplementaryHours={data.user.workload?.pending_complementary}
             />
-            <Note>{DISCLAIMER}</Note>
+            <Note>{disclaimer(data)}</Note>
         </div>
     );
 }

@@ -384,17 +384,41 @@ describe('planejamento de formatura: o que a tela promete', () => {
         expect(text(view)).not.toContain('SIGAA (900h)');
     });
 
-    test('sem obrigatória pendente, o prazo não inventa um mínimo de matérias', async () => {
-        const { view } = await renderPath(
-            '/formatura/prazo',
-            {},
-            { history: [passed('OBR0001'), passed('OBR0002')], user: { max_semesters: 4 } }
-        );
-        await dom.testing.waitFor(() =>
-            expect(text(view)).toContain('Nenhuma obrigatória pendente')
-        );
+    const done = [passed('OBR0001'), passed('OBR0002')];
+    const workload = { ...USER.workload!, pending_mandatory: 0, pending_optional: 0 };
+
+    test('sem nada pendente, o prazo e a meta não inventam um mínimo de matérias', async () => {
+        const data = { history: done, user: { max_semesters: 4, workload } };
+        const { view } = await renderPath('/formatura/prazo', {}, data);
+        await dom.testing.waitFor(() => expect(text(view)).toContain('Nada pendente além'));
         expect(text(view)).not.toContain('Nem com 10 matérias');
         expect(text(view)).not.toContain('o mínimo é');
+        dom.testing.cleanup();
+
+        const target = (await renderPath('/formatura/meta-semestre', {}, data)).view;
+        await dom.testing.waitFor(() =>
+            expect(text(target)).toContain('Não há matérias pendentes no plano')
+        );
+        expect(text(target)).not.toContain('0 semestres');
+    });
+
+    test('obrigatórias cumpridas não escondem as optativas que faltam', async () => {
+        const data = { history: done, user: { workload: { ...workload, pending_optional: 660 } } };
+        // 660h são onze optativas: três semestres de cinco
+        for (const [secao, esperado] of [
+            ['previsao', '2028.1'],
+            ['trajetoria-curta', '660h de optativas'],
+            ['meta-semestre', '660h de optativas em 2 semestres'],
+            ['proxima-grade', '5 optativas à sua escolha'],
+            ['prazo', 'contando as optativas que faltam']
+        ]) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- uma tela por vez no mesmo documento
+            const { view } = await renderPath(`/formatura/${secao}`, {}, data);
+            // oxlint-disable-next-line eslint/no-await-in-loop
+            await dom.testing.waitFor(() => expect(text(view)).toContain(esperado));
+            expect(text(view)).not.toContain('Sem pendências');
+            dom.testing.cleanup();
+        }
     });
 
     test('na matriz automática valem as pendências oficiais do SIGAA', async () => {

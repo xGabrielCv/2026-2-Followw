@@ -8,6 +8,7 @@ import type { UserProfile } from '#/queries/me';
 import { academicState, normalizeCurriculum } from '#/lib/curriculum/model';
 import { buildCompletedMap, estimatedProgressBreakdown } from '#/lib/curriculum/progress';
 import { flowTarget } from '#/lib/curriculum/target';
+import { pendingElectives, withElectives } from '#/lib/graduation-plan';
 import { currentRegularSemester } from '#/lib/offer';
 import { nowInBrasilia } from '#/lib/schedule';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
@@ -114,8 +115,15 @@ export function useGraduationData() {
     const planning = useMemo(() => {
         if (!activeMatrix || !history.data) return null;
         const model = normalizeCurriculum(activeMatrix);
-        return { model, state: academicState(history.data, currentPeriod, codes) };
-    }, [activeMatrix, history.data, currentPeriod, codes]);
+        const state = academicState(history.data, currentPeriod, codes);
+        return {
+            model,
+            state: withElectives(
+                state,
+                effectiveUser ? pendingElectives(effectiveUser, history.data, model) : undefined
+            )
+        };
+    }, [activeMatrix, history.data, currentPeriod, codes, effectiveUser]);
     const status = !hydrated
         ? ('loading' as const)
         : !user
