@@ -59,7 +59,7 @@ const course = (
         outside_equivalences: outside
     });
 
-const with_ =
+const having =
     (done: string[], enrolled: string[] = []) =>
     (item: FlowSubject) =>
         done.includes(item.code)
@@ -76,21 +76,21 @@ const replaced = course([[subject('A')], [subject('B', { prerequisites: refs(['A
 });
 
 test('código antigo citado como requisito: quem vale por ele libera a matéria', () => {
-    const plan = planFor(replaced, with_([]), fast);
+    const plan = planFor(replaced, having([]), fast);
     expect(plan.blocked).toEqual([]);
     expect(plan.terms.map((term) => codes(term.subjects))).toEqual([['A'], ['B']]);
-    expect(codes(missingChain(replaced, with_([]), 'B'))).toEqual(['A', 'B']);
-    expect(flowStatistics(replaced, with_([])).remainingSemesters).toBe(2);
+    expect(codes(missingChain(replaced, having([]), 'B'))).toEqual(['A', 'B']);
+    expect(flowStatistics(replaced, having([])).remainingSemesters).toBe(2);
     expect(codes(replaced.unlocks.get('A') ?? [])).toEqual(['B']);
 
-    const before = subjectStatus(replaced, with_([]), 'B');
+    const before = subjectStatus(replaced, having([]), 'B');
     expect(before?.canTake).toBe(false);
-    expect(before && outsideRequirements(replaced, with_([]), before)).toEqual([]);
+    expect(before && outsideRequirements(replaced, having([]), before)).toEqual([]);
 
-    const after = subjectStatus(replaced, with_(['A']), 'B');
+    const after = subjectStatus(replaced, having(['A']), 'B');
     expect(after?.canTake).toBe(true);
-    expect(codes(availableNow(replaced, with_(['A'])))).toEqual(['B']);
-    const [running] = unlockedByEnrolled(replaced, with_([], ['A']));
+    expect(codes(availableNow(replaced, having(['A'])))).toEqual(['B']);
+    const [running] = unlockedByEnrolled(replaced, having([], ['A']));
     expect(codes(running.opens)).toEqual(['B']);
 });
 
@@ -106,11 +106,11 @@ test('sem cadastro que diga quem vale, a matéria continua fora do plano com o m
             [[subject('A')], [subject('B', { prerequisites: refs(['ANTIGA']) })]],
             outside
         );
-        const plan = planFor(model, with_(['A']), fast);
+        const plan = planFor(model, having(['A']), fast);
         expect(plan.blocked).toMatchObject([
             { code: 'B', reason: 'pré-requisito não confirmado no histórico nem neste plano' }
         ]);
-        expect(subjectStatus(model, with_(['A']), 'B')?.canTake).toBe(false);
+        expect(subjectStatus(model, having(['A']), 'B')?.canTake).toBe(false);
     }
 });
 
@@ -119,9 +119,9 @@ test('o conjunto só vale inteiro, e equivalente de equivalente não conta', () 
         [[subject('A'), subject('C')], [subject('B', { prerequisites: refs(['ANTIGA']) })]],
         { ANTIGA: [['A', 'C']] }
     );
-    expect(subjectStatus(pair, with_(['A']), 'B')?.canTake).toBe(false);
-    expect(subjectStatus(pair, with_(['A', 'C']), 'B')?.canTake).toBe(true);
-    expect(codes(missingChain(pair, with_([]), 'B'))).toEqual(['A', 'C', 'B']);
+    expect(subjectStatus(pair, having(['A']), 'B')?.canTake).toBe(false);
+    expect(subjectStatus(pair, having(['A', 'C']), 'B')?.canTake).toBe(true);
+    expect(codes(missingChain(pair, having([]), 'B'))).toEqual(['A', 'C', 'B']);
 
     const chained = course(
         [
@@ -131,8 +131,8 @@ test('o conjunto só vale inteiro, e equivalente de equivalente não conta', () 
         ],
         { ANTIGA: [['MEIO']], MEIO: [['A']] }
     );
-    expect(subjectStatus(chained, with_(['A']), 'D')?.canTake).toBe(true);
-    expect(subjectStatus(chained, with_(['A']), 'B')?.canTake).toBe(false);
+    expect(subjectStatus(chained, having(['A']), 'D')?.canTake).toBe(true);
+    expect(subjectStatus(chained, having(['A']), 'B')?.canTake).toBe(false);
 });
 
 test('optativa da matriz citada como requisito usa as equivalências dela', () => {
@@ -141,7 +141,7 @@ test('optativa da matriz citada como requisito usa as equivalências dela', () =
         undefined,
         [subject('OPT', { specific_equivalences: refs(['A']) })]
     );
-    expect(planFor(model, with_([]), fast).blocked).toEqual([]);
+    expect(planFor(model, having([]), fast).blocked).toEqual([]);
 });
 
 test('entre duas opções de fora, as contas usam a mais curta', () => {
@@ -153,16 +153,16 @@ test('entre duas opções de fora, as contas usam a mais curta', () => {
         ],
         { ANTIGA: [['D'], ['A']] }
     );
-    expect(codes(missingChain(model, with_([]), 'B'))).toEqual(['A', 'B']);
-    expect(flowStatistics(model, with_([])).remainingSemesters).toBe(2);
-    expect(planFor(model, with_([]), fast).remainingSemesters).toBe(2);
+    expect(codes(missingChain(model, having([]), 'B'))).toEqual(['A', 'B']);
+    expect(flowStatistics(model, having([])).remainingSemesters).toBe(2);
+    expect(planFor(model, having([]), fast).remainingSemesters).toBe(2);
 });
 
 test('correquisito de fora: entra junto com quem vale por ele, ou diz que não foi confirmado', () => {
     const together = course([[subject('T', { corequisites: refs(['ANTIGA']) }), subject('P')]], {
         ANTIGA: [['P']]
     });
-    const plan = planFor(together, with_([]), fast);
+    const plan = planFor(together, having([]), fast);
     expect(plan.terms.map((term) => codes(term.subjects).toSorted())).toEqual([['P', 'T']]);
 
     // a U depende da T, que nunca entra: o motivo não pode ser falta de espaço
@@ -173,7 +173,7 @@ test('correquisito de fora: entra junto com quem vale por ele, ou diz que não f
         ]
     ]);
     const reason = 'correquisito não confirmado no histórico nem neste plano';
-    expect(planFor(alone, with_([]), fast).blocked).toMatchObject([
+    expect(planFor(alone, having([]), fast).blocked).toMatchObject([
         { code: 'T', reason },
         { code: 'U', reason }
     ]);
@@ -185,7 +185,7 @@ test('equivalência que só vale na matriz também tira a matéria do plano', ()
         [subject('B', { specific_equivalences: refs(['A']) })],
         [subject('C', { prerequisites: refs(['B']) })]
     ]);
-    const plan = planFor(model, with_(['A']), fast);
+    const plan = planFor(model, having(['A']), fast);
     expect(plan.terms.map((term) => codes(term.subjects))).toEqual([['C']]);
 });
 
@@ -215,7 +215,7 @@ test('teto de horas apertado: o plano sai no menor número de semestres', () => 
             subject('D', { hours: 90 })
         ]
     ]);
-    const plan = planGraduation(model, with_([]), { maxSubjects: 3, maxHours: 120, failures: [] });
+    const plan = planGraduation(model, having([]), { maxSubjects: 3, maxHours: 120, failures: [] });
     expect(plan.remainingSemesters).toBe(2);
     expect(plan.terms.map((term) => term.hours)).toEqual([120, 120]);
 });
