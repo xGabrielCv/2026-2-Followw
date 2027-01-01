@@ -137,7 +137,8 @@ test('planejamento de formatura: menu com dezoito opções e cada uma abre com d
     });
     await expect(page.getByRole('button', { name: /Optativas/ })).toBeVisible();
     await page.getByRole('button', { name: /Optativas/ }).click();
-    await expect(page.getByText(/SIGAA/).first()).toBeVisible();
+    // o aluno do exemplo não tem as horas no SIGAA: a tela diz de onde tirou as que mostra
+    await expect(page.getByText(/estimadas pela matriz e pelo seu histórico/)).toBeVisible();
     await page.screenshot({ path: `${artifacts}/formatura-progresso.png`, fullPage: true });
 
     await backToHub();
