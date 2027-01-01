@@ -317,11 +317,12 @@ class UnbDashboardSummary(BaseModel):
 
     total_cursos: int
     total_campi: int
-    ingressantes: int
     matriculados: int
-    concluintes: int
-    trancados: int
-    evadidos: int
+    # `None` = a edição do Anuário não publicou o número (nunca 0).
+    ingressantes: int | None = None
+    concluintes: int | None = None
+    trancados: int | None = None
+    evadidos: int | None = None
     taxa_media_formacao: float | None = None
     taxa_media_evasao: float | None = None
     resumo_campi: list[CampusDashboardSummary] = []
@@ -461,13 +462,8 @@ def _match_pas_record(
         ):
             matches.append(item)
 
-    if len(matches) == 1:
-        return matches[0]
-    # Quando a matriz do curso ainda não foi informada (ex.: card na busca), se há apenas 1
-    # registro com mesmo campus+nome+turno ignorando grau, ou todos têm o mesmo mínimo:
-    if not matches and canon_degree:
-        return None
-    return None
+    # Dois registros possíveis é dúvida: melhor nenhum corte do que o de outro curso.
+    return matches[0] if len(matches) == 1 else None
 
 
 def _match_dpo_course(
@@ -995,7 +991,7 @@ def _anuario_dashboard(
         matriculados=reference["matriculados"],
         concluintes=reference["concluintes"],
         trancados=reference["trancados"],
-        evadidos=evasion_ref["evadidos"] if evasion_ref else 0,
+        evadidos=evasion_ref["evadidos"] if evasion_ref else None,
         taxa_media_formacao=reference["taxa_formacao"],
         taxa_media_evasao=evasion_ref["taxa_evasao"] if evasion_ref else None,
         resumo_campi=resumo_campi,

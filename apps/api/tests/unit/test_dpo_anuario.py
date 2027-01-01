@@ -291,6 +291,31 @@ def test_painel_nacional_soma_so_o_que_foi_publicado(tmp_path, monkeypatch):
     assert flow["taxa_formacao"] is None
 
 
+def test_resumo_nao_cai_quando_o_ano_novo_sai_sem_um_dos_totais(tmp_path, monkeypatch):
+    """Edição nova sem trancados nem ingresso: o resumo sai com o que ela traz."""
+    from api import tamburetei
+
+    curso = {
+        "nome": "A",
+        "grau": "B",
+        "turno": "Integral",
+        "campus": "Darcy Ribeiro",
+        "ativos": [90, 80, 170],
+    }
+    payload = {"edicoes": {"2026": {"preliminar": True, "cursos": [curso]}}}
+    (tmp_path / "anuario.json").write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("DPO_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(tamburetei, "SNAPSHOT_PATH", tmp_path / "nao-existe.json")
+    resumo = tamburetei.dashboard_summary()
+    assert resumo is not None
+    assert (resumo.ano_referencia, resumo.matriculados) == (2026, 90)
+    assert (resumo.ingressantes, resumo.trancados, resumo.evadidos) == (
+        None,
+        None,
+        None,
+    )
+
+
 def test_tabela_de_bolsas_ainda_vazia_nao_vira_zero(tmp_path, monkeypatch):
     # A edição preliminar traz a tabela de bolsas com zero em todos os cursos da UnB.
     def curso(nome, campus, pcd):
