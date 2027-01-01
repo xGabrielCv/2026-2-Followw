@@ -230,8 +230,8 @@ export function IntegralizationSimulator({
                                 </dd>
                                 <dd className="text-xs text-muted-foreground tabular-nums">
                                     {hours.format(result.completedAfter)}h de{' '}
-                                    {hours.format(result.total)}h · SIGAA estimado:{' '}
-                                    {result.officialFuture}%
+                                    {hours.format(result.total)}h
+                                    {!byMatrix && ` · SIGAA estimado: ${result.officialFuture}%`}
                                 </dd>
                             </div>
                         </dl>

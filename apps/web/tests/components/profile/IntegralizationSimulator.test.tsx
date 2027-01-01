@@ -87,6 +87,7 @@ test('sem as horas do SIGAA, a projeção estima pela matriz e diz isso', () => 
     expect(text).toContain('60h de 1.000h');
     expect(text).toContain('120h de 1.000h');
     expect(text).not.toContain('SIGAA exibe');
+    expect(text).not.toContain('SIGAA estimado');
     expect(text).not.toContain('O SIGAA não informou');
 });
 
@@ -101,5 +102,6 @@ test('com as horas do SIGAA, valem as dele', () => {
         }
     });
     expect(text).toContain('350h de 1.000h · SIGAA exibe 35%');
+    expect(text).toContain('SIGAA estimado: 41%');
     expect(text).not.toContain('estimadas pela matriz');
 });
