@@ -32,13 +32,12 @@ for (const { path, file, stays, notice } of PARTS)
         const page = await context.newPage();
         const errors: string[] = [];
         onPageError(page, (message) => errors.push(message));
-        let blocked = 0;
-        await context.route(new RegExp(`/assets/${file}-.*\\.js`), (route) => {
-            blocked++;
-            return route.abort();
-        });
+        // conta as aberturas, não os pedidos: o WebKit lembra da falha e não pede o arquivo de novo
+        let opened = 0;
+        page.on('domcontentloaded', () => opened++);
+        await context.route(new RegExp(`/assets/${file}-.*\\.js`), (route) => route.abort());
         await page.goto(path);
-        await expect.poll(() => blocked, { timeout: 15_000 }).toBe(2);
+        await expect.poll(() => opened, { timeout: 15_000 }).toBe(2);
         await ready(page);
         if (notice)
             await expect(page.getByText(/não terminou de baixar/)).toBeVisible({ timeout: 10_000 });
