@@ -75,10 +75,13 @@
         "vite-plugin-pwa": "^2.0.0"
     },
     "overrides": {
+        "@isaacs/nonrecursive-glob-match": "1.1.13",
         "cross-spawn": "7.1.1",
         "fflate": "0.7.5",
-        "glob": "14.0.6",
-        "minimatch": "11.0.10"
+        "glob": "15.0.14",
+        "js-yaml": "4.3.3",
+        "minimatch": "11.0.25",
+        "ws": "8.23.4"
     },
     "patchedDependencies": {
         "@tanstack/react-start-client@1.168.45": "patches/react-start-client@1.168.45.patch",
