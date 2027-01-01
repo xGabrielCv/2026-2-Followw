@@ -5,6 +5,7 @@ import zipfile
 from io import BytesIO
 
 import pytest
+from PIL import Image
 
 from api.modules.materials import office
 from api.modules.materials.sanitize import InvalidFile, sanitize, sniff
@@ -394,7 +395,6 @@ def test_scanner_bloqueia_entrada_duplicada_e_zip_bomb_com_tamanho_adulterado(
 
 
 def test_sanitizacao_remove_exif_gps_e_comentarios_de_autoria_em_docx_e_pdf():
-    from PIL import Image
     from pypdf import PdfReader, PdfWriter
     from pypdf.generic import (
         DictionaryObject,
@@ -514,3 +514,12 @@ def test_planilha_de_notas_sem_identificacao_passa():
         ("Matrícula", "Nota"),
     )
     assert _achados(notas) == []
+
+
+@pytest.mark.parametrize("disfarce", ["TIFF", "BMP", "GIF", "PNG"])
+@pytest.mark.parametrize("mime", ["image/jpeg", "image/webp"])
+def test_imagem_so_passa_pelo_decodificador_do_tipo_declarado(disfarce, mime):
+    saida = BytesIO()
+    Image.new("RGB", (4, 4), "red").save(saida, format=disfarce)
+    with pytest.raises(InvalidFile):
+        sanitize(saida.getvalue(), mime)

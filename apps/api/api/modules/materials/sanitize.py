@@ -67,12 +67,14 @@ def _office(function, *args) -> bytes:
 
 
 def _image(data: bytes, mime: str) -> bytes:
+    # só o decodificador do tipo declarado: os outros formatos do Pillow não recebem o arquivo
+    only = [_IMAGE_FORMATS[mime]]
     try:
-        with Image.open(BytesIO(data)) as probe:
+        with Image.open(BytesIO(data), formats=only) as probe:
             if probe.width * probe.height > _MAX_PIXELS:
                 raise InvalidFile("Imagem grande demais.")
             probe.verify()
-        with Image.open(BytesIO(data)) as image:
+        with Image.open(BytesIO(data), formats=only) as image:
             image.load()
             # Gira pela orientação do EXIF antes de jogá-lo fora.
             clean = ImageOps.exif_transpose(image)

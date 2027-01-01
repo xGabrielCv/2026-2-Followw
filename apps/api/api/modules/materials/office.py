@@ -258,13 +258,13 @@ def _strip_media_metadata(content: bytes) -> bytes:
     if fmt is None:
         return content
     try:
-        with Image.open(BytesIO(content)) as probe:
+        with Image.open(BytesIO(content), formats=[fmt]) as probe:
             if probe.width * probe.height > _MAX_MEDIA_PIXELS:
                 raise InvalidOffice(
                     "Imagem embutida grande demais no documento Office."
                 )
             probe.verify()
-        with Image.open(BytesIO(content)) as image:
+        with Image.open(BytesIO(content), formats=[fmt]) as image:
             image.load()
             clean = ImageOps.exif_transpose(image)
             if fmt == "JPEG" and clean.mode not in ("RGB", "L"):
