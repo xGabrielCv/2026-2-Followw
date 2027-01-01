@@ -5,32 +5,24 @@ import {
     createRootRoute,
     createRouter
 } from '@tanstack/react-router';
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { beforeAll, describe, expect, test } from 'bun:test';
 
 import type { Classroom } from '#/queries/classrooms';
 
+import { nowInBrasilia } from '#/lib/schedule';
 import { appConfigQueryOptions } from '#/queries/app-config';
 import { allClassroomsQueryOptions } from '#/queries/classrooms';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let RecapSetting: typeof import('#/components/profile/RecapSetting').RecapSetting;
-let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ RecapSetting } = await import('#/components/profile/RecapSetting'));
 });
-
-afterAll(() => restoreLayoutEffect?.());
 
 const turma = (semester: string): Classroom =>
     ({
@@ -70,9 +62,7 @@ function open(classrooms: Classroom[], recap: Record<string, unknown> = {}, on =
             </QueryClientProvider>
         </RouterContextProvider>
     );
-    const button = view.queryByRole('button', { name: /Recap do mês/ });
-    if (button) dom.testing.fireEvent.click(button);
-    return { view, button };
+    return view;
 }
 
 const links = () =>
@@ -88,10 +78,20 @@ describe('recaps anteriores no Perfil', () => {
         dom.testing.cleanup();
     });
 
-    test('some quando o painel desliga o histórico ou o recap', () => {
-        expect(open([turma('2026.1')], { history: false }).button).toBeNull();
+    test('com o histórico desligado no painel, não sobra mês para rever', () => {
+        const view = open([turma('2026.1')], { history: false });
+        expect(links()).toEqual([]);
+        expect(view.container.textContent).toContain('Ainda não há um mês com aulas suas');
         dom.testing.cleanup();
-        expect(open([turma('2026.1')], {}, false).button).toBeNull();
+    });
+
+    test('o mês aberto agora vem primeiro e abre sem escolher mês', () => {
+        const month = nowInBrasilia().date.slice(0, 7);
+        open([turma('2026.1')], { mode: 'always', month: '2026-05', history: true });
+        expect(links()[0]).toBe('/recap');
+        expect(links()).not.toContain('/recap?mes=2026-05');
+        expect(document.body.textContent).toContain('Aberto agora');
+        expect(month >= '2026-05').toBe(true);
         dom.testing.cleanup();
     });
 });

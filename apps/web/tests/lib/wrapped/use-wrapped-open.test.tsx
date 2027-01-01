@@ -38,22 +38,6 @@ describe('Wrapped: chaves do painel', () => {
         expect(await aberto({ wrapped: true, wrapped_home_card: false })).toBe(false);
     });
 
-    test('o item de Conta é independente do cartão', async () => {
-        const { useAppConfig } = await import('#/queries/app-config');
-        const client = new QueryClient();
-        client.setQueryData(appConfigQueryOptions.queryKey, {
-            menu: {},
-            links: { automatricula: null, monitor: null },
-            flags: { wrapped_home_card: false, wrapped_account: true },
-            calendar: {}
-        });
-        const wrapper = ({ children }: { children: ReactNode }) =>
-            createElement(QueryClientProvider, { client }, children);
-        const { result } = dom.testing.renderHook(() => useAppConfig(), { wrapper });
-        expect(result.current.wrappedCard).toBe(false);
-        expect(result.current.wrappedAccount).toBe(true);
-    });
-
     test('data de abertura no futuro mantém fechado', async () => {
         expect(await aberto({}, { wrapped_opens: '2999-01-01' })).toBe(false);
     });

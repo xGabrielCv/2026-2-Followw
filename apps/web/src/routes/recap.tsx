@@ -8,6 +8,7 @@ import { buildRecapStories } from '#/components/recap/stories';
 import { WRAPPED_TRANSITION_MS, useCardTransition } from '#/components/wrapped/card-transition';
 import { WrappedMotion } from '#/components/wrapped/WrappedMotion';
 import { WrappedPlayer } from '#/components/wrapped/WrappedPlayer';
+import { accountOption } from '#/lib/account-menu';
 import { plural } from '#/lib/plural';
 import { useRecap } from '#/lib/recap/use-recap';
 import { useAppConfig } from '#/queries/app-config';
@@ -85,6 +86,8 @@ function RecapPage() {
     );
     const transition = useCardTransition('open');
     if (!exemplo && !profile.isPending && !profile.data) return <Navigate to="/login" replace />;
+    // os meses anteriores são os da Conta: escondidos lá, não abrem pelo endereço
+    if (mes && config && !accountOption(config, 'recap')) return <Navigate to="/" replace />;
     const shown = exemplo ? SAMPLE : recap;
     const stories =
         shown && config ? buildRecapStories(shown, { ...DEFAULTS, ...recapConfig }) : [];

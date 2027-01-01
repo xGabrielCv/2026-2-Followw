@@ -9,6 +9,7 @@ import { buildStories } from '#/components/wrapped/stories';
 import { WrappedAuditPanel } from '#/components/wrapped/WrappedAuditPanel';
 import { WrappedExperience } from '#/components/wrapped/WrappedExperience';
 import { WrappedError } from '#/components/wrapped/WrappedLoading';
+import { accountOption } from '#/lib/account-menu';
 import { filterComparisons } from '#/lib/wrapped/compare';
 import {
     configuredPeriod,
@@ -49,18 +50,22 @@ function WrappedPage() {
     const user = profile.data;
     const { periodo } = Route.useSearch();
     const inWindow = useWrappedOpen();
-    const { config, wrapped, wrappedAccount, wrappedPeriod } = useAppConfig();
+    const { config, wrapped, wrappedPeriod } = useAppConfig();
     if (profile.isPending) return null;
     if (profile.isError && !user) return <WrappedError />;
     if (!user) return <Navigate to="/login" replace />;
     if (!config) return null;
-    // o atual só abre com cartão ativo e dentro da janela; os anteriores, pelo item de Conta
+    // o atual só abre com cartão ativo e dentro da janela; os anteriores, pela Conta
+    const account = accountOption(config, 'wrapped');
     const isCurrent = !periodo || periodo === configuredPeriod(wrappedPeriod).key;
     const requested = periodFromKey(periodo);
     const calendarYear = defaultWrappedPeriod().year;
     const allowed = isCurrent
         ? inWindow
-        : wrapped && wrappedAccount && requested !== null && requested.year < calendarYear;
+        : wrapped &&
+          (account?.when === 'always' || (account && inWindow)) &&
+          requested !== null &&
+          requested.year < calendarYear;
     if (!allowed) return <Navigate to="/" replace />;
     return <WrappedContent user={user} />;
 }

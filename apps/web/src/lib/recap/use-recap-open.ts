@@ -10,9 +10,17 @@ export const recapTerms = (): Term[] =>
         end: classes.end
     }));
 
-/** O recap está ligado, com o cartão ativo e dentro da janela do painel. */
-export function useRecapCardOpen() {
+/** O mês do recap aberto agora pelo painel, ou `null` fora da janela. */
+export function useRecapMonth(): string | null {
     const { recap, recapConfig } = useAppConfig();
-    if (!recap || !recapConfig || !recapConfig.home_card) return false;
-    return recapWindow(recapConfig, nowInBrasilia().date, recapTerms()).open;
+    if (!recap || !recapConfig) return null;
+    const { open, month } = recapWindow(recapConfig, nowInBrasilia().date, recapTerms());
+    return open ? month : null;
+}
+
+/** Além de aberto, o recap tem o cartão da Início ligado. */
+export function useRecapCardOpen() {
+    const { recapConfig } = useAppConfig();
+    const month = useRecapMonth();
+    return month !== null && recapConfig?.home_card === true;
 }

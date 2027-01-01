@@ -6,7 +6,7 @@ import type { Classroom } from '#/queries/classrooms';
 import { getSemester } from '#/calendar';
 import { titleCase } from '#/lib/profile';
 import { buildRecap } from '#/lib/recap/build';
-import { recapTerms } from '#/lib/recap/use-recap-open';
+import { recapTerms, useRecapMonth } from '#/lib/recap/use-recap-open';
 import { historyMonths, recapWindow, shiftMonth } from '#/lib/recap/window';
 import { nowInBrasilia } from '#/lib/schedule';
 import { countsInWrapped } from '#/lib/wrapped/use-wrapped';
@@ -24,20 +24,21 @@ const inMonth = (classroom: Classroom, month: string, includeSummer = false) => 
     );
 };
 
-/** Os meses que o Perfil oferece: os liberados pelo painel em que a pessoa teve turma. */
+/** O que o Perfil oferece: o mês aberto e os liberados pelo painel em que a pessoa teve turma. */
 export function useRecapHistory(enabled: boolean) {
     const { recap: on, recapConfig } = useAppConfig();
+    const open = useRecapMonth();
     const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: enabled && on });
     const released =
         on && recapConfig ? historyMonths(recapConfig, nowInBrasilia().date, recapTerms()) : [];
-    const months = released.filter((month) =>
+    const attended = (month: string) =>
         (classrooms.data ?? []).some((classroom) =>
             inMonth(classroom, month, recapConfig?.include_summer)
-        )
-    );
+        );
     return {
         available: released.length > 0,
-        months,
+        current: open !== null && attended(open) ? open : null,
+        past: released.filter((month) => month !== open && attended(month)),
         loading: classrooms.isLoading,
         failed: classrooms.isError
     };
