@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from unb_browser import SemesterCalendar
 
 from api.academic_calendar import collected_calendar, read_custom_calendar
+from api.account_menu import PublicAccountGroup, public_menu, read_account_menu
 from api.app_entry import AppEntry, read_entry
 from api.cache import NoStore
 from api.campus_transport import CampusTransport, read_transport
@@ -111,6 +112,8 @@ class AppConfig(BaseModel):
     campus_transport: CampusTransport | None = None
     entry: AppEntry = Field(default_factory=AppEntry)
     recap: RecapConfig = Field(default_factory=RecapConfig)
+    # os grupos da Conta no Perfil, só com o que está à mostra
+    account: list[PublicAccountGroup] = Field(default_factory=list)
 
 
 async def _whats_new(session: AsyncSession) -> PublicWhatsNew | None:
@@ -182,6 +185,7 @@ async def get_config(request: Request, db: DatabaseDep) -> Response:
             campus_transport=read_transport(),
             entry=await read_entry(session),
             recap=await read_recap(session),
+            account=public_menu(await read_account_menu(session)),
         )
 
     return await public_json(request, "config", lambda: db.read(read))
