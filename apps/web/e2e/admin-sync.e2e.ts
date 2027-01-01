@@ -23,34 +23,30 @@ test('painel explica o agendador, mostra os anos do DPO e a parada do Followw', 
     await admin.getByRole('button', { name: 'Sincronização e catálogos', exact: true }).click();
     await expect(admin.getByRole('heading', { name: 'Agendador', exact: true })).toBeVisible();
     await expect(admin.getByText('Atualizações automáticas ligadas')).toBeVisible();
-    // todos os cartões das fontes com a mesma altura, lado a lado e alinhados
-    const boxes = await admin
-        .locator('section.source')
-        .evaluateAll((cards) =>
-            cards.map((card) => Math.round(card.getBoundingClientRect().height))
+    // num passo só: entre achar e medir, o painel pode trocar os cartões, e os antigos medem zero
+    const cards = () =>
+        admin.evaluate(() =>
+            [...document.querySelectorAll('section.source')].map((card) => {
+                const { height, bottom } = card.getBoundingClientRect();
+                const buttons = card.querySelector('.toolbar.bottom');
+                return {
+                    height: Math.round(height),
+                    gap: Math.round(bottom - (buttons?.getBoundingClientRect().bottom ?? 0))
+                };
+            })
         );
+    const heights = async () => (await cards()).map(({ height }) => height);
+    // todos os cartões das fontes com a mesma altura, lado a lado e alinhados
+    const boxes = await heights();
     expect(boxes.length).toBe(7);
+    expect(boxes[0]).toBeGreaterThan(0);
     expect(new Set(boxes).size).toBe(1);
     // e os botões de cada fonte alinhados no rodapé do cartão
-    const gaps = await admin.locator('section.source').evaluateAll((cards) =>
-        cards.map((card) => {
-            const button = card.querySelector('.toolbar.bottom');
-            return Math.round(
-                card.getBoundingClientRect().bottom - (button?.getBoundingClientRect().bottom ?? 0)
-            );
-        })
-    );
-    expect(new Set(gaps).size).toBe(1);
+    expect(new Set((await cards()).map(({ gap }) => gap)).size).toBe(1);
     await admin.screenshot({ path: `${artifacts}/admin-sync-cartoes.png`, fullPage: true });
 
     const dpo = admin.locator('section.source', { hasText: 'Anuário Estatístico do DPO' });
     // os dados abrem no painel lateral: nenhum cartão muda de tamanho e a página não sai do lugar
-    const heights = () =>
-        admin
-            .locator('section.source')
-            .evaluateAll((cards) =>
-                cards.map((card) => Math.round(card.getBoundingClientRect().height))
-            );
     const buttons = admin.locator('section.source button.source-data');
     const drawer = admin.locator('#drawer');
     /* oxlint-disable no-await-in-loop -- um painel por vez: cada clique depende do anterior */
