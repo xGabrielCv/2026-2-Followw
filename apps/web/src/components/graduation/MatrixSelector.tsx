@@ -14,7 +14,7 @@ const boxClass = 'flex flex-col gap-2 rounded-xl border border-border bg-card p-
 export function MatrixSelectorSpace() {
     return (
         <div aria-hidden="true" className={cn(boxClass, 'motion-safe:animate-pulse')}>
-            <span className="h-5 w-40 max-w-full rounded bg-muted" />
+            <span className="h-5 w-40 max-w-full rounded bg-muted max-[359px]:h-11" />
             <span className="h-14 rounded-lg bg-muted" />
         </div>
     );

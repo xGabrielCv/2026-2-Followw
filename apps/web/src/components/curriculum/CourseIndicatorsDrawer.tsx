@@ -80,7 +80,9 @@ export function CourseIndicatorsDrawer({
     const { data } = useQuery(
         courseIndicatorsQueryOptions(courseId, degree, modality, prelimParam)
     );
-    const alone = extra ? <div className={cn('mt-3', tileRow)}>{extra}</div> : null;
+    // em telas estreitas, as notas de corte ocupam uma linha a mais: a altura já fica guardada
+    const row = cn('mt-3 max-[359px]:min-h-25', tileRow);
+    const alone = extra ? <div className={row}>{extra}</div> : null;
     if (!hydrated || !data) return alone;
 
     const history = data.pas_history ?? [];
@@ -94,7 +96,7 @@ export function CourseIndicatorsDrawer({
     const slugBase = slugifyCourse(courseName, courseId);
 
     return (
-        <div className={cn('mt-3', tileRow)}>
+        <div className={row}>
             {hasCutScores && (
                 <CoursePasDialog
                     courseName={courseName}
