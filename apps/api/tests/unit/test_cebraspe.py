@@ -1,8 +1,9 @@
 import json
+import unicodedata
 
 import pytest
 
-from api import cebraspe
+from api import cebraspe, dpo_anuario
 
 
 def test_url_oficial_aceita_somente_https_do_cebraspe_ou_da_unb():
@@ -100,3 +101,46 @@ def test_split_layout_line_preserva_turnos_em_colunas_paralelas():
         is True
     )
     assert mod._row_closed_after(["Ciências Biológicas (Lic"], 45) is False
+
+
+def test_casar_os_cursos_nao_normaliza_o_mesmo_nome_de_novo(monkeypatch):
+    """Cada curso é comparado com todas as linhas de todos os boletins: 27 milhões de chamadas."""
+    nomes = ["Ciência da Computação", "Gestão de Agronegócios", "Música", "Direito"]
+    source = {
+        "registros": [
+            {
+                "nome": nome,
+                "campus": campus,
+                "turno": "Diurno",
+                "graus": ["Bacharelado"],
+            }
+            for nome in nomes
+            for campus in ("Darcy Ribeiro", "Gama", "Ceilândia")
+        ]
+    }
+
+    def casar():
+        return [
+            cebraspe.match_record(
+                name=nome.upper(),
+                shift="D",
+                degree="Bacharelado",
+                modality="Presencial",
+                unit_code="DRG",
+                unit_name="Campus Darcy Ribeiro",
+                source=source,
+            )
+            for nome in nomes
+        ]
+
+    primeira = casar()
+    assert [item and item["nome"] for item in primeira] == nomes
+    calls = []
+    original = unicodedata.normalize
+    monkeypatch.setattr(
+        dpo_anuario.unicodedata,
+        "normalize",
+        lambda *args: calls.append(args) or original(*args),
+    )
+    assert casar() == primeira
+    assert calls == []

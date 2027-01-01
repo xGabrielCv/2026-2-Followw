@@ -11,6 +11,7 @@ import json
 import os
 import re
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -140,6 +141,7 @@ def save_extra_sources(items: list[dict[str, str]]) -> list[dict[str, str]]:
     return normalized
 
 
+@lru_cache(maxsize=32_768)
 def _cebraspe_name_matches(
     followw_canon: str, item_canon: str, *, item_raw: str, canon_degree: str | None
 ) -> bool:

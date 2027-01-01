@@ -22,6 +22,7 @@ import json
 import os
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -191,17 +192,29 @@ def _total(row: dict[str, Any], name: str) -> int:
     return 0
 
 
-def _normalize_term(value: Any) -> str:
-    decomposed = unicodedata.normalize("NFD", str(value or ""))
+# O casamento compara cada curso com cada linha de cada boletim: são poucos textos, lidos centenas
+# de milhares de vezes. Sem guardar o resultado, montar o catálogo parava a API por 1,5 s.
+@lru_cache(maxsize=8192)
+def _folded(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text)
     without_accents = "".join(
         ch for ch in decomposed if unicodedata.category(ch) != "Mn"
     )
     return without_accents.lower().strip()
 
 
-def _normalized_name(value: Any) -> str:
-    cleaned = re.sub(r"[–—.,/-]", " ", _normalize_term(value))
+@lru_cache(maxsize=8192)
+def _folded_name(text: str) -> str:
+    cleaned = re.sub(r"[–—.,/-]", " ", _folded(text))
     return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _normalize_term(value: Any) -> str:
+    return _folded(str(value or ""))
+
+
+def _normalized_name(value: Any) -> str:
+    return _folded_name(str(value or ""))
 
 
 ENGENHARIAS_FCTE = frozenset(
@@ -280,7 +293,12 @@ def canonical_course_name(value: Any) -> str:
 
 
 def canonical_campus(value: Any) -> str:
-    combined = _normalize_term(value)
+    return _campus(str(value or ""))
+
+
+@lru_cache(maxsize=8192)
+def _campus(text: str) -> str:
+    combined = _folded(text)
     if re.search(r"\b(fcte|fga|gama)\b", combined):
         return "FCTE"
     if re.search(r"\b(fcts|fce|ceilandia)\b", combined):
@@ -936,11 +954,12 @@ def _aggregate_disciplines(items: list[dict[str, Any] | None]) -> dict[str, Any]
 
 
 def _norm(text: Any) -> str:
-    ascii_text = (
-        unicodedata.normalize("NFKD", str(text or ""))
-        .encode("ascii", "ignore")
-        .decode()
-    )
+    return _ascii_words(str(text or ""))
+
+
+@lru_cache(maxsize=8192)
+def _ascii_words(text: str) -> str:
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", ascii_text.lower()).strip()
 
 
