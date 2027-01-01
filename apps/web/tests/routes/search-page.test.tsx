@@ -30,7 +30,7 @@ import { apiClient } from '#/queries/client';
 import { coursesIndicatorsSummaryQueryOptions } from '#/queries/indicators';
 import { internshipsQueryOptions } from '#/queries/internships';
 import { meQueryOptions } from '#/queries/me';
-import { type SearchResult, searchQueryOptions } from '#/queries/search';
+import { type SearchResult, offerSearchQueryOptions } from '#/queries/search';
 import { offerSemestersQueryOptions } from '#/queries/subjects';
 
 import { useBaseUi } from '../helpers/base-ui';
@@ -653,7 +653,7 @@ describe('página de busca com estado na URL', () => {
 
     test('adiciona pelo resultado e mantém a grade ao mudar a busca', async () => {
         saveSemesters();
-        client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: [
                 {
                     code: 'MAT0023',
@@ -746,7 +746,7 @@ describe('página de busca com estado na URL', () => {
 
     test('aba Todos sem resultados mostra uma única mensagem', async () => {
         saveSemesters();
-        client.setQueryData(searchQueryOptions('nada', undefined, '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('nada', undefined, '2026.2').queryKey, {
             subjects: [],
             courses: paged([]),
             professors: noProfessors
@@ -759,7 +759,7 @@ describe('página de busca com estado na URL', () => {
     test('matéria que existe e está sem turma não vira "nenhum resultado"', async () => {
         const names = ['CÁLCULO 1', 'CÁLCULO 2', 'CÁLCULO 3', 'CÁLCULO NUMÉRICO'];
         saveSemesters();
-        client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: names.map((name, index) => ({
                 code: `MAT002${index}`,
                 name,
@@ -823,7 +823,7 @@ describe('página de busca com estado na URL', () => {
 
     test('aba Matérias sem resultados informa ausência de matérias', async () => {
         saveSemesters();
-        client.setQueryData(searchQueryOptions('nada', ['subjects'], '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('nada', ['subjects'], '2026.2').queryKey, {
             subjects: [],
             courses: null,
             professors: null
@@ -928,7 +928,7 @@ describe('página de busca com estado na URL', () => {
             classrooms: [{ number: '01', semester: '2026.2', professors: [] }]
         }));
         saveSemesters();
-        client.setQueryData(searchQueryOptions('materia', undefined, '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('materia', undefined, '2026.2').queryKey, {
             subjects,
             courses: paged([]),
             professors: noProfessors
@@ -956,7 +956,7 @@ describe('página de busca com estado na URL', () => {
             ],
             classrooms: [{ number: '01', semester: '2026.2', professors: [] }]
         };
-        const options = searchQueryOptions('FGA0173', undefined, '2026.2');
+        const options = offerSearchQueryOptions('FGA0173', undefined, '2026.2');
         saveSemesters();
         client.setQueryData(options.queryKey, {
             subjects: [saved],
@@ -1032,7 +1032,7 @@ describe('página de busca com estado na URL', () => {
 
     test('adaptador real hidrata a URL e acompanha digitação e navegação do Router', async () => {
         saveSemesters();
-        client.setQueryData(searchQueryOptions('calculo', undefined, '2026.2').queryKey, {
+        client.setQueryData(offerSearchQueryOptions('calculo', undefined, '2026.2').queryKey, {
             subjects: [
                 {
                     code: 'MAT0023',

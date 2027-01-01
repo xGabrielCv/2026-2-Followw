@@ -43,7 +43,7 @@ import {
     recommendationsQueryOptions,
     showRecommendations
 } from '#/queries/recommendations';
-import { searchQueryOptions } from '#/queries/search';
+import { offerSearchQueryOptions } from '#/queries/search';
 import { settingsStore } from '#/queries/settings';
 import { useCompletedSubjects } from '#/queries/settings';
 import {
@@ -133,7 +133,7 @@ export const Route = createFileRoute('/_app/buscar')({
             view?.kind === 'search' &&
                 loadQuery(
                     queryClient,
-                    searchQueryOptions(view.text, searchTypes[category], apiSemester)
+                    offerSearchQueryOptions(view.text, searchTypes[category], apiSemester)
                 ).catch(noop),
             view?.kind === 'catalog' &&
                 (view.category === 'courses'

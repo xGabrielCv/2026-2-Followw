@@ -9,7 +9,7 @@ import { ProfessorSection } from '#/components/search/ProfessorSection';
 import { TurmaSection } from '#/components/search/TurmaSection';
 import { searchTypes, withoutClassesMessage } from '#/lib/search-categories';
 import { refreshQuery } from '#/queries/refresh';
-import { searchQueryOptions } from '#/queries/search';
+import { offerSearchQueryOptions } from '#/queries/search';
 import { withClassrooms } from '#/queries/subjects';
 
 /** Cursos, docentes e matérias pedidos em `types` numa só consulta. */
@@ -36,7 +36,7 @@ export function SearchResults({
     children?: ReactNode;
 }) {
     const client = useQueryClient();
-    const options = searchQueryOptions(text, types, semester);
+    const options = offerSearchQueryOptions(text, types, semester);
     const result = useQuery(options);
     // a aba da categoria reaproveita a primeira página já carregada
     const showCategory =
@@ -45,7 +45,7 @@ export function SearchResults({
             const data = client.getQueryData<SearchResult>(options.queryKey)?.[category];
             if (data)
                 client.setQueryData(
-                    searchQueryOptions(text, searchTypes[category], semester).queryKey,
+                    offerSearchQueryOptions(text, searchTypes[category], semester).queryKey,
                     (old) =>
                         old ?? { subjects: null, courses: null, professors: null, [category]: data }
                 );

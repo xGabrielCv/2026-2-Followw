@@ -82,7 +82,11 @@ describe('loader da busca de turmas', () => {
             environmentManager.setIsServer(() => false);
         }
         expect(searches).toEqual([
-            { params: { query: { q: 'calculo', type: undefined, semester: next } } }
+            {
+                params: {
+                    query: { q: 'calculo', type: undefined, offered: true, semester: next }
+                }
+            }
         ]);
     });
     test('sem login carrega só o perfil', async () => {
@@ -108,7 +112,7 @@ describe('loader da busca de turmas', () => {
             [
                 'get',
                 '/public/search',
-                { params: { query: { q: 'calculo', type: undefined, semester } } }
+                { params: { query: { q: 'calculo', type: undefined, offered: true, semester } } }
             ]
         ]);
     });
@@ -173,7 +177,7 @@ describe('loader das categorias da busca', () => {
             );
             expect(keys.map((key) => key[1])).toEqual([...expected]);
             expect(keys.at(-1)?.[2]).toStrictEqual({
-                params: { query: { q: 'Carlos Silva', type, semester } }
+                params: { query: { q: 'Carlos Silva', type, offered: true, semester } }
             });
         }
     );
