@@ -245,6 +245,11 @@ export function FrequencySummary({ data }: { data: ClassroomFrequency }) {
                 />
             </dl>
             <LessonsProgress data={data} />
+            {data.lessons.some((lesson) => lesson.status === 'nao_registrada') && (
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                    Na frequência, a aula dada ainda sem registro conta como presença.
+                </p>
+            )}
         </Card>
     ) : (
         <ListCard>

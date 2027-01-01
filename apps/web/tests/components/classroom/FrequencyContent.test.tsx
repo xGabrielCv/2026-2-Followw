@@ -87,6 +87,13 @@ describe('FrequencyContent', () => {
         expect(markup).not.toContain('Frequência estimada');
     });
 
+    test('aula dada sem registro conta como presença na porcentagem, e a tela diz isso', () => {
+        const note = 'a aula dada ainda sem registro conta como presença';
+        expect(render(registered)).toContain(note);
+        const complete = registered.lessons.filter((item) => item.status !== 'nao_registrada');
+        expect(render({ ...registered, lessons: complete })).not.toContain(note);
+    });
+
     test('colore a frequência: normal acima de 80%, amarelo até 80%, vermelho abaixo de 75%', () => {
         expect(tone(80.1)).not.toMatch(/text-(warning|destructive)/);
         expect(tone(80)).toContain('text-warning');
