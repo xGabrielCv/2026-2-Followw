@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 import type { SemesterCalendar } from '#/calendar';
 import type { SemesterAlertConfig } from '#/queries/app-config';
@@ -12,9 +11,11 @@ import { allClassroomsQueryOptions, classroomsQueryOptions } from '#/queries/cla
 import { meQueryOptions, type UserProfile } from '#/queries/me';
 import { ownReviews } from '#/queries/reviews';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 
 let SemesterAlertPrompt: typeof import('#/components/profile/SemesterAlertPrompt').SemesterAlertPrompt;
 let collectCurrentProfessors: typeof import('#/components/profile/SemesterAlertPrompt').collectCurrentProfessors;
@@ -22,16 +23,8 @@ let evaluateSemesterAlert: typeof import('#/components/profile/SemesterAlertProm
 let mergeSemesterClassrooms: typeof import('#/components/profile/SemesterAlertPrompt').mergeSemesterClassrooms;
 let lastEndedRegularSemester: typeof import('#/components/profile/SemesterAlertPrompt').lastEndedRegularSemester;
 let isPostSemesterWindow: typeof import('#/components/profile/SemesterAlertPrompt').isPostSemesterWindow;
-let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({
         SemesterAlertPrompt,
         collectCurrentProfessors,
@@ -41,8 +34,6 @@ beforeAll(async () => {
         isPostSemesterWindow
     } = await import('#/components/profile/SemesterAlertPrompt'));
 });
-
-afterAll(() => restoreLayoutEffect?.());
 
 afterEach(() => {
     dom.testing.cleanup();

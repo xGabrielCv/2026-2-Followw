@@ -7,8 +7,7 @@ import {
     createRouter,
     RouterContextProvider
 } from '@tanstack/react-router';
-import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 import type { components } from '#/queries/schema.gen';
 import type { CatalogSubject, SubjectClassroom } from '#/queries/subjects';
@@ -26,23 +25,16 @@ let AddToSchedule: typeof import('#/components/schedule/AddToSchedule').AddToSch
 let SchedulePreview: typeof import('#/components/schedule/SchedulePreview').SchedulePreview;
 let Toaster: typeof import('#/components/ui/toast').Toaster;
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
-let restoreLayoutEffect: () => Promise<void>;
+useBaseUi();
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ AddToSchedule } = await import('#/components/schedule/AddToSchedule'));
     ({ SchedulePreview } = await import('#/components/schedule/SchedulePreview'));
     ({ Toaster } = await import('#/components/ui/toast'));
 });
-afterAll(() => restoreLayoutEffect());
 afterEach(() => {
     dom.testing.cleanup();
     localStorageRepository.clear();

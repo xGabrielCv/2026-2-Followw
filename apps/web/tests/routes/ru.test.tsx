@@ -1,4 +1,3 @@
-import * as baseUILayout from '@base-ui/utils/useIsoLayoutEffect';
 import { QueryClient, QueryClientProvider, environmentManager } from '@tanstack/react-query';
 import {
     Outlet,
@@ -8,9 +7,8 @@ import {
     createRoute,
     createRouter
 } from '@tanstack/react-router';
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { useLayoutEffect } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { UserProfile } from '#/queries/me';
@@ -20,27 +18,18 @@ import { meQueryOptions } from '#/queries/me';
 import { menuQueryOptions } from '#/queries/restaurant';
 import { credentialsQueryOptions, statementQueryOptions } from '#/queries/restaurant-account';
 
+import { useBaseUi } from '../helpers/base-ui';
 import { useDom } from '../helpers/dom';
 import { userProfile } from '../helpers/profile';
 import { callRoute, fakeQueryClient, runLoader } from '../helpers/route';
 
 const dom = useDom();
+useBaseUi();
 let Route: typeof import('#/routes/_app/ru').Route;
-let restoreLayoutEffect: () => Promise<void>;
 beforeAll(async () => {
     // A importação SSR anterior ao DOM deixa este hook vazio no cache do Bun.
-    const previous = baseUILayout.useIsoLayoutEffect;
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-            useIsoLayoutEffect: previous
-        }));
-    };
     ({ Route } = await import('#/routes/_app/ru'));
 });
-afterAll(() => restoreLayoutEffect());
 
 function contextWith(
     user: {

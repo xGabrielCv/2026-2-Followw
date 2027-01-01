@@ -1,25 +1,17 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import { initializeInstallSupport } from '#/integrations/offline/install';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let InstallPromptCard: typeof import('#/components/profile/InstallPromptCard').InstallPromptCard;
-let restoreLayoutEffect: () => Promise<void>;
 beforeAll(async () => {
     // Outros testes importam Base UI durante SSR; restaura o hook de navegador neste DOM.
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ InstallPromptCard } = await import('#/components/profile/InstallPromptCard'));
 });
-afterAll(() => restoreLayoutEffect());
 const safari = 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1';
 let dispose: () => void;
 

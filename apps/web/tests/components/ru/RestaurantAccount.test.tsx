@@ -1,33 +1,22 @@
-import * as baseUILayout from '@base-ui/utils/useIsoLayoutEffect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { beforeAll, describe, expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { credentialsQueryOptions, statementQueryOptions } from '#/queries/restaurant-account';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let RestaurantAccount: typeof import('#/components/ru/RestaurantAccount').RestaurantAccount;
 let StatementDetails: typeof import('#/components/ru/RestaurantAccount').StatementDetails;
 let StudentCard: typeof import('#/components/ru/RestaurantAccount').StudentCard;
-let restoreLayoutEffect: () => Promise<void>;
 beforeAll(async () => {
     // A importação SSR anterior ao DOM deixa este hook vazio no cache do Bun.
-    const previous = baseUILayout.useIsoLayoutEffect;
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-            useIsoLayoutEffect: previous
-        }));
-    };
     ({ RestaurantAccount, StatementDetails, StudentCard } =
         await import('#/components/ru/RestaurantAccount'));
 });
-afterAll(() => restoreLayoutEffect());
 
 describe('RestaurantAccount', () => {
     test('consome uma vez o pedido com credenciais atrasadas e não reabre ao chegar o saldo', async () => {

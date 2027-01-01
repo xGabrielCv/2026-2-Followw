@@ -7,8 +7,7 @@ import {
     Outlet,
     RouterProvider
 } from '@tanstack/react-router';
-import { afterAll, afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 import { resetGraduationNoticeVisit } from '#/components/graduation/GraduationNotice';
 import { appConfigQueryOptions, type AppConfig } from '#/queries/app-config';
@@ -17,26 +16,18 @@ import { curriculumQueryOptions, type CourseCurriculum } from '#/queries/curricu
 import { meQueryOptions, type UserProfile } from '#/queries/me';
 import { settingsStore } from '#/queries/settings';
 
+import { useBaseUi } from '../helpers/base-ui';
 import { useDom } from '../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let HubRoute: typeof import('#/routes/_app/formatura').Route;
 let GraduationSection: typeof import('#/components/graduation/GraduationSection').GraduationSection;
-let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ Route: HubRoute } = await import('#/routes/_app/formatura'));
     ({ GraduationSection } = await import('#/components/graduation/GraduationSection'));
 });
-
-afterAll(() => restoreLayoutEffect?.());
 
 afterEach(() => {
     dom.testing.cleanup();

@@ -7,8 +7,7 @@ import {
     createRootRoute,
     createRouter
 } from '@tanstack/react-router';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, beforeEach, expect, test } from 'bun:test';
 
 import type { CourseSummaryProps } from '#/components/curriculum/CourseSummary';
 import type { PublicCourse } from '#/queries/courses';
@@ -20,26 +19,19 @@ import { courseQueryOptions } from '#/queries/courses';
 import { curriculumQueryOptions } from '#/queries/curriculum';
 import { type CourseIndicatorsDetail, courseIndicatorsQueryOptions } from '#/queries/indicators';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let CourseSummary: typeof import('#/components/curriculum/CourseSummary').CourseSummary;
 let MatrixPicker: typeof import('#/components/curriculum/MatrixPicker').MatrixPicker;
-let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ CourseSummary } = await import('#/components/curriculum/CourseSummary'));
     ({ MatrixPicker } = await import('#/components/curriculum/MatrixPicker'));
 });
 
-afterAll(() => restoreLayoutEffect?.());
 const course: PublicCourse = {
     id: 42,
     sigaa_id: 100,

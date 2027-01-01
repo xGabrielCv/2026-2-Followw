@@ -1,7 +1,7 @@
 import type { UrlUpdateEvent } from 'nuqs/adapters/testing';
 import type { Middleware } from 'openapi-fetch';
 
-import { QueryClient, QueryClientProvider, environmentManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
     Outlet,
     RouterContextProvider,
@@ -11,11 +11,9 @@ import {
     createRoute,
     createRouter
 } from '@tanstack/react-router';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { useLayoutEffect } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import type { components } from '#/queries/schema.gen';
@@ -35,7 +33,10 @@ import { meQueryOptions } from '#/queries/me';
 import { type SearchResult, searchQueryOptions } from '#/queries/search';
 import { offerSemestersQueryOptions } from '#/queries/subjects';
 
+import { useBaseUi } from '../helpers/base-ui';
+import { useDom } from '../helpers/dom';
 import { professorRef } from '../helpers/professor';
+
 const paged = <T,>(items: T[], page = 1) => ({
     items: items.slice((page - 1) * 25, page * 25),
     total: items.length,
@@ -69,11 +70,8 @@ const noStatistics: components['schemas']['SubjectStatistics'] = {
 let Route: typeof import('#/routes/_app/buscar').Route;
 let offerSemesters: string[] = [];
 
-let testing: typeof import('@testing-library/react/pure');
-let browser: Window;
-const wasServer = environmentManager.isServer();
-const previousGlobals = new Map<string, PropertyDescriptor | undefined>();
-let restoreLayoutEffect: () => Promise<void>;
+const dom = useDom('http://localhost/buscar');
+useBaseUi();
 
 function BuscarTurmasPage() {
     const Header = Route.options.staticData?.header;
@@ -124,50 +122,7 @@ function makeLoginRouter() {
 }
 
 beforeAll(async () => {
-    environmentManager.setIsServer(() => false);
-    browser = new Window({ url: 'http://localhost/buscar' });
-    const globals = {
-        window: browser,
-        document: browser.document,
-        navigator: browser.navigator,
-        location: browser.location,
-        history: browser.history,
-        HTMLElement: browser.HTMLElement,
-        HTMLInputElement: browser.HTMLInputElement,
-        Element: browser.Element,
-        Node: browser.Node,
-        DocumentFragment: browser.DocumentFragment,
-        MutationObserver: browser.MutationObserver,
-        ResizeObserver: browser.ResizeObserver,
-        getComputedStyle: browser.getComputedStyle.bind(browser),
-        requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-        cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-        scrollTo: browser.scrollTo.bind(browser),
-        IS_REACT_ACT_ENVIRONMENT: true
-    };
-    for (const [key, value] of Object.entries(globals)) {
-        previousGlobals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-        Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-    }
-    testing = await import('@testing-library/react/pure');
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ Route } = await import('#/routes/_app/buscar'));
-});
-
-afterAll(async () => {
-    await restoreLayoutEffect();
-    environmentManager.setIsServer(() => wasServer);
-    await browser.happyDOM.abort();
-    for (const [key, descriptor] of previousGlobals) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-    }
 });
 
 describe('página de busca com estado na URL', () => {
@@ -339,14 +294,14 @@ describe('página de busca com estado na URL', () => {
     });
 
     afterEach(() => {
-        testing.cleanup();
+        dom.testing.cleanup();
         client.clear();
         apiClient.eject(middleware);
-        browser.localStorage.clear();
+        localStorage.clear();
     });
 
     const renderPage = (searchParams = '') =>
-        testing.render(
+        dom.testing.render(
             <QueryClientProvider client={client}>
                 <RouterContextProvider router={makeLoginRouter()}>
                     <NuqsTestingAdapter
@@ -374,7 +329,7 @@ describe('página de busca com estado na URL', () => {
     test('URL direta preenche campo e carrega resultados', async () => {
         const page = renderPage('?q=calculo');
         expect(searchbox(page).value).toBe('calculo');
-        await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
+        await dom.testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
         expect(requests[0].searchParams.get('q')).toBe('calculo');
     });
 
@@ -384,7 +339,7 @@ describe('página de busca com estado na URL', () => {
         semestersGate = promise;
         const page = renderPage('?q=calculo');
         await page.findByText('Buscando...');
-        await testing.act(async () => {
+        await dom.testing.act(async () => {
             await new Promise((resolve) => {
                 setTimeout(resolve, 50);
             });
@@ -436,7 +391,7 @@ describe('página de busca com estado na URL', () => {
     test.each([1, 25])('aba Cursos lista %i cursos sem oferecer mais páginas', async (total) => {
         courses = Array.from({ length: total }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?q=engenharia&category=courses');
-        const section = testing.within(await page.findByRole('region', { name: 'Cursos' }));
+        const section = dom.testing.within(await page.findByRole('region', { name: 'Cursos' }));
         expect(section.getByText(`${total} ${total === 1 ? 'curso' : 'cursos'}`)).toBeDefined();
         expect(section.getAllByRole('link')).toHaveLength(total);
         expect(section.queryByRole('button')).toBeNull();
@@ -445,17 +400,17 @@ describe('página de busca com estado na URL', () => {
     test('aba Cursos pede à API as páginas seguintes da mesma busca', async () => {
         courses = Array.from({ length: 60 }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?q=engenharia&category=courses');
-        const section = testing.within(await page.findByRole('region', { name: 'Cursos' }));
+        const section = dom.testing.within(await page.findByRole('region', { name: 'Cursos' }));
         expect(section.getByText('60 cursos')).toBeDefined();
         expect(section.getAllByRole('link')).toHaveLength(25);
-        testing.fireEvent.click(
+        dom.testing.fireEvent.click(
             section.getByRole('button', { name: 'Ver mais cursos (35 restantes)' })
         );
-        await testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(50));
-        testing.fireEvent.click(
+        await dom.testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(50));
+        dom.testing.fireEvent.click(
             section.getByRole('button', { name: 'Ver mais cursos (10 restantes)' })
         );
-        await testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(60));
+        await dom.testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(60));
         expect(section.queryByRole('button')).toBeNull();
         expect(
             requests
@@ -467,13 +422,13 @@ describe('página de busca com estado na URL', () => {
     test('uma nova busca volta a mostrar só a primeira página de cursos', async () => {
         courses = Array.from({ length: 30 }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?q=eng&category=courses');
-        testing.fireEvent.click(
+        dom.testing.fireEvent.click(
             await page.findByRole('button', { name: 'Ver mais cursos (5 restantes)' })
         );
         const links = () =>
-            testing.within(page.getByRole('region', { name: 'Cursos' })).getAllByRole('link');
-        await testing.waitFor(() => expect(links()).toHaveLength(30));
-        testing.fireEvent.change(searchbox(page), { target: { value: 'engenharia' } });
+            dom.testing.within(page.getByRole('region', { name: 'Cursos' })).getAllByRole('link');
+        await dom.testing.waitFor(() => expect(links()).toHaveLength(30));
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: 'engenharia' } });
         await page.findByRole('button', { name: 'Ver mais cursos (5 restantes)' });
         expect(links()).toHaveLength(25);
     });
@@ -481,21 +436,21 @@ describe('página de busca com estado na URL', () => {
     test('falha ao carregar mais cursos avisa e a nova tentativa mostra o carregamento', async () => {
         courses = Array.from({ length: 30 }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?q=engenharia&category=courses');
-        const section = testing.within(await page.findByRole('region', { name: 'Cursos' }));
+        const section = dom.testing.within(await page.findByRole('region', { name: 'Cursos' }));
         const more = { name: 'Ver mais cursos (5 restantes)' };
         failPage = 2;
-        testing.fireEvent.click(section.getByRole('button', more));
+        dom.testing.fireEvent.click(section.getByRole('button', more));
         await section.findByText('Não foi possível carregar mais cursos.');
         expect(section.getAllByRole('link')).toHaveLength(25);
         failPage = null;
         const { promise, resolve: release } = Promise.withResolvers<void>();
         gate = promise;
-        testing.fireEvent.click(section.getByRole('button', more));
+        dom.testing.fireEvent.click(section.getByRole('button', more));
         const loading = await section.findByRole('button', { name: 'Carregando...' });
         expect(loading.hasAttribute('disabled')).toBe(true);
         expect(section.queryByText('Não foi possível carregar mais cursos.')).toBeNull();
         release();
-        await testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(30));
+        await dom.testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(30));
         expect(section.queryByRole('button')).toBeNull();
     });
 
@@ -507,7 +462,7 @@ describe('página de busca com estado na URL', () => {
             makeProfessor(index + 1, `CARLOS ${index}`)
         );
         const page = renderPage('?q=carlos');
-        const region = (name: string) => testing.within(page.getByRole('region', { name }));
+        const region = (name: string) => dom.testing.within(page.getByRole('region', { name }));
         await page.findByRole('region', { name: 'Cursos' });
         expect(region('Cursos').getAllByRole('link')).toHaveLength(5);
         expect(region('Docentes').getAllByRole('link')).toHaveLength(5);
@@ -515,10 +470,12 @@ describe('página de busca com estado na URL', () => {
             region('Docentes').getByRole('button', { name: 'Ver todos os docentes (7)' })
         ).toBeDefined();
         expect(page.queryByRole('button', { name: /Ver mais/ })).toBeNull();
-        testing.fireEvent.click(
+        dom.testing.fireEvent.click(
             region('Cursos').getByRole('button', { name: 'Ver todos os cursos (12)' })
         );
-        await testing.waitFor(() => expect(region('Cursos').getAllByRole('link')).toHaveLength(12));
+        await dom.testing.waitFor(() =>
+            expect(region('Cursos').getAllByRole('link')).toHaveLength(12)
+        );
         expect(requests.filter((url) => url.pathname.endsWith('/public/search'))).toHaveLength(1);
         expect(updates.at(-1)?.searchParams.get('category')).toBe('courses');
         expect(updates.at(-1)?.searchParams.get('q')).toBe('carlos');
@@ -530,11 +487,14 @@ describe('página de busca com estado na URL', () => {
             offerSemesters = ['2027.1', '2026.2'];
             const page = renderPage(search);
             expect(await page.findByText('Cálculo 1')).toBeDefined();
-            testing.fireEvent.click(page.getByRole('button', { name: 'Próxima' }));
+            dom.testing.fireEvent.click(page.getByRole('button', { name: 'Próxima' }));
             await page.findByText('Página 2');
-            testing.fireEvent.change(page.getByRole('combobox', { name: 'Semestre da oferta' }), {
-                target: { value: '2026.2' }
-            });
+            dom.testing.fireEvent.change(
+                page.getByRole('combobox', { name: 'Semestre da oferta' }),
+                {
+                    target: { value: '2026.2' }
+                }
+            );
             await page.findByText('Página 1');
             expect(requests.map((url) => url.pathname + url.search)).toEqual([
                 '/api/public/subjects/catalog?semester=2027.1&page=1',
@@ -551,8 +511,8 @@ describe('página de busca com estado na URL', () => {
         const select = page.getByRole('combobox', { name: 'Semestre da oferta' });
         expect('value' in select && select.value).toBe('2026.2');
         expect(page.getByRole('option', { name: '2026.4 · Férias' })).toBeDefined();
-        testing.fireEvent.change(select, { target: { value: '2026.4' } });
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.change(select, { target: { value: '2026.4' } });
+        await dom.testing.waitFor(() =>
             expect(requests.at(-1)?.search).toBe('?semester=2026.4&page=1')
         );
         expect(updates.at(-1)?.searchParams.get('semester')).toBe('2026.4');
@@ -561,14 +521,14 @@ describe('página de busca com estado na URL', () => {
     test('aba Cursos sem texto lista o catálogo e carrega a próxima página', async () => {
         courses = Array.from({ length: 30 }, (_, index) => makeCourse(index + 1));
         const page = renderPage('?category=courses');
-        const section = testing.within(await page.findByRole('region', { name: 'Cursos' }));
+        const section = dom.testing.within(await page.findByRole('region', { name: 'Cursos' }));
         expect(section.getByText('30 cursos')).toBeDefined();
         expect(section.getAllByRole('link')).toHaveLength(25);
         expect(page.queryByText(/Digite de 3 a 32/)).toBeNull();
-        testing.fireEvent.click(
+        dom.testing.fireEvent.click(
             section.getByRole('button', { name: 'Ver mais cursos (5 restantes)' })
         );
-        await testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(30));
+        await dom.testing.waitFor(() => expect(section.getAllByRole('link')).toHaveLength(30));
         expect(requests.map((url) => `${url.pathname}${url.search}`)).toEqual([
             '/api/public/courses?page=1',
             '/api/public/courses?page=2'
@@ -580,7 +540,7 @@ describe('página de busca com estado na URL', () => {
             makeProfessor(index + 1, `DOCENTE ${index}`)
         );
         const page = renderPage('?category=professors');
-        const section = testing.within(await page.findByRole('region', { name: 'Docentes' }));
+        const section = dom.testing.within(await page.findByRole('region', { name: 'Docentes' }));
         expect(section.getByText('3 docentes encontrados')).toBeDefined();
         expect(section.getAllByRole('link')).toHaveLength(3);
         expect(section.queryByRole('button')).toBeNull();
@@ -602,20 +562,20 @@ describe('página de busca com estado na URL', () => {
         ];
         const page = renderPage();
         expect(requests).toHaveLength(0);
-        testing.fireEvent.change(searchbox(page), { target: { value: 'calculo' } });
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: 'calculo' } });
+        await dom.testing.waitFor(() =>
             expect(requests.map((url) => url.pathname)).toEqual(['/api/public/search'])
         );
         await page.findByRole('heading', { name: 'Cálculo Aplicado' });
-        testing.fireEvent.change(searchbox(page), { target: { value: '' } });
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: '' } });
+        await dom.testing.waitFor(() =>
             expect(page.queryByRole('region', { name: 'Cursos' }) === null).toBe(true)
         );
     });
 
     test('pesquisa não tem filtros de turno nem barra da grade sem turmas', async () => {
         const page = renderPage('?q=calculo');
-        await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
+        await dom.testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
         expect(page.queryByRole('combobox')).toBeNull();
         expect(page.queryByRole('toolbar', { name: 'Turmas selecionadas' })).toBeNull();
     });
@@ -623,7 +583,7 @@ describe('página de busca com estado na URL', () => {
     test.each(['ab', 'a'.repeat(33)])('URL com query inválida %s não chama a API', async (q) => {
         const page = renderPage(`?q=${q}`);
         expect(searchbox(page).value).toBe(q);
-        await testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+        await dom.testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
         expect(requests).toHaveLength(0);
     });
 
@@ -631,7 +591,7 @@ describe('página de busca com estado na URL', () => {
         'busca válida %s consulta e mostra resultados',
         async (q) => {
             const page = renderPage(`?q=${q}`);
-            await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
+            await dom.testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
             expect(
                 requests.find((r) => r.pathname.endsWith('/public/search'))?.searchParams.get('q')
             ).toBe(q);
@@ -641,27 +601,27 @@ describe('página de busca com estado na URL', () => {
     test('digitação atualiza a URL imediatamente e a API após o debounce', async () => {
         const page = renderPage();
         const input = searchbox(page);
-        testing.fireEvent.change(input, { target: { value: 'ab' } });
-        await testing.waitFor(() => expect(updates.at(-1)?.searchParams.get('q')).toBe('ab'));
+        dom.testing.fireEvent.change(input, { target: { value: 'ab' } });
+        await dom.testing.waitFor(() => expect(updates.at(-1)?.searchParams.get('q')).toBe('ab'));
         expect(requests).toHaveLength(0);
-        testing.fireEvent.change(input, { target: { value: 'Carlos Silva' } });
+        dom.testing.fireEvent.change(input, { target: { value: 'Carlos Silva' } });
         expect(input.value).toBe('Carlos Silva');
         expect(requests).toHaveLength(0);
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(requests.filter((r) => r.pathname.endsWith('/public/search'))).toHaveLength(1)
         );
         expect(
             requests.find((r) => r.pathname.endsWith('/public/search'))?.searchParams.get('q')
         ).toBe('Carlos Silva');
-        testing.fireEvent.change(input, { target: { value: '' } });
-        await testing.waitFor(() => expect(updates.at(-1)?.searchParams.has('q')).toBe(false));
+        dom.testing.fireEvent.change(input, { target: { value: '' } });
+        await dom.testing.waitFor(() => expect(updates.at(-1)?.searchParams.has('q')).toBe(false));
     });
 
     test('query inválida mantém os resultados da última busca', async () => {
         const page = renderPage('?q=calculo');
-        await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
-        testing.fireEvent.change(searchbox(page), { target: { value: 'ca' } });
-        await testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+        await dom.testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: 'ca' } });
+        await dom.testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
         expect(page.getByText('Cálculo 1')).toBeDefined();
         expect(page.queryByText(/Digite de 3 a 32/)).toBeNull();
         expect(requests.filter((r) => r.pathname.endsWith('/public/search'))).toHaveLength(1);
@@ -671,9 +631,9 @@ describe('página de busca com estado na URL', () => {
         const page = renderPage();
         const input = searchbox(page);
         expect(input.maxLength).toBe(32);
-        testing.fireEvent.change(input, { target: { value: 'a'.repeat(33) } });
+        dom.testing.fireEvent.change(input, { target: { value: 'a'.repeat(33) } });
         expect(input.value).toBe('a'.repeat(32));
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(requests.filter((r) => r.pathname.endsWith('/public/search'))).toHaveLength(1)
         );
         expect(
@@ -683,12 +643,12 @@ describe('página de busca com estado na URL', () => {
 
     test('limpar o filtro remove seu parâmetro e preserva a consulta', async () => {
         const page = renderPage('?q=calculo&category=courses');
-        testing.fireEvent.click(page.getByRole('button', { name: 'Limpar filtros' }));
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Limpar filtros' }));
+        await dom.testing.waitFor(() =>
             expect(updates.at(-1)?.searchParams.has('category')).toBe(false)
         );
         expect(updates.at(-1)?.searchParams.get('q')).toBe('calculo');
-        await testing.waitFor(() => expect(page.getByText('2 turmas')).toBeDefined());
+        await dom.testing.waitFor(() => expect(page.getByText('2 turmas')).toBeDefined());
     });
 
     test('adiciona pelo resultado e mantém a grade ao mudar a busca', async () => {
@@ -707,19 +667,19 @@ describe('página de busca com estado na URL', () => {
             professors: noProfessors
         });
         const page = renderPage('?q=calculo');
-        testing.fireEvent.click(page.getByRole('button', { name: /MAT0023/ }));
-        testing.fireEvent.click(
+        dom.testing.fireEvent.click(page.getByRole('button', { name: /MAT0023/ }));
+        dom.testing.fireEvent.click(
             await page.findByRole('button', { name: 'Adicionar à grade: MAT0023, turma 01' })
         );
         expect(page.queryByRole('dialog')).toBeNull();
-        testing.fireEvent.change(searchbox(page), { target: { value: 'fisica' } });
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: 'fisica' } });
+        await dom.testing.waitFor(() =>
             expect(requests.some((url) => url.searchParams.get('q') === 'fisica')).toBe(true)
         );
         expect(page.getByRole('toolbar', { name: 'Turmas selecionadas' }).textContent).toContain(
             '1 turma'
         );
-        testing.fireEvent.click(page.getByRole('button', { name: 'Ver grade' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Ver grade' }));
         await page.findByRole('dialog', { name: 'Minha grade semanal' });
         expect(page.getByRole('table').textContent).toContain('MAT0023');
     });
@@ -753,23 +713,23 @@ describe('página de busca com estado na URL', () => {
         await page.findByRole('heading', { name: 'Docentes' });
         await page.findByText('Cálculo 1');
         expect(page.getByRole('heading', { name: 'Estudos Carlos Silva' })).toBeDefined();
-        testing.fireEvent.click(tab('Matérias'));
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.click(tab('Matérias'));
+        await dom.testing.waitFor(() =>
             expect(page.queryByRole('heading', { name: 'Docentes' })).toBeNull()
         );
         expect(page.queryByRole('region', { name: 'Cursos' })).toBeNull();
         await page.findByText('Cálculo 1');
         expect(updates.at(-1)?.searchParams.get('category')).toBe('classrooms');
-        testing.fireEvent.click(tab('Cursos'));
+        dom.testing.fireEvent.click(tab('Cursos'));
         await page.findByRole('heading', { name: 'Estudos Carlos Silva' });
         expect(page.queryByText('Cálculo 1')).toBeNull();
         expect(page.queryByRole('heading', { name: 'Docentes' })).toBeNull();
-        testing.fireEvent.click(tab('Docentes'));
+        dom.testing.fireEvent.click(tab('Docentes'));
         await page.findByRole('heading', { name: 'Docentes' });
         expect(page.queryByRole('region', { name: 'Cursos' })).toBeNull();
         expect(page.queryByText('Cálculo 1')).toBeNull();
         expect(updates.at(-1)?.searchParams.get('q')).toBe('Carlos Silva');
-        testing.fireEvent.click(tab('Todos'));
+        dom.testing.fireEvent.click(tab('Todos'));
         await page.findByText('Cálculo 1');
         expect(page.getByRole('heading', { name: 'Estudos Carlos Silva' })).toBeDefined();
         expect(page.getByRole('heading', { name: 'Docentes' })).toBeDefined();
@@ -779,7 +739,7 @@ describe('página de busca com estado na URL', () => {
     test('aba Todos com texto faz uma única requisição à busca', async () => {
         const page = renderPage('?q=Carlos Silva');
         await page.findByRole('heading', { name: 'Docentes' });
-        await testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+        await dom.testing.act(() => new Promise((resolve) => setTimeout(resolve, 350)));
         expect(requests.map((url) => url.pathname)).toEqual(['/api/public/search']);
         expect(requests[0].searchParams.getAll('type')).toEqual([]);
     });
@@ -835,7 +795,7 @@ describe('página de busca com estado na URL', () => {
         ['professors', 'professors']
     ] as const)('URL direta da categoria %s busca somente o tipo %s', async (category, type) => {
         const page = renderPage(`?q=Carlos Silva&category=${category}`);
-        await testing.waitFor(() => expect(requests.length).toBe(1));
+        await dom.testing.waitFor(() => expect(requests.length).toBe(1));
         expect(requests[0].pathname).toBe('/api/public/search');
         expect(requests[0].searchParams.getAll('type')).toEqual([type]);
         expect(
@@ -878,7 +838,7 @@ describe('página de busca com estado na URL', () => {
         const page = renderPage('?semester=2026.4');
         await page.findByText('Planejar 2026.4 · Férias');
         await page.findByText('Matérias com turmas · 2026.4');
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(
                 requests.some(
                     (url) =>
@@ -887,7 +847,7 @@ describe('página de busca com estado na URL', () => {
                 )
             ).toBe(true)
         );
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(
                 requests.some(
                     (url) =>
@@ -928,14 +888,14 @@ describe('página de busca com estado na URL', () => {
         const page = renderPage();
         await page.findByText('Cálculo 1');
         expect(page.getByText('Cálculo 9')).toBeDefined();
-        testing.fireEvent.click(page.getByRole('button', { name: 'Matérias' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Matérias' }));
         await page.findByRole('region', { name: 'Matérias recomendadas' });
-        testing.fireEvent.click(page.getByRole('button', { name: 'Cursos' }));
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Cursos' }));
+        await dom.testing.waitFor(() =>
             expect(page.queryByRole('region', { name: 'Matérias recomendadas' })).toBeNull()
         );
         await page.findByText('Nenhum curso cadastrado.');
-        testing.fireEvent.click(page.getByRole('button', { name: 'Docentes' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Docentes' }));
         await page.findByRole('region', { name: 'Docentes' });
         expect(page.queryByText('Cálculo 1')).toBeNull();
         expect(requests.every((url) => !url.searchParams.has('q'))).toBe(true);
@@ -977,9 +937,9 @@ describe('página de busca com estado na URL', () => {
         const items = () => page.container.querySelectorAll('[data-slot="accordion-item"]');
         expect(items()).toHaveLength(25);
         expect(page.getByText('60 resultados')).toBeDefined();
-        testing.fireEvent.click(page.getByRole('button', { name: 'Mostrar mais' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Mostrar mais' }));
         expect(items()).toHaveLength(50);
-        testing.fireEvent.click(page.getByRole('button', { name: 'Mostrar mais' }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: 'Mostrar mais' }));
         expect(items()).toHaveLength(60);
         expect(page.queryByRole('button', { name: 'Mostrar mais' })).toBeNull();
     });
@@ -1049,11 +1009,11 @@ describe('página de busca com estado na URL', () => {
         const page = renderPage('?q=FGA0173');
         expect(requests).toHaveLength(0);
 
-        testing.fireEvent.click(page.getByRole('button', { name: /FGA0173/ }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: /FGA0173/ }));
         const trigger = await page.findByRole('button', { name: 'Detalhes da turma 01' });
-        testing.fireEvent.click(trigger);
+        dom.testing.fireEvent.click(trigger);
 
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(client.getQueryData<SearchResult>(options.queryKey)?.subjects).toEqual([
                 {
                     ...saved,
@@ -1066,7 +1026,7 @@ describe('página de busca com estado na URL', () => {
         );
         expect(requests).toHaveLength(1);
         expect(requests[0].searchParams.get('q')).toBe('FGA0173');
-        testing.fireEvent.click(trigger);
+        dom.testing.fireEvent.click(trigger);
         expect(requests).toHaveLength(1);
     });
 
@@ -1096,7 +1056,7 @@ describe('página de busca com estado na URL', () => {
         const router = makeSearchRouter(false);
         await router.load();
         const errors: string[] = [];
-        const page = testing.render(
+        const page = dom.testing.render(
             <QueryClientProvider client={client}>
                 <RouterProvider router={router} />
             </QueryClientProvider>,
@@ -1107,19 +1067,21 @@ describe('página de busca com estado na URL', () => {
             }
         );
         expect(errors).toEqual([]);
-        testing.fireEvent.change(searchbox(page), { target: { value: 'Carlos Silva' } });
-        await testing.waitFor(() => expect(router.state.location.search.q).toBe('Carlos Silva'));
-        await testing.act(() => router.navigate({ to: '/buscar', search: { q: 'calculo' } }));
+        dom.testing.fireEvent.change(searchbox(page), { target: { value: 'Carlos Silva' } });
+        await dom.testing.waitFor(() =>
+            expect(router.state.location.search.q).toBe('Carlos Silva')
+        );
+        await dom.testing.act(() => router.navigate({ to: '/buscar', search: { q: 'calculo' } }));
         expect(searchbox(page).value).toBe('calculo');
         expect(errors).toEqual([]);
     });
 
     test('exibe docentes no topo antes das turmas quando houver professor correspondente', async () => {
         const page = renderPage('?q=Carlos Silva');
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(page.getByRole('heading', { name: 'Docentes' })).toBeDefined()
         );
-        await testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
+        await dom.testing.waitFor(() => expect(page.getByText('Cálculo 1')).toBeDefined());
         const docentes = page.getByRole('heading', { name: 'Docentes' });
         const materias = page.getByText('Cálculo 1');
         // Prioridade pré-estabelecida: a seção de matérias segue a seção de docentes
@@ -1128,14 +1090,14 @@ describe('página de busca com estado na URL', () => {
 
     test('buscar código depois de um nome esconde os docentes da busca anterior', async () => {
         const page = renderPage('?q=Carlos Silva');
-        await testing.waitFor(() =>
+        await dom.testing.waitFor(() =>
             expect(page.getByRole('heading', { name: 'Docentes' })).toBeDefined()
         );
 
-        await testing.act(async () => {
-            testing.fireEvent.change(searchbox(page), { target: { value: 'MAT0023' } });
+        await dom.testing.act(async () => {
+            dom.testing.fireEvent.change(searchbox(page), { target: { value: 'MAT0023' } });
         });
-        await testing.waitFor(() => {
+        await dom.testing.waitFor(() => {
             expect(requests.some((url) => url.searchParams.get('q') === 'MAT0023')).toBe(true);
             expect(page.queryByRole('heading', { name: 'Docentes' })).toBeNull();
             expect(page.getByText('Cálculo 1')).toBeDefined();
@@ -1154,8 +1116,8 @@ describe('página de busca com estado na URL', () => {
             name: 'Semestre da oferta'
         });
         expect('value' in select ? select.value : undefined).toBe('2027.1');
-        testing.fireEvent.change(select, { target: { value: '2026.2' } });
-        await testing.waitFor(() =>
+        dom.testing.fireEvent.change(select, { target: { value: '2026.2' } });
+        await dom.testing.waitFor(() =>
             expect(
                 requests.some(
                     (url) =>
@@ -1164,7 +1126,7 @@ describe('página de busca com estado na URL', () => {
                 )
             ).toBe(true)
         );
-        testing.fireEvent.click(page.getByRole('button', { name: /MAT0023/ }));
+        dom.testing.fireEvent.click(page.getByRole('button', { name: /MAT0023/ }));
         const add = await page.findByRole('button', {
             name: 'Disponível para adicionar à grade apenas durante o período de matrícula: MAT0023, turma 02'
         });

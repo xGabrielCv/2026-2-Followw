@@ -1,24 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterAll, afterEach, beforeAll, expect, mock, test } from 'bun:test';
-import { useLayoutEffect } from 'react';
+import { afterEach, beforeAll, expect, test } from 'bun:test';
 
+import { useBaseUi } from '../../helpers/base-ui';
 import { useDom } from '../../helpers/dom';
 
 const dom = useDom();
+useBaseUi();
 let StorageSetting: typeof import('#/components/profile/StorageSetting').StorageSetting;
-let restoreLayoutEffect: () => Promise<void>;
 
 beforeAll(async () => {
-    const { useIsoLayoutEffect } = await import('@base-ui/utils/useIsoLayoutEffect');
-    await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({
-        useIsoLayoutEffect: useLayoutEffect
-    }));
-    restoreLayoutEffect = async () => {
-        await mock.module('@base-ui/utils/useIsoLayoutEffect', () => ({ useIsoLayoutEffect }));
-    };
     ({ StorageSetting } = await import('#/components/profile/StorageSetting'));
 });
-afterAll(() => restoreLayoutEffect?.());
 afterEach(() => dom.testing.cleanup());
 
 test('a limpeza diz o que volta ao entrar e o que some de vez, e o prazo conta da última alteração', async () => {
