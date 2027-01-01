@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import type { MaterialItem } from '#/queries/community';
 
+import { late, MissingPart } from '#/components/late';
 import { Button } from '#/components/ui/button';
 import {
     Dialog,
@@ -14,10 +15,10 @@ import {
 import { saveFile } from '#/lib/download';
 import { downloadMaterial } from '#/queries/community';
 
-const PdfPreview = lazy(async () => {
-    const module = await import('#/components/materials/PdfPreview');
-    return { default: module.PdfPreview };
-});
+const PdfPreview = late(
+    () => import('#/components/materials/PdfPreview').then((module) => module.PdfPreview),
+    MissingPart
+);
 
 export function MaterialPreview({
     code,

@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import type { SubjectClassroom } from '#/queries/subjects';
 
+import { late, MissingPart } from '#/components/late';
 import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { subjectStatisticsQueryOptions } from '#/queries/subject-statistics';
 
-const StatisticsChart = lazy(() =>
-    import('#/components/StatisticsChart').then((module) => ({ default: module.StatisticsChart }))
+const StatisticsChart = late(
+    () => import('#/components/StatisticsChart').then((module) => module.StatisticsChart),
+    MissingPart
 );
 
 export function SubjectStatistics({

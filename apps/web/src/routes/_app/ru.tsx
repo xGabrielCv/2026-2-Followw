@@ -10,7 +10,7 @@ import {
     UtensilsCrossed
 } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
-import { lazy, useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import type { EmptyMenuReason } from '#/lib/restaurant';
 import type { RestaurantSelection } from '#/lib/restaurant-share';
@@ -18,6 +18,7 @@ import type { DailyMenu, MenuSection } from '#/queries/restaurant';
 
 import { ErrorState } from '#/components/ErrorState';
 import { HeaderBar, HeaderTitle } from '#/components/HeaderBar';
+import { late, MissingPart } from '#/components/late';
 import { LatePart } from '#/components/LatePart';
 import { LoadingText } from '#/components/LoadingText';
 import { AccountPlaceholder } from '#/components/ru/AccountPlaceholder';
@@ -65,10 +66,9 @@ import {
     weeklyMenuQueryOptions
 } from '#/queries/restaurant';
 
-const RestaurantAccount = lazy(() =>
-    import('#/components/ru/RestaurantAccount').then((module) => ({
-        default: module.RestaurantAccount
-    }))
+const RestaurantAccount = late(
+    () => import('#/components/ru/RestaurantAccount').then((module) => module.RestaurantAccount),
+    MissingPart
 );
 
 const MEAL_ICONS = { breakfast: Coffee, lunch: UtensilsCrossed, dinner: Soup };

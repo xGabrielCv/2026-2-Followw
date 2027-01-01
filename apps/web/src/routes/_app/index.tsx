@@ -1,6 +1,6 @@
 import { noop, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect, useHydrated } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 
 import { getNoClassReason } from '#/calendar';
 import { ErrorState } from '#/components/ErrorState';
@@ -12,6 +12,7 @@ import { HomeInsights } from '#/components/home/HomeInsights';
 import { NewsFrame, NewsLoading } from '#/components/home/NewsFrame';
 import { PublicInfoSection } from '#/components/home/PublicInfoSection';
 import { RemindersSection } from '#/components/home/RemindersSection';
+import { late, MissingPart, Nothing } from '#/components/late';
 import { LatePart } from '#/components/LatePart';
 import { usePageState } from '#/components/PageState';
 import { useAgenda } from '#/components/schedule/useAgenda';
@@ -28,25 +29,21 @@ import { meQueryOptions } from '#/queries/me';
 import { campusOf, menuQueryOptions, useMenuPreview } from '#/queries/restaurant';
 
 // o Wrapped é um módulo à parte: a Início não espera por ele para abrir
-const RecapHomeCard = lazy(() =>
-    import('#/components/home/RecapHomeCard').then((module) => ({
-        default: module.RecapHomeCard
-    }))
+const RecapHomeCard = late(
+    () => import('#/components/home/RecapHomeCard').then((module) => module.RecapHomeCard),
+    Nothing
 );
-const WrappedHomeCard = lazy(() =>
-    import('#/components/home/WrappedHomeCard').then((module) => ({
-        default: module.WrappedHomeCard
-    }))
+const WrappedHomeCard = late(
+    () => import('#/components/home/WrappedHomeCard').then((module) => module.WrappedHomeCard),
+    Nothing
 );
-const WrappedGuestCard = lazy(() =>
-    import('#/components/home/WrappedGuestCard').then((module) => ({
-        default: module.WrappedGuestCard
-    }))
+const WrappedGuestCard = late(
+    () => import('#/components/home/WrappedGuestCard').then((module) => module.WrappedGuestCard),
+    Nothing
 );
-const LatestNewsSection = lazy(() =>
-    import('#/components/home/LatestNewsSection').then((module) => ({
-        default: module.LatestNewsSection
-    }))
+const LatestNewsSection = late(
+    () => import('#/components/home/LatestNewsSection').then((module) => module.LatestNewsSection),
+    MissingPart
 );
 
 const WEEKDAYS = [

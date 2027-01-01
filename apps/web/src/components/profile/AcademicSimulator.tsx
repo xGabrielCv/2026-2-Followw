@@ -1,9 +1,10 @@
 import { ChevronDown, GraduationCap } from 'lucide-react';
-import { lazy, Suspense, useSyncExternalStore } from 'react';
+import { Suspense, useSyncExternalStore } from 'react';
 
 import type { Grade } from '#/lib/academic-simulation';
 import type { Classroom } from '#/queries/classrooms';
 
+import { late, MissingPart } from '#/components/late';
 import { LoadingText } from '#/components/LoadingText';
 import { IraGoalCard } from '#/components/profile/IraGoalCard';
 import { Button } from '#/components/ui/button';
@@ -24,10 +25,12 @@ import { formatAcademicIndex, titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
 import { currentCurriculumPeriod } from '#/queries/subjects';
 
-const AcademicSimulatorChart = lazy(() =>
-    import('#/components/profile/AcademicSimulatorChart').then((module) => ({
-        default: module.AcademicSimulatorChart
-    }))
+const AcademicSimulatorChart = late(
+    () =>
+        import('#/components/profile/AcademicSimulatorChart').then(
+            (module) => module.AcademicSimulatorChart
+        ),
+    MissingPart
 );
 
 const displayIndex = (value: number | null) => (value === null ? '—' : formatAcademicIndex(value));

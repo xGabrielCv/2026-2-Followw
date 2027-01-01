@@ -1,8 +1,9 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 
 import { FrequencySummary } from '#/components/classroom/FrequencyContent';
 import { ErrorCard, SIGAA_DOWN_MESSAGE, StaleDataNotice } from '#/components/ErrorState';
+import { late, MissingPart } from '#/components/late';
 import { LoadingText } from '#/components/LoadingText';
 import { Card, CardContent } from '#/components/ui/card';
 import { withMarks } from '#/lib/lesson-marks';
@@ -12,8 +13,9 @@ import {
     useLessonMarks
 } from '#/queries/classrooms';
 
-const StatisticsChart = lazy(() =>
-    import('#/components/StatisticsChart').then((module) => ({ default: module.StatisticsChart }))
+const StatisticsChart = late(
+    () => import('#/components/StatisticsChart').then((module) => module.StatisticsChart),
+    MissingPart
 );
 
 export function ClassroomStatistics({ id }: { id: string }) {

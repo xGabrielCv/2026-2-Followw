@@ -1,13 +1,16 @@
 import { Calculator } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 
+import { late, MissingWindow } from '#/components/late';
 import { formatScore, scoreSummary } from '#/lib/classroom-scores';
 import { useClassroomScores } from '#/queries/classroom-scores';
 
-const ClassroomScoresDialog = lazy(() =>
-    import('#/components/classroom/ClassroomScoresDialog').then((module) => ({
-        default: module.ClassroomScoresDialog
-    }))
+const ClassroomScoresDialog = late(
+    () =>
+        import('#/components/classroom/ClassroomScoresDialog').then(
+            (module) => module.ClassroomScoresDialog
+        ),
+    ({ open, onOpenChange }) => <MissingWindow open={open} onClose={() => onOpenChange(false)} />
 );
 
 /** Linha que abre a conta de notas da turma, com a média do que já saiu. */
