@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import academic_calendar
 from api.anonymous import owns, resource_key
-from api.community_limits import read_limits
+from api.community_limits import CommunityLimits, read_limits
 from api.db.context import set_context, use_context
 from api.db.main import DatabaseDep, after_commit, after_rollback
 from api.db.models import Classroom, Material, MaterialRejection, Subject
@@ -47,7 +47,6 @@ MaterialKind = Literal["prova", "lista", "resumo", "anotacao", "outro"]
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_PER_SUBJECT = 30
 MAX_SUBJECT_BYTES = 30 * 1024 * 1024
-MAX_TOTAL_BYTES = 50 * 1024**3
 # O semestre atual e os cinco anteriores.
 KEEP_SEMESTERS = 6
 _SANITIZERS = CapacityLimiter(2)
@@ -105,6 +104,11 @@ class MaterialUpload(BaseModel):
     request_id: str | None = None
 
 
+def total_cap(limits: CommunityLimits) -> int:
+    """Espaço de todos os materiais juntos, como está no painel."""
+    return limits.materials_total_gb * 1024**3
+
+
 def oldest_semester() -> str:
     current = academic_calendar.current_regular_semester()
     return academic_calendar.shift_regular_semester(current, 1 - KEEP_SEMESTERS)
@@ -143,6 +147,14 @@ async def _subject(session: AsyncSession, code: str) -> Subject:
     if subject is None:
         raise HTTPException(404, "Matéria não encontrada.")
     return subject
+
+
+async def _discard_edits(
+    session: AsyncSession, code: str, material_id: uuid.UUID
+) -> None:
+    for row, item in await pending(session, "material", code):
+        if row.action == "edit" and item["material_id"] == str(material_id):
+            await discard(session, row)
 
 
 async def purge_expired(session: AsyncSession, storage: LocalStorage) -> int:
@@ -367,7 +379,6 @@ class MaterialService:
             await _subject(session, code)
             raw_limits = await read_limits(session)
             configured = await effective_limits(session)
-            total_cap = min(MAX_TOTAL_BYTES, raw_limits.materials_total_gb * 1024**3)
             if max(len(data), len(clean)) > configured.max_file_bytes:
                 raise HTTPException(
                     413,
@@ -390,7 +401,7 @@ class MaterialService:
             queued = await pending(session, "material")
             waiting = [(row, item) for row, item in queued if row.target_id == code]
             total_bytes += sum(row.size for row, _ in queued if row.action == "new")
-            if total_bytes + len(clean) > total_cap:
+            if total_bytes + len(clean) > total_cap(raw_limits):
                 raise HTTPException(
                     409,
                     "Limite global de armazenamento de materiais atingido no momento.",
@@ -545,9 +556,7 @@ class MaterialService:
             hours = meta.title != material.title and await hold_hours(
                 session, "material", meta.title
             )
-            for row, item in await pending(session, "material", code):
-                if row.action == "edit" and item["material_id"] == str(material_id):
-                    await discard(session, row)
+            await _discard_edits(session, code, material_id)
             if hours:
                 return await hold(
                     session,
@@ -581,6 +590,7 @@ class MaterialService:
                 raise HTTPException(404, "Material não encontrado.")
             await reopen(session, material_id)
             await session.delete(material)
+            await _discard_edits(session, code, material_id)
             from api.modules.community.activity import record_deletion
 
             await record_deletion(session, "materials")
@@ -598,6 +608,7 @@ async def delete_material(session: AsyncSession, material_id: uuid.UUID) -> bool
     after_commit(session, partial(material_storage().delete, material.storage_key))
     await reopen(session, material_id)
     await session.execute(delete(Material).where(Material.id == material_id))
+    await _discard_edits(session, material.subject_code, material_id)
     from api.modules.community.activity import record_deletion
 
     await record_deletion(session, "materials")

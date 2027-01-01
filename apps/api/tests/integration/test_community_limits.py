@@ -94,6 +94,15 @@ def test_painel_nao_aumenta_tetos_nem_aceita_campos_livres(owner, client, body):
     )
 
 
+def test_espaco_total_dos_materiais_vale_o_que_o_painel_mostra():
+    """O painel aceita até 500 GB; nenhum teto escondido pode cortar antes."""
+    from api.community_limits import CommunityLimits
+    from api.modules.materials.service import total_cap
+
+    for gigas in (1, 50, 500):
+        assert total_cap(CommunityLimits(materials_total_gb=gigas)) == gigas * 1024**3
+
+
 def test_teto_global_de_materiais_recusa_upload_e_limpa_arquivo(
     client, cookies, database, tmp_path, monkeypatch
 ):
@@ -107,7 +116,7 @@ def test_teto_global_de_materiais_recusa_upload_e_limpa_arquivo(
     from api.modules.materials import service as materials_service
 
     monkeypatch.setattr(settings, "materials_dir", str(tmp_path))
-    monkeypatch.setattr(materials_service, "MAX_TOTAL_BYTES", 50)
+    monkeypatch.setattr(materials_service, "total_cap", lambda _: 50)
     with database.begin() as session:
         session.add(Subject(code="FGA0999", name="MATERIA LIMITE GLOBAL"))
 

@@ -434,7 +434,7 @@ def test_limite_global_recusa_novo_envio_preserva_material_e_exibe_mensagem(
     logado, materia, monkeypatch
 ):
     primeiro = _enviar(logado, _png()).json()
-    monkeypatch.setattr(materials, "MAX_TOTAL_BYTES", primeiro["size"])
+    monkeypatch.setattr(materials, "total_cap", lambda _: primeiro["size"])
     resposta = _enviar(logado, _png(color=(5, 6, 7)))
     assert resposta.status_code == 409
     assert "global" in resposta.json()["detail"]
@@ -456,7 +456,7 @@ def test_envios_simultaneos_em_materias_distintas_respeitam_cota_global(
         session.add(Subject(code="HIS0001", name="HISTÓRIA"))
     images = [_png((8, 8, 8)), _png((9, 9, 9))]
     cap = max(len(sanitize(image, "image/png")) for image in images) * 3 // 2
-    monkeypatch.setattr(materials, "MAX_TOTAL_BYTES", cap)
+    monkeypatch.setattr(materials, "total_cap", lambda _: cap)
     original = AsyncSession.execute
 
     async def delayed(session, statement, *args, **kwargs):
