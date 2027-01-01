@@ -97,6 +97,22 @@ test('exportação CSV neutraliza fórmulas perigosas com aspa simples inicial',
     }
 });
 
+test('quantidade concorda com a palavra: um no singular, o resto no plural', async () => {
+    const core = await Bun.file(
+        new URL('../../../api/api/modules/admin/dashboard-core.js', import.meta.url)
+    ).text();
+    const source = /export const counted = (.+);/.exec(core)?.[1] ?? '';
+    // oxlint-disable-next-line typescript/no-implied-eval -- a função do painel, lida do arquivo
+    const counted = new Function(`return ${source}`)() as (
+        total: number,
+        one: string,
+        many: string
+    ) => string;
+    expect(counted(1, 'curso', 'cursos')).toBe('1 curso');
+    expect(counted(0, 'curso', 'cursos')).toBe('0 cursos');
+    expect(counted(1234, 'curso', 'cursos')).toBe('1.234 cursos');
+});
+
 test('hash #logs abre diretamente a aba de registros técnicos sem cair em visão geral', async () => {
     const browser = new Window({
         url: 'http://localhost/api/admin#logs',

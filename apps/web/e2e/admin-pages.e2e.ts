@@ -31,6 +31,7 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
             .locator('nav [data-view]:not([hidden])')
             .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-view')!));
         expect(views.length).toBeGreaterThan(25);
+        const header = new Set<number>();
         for (view of views) {
             // no celular as seções ficam recolhidas; o clique direto vale nos dois tamanhos
             await page.locator(`nav [data-view="${view}"]`).dispatchEvent('click');
@@ -64,7 +65,10 @@ test('toda página do painel abre sem erro, sem vazar da tela e com nome em cada
                 ];
             });
             problems.push(...found.map((problem) => `${view} em ${viewport.width}px: ${problem}`));
+            header.add((await page.locator('nav').boundingBox())!.height);
         }
+        // uma página curta não pode esticar o cabeçalho do celular
+        expect([...header], `cabeçalho em ${viewport.width}px`).toHaveLength(1);
         // oxlint-enable no-await-in-loop
     }
     expect(problems).toEqual([]);

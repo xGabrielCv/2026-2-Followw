@@ -135,7 +135,8 @@ dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; }
 .notice { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 12px 14px; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 1200px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } main { padding: 28px; } }
 @media (max-width: 900px) {
-  #app.ready { grid-template-columns: 1fr; }
+  /* a sobra de uma página curta fica embaixo do conteúdo, sem esticar o cabeçalho */
+  #app.ready { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 14px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   nav .brand { grid-column: 1 / -1; padding: 0 4px 10px; }
   .nav-toggle { display: inline-flex; }
@@ -365,7 +366,7 @@ table.matrices td:nth-child(6) { min-width: 240px; }
 .scale-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .scale-input-wrap { display: inline-flex; align-items: center; gap: 4px; }
 .scale-input-wrap input[type="number"] { width: 72px; padding: 5px 8px; text-align: right; font-variant-numeric: tabular-nums; }
-.scale-slider { width: 100%; accent-color: var(--primary); padding: 0; border: 0; background: transparent; cursor: pointer; }
+.scale-slider { width: 100%; min-height: 32px; accent-color: var(--primary); padding: 0; border: 0; background: transparent; cursor: pointer; }
 .scale-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .scale-chips button { padding: 3px 9px; font-size: 12px; border-radius: 999px; }
 .scale-chips button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-weight: 650; }

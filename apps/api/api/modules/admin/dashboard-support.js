@@ -1,4 +1,4 @@
-import { call, callDetail, closeDrawer, confirmation, currentUser, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
+import { call, callDetail, closeDrawer, confirmation, counted, currentUser, el, hasPermission, lastPage, notice, openDrawer, when } from './dashboard-core.js';
 import { pageHeader, tile } from './dashboard-ui.js';
 
 const STATUS = { open: 'Aberto', in_review: 'Em análise', waiting_student: 'Aguardando aluno', answered: 'Respondido', resolved: 'Resolvido', closed: 'Encerrado' };
@@ -112,7 +112,7 @@ export async function supportView(render) {
                 : el('p', { class: 'muted' }, 'Nenhum chamado com esses filtros.'),
             el('div', { class: 'pager' },
                 el('button', { disabled: filters.page <= 1, onclick: () => { filters.page--; render(); } }, 'Anterior'),
-                el('span', { class: 'muted' }, `Página ${filters.page} de ${pages} · ${page.total} chamados`),
+                el('span', { class: 'muted' }, `Página ${filters.page} de ${pages} · ${counted(page.total, 'chamado', 'chamados')}`),
                 el('button', { disabled: filters.page >= pages, onclick: () => { filters.page++; render(); } }, 'Próxima'))),
         hasPermission('support') ? null : el('p', { class: 'muted' }, 'Seu cargo não atende chamados.'),
     ];

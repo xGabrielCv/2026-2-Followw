@@ -1,5 +1,5 @@
 import { alertPanel, sharingPolicyPanel } from './dashboard-alert.js';
-import { $, base, call, callDetail, closeDrawer, confirmation, downloadData, el, hasPermission, lastPage, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
+import { $, base, call, callDetail, closeDrawer, confirmation, counted, downloadData, el, hasPermission, lastPage, notice, openDrawer, present, promptStepUpMfa, setReadSignal, when } from './dashboard-core.js';
 import { bytes, chart, donut, fieldName, fieldValue, fmt, hbars, installDecorator, installIcons, meter, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 import { initializeAuth } from './dashboard-auth.js';
 import { accountsView, securityView } from './dashboard-accounts.js';
@@ -266,7 +266,7 @@ async function data() {
     kinds,
     el("form", { class:"toolbar filters", onsubmit:apply }, q, subject, days, status, order, size, el("button", { class:"primary", type:"submit" }, "Filtrar")),
     el("div", { class:"toolbar" },
-      el("span", { class:"muted grow" }, `${fmt(page.total)} itens com estes filtros`),
+      el("span", { class:"muted grow" }, `${counted(page.total, 'item', 'itens')} com estes filtros`),
       el("button", { type:"button", disabled:!page.items.length, onclick:() => { const check = boxes.some(([input]) => !input.checked); for (const [input, id] of boxes) { input.checked = check; if (check) selected.add(id); else selected.delete(id); } } }, "Selecionar a página"),
       el("button", { type:"button", class:"danger", disabled:!page.items.length, onclick:removeSelected }, "Apagar selecionados"),
       el("button", { type:"button", disabled:!page.items.length, onclick:() => downloadData(`followw-${d.kind}`, page.items, "csv") }, "Exportar CSV")),
@@ -676,7 +676,7 @@ async function system() {
     el('div', { class: 'facts' },
       el('p', {}, el('span', { class: 'badge ok' }, 'Banco ok'), ` PostgreSQL respondeu em ${String(health.postgresql.latency_ms).replace('.', ',')} ms.`),
       el('p', {}, el('span', { class: `badge ${ru.circuit === 'closed' ? 'ok' : 'warn'}` }, { closed: 'Cardápio ok', open: 'Usando cópia', half_open: 'Testando' }[ru.circuit]),
-        ` Cardápio do RU: ${fmt(ru.origin_calls)} consultas à UnB, ${fmt(ru.shared_requests)} pedidos atendidos sem consultar de novo, ${fmt(ru.stale_served)} respostas com a cópia guardada.`),
+        ` Cardápio do RU: ${counted(ru.origin_calls, 'consulta', 'consultas')} à UnB, ${counted(ru.shared_requests, 'pedido atendido', 'pedidos atendidos')} sem consultar de novo, ${counted(ru.stale_served, 'resposta', 'respostas')} com a cópia guardada.`),
       el('p', { class: 'muted' }, origins.length ? origins.map(([name, value]) => `${name}: última tentativa ${value.state === 'failed' ? 'falhou' : 'funcionou'} em ${when(value.last_at)}`).join(' · ') : 'Nenhuma consulta ao SIGAA desde que o servidor ligou. O painel não consulta o SIGAA só para testar.'),
       el('p', { class: 'muted' }, health.pool.size === undefined ? 'Conexões com o banco: sem dados neste ambiente.' : `Conexões com o banco: ${health.pool.in_use} em uso, ${health.pool.idle} livres, de ${health.pool.size} (mais ${Math.max(0, health.pool.overflow)} extras).`),
       health.materials_security ? el('p', { class: 'muted' }, `Antivírus dos materiais: ${(health.materials_security.engines || []).join(', ')}. ClamAV (opcional): ${{ disabled: 'não configurado', healthy: 'funcionando', unreachable: 'fora do ar (envios bloqueados por segurança)', unexpected: 'resposta estranha' }[health.materials_security.clamav?.state] || 'desconhecido'}.`) : null),

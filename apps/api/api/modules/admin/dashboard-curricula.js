@@ -1,4 +1,4 @@
-import { call, callDetail, confirmation, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
+import { call, callDetail, confirmation, counted, downloadData, el, hasPermission, notice, openDrawer, when } from './dashboard-core.js';
 import { fmt, pageHeader, tile } from './dashboard-ui.js';
 
 const PAGE_SIZE = 40;
@@ -96,7 +96,7 @@ function results(rows, rerender) {
     const go = (step) => { page += step; rerender(); };
     return [
         el('div', { class: 'toolbar' },
-            el('p', { class: 'muted grow' }, `${fmt(found.length)} de ${fmt(rows.length)} matrizes`),
+            el('p', { class: 'muted grow' }, `${fmt(found.length)} de ${counted(rows.length, 'matriz', 'matrizes')}`),
             el('button', { type: 'button', onclick: () => downloadData('matrizes-curriculares', found.map((row) => ({
                 curso: row.course, unidade: row.unit, turno: row.course_shift, grau: row.degree, matriz: row.code, vigencia: row.valid_from,
                 situacao: row.active ? 'Ativa' : 'Inativa', no_seletor: row.in_selector ? 'sim' : 'não', no_app: automaticText(row),
@@ -155,7 +155,7 @@ export async function curriculaView(render) {
     return [
         pageHeader('Matrizes curriculares', 'Todas as matrizes publicadas pela UnB no SIGAA, o que o app exibe de cada uma e o que vale conferir.', el('button', { onclick: render }, 'Atualizar')),
         el('div', { class: 'grid g3' },
-            card('Matrizes', rows.length, {}, { hint: `${fmt(courses.size)} cursos · vigências desde ${rows.length ? rows.reduce((first, row) => (row.valid_from < first ? row.valid_from : first), rows[0].valid_from) : '—'}` }),
+            card('Matrizes', rows.length, {}, { hint: `${counted(courses.size, 'curso', 'cursos')} · vigências desde ${rows.length ? rows.reduce((first, row) => (row.valid_from < first ? row.valid_from : first), rows[0].valid_from) : '—'}` }),
             card('Ativas no SIGAA', count((row) => row.active), { status: 'true' }),
             card('Inativas no SIGAA', count((row) => !row.active), { status: 'false' }, { hint: 'Guardadas: alunos antigos continuam nelas.' }),
             card('Com problema', count((row) => row.level === 'problem'), { level: 'problem' }, { warn: count((row) => row.level === 'problem') > 0 }),

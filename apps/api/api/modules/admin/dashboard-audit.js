@@ -1,4 +1,4 @@
-import { call, downloadData, el, notice, ROLES, when } from './dashboard-core.js';
+import { call, counted, downloadData, el, notice, ROLES, when } from './dashboard-core.js';
 import { TARGET_OPTIONS, optionName, optionValue, targetName } from './dashboard-audit-names.js';
 import { FLAG_INFO } from './dashboard-help.js';
 import { actionCodes, actionName, fieldValue, pageHeader } from './dashboard-ui.js';
@@ -78,7 +78,7 @@ export async function auditView(render) {
                 el('tbody', {}, result.items.map((item) => el('tr', {}, el('td', {}, when(item.created_at)), el('td', {}, [item.actor || 'Registro antigo', ROLES[item.actor_role] || item.actor_role].filter(Boolean).join(' · ')), el('td', {}, el('span', { title: item.action }, actionName(item.action))), el('td', {}, el('span', { title: item.target_type || '' }, [targetName(item.target_type), (item.target_type === 'flag' && FLAG_INFO[item.target_id]?.[0]) || item.target_id].filter(Boolean).join(' · ') || '—')), el('td', {}, detailCell(item)))))))
                 : el('p', { role: 'status', class: 'muted' }, 'Nenhum registro corresponde aos filtros.'),
             el('div', { class: 'pager' }, el('button', { disabled: result.page <= 1, onclick: () => { state.page--; void render(); } }, 'Anterior'),
-                el('span', { role: 'status' }, `Página ${result.page} de ${pages} · ${result.total} registros`),
+                el('span', { role: 'status' }, `Página ${result.page} de ${pages} · ${counted(result.total, 'registro', 'registros')}`),
                 el('button', { disabled: result.page >= pages, onclick: () => { state.page++; void render(); } }, 'Próxima')))
     ];
 }

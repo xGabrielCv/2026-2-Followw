@@ -188,6 +188,8 @@ export function saveFile(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }
 
+/** Quantidade com a palavra no singular ou no plural: "1 curso", "2 cursos". */
+export const counted = (total, one, many) => `${Number(total).toLocaleString('pt-BR')} ${Number(total) === 1 ? one : many}`;
 export const when = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 /** A página pedida deixou de existir (o último item dela saiu)? Devolve a última que existe. */

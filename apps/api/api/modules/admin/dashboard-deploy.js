@@ -1,4 +1,4 @@
-import { call, el, hasPermission, notice, when } from './dashboard-core.js';
+import { call, counted, el, hasPermission, notice, when } from './dashboard-core.js';
 import { copyText, pageHeader, tile } from './dashboard-ui.js';
 
 const VERDICT = {
@@ -199,7 +199,7 @@ export async function deployView(render) {
             tile('Última consulta', data.checked_at ? when(data.checked_at) : '—', { hint: `${data.config.repo} · ${data.config.branch}` })),
         data.github_error ? el('p', { class: 'muted' }, `Motivo: ${data.github_error} ${lastGood}`) : (lastGood ? el('p', { class: 'muted' }, lastGood) : null),
         data.github?.compare_error ? el('p', { class: 'muted' }, data.github.compare_error) : null,
-        late ? el('p', {}, el('span', { class: 'badge warn' }, `Atrasado há ${lateDays} dias`), ' Há versão nova esperando além do prazo que você definiu.') : null,
+        late ? el('p', {}, el('span', { class: 'badge warn' }, `Atrasado há ${counted(lateDays, 'dia', 'dias')}`), ' Há versão nova esperando além do prazo que você definiu.') : null,
         statsPanel(data.status),
         newPanel(data),
         schedulePanel(data.status),
