@@ -339,6 +339,53 @@ async def test_cache_limita_o_numero_de_entradas():
     assert len(cache._store) == 3
 
 
+async def test_cache_de_respostas_prontas_tem_teto_em_bytes():
+    from api.resilience import TTLCache
+
+    cache = TTLCache(ttl=60, max_entries=512, max_bytes=1000)
+
+    async def resposta(tamanho=300):
+        return b"x" * tamanho
+
+    for i in range(50):
+        assert await cache.get(f"k{i}", resposta) == b"x" * 300
+    assert list(cache._store) == ["k47", "k48", "k49"]
+    # a resposta maior que o teto é entregue, só não é guardada
+    assert len(await cache.get("enorme", lambda: resposta(5000))) == 5000
+    assert not cache._store
+
+
+async def test_cache_solta_o_que_nem_como_reserva_serve_mais():
+    from api.resilience import TTLCache
+
+    clock = Relogio()
+    cache = TTLCache(ttl=60, stale_ttl=600, clock=clock)
+
+    async def valor():
+        return 1
+
+    await cache.get("velha", valor)
+    clock.now = 300
+    await cache.get("renovada", valor)
+    clock.now = 500
+    await cache.get("renovada", valor)
+    clock.now = 700  # "velha" passou de ttl + stale_ttl; "renovada" conta da última vez
+    await cache.get("nova", valor)
+    assert list(cache._store) == ["renovada", "nova"]
+
+
+async def test_buscas_diferentes_sem_login_nao_enchem_a_memoria():
+    from api.modules.public_subjects.router import SEARCH_RESPONSES
+
+    async def resposta():
+        return bytes(3 * 1024 * 1024)
+
+    for i in range(40):
+        await SEARCH_RESPONSES.get(f"busca {i}", resposta)
+    assert sum(len(v) for v, _ in SEARCH_RESPONSES._store.values()) <= 32 * 1024 * 1024
+    SEARCH_RESPONSES.clear()
+
+
 def test_unidades_do_sigaa_publico_saem_do_cache_e_filtram_localmente(
     client, monkeypatch
 ):

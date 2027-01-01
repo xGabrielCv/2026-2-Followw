@@ -182,6 +182,9 @@ class TTLCache:
     Dentro do `ttl` a resposta sai do cache sem consultar a origem. Passado o `ttl`, uma nova
     consulta (via `loader`, que deve passar pelo `OriginGuard`) renova; se ela falhar, a cópia vencida
     ainda serve até `ttl + stale_ttl` (stale-if-error). O estado vale por processo.
+
+    Cache de respostas prontas (`bytes`) cuja chave vem de fora precisa de `max_bytes`: contar só as
+    entradas deixa quem varia o pedido encher a memória do servidor.
     """
 
     def __init__(
@@ -190,8 +193,10 @@ class TTLCache:
         stale_ttl: float = 0,
         *,
         max_entries: int = 256,
+        max_bytes: int | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._max_bytes = max_bytes
         self._ttl, self._stale, self._max, self._clock = (
             ttl,
             stale_ttl,
@@ -217,11 +222,28 @@ class TTLCache:
                 count("cache.stale_served")
                 return entry[0]  # type: ignore[return-value]
             raise
-        if len(self._store) >= self._max and key not in self._store:
-            del self._store[next(iter(self._store))]  # a mais antiga
+        # Volta para o fim da fila: a ordem do dicionário é sempre a ordem de idade.
+        self._store.pop(key, None)
         self._store[key] = (value, self._clock())
+        self._trim()
         count("cache.miss")
         return value
+
+    def _trim(self) -> None:
+        """Tira as mais antigas: as que nem como reserva servem mais e as que passam dos tetos."""
+        now = self._clock()
+        size = sum(len(v) for v, _ in self._store.values() if isinstance(v, bytes))
+        while self._store:
+            oldest = next(iter(self._store))
+            value, saved = self._store[oldest]
+            if (
+                now - saved < self._ttl + self._stale
+                and len(self._store) <= self._max
+                and (self._max_bytes is None or size <= self._max_bytes)
+            ):
+                return
+            del self._store[oldest]
+            size -= len(value) if isinstance(value, bytes) else 0
 
 
 class OriginGuard:
