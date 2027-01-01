@@ -22,9 +22,9 @@ const snapshot = (): Problem => {
 };
 
 const TEXT: Record<NonNullable<Problem>, string> = {
-    chave: 'O navegador apagou a chave dos seus dados neste aparelho, o que costuma ser falta de espaço. Marcações, grades e a edição das suas publicações antigas se perderam aqui. Tem um backup? Importe em Perfil.',
+    chave: 'O navegador apagou a chave dos seus dados neste aparelho, o que costuma ser falta de espaço. Marcações, grades e a edição das suas publicações antigas se perderam aqui. Tem um backup? Importe em Uso de dados, no Perfil.',
     ilegivel:
-        'O que estava guardado neste navegador não abre mais. Recomeçando, o app volta a salvar aqui; se você tem um backup, importe em Perfil.',
+        'O que estava guardado neste navegador não abre mais. Recomeçando, o app volta a salvar aqui; se você tem um backup, importe em Uso de dados, no Perfil.',
     gravacao:
         'Não foi possível salvar neste aparelho. As alterações recentes podem estar só na memória. Mantenha esta aba aberta e libere espaço antes de tentar salvar novamente.'
 };

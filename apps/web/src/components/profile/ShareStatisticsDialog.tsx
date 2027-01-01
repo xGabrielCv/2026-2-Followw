@@ -84,7 +84,7 @@ export function ShareStatisticsExplanation() {
                 </span>
             </p>
             <p className="text-xs text-muted-foreground">
-                Você pode desativar quando quiser em <strong>Perfil › Conta</strong>.
+                Você pode desativar quando quiser em <strong>Uso de dados</strong>, no Perfil.
             </p>
         </div>
     );

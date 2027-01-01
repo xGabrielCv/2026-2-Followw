@@ -7,6 +7,7 @@ import type { RatingSummary } from '#/queries/reviews';
 
 import { RatingBadge, useProfessorRatings } from '#/components/community/RatingBadge';
 import { LoadingText } from '#/components/LoadingText';
+import { useAccountPlace } from '#/components/profile/account-place';
 import { Button } from '#/components/ui/button';
 import { titleCase } from '#/lib/profile';
 import { cn } from '#/lib/shadcn';
@@ -126,6 +127,7 @@ export function SubjectOutcomesSection({
 }) {
     const query = useQuery(subjectOutcomesQueryOptions(code));
     const sourceMode = useStatisticsSource();
+    const place = useAccountPlace('statistics_source');
     const [all, setAll] = useState(false);
     const ratings = useProfessorRatings((query.data?.professors ?? []).map(({ siape }) => siape));
     if (query.isPending)
@@ -194,11 +196,21 @@ export function SubjectOutcomesSection({
                 </Button>
             )}
             <p className="text-xs text-muted-foreground">
-                {NOTE} Você pode escolher a fonte pública em{' '}
-                <Link to="/perfil" className="text-primary underline underline-offset-4">
-                    Perfil › Conta
-                </Link>
-                .
+                {NOTE}
+                {place && (
+                    <>
+                        {' '}
+                        Você pode escolher a fonte pública no Perfil, em{' '}
+                        <Link
+                            to="/perfil"
+                            search={{ conta: place.conta }}
+                            className="text-primary underline underline-offset-4"
+                        >
+                            {place.label}
+                        </Link>
+                        .
+                    </>
+                )}
             </p>
         </section>
     );

@@ -65,7 +65,7 @@ export interface PopupCandidate {
         | '/avaliacoes'
         | '/materiais'
         | '/guias'
-        | '/perfil';
+        | '/perfil/dados';
     subject?: string;
     /** Modo de teste: aparece sempre e não grava nada. */
     test: boolean;
@@ -245,14 +245,14 @@ const REMINDERS = [
         'Compartilhar índices das minhas turmas',
         'As aprovações e reprovações das suas turmas ajudam os outros. Nenhum dado pessoal vai junto (nome, matrícula ou frequência): só as estatísticas gerais das turmas que você cursou.',
         'Compartilhar',
-        '/perfil'
+        '/perfil/dados'
     ],
     [
         'remind_backup',
         'Já fez o backup dos seus dados?',
-        'Seus planos, presenças marcadas e configurações ficam só neste aparelho. O backup em Perfil leva tudo isso para outro celular ou navegador. As chaves das suas publicações não vão no arquivo.',
+        'Seus planos, presenças marcadas e configurações ficam só neste aparelho. O backup, em Uso de dados, leva tudo isso para outro celular ou navegador. As chaves das suas publicações não vão no arquivo.',
         'Fazer backup',
-        '/perfil'
+        '/perfil/dados'
     ]
 ] as const;
 

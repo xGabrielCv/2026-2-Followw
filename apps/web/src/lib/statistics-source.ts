@@ -92,7 +92,7 @@ export interface ResolvedRates {
     label: string | null;
 }
 
-/** Resolve o índice exibido de acordo com a preferência de origem escolhida em Perfil › Conta. */
+/** Resolve o índice exibido de acordo com a preferência de origem escolhida em Perfil › Estatísticas acadêmicas. */
 export function resolveOutcomeRates(
     followw: OutcomeRates | null | undefined,
     external: ExternalOutcomeRates | null | undefined,

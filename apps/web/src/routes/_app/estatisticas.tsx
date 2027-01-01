@@ -14,6 +14,7 @@ import { useGraduationData } from '#/components/graduation/useGraduationData';
 import { BackHeader } from '#/components/HeaderBar';
 import { LoginPromptCard } from '#/components/home/LoginPromptCard';
 import { LoadingText } from '#/components/LoadingText';
+import { useAccountPlace } from '#/components/profile/account-place';
 import { SearchField } from '#/components/SearchField';
 import { TabFilter } from '#/components/TabFilter';
 import { Button, buttonVariants } from '#/components/ui/button';
@@ -91,6 +92,7 @@ function Compare({ courseId }: { courseId?: number }) {
     );
     const settings = useUserSettings();
     const sourceMode = useStatisticsSource();
+    const place = useAccountPlace('statistics_source');
     const pending = usePendingSubjects();
 
     if (!hydrated || data.isPending || history.isPending)
@@ -123,14 +125,24 @@ function Compare({ courseId }: { courseId?: number }) {
                     enviado. Fonte ativa:{' '}
                     <strong className="text-foreground">
                         {STATISTICS_SOURCE_LABELS[sourceMode]}
-                    </strong>{' '}
-                    (
-                    <Link to="/perfil" className="text-primary underline underline-offset-4">
-                        alterar em Perfil › Conta
-                    </Link>
-                    ).{' '}
+                    </strong>
+                    {place && (
+                        <>
+                            {' '}
+                            (
+                            <Link
+                                to="/perfil"
+                                search={{ conta: place.conta }}
+                                className="text-primary underline underline-offset-4"
+                            >
+                                alterar
+                            </Link>
+                            )
+                        </>
+                    )}
+                    .{' '}
                     {settings.shareStatistics
-                        ? 'Suas turmas contribuem de forma anônima.'
+                        ? 'Suas turmas contribuem, sem ligação com você.'
                         : 'Você não libera os seus índices, então suas turmas ficam de fora.'}
                 </p>
             </Card>
@@ -224,8 +236,8 @@ function Compare({ courseId }: { courseId?: number }) {
             <p className="flex gap-2 px-1 text-xs text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 Cada turma pesa igual nas médias, e a cobertura cresce conforme mais alunos liberam
-                os índices em Perfil, Conta. Não há comparação de IRA nem de ritmo com outros
-                alunos: isso exigiria mandar dados seus para a nuvem.{' '}
+                os índices. Não há comparação de IRA nem de ritmo com outros alunos: isso exigiria
+                mandar dados seus para a nuvem.{' '}
                 <Link to="/perfil/dados" className="text-primary underline underline-offset-4">
                     Uso de dados
                 </Link>
