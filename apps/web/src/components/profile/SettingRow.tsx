@@ -12,7 +12,7 @@ export const SettingTone = createContext(ACCOUNT_TONES.green);
 /** A linha inteira é o alvo do toque. */
 export const SETTING_ROW = cn(
     buttonVariants({ variant: 'ghost' }),
-    'h-auto min-h-12 w-full justify-start gap-3 rounded-none px-3 py-2.5 text-left whitespace-normal'
+    'h-auto min-h-12 w-full justify-start gap-3 rounded-none border-0 px-3 py-2.5 text-left whitespace-normal'
 );
 
 /** O nome da linha é só o título; a descrição é lida depois, como descrição. */

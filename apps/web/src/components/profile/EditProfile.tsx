@@ -20,7 +20,7 @@ import { Label } from '#/components/ui/label';
 import { PersonPhoto } from '#/components/ui/person-photo';
 import { Textarea } from '#/components/ui/textarea';
 import { toast } from '#/components/ui/toast';
-import { truncateProfileBio } from '#/lib/profile';
+import { MAX_PROFILE_BIO_LENGTH, titleCase, truncateProfileBio } from '#/lib/profile';
 import { useEditProfile } from '#/queries/profile-edit';
 
 const MAX_ORIGINAL_PHOTO_MB = 4;
@@ -212,7 +212,7 @@ export function ProfileForm({
                                 value={name}
                                 maxLength={24}
                                 onChange={(e) => setName(e.target.value)}
-                                placeholder={user.name}
+                                placeholder={titleCase(user.name)}
                                 autoComplete="nickname"
                             />
                             <p className="text-xs text-muted-foreground">
@@ -229,6 +229,9 @@ export function ProfileForm({
                                 onChange={(e) => setBio(truncateProfileBio(e.target.value))}
                                 className="field-sizing-fixed resize-none"
                             />
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                                Só você vê. {bio.length}/{MAX_PROFILE_BIO_LENGTH}
+                            </p>
                         </div>
                     </fieldset>
                     {error && (

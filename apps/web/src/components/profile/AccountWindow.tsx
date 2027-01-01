@@ -48,7 +48,7 @@ export function AccountWindow({
 } & AccountData) {
     return (
         <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-            <DialogContent className="gap-3 sm:max-w-md">
+            <DialogContent className="gap-3 p-3 sm:max-w-md">
                 <DialogHeader className="pr-8">
                     <DialogTitle>{group.label}</DialogTitle>
                     {INTRO[group.key] && (
