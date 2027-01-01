@@ -5,6 +5,25 @@ const RELOAD_INTERVAL = 30_000;
 const LEAVING_FOR = 30_000;
 const SAVE_LIMIT = 1000;
 
+/** Recarrega depois de o aparelho guardar o que acabou de mudar: a gravação cifrada não é imediata. */
+export const reloadAfterSaving = (
+    reload: () => void = () => window.location.reload(),
+    save: () => Promise<void> = flushLocalStorage
+) =>
+    Promise.race([
+        save().catch(() => {}),
+        new Promise((resolve) => {
+            setTimeout(resolve, SAVE_LIMIT);
+        })
+    ]).then(reload);
+
+/**
+ * Quando a recarga abaixo assume a falha, o Vite entrega `undefined` no lugar do arquivo. Quem o
+ * pediu espera a página recarregar, em vez de desenhar a tela sem ele.
+ */
+export const untilReload = <File>(file: File | undefined): File | Promise<File> =>
+    file ?? new Promise<File>(() => {});
+
 /** Após um deploy, chunks antigos somem: recarrega a página uma vez para pegar o build novo. */
 export function reloadOnPreloadError(
     target: {
@@ -35,13 +54,8 @@ export function reloadOnPreloadError(
         event.preventDefault();
         reloading = true;
         storage.setItem(RELOAD_KEY, String(Date.now()));
-        // o toque que pediu o arquivo pode ter acabado de guardar algo, e a gravação cifrada não é imediata
-        void Promise.race([
-            save().catch(() => {}),
-            new Promise((resolve) => {
-                setTimeout(resolve, SAVE_LIMIT);
-            })
-        ]).then(() => target.location.reload());
+        // o toque que pediu o arquivo pode ter acabado de guardar algo
+        void reloadAfterSaving(() => target.location.reload(), save);
     };
     target.addEventListener('beforeunload', leaving);
     target.addEventListener('vite:preloadError', handler);
