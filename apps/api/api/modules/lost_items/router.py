@@ -345,7 +345,8 @@ async def save(
     notice = Notice(**body.model_dump(include=set(Notice.model_fields)))
 
     async def write(session: AsyncSession) -> Published | Held:
-        await lock_photos(session)
+        if photos:
+            await lock_photos(session)
         await ensure_visible(session)
         configured = await read_limits(session)
         if len(photos) > configured.lost_photos:
@@ -473,7 +474,6 @@ async def change_status(
     db: DatabaseDep,
 ) -> Published:
     async def write(session: AsyncSession) -> Published | Held:
-        await lock_photos(session)
         await ensure_visible(session)
         row = await session.scalar(
             select(LostItem)

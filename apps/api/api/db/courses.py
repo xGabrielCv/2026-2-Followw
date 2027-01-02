@@ -3,8 +3,9 @@ from collections.abc import Collection
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
-from api.db.models import Course
+from api.db.models import Course, Unit
 from api.db.units import unit_ids
 
 DEFAULT_SHIFT = "DIURNO"
@@ -72,8 +73,15 @@ async def find_courses(
                 created.append(course)
         if created:
             await session.flush()
+            units_by_id = {
+                unit.id: unit
+                for unit in await session.scalars(
+                    select(Unit).where(Unit.id.in_({c.unit_id for c in created}))
+                )
+            }
             for course in created:
-                await session.refresh(course, ["unit"])
+                if (unit := units_by_id.get(course.unit_id)) is not None:
+                    set_committed_value(course, "unit", unit)
 
     return {
         pair: _pick(found[key], shift, degree, modality)

@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 import httpx
 from sigaa_client import SigaaError, SigaaPublicClient
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 
 from api.cookies import derive_key
@@ -308,12 +308,20 @@ async def _record(
     now: datetime,
 ) -> int:
     """Primeira leitura só cria a base; aviso sai na passagem de lotada para com vaga."""
-    states = {
-        (row.subject_code, row.number): row
-        for row in await session.scalars(
-            select(SeatState).where(SeatState.semester == semester)
-        )
-    }
+    seen_codes = {code for code, _ in seen}
+    states = (
+        {
+            (row.subject_code, row.number): row
+            for row in await session.scalars(
+                select(SeatState).where(
+                    SeatState.semester == semester,
+                    SeatState.subject_code.in_(seen_codes),
+                )
+            )
+        }
+        if seen_codes
+        else {}
+    )
     opened = 0
     for key, seats in seen.items():
         state = states.get(key)
@@ -382,7 +390,9 @@ async def _messages(
     states = {
         (row.subject_code, row.number): row
         for row in await session.scalars(
-            select(SeatState).where(SeatState.semester == semester)
+            select(SeatState).where(
+                SeatState.semester == semester, SeatState.subject_code.in_(codes)
+            )
         )
     }
     messages = []
@@ -484,35 +494,56 @@ async def deliver(courier=None) -> int:
             for (key, *_), result in zip(pending, results, strict=True)
             if result == "sent"
         )
-        for (code, number), total in delivered.items():
-            state = await session.get(SeatState, (code, number, semester))
-            if state is None:
-                continue
-            # no mesmo ciclo os envios se somam; um ciclo novo recomeça a conta
-            recent = state.notified_at and now - state.notified_at < timedelta(
-                minutes=settings.interval_minutes
-            )
-            state.notified = total + (state.notified if recent else 0)
-            state.notified_at = now
+        if delivered:
+            keys = list(delivered.keys())
+            existing_states = {
+                (row.subject_code, row.number): row
+                for row in await session.scalars(
+                    select(SeatState).where(
+                        SeatState.semester == semester,
+                        tuple_(SeatState.subject_code, SeatState.number).in_(keys),
+                    )
+                )
+            }
+            for pair, total in delivered.items():
+                state = existing_states.get(pair)
+                if state is None:
+                    continue
+                # no mesmo ciclo os envios se somam; um ciclo novo recomeça a conta
+                recent = state.notified_at and now - state.notified_at < timedelta(
+                    minutes=settings.interval_minutes
+                )
+                state.notified = total + (state.notified if recent else 0)
+                state.notified_at = now
+        gone_boxes: set = set()
+        grouped_updates: dict[tuple[str, int], list[tuple]] = {}
         for (key, attempts, *_), result in zip(pending, results, strict=True):
             box_id, code, number, cycle = key
             if result == "gone":
-                await remove_box(session, SeatBox.id == box_id)
+                gone_boxes.add(box_id)
                 continue
             status = "sent" if result == "sent" else "pending"
             if status == "pending" and (
                 result == "refused" or attempts + 1 >= settings.max_attempts
             ):
                 status = "failed"
+            grouped_updates.setdefault((status, attempts + 1), []).append(
+                (box_id, code, number, cycle)
+            )
+        if gone_boxes:
+            await remove_box(session, SeatBox.id.in_(gone_boxes))
+        for (status, next_attempts), notice_keys in grouped_updates.items():
             await session.execute(
                 update(SeatNotice)
                 .where(
-                    SeatNotice.box_id == box_id,
-                    SeatNotice.subject_code == code,
-                    SeatNotice.number == number,
-                    SeatNotice.cycle == cycle,
+                    tuple_(
+                        SeatNotice.box_id,
+                        SeatNotice.subject_code,
+                        SeatNotice.number,
+                        SeatNotice.cycle,
+                    ).in_(notice_keys)
                 )
-                .values(status=status, attempts=attempts + 1)
+                .values(status=status, attempts=next_attempts)
             )
 
     with use_context(scope=SCOPE):
@@ -526,6 +557,20 @@ async def run_cycle(*, force: bool = False, source=None, courier=None) -> str:
 
     async def prepare(session):
         current = await config.current(session, now)
+        if current.period is None or not current.settings.enabled:
+            has_rows = (
+                await session.scalar(select(SeatBox.id).limit(1)) is not None
+                or await session.scalar(select(SeatVault.id).limit(1)) is not None
+                or await session.scalar(select(SeatNotice.box_id).limit(1)) is not None
+                or await session.scalar(select(SeatState.subject_code).limit(1))
+                is not None
+            )
+            if not has_rows:
+                return (
+                    ("closed" if current.period is None else "disabled"),
+                    current,
+                    {},
+                )
         # Embaralhar regrava as linhas. Sem esta trava, um "parar de acompanhar" feito no mesmo
         # instante apagaria a linha antiga e deixaria a regravada. Vem antes de qualquer escrita.
         await session.execute(

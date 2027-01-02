@@ -15,6 +15,8 @@ class Ticket(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         Index("ix_tickets_queue", "status", "priority", "updated_at"),
         Index("ix_tickets_author", "author_key", "status"),
+        Index("ix_tickets_updated_number", "updated_at", "number"),
+        Index("ix_tickets_assigned_to", "assigned_to"),
         Index("uq_tickets_appeal_digest", "appeal_digest", unique=True),
     )
 

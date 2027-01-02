@@ -9,6 +9,7 @@ from api.app_entry import AppEntry, read_entry, save_entry
 from api.db.main import DatabaseDep
 from api.modules.admin import auth
 from api.modules.admin.service import log
+from api.modules.public_courses.service import invalidate_preliminary_policy
 
 router = APIRouter()
 
@@ -30,6 +31,7 @@ async def change(body: AppEntry, request: Request, db: DatabaseDep) -> AppEntry:
         )
 
     await db.write(write)
+    invalidate_preliminary_policy()
     return body
 
 

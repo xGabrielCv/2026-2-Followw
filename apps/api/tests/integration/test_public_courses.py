@@ -889,3 +889,25 @@ def test_caches_publicos_de_cursos_e_comparacao_tem_teto_em_bytes():
 
     assert courses_router.COURSE_INDICATORS_CACHE._max_bytes == 16 * 1024 * 1024
     assert subjects_router.COMPARISON_RESPONSES._max_bytes == 16 * 1024 * 1024
+
+
+def test_cache_hit_de_indicadores_nao_consulta_banco(catalog):
+    from sqlalchemy import event
+
+    from api.db.main import engine
+    from api.modules.public_courses.service import invalidate_preliminary_policy
+
+    invalidate_preliminary_policy()
+    assert catalog.get("/public/courses/indicators").status_code == 200
+    executed: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        executed.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        response = catalog.get("/public/courses/indicators")
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    assert response.status_code == 200
+    assert executed == []

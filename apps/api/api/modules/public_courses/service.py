@@ -1,4 +1,5 @@
 import re
+import time
 from collections.abc import Container, Iterable
 from typing import Annotated, Literal, Protocol
 
@@ -160,9 +161,7 @@ class PublicCourseService:
         )
 
     async def resolve_preliminary(self, requested: bool | None) -> bool:
-        return await self._db.read(
-            lambda session: resolve_include_preliminary(session, requested)
-        )
+        return await resolve_preliminary_policy(self._db, requested)
 
     async def get_indicators_catalog(
         self, *, include_preliminary: bool | None = None
@@ -242,23 +241,61 @@ async def _get_course(session: AsyncSession, course_id: int) -> PublicCourse:
     return _course(course)
 
 
+_PRELIM_TTL_SECONDS = 15.0
+_prelim_cache: tuple[float, bool, bool] | None = None
+
+
+def invalidate_preliminary_policy() -> None:
+    global _prelim_cache
+    _prelim_cache = None
+
+
+async def _load_preliminary_policy(session: AsyncSession) -> tuple[bool, bool]:
+    resolved = await read_flags(session)
+    enabled = bool(resolved.get("dpo_preliminar", True))
+    default_include = (await read_entry(session)).dpo_preliminar_padrao == "incluir"
+    return enabled, default_include
+
+
 async def resolve_include_preliminary(
     session: AsyncSession, requested: bool | None
 ) -> bool:
     """Resolve exibição de dados preliminares do DPO respeitando política do Admin e escolha do app."""
-    resolved = await read_flags(session)
-    if not resolved.get("dpo_preliminar", True):
+    global _prelim_cache
+    now = time.monotonic()
+    if _prelim_cache is not None and _prelim_cache[0] > now:
+        enabled, default_include = _prelim_cache[1], _prelim_cache[2]
+    else:
+        enabled, default_include = await _load_preliminary_policy(session)
+        _prelim_cache = (now + _PRELIM_TTL_SECONDS, enabled, default_include)
+    if not enabled:
         return False
     if requested is not None:
         return requested
-    entry = await read_entry(session)
-    return entry.dpo_preliminar_padrao == "incluir"
+    return default_include
+
+
+async def resolve_preliminary_policy(db: DatabaseDep, requested: bool | None) -> bool:
+    """Versão com cache curto que evita abrir sessão no banco em cache HIT."""
+    now = time.monotonic()
+    if _prelim_cache is not None and _prelim_cache[0] > now:
+        enabled, default_include = _prelim_cache[1], _prelim_cache[2]
+        if not enabled:
+            return False
+        return default_include if requested is None else requested
+    return await db.read(
+        lambda session: resolve_include_preliminary(session, requested)
+    )
 
 
 async def _get_indicators_catalog(
     session: AsyncSession, *, include_preliminary: bool | None = None
 ) -> CourseIndicatorsCatalog:
-    prelim = await resolve_include_preliminary(session, include_preliminary)
+    prelim = (
+        include_preliminary
+        if include_preliminary is not None
+        else await resolve_include_preliminary(session, None)
+    )
     courses = await PublicCourseRepository(session).list_all_courses()
     summaries = {}
     for course in courses:
@@ -296,7 +333,11 @@ async def _get_course_indicators(
     modality: str | None = None,
     include_preliminary: bool | None = None,
 ) -> CourseIndicatorsDetail:
-    prelim = await resolve_include_preliminary(session, include_preliminary)
+    prelim = (
+        include_preliminary
+        if include_preliminary is not None
+        else await resolve_include_preliminary(session, None)
+    )
     course = await PublicCourseRepository(session).get_course(course_id)
     if course is None:
         raise HTTPException(404, "Curso não encontrado.")

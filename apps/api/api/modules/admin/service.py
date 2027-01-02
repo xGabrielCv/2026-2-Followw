@@ -335,6 +335,22 @@ async def _preview(
     return f"{row.title}: {row.detail or ''}"[:500]
 
 
+async def _previews(
+    session: AsyncSession, targets: list[tuple[str, uuid.UUID]]
+) -> dict[tuple[str, uuid.UUID], str]:
+    by_type: dict[str, set[uuid.UUID]] = {}
+    for target_type, target_id in targets:
+        if target_type in _MODELS:
+            by_type.setdefault(target_type, set()).add(target_id)
+    found: dict[tuple[str, uuid.UUID], str] = {}
+    for target_type, ids in by_type.items():
+        model = _MODELS[target_type]
+        for item in await session.scalars(select(model).where(model.id.in_(ids))):
+            row = _row(target_type, item)
+            found[(target_type, item.id)] = f"{row.title}: {row.detail or ''}"[:500]
+    return found
+
+
 async def log(
     session: AsyncSession,
     action: str,
@@ -829,7 +845,12 @@ class AdminService:
             await session.flush()
             return await flags(session)
 
-        return await self._db.write(write)
+        result = await self._db.write(write)
+        if key == "dpo_preliminar":
+            from api.modules.public_courses.service import invalidate_preliminary_policy
+
+            invalidate_preliminary_policy()
+        return result
 
     async def reorder_menu(
         self, group: str, keys: list[str], *, actor: AdminAccount | None = None

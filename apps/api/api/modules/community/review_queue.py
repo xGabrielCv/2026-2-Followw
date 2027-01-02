@@ -240,23 +240,17 @@ async def purge_expired_submissions(
     if not days:
         return 0
     cutoff = datetime.now(UTC) - timedelta(days=days)
-    if (
-        await session.scalar(
-            select(PendingSubmission.id)
+    deleted = (
+        await session.execute(
+            delete(PendingSubmission)
             .where(PendingSubmission.created_at < cutoff)
-            .limit(1)
+            .returning(PendingSubmission.storage_key, PendingSubmission.action)
         )
-        is None
-    ):
-        return 0
-    rows = list(
-        await session.scalars(
-            select(PendingSubmission).where(PendingSubmission.created_at < cutoff)
-        )
-    )
-    for row in rows:
-        await discard(session, row)
-    return len(rows)
+    ).all()
+    for storage_key, action in deleted:
+        if storage_key and action == "new":
+            after_commit(session, partial(material_storage().delete, storage_key))
+    return len(deleted)
 
 
 async def hold(

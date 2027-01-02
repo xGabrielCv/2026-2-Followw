@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "semester_alert"
 AlertPreset = Literal[
@@ -101,11 +102,11 @@ class SemesterAlertConfig(BaseModel):
 
 
 async def read_alert(session: AsyncSession) -> SemesterAlertConfig:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return SemesterAlertConfig()
     try:
-        return SemesterAlertConfig.model_validate_json(row.value)
+        return SemesterAlertConfig.model_validate_json(raw)
     except ValidationError:
         return SemesterAlertConfig()
 

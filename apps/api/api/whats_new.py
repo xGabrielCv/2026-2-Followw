@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.campus_transport import snapshot_path
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "whats_new"
 DEFAULT_REPO = "xGabrielCv/2026-2-Followw"
@@ -96,11 +97,11 @@ def write_cache(cache: ReleaseCache) -> None:
 
 
 async def read_config(session: AsyncSession) -> WhatsNewConfig:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return WhatsNewConfig()
     try:
-        return WhatsNewConfig.model_validate_json(row.value)
+        return WhatsNewConfig.model_validate_json(raw)
     except ValidationError:
         return WhatsNewConfig()
 

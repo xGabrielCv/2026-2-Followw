@@ -7,13 +7,17 @@ from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from unb_browser import SemesterCalendar
 
-from api.academic_calendar import collected_calendar, read_custom_calendar
+from api.academic_calendar import CALENDAR_KEY, collected_calendar, read_custom_calendar
+from api.account_menu import (
+    KEY as ACCOUNT_MENU_KEY,
+)
 from api.account_menu import (
     InstallCard,
     PublicAccountGroup,
     public_menu,
     read_account_menu,
 )
+from api.app_entry import KEY as APP_ENTRY_KEY
 from api.app_entry import AppEntry, read_entry
 from api.cache import NoStore
 from api.campus_transport import CampusTransport, read_transport
@@ -23,6 +27,7 @@ from api.db.models import (
     ClassroomGroup,
     ForumPost,
     ForumReply,
+    LostItem,
     Material,
     ProfessorReview,
     SharedStatistics,
@@ -30,7 +35,10 @@ from api.db.models import (
     SystemText,
     Tutorial,
 )
+from api.db.texts import preload_texts
 from api.flags import (
+    _MENU_ORDER_KEY,
+    TEXTS,
     UNB_EXTRA_LINKS,
     UNB_LINKS,
     flags,
@@ -41,13 +49,21 @@ from api.flags import (
 from api.metrics import observe_client_event
 from api.public_cache import public_json
 from api.rate_limit import publish_quota
+from api.recap_config import KEY as RECAP_KEY
 from api.recap_config import RecapConfig, read_recap
 from api.resilience import SingleFlight
+from api.restaurant_config import KEY as RESTAURANT_KEY
 from api.restaurant_config import RestaurantConfig, read_restaurant
+from api.semester_alert import KEY as SEMESTER_ALERT_KEY
 from api.semester_alert import SemesterAlertConfig, read_alert
+from api.sharing_policy import KEY as SHARING_POLICY_KEY
 from api.sharing_policy import StatisticsSharingPolicy, read_sharing_policy
-from api.system_banner import PublicBanner, public_banner
+from api.system_banner import BANNER_KEY, PublicBanner, public_banner
+from api.unb_channels import KEY as CHANNELS_KEY
 from api.unb_channels import OfficialChannel, read_channels
+from api.update_popups import (
+    KEY as POPUPS_KEY,
+)
 from api.update_popups import (
     PublicUpdates,
     UpdatePopupsConfig,
@@ -56,7 +72,26 @@ from api.update_popups import (
 from api.update_popups import (
     read_config as read_popups,
 )
+from api.whats_new import (
+    KEY as WHATS_NEW_KEY,
+)
 from api.whats_new import PublicWhatsNew, public, read_config, refresh_in_background
+
+_CONFIG_TEXT_KEYS = (
+    *TEXTS,
+    _MENU_ORDER_KEY,
+    CALENDAR_KEY,
+    ACCOUNT_MENU_KEY,
+    APP_ENTRY_KEY,
+    RECAP_KEY,
+    RESTAURANT_KEY,
+    SEMESTER_ALERT_KEY,
+    SHARING_POLICY_KEY,
+    BANNER_KEY,
+    CHANNELS_KEY,
+    POPUPS_KEY,
+    WHATS_NEW_KEY,
+)
 
 router = APIRouter()
 
@@ -151,6 +186,7 @@ async def get_updates(db: DatabaseDep, response: Response) -> PublicUpdates:
 )
 async def get_config(request: Request, db: DatabaseDep) -> Response:
     async def read(session: AsyncSession) -> AppConfig:
+        await preload_texts(session, _CONFIG_TEXT_KEYS)
         links = await texts(session)
         resolved_menu, resolved_flags = await menu_and_flags(session)
         account = await read_account_menu(session)
@@ -211,6 +247,7 @@ _PARTS = {
     "forum": (ForumPost, ForumReply),
     "tutorials": (Tutorial,),
     "statistics": (SharedStatistics,),
+    "lost_items": (LostItem,),
     "config": (SystemFlag, SystemText),
 }
 

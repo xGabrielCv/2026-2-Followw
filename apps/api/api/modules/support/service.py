@@ -198,8 +198,10 @@ async def _view(session: AsyncSession, ticket: Ticket) -> TicketView:
     )
 
 
-async def _owned(session: AsyncSession, ticket_id: uuid.UUID, key: str) -> Ticket:
-    ticket = await session.get(Ticket, ticket_id, with_for_update=True)
+async def _owned(
+    session: AsyncSession, ticket_id: uuid.UUID, key: str, *, for_update: bool = True
+) -> Ticket:
+    ticket = await session.get(Ticket, ticket_id, with_for_update=for_update)
     # Mesma resposta para "não existe" e "chave errada": nada de enumerar chamados.
     if ticket is None or not hmac.compare_digest(
         ticket.secret_hash, _hash(key, "secret")
@@ -278,7 +280,7 @@ class SupportService:
 
     async def get(self, ticket_id: uuid.UUID, key: str) -> TicketView:
         async def read(session: AsyncSession) -> TicketView:
-            ticket = await _owned(session, ticket_id, key)
+            ticket = await _owned(session, ticket_id, key, for_update=False)
             return await _view(session, ticket)
 
         with use_context(ticket_hash=_hash(key, "secret")):

@@ -6,8 +6,9 @@ from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, StringConstraints
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from api.anonymous import resource_key
 from api.community_limits import read_limits
@@ -94,13 +95,28 @@ class TutorialService:
         self, category: Category | None, q: str | None, level: Level | None = None
     ) -> list[TutorialItem]:
         async def load(session: AsyncSession) -> list[TutorialItem]:
-            query = select(Tutorial).where(Tutorial.status == "approved")
+            query = (
+                select(Tutorial)
+                .options(
+                    load_only(
+                        Tutorial.id,
+                        Tutorial.title,
+                        Tutorial.summary,
+                        Tutorial.category,
+                        Tutorial.level,
+                        Tutorial.approved_at,
+                    )
+                )
+                .where(Tutorial.status == "approved")
+            )
             if category:
                 query = query.where(Tutorial.category == category)
             if level:
                 # Guia "para todos" serve a qualquer fase.
                 query = query.where(Tutorial.level.in_([level, "todos"]))
-            rows = await session.scalars(query.order_by(Tutorial.approved_at.desc()))
+            rows = await session.scalars(
+                query.order_by(Tutorial.approved_at.desc()).limit(500)
+            )
             # Título e resumo são cifrados no banco: a busca é feita já decifrada.
             return [
                 _item(tutorial)

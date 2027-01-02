@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import Classroom, ClassroomGroup, Material, SystemText, Tutorial
+from api.db.texts import read_text
 
 KEY = "update_popups"
 LIMIT = 150
@@ -102,11 +103,11 @@ class PublicUpdates(BaseModel):
 
 
 async def read_config(session: AsyncSession) -> UpdatePopupsConfig:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return UpdatePopupsConfig()
     try:
-        return UpdatePopupsConfig.model_validate_json(row.value)
+        return UpdatePopupsConfig.model_validate_json(raw)
     except ValidationError:
         return UpdatePopupsConfig()
 

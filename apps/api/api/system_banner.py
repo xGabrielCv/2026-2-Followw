@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 BANNER_KEY = "system_banner"
 BannerLevel = Literal["info", "warning"]
@@ -51,11 +52,11 @@ def _banner_id(
 
 
 async def read_banner_config(session: AsyncSession) -> SystemBannerConfig:
-    row = await session.get(SystemText, BANNER_KEY)
-    if row is None or not row.value:
+    raw = await read_text(session, BANNER_KEY)
+    if not raw:
         return SystemBannerConfig()
     try:
-        parsed = SystemBannerConfig.model_validate(json.loads(row.value))
+        parsed = SystemBannerConfig.model_validate(json.loads(raw))
     except Exception:  # noqa: BLE001
         return SystemBannerConfig()
     if parsed.expires_at is not None and parsed.expires_at.tzinfo is None:

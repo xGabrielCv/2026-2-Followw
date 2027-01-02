@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "recap_config"
 
@@ -126,11 +127,11 @@ class RecapConfig(BaseModel):
 
 
 async def read_recap(session: AsyncSession) -> RecapConfig:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return RecapConfig()
     try:
-        return RecapConfig.model_validate_json(row.value)
+        return RecapConfig.model_validate_json(raw)
     except ValidationError:
         return RecapConfig()
 

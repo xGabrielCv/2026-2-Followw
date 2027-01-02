@@ -382,16 +382,26 @@ async def list_submissions(
                 counts=counts,
             )
 
+        search_window = 2000
         chosen: list[PendingSubmission | Tutorial] = []
         if kind != "tutorial":
             stmt = select(PendingSubmission)
             if kind is not None:
                 stmt = stmt.where(PendingSubmission.kind == kind)
-            chosen.extend(await session.scalars(stmt))
+            chosen.extend(
+                await session.scalars(
+                    stmt.order_by(
+                        PendingSubmission.created_at.desc(), PendingSubmission.id.desc()
+                    ).limit(search_window)
+                )
+            )
         if kind in (None, "tutorial"):
             chosen.extend(
                 await session.scalars(
-                    select(Tutorial).where(Tutorial.status == "pending")
+                    select(Tutorial)
+                    .where(Tutorial.status == "pending")
+                    .order_by(Tutorial.created_at.desc(), Tutorial.id.desc())
+                    .limit(search_window)
                 )
             )
         chosen.sort(key=lambda row: (row.created_at, row.id), reverse=desc_order)

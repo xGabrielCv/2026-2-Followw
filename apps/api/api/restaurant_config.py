@@ -18,6 +18,7 @@ from pydantic import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "restaurant_config"
 
@@ -132,11 +133,11 @@ class RestaurantConfig(BaseModel):
 
 
 async def read_restaurant(session: AsyncSession) -> RestaurantConfig:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return RestaurantConfig()
     try:
-        return RestaurantConfig.model_validate_json(row.value)
+        return RestaurantConfig.model_validate_json(raw)
     except ValidationError:
         return RestaurantConfig()
 

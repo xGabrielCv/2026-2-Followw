@@ -14,6 +14,7 @@ from pydantic import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "app_entry"
 PublicPage = Literal[
@@ -74,11 +75,11 @@ class AppEntry(BaseModel):
 
 
 async def read_entry(session: AsyncSession) -> AppEntry:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw_text = await read_text(session, KEY)
+    if raw_text is None:
         return AppEntry()
     try:
-        raw = json.loads(row.value)
+        raw = json.loads(raw_text)
         if isinstance(raw, dict):
             raw.pop("ui_scale", None)
         return AppEntry.model_validate(raw)

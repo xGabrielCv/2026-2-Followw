@@ -14,6 +14,7 @@ from pydantic import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "account_menu"
 
@@ -222,11 +223,11 @@ def _complete(saved: Any) -> AccountMenu:
 
 
 async def read_account_menu(session: AsyncSession) -> AccountMenu:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return default_menu()
     try:
-        return _complete(json.loads(row.value))
+        return _complete(json.loads(raw))
     except AttributeError, KeyError, TypeError, ValidationError, ValueError:
         return default_menu()
 

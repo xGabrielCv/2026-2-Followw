@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "unb_official_channels"
 HttpsLink = Annotated[
@@ -232,11 +233,11 @@ _DEFAULTS = [
 
 
 async def read_channels(session: AsyncSession) -> list[OfficialChannel]:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return _DEFAULTS
     try:
-        return _CHANNELS.validate_json(row.value)
+        return _CHANNELS.validate_json(raw)
     except ValidationError, ValueError:
         return _DEFAULTS
 

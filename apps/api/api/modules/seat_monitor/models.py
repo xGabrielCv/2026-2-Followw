@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from typing import ClassVar
 
-from sqlalchemy import DateTime, Text
+from sqlalchemy import DateTime, Index, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,7 +38,10 @@ class SeatVault(Base):
     """Lista de turmas cifrada no navegador, para religar com o código."""
 
     __tablename__ = "seat_vaults"
-    __table_args__: ClassVar = {"prefixes": ["UNLOGGED"]}
+    __table_args__: ClassVar = (
+        Index("ix_seat_vaults_period", "period"),
+        {"prefixes": ["UNLOGGED"]},
+    )
 
     verifier: Mapped[str] = mapped_column(primary_key=True)
     period: Mapped[str] = mapped_column()
@@ -47,6 +50,7 @@ class SeatVault(Base):
 
 class SeatState(Base):
     __tablename__ = "seat_states"
+    __table_args__ = (Index("ix_seat_states_semester_open", "semester", "open"),)
 
     subject_code: Mapped[str] = mapped_column(primary_key=True)
     number: Mapped[str] = mapped_column(primary_key=True)
@@ -65,6 +69,15 @@ class SeatNotice(Base):
     """Um aviso por caixa, turma e abertura."""
 
     __tablename__ = "seat_notices"
+    __table_args__ = (
+        Index(
+            "ix_seat_notices_pending",
+            "status",
+            "created_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("ix_seat_notices_subject", "subject_code", "number", "created_at"),
+    )
 
     box_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     subject_code: Mapped[str] = mapped_column(primary_key=True)

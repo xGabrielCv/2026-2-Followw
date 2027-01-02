@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.main import Database, DatabaseDep
 from api.db.models import SystemFlag, SystemText
+from api.db.texts import read_text
 
 FlagKey = Literal[
     "materials",
@@ -1135,9 +1136,9 @@ _MENU_ORDER_KEY = "menu_order"
 
 
 async def menu_order(session: AsyncSession) -> dict[str, list[str]]:
-    row = await session.get(SystemText, _MENU_ORDER_KEY)
+    raw = await read_text(session, _MENU_ORDER_KEY)
     try:
-        saved = json.loads(row.value) if row else {}
+        saved = json.loads(raw) if raw else {}
     except ValueError:
         saved = {}
     if not isinstance(saved, dict):
@@ -1314,8 +1315,19 @@ async def menu(session: AsyncSession) -> dict[str, bool]:
 
 
 async def texts(session: AsyncSession) -> dict[str, str]:
+    keys = tuple(TEXTS)
+    cache = session.info.get("preloaded_system_texts")
+    if cache is not None and all(key in cache for key in keys):
+        return {
+            key: cache[key] if cache[key] is not None else default
+            for key, (_, default) in TEXTS.items()
+        }
     saved = dict(
-        (await session.execute(select(SystemText.key, SystemText.value))).all()
+        (
+            await session.execute(
+                select(SystemText.key, SystemText.value).where(SystemText.key.in_(keys))
+            )
+        ).all()
     )
     return {key: saved.get(key, default) for key, (_, default) in TEXTS.items()}
 

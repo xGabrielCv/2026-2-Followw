@@ -306,7 +306,10 @@ async def _load() -> State:
             bans = {
                 ban.digest: ban.expires_at.timestamp()
                 for ban in await session.scalars(
-                    select(NetworkBan).where(NetworkBan.expires_at > datetime.now(UTC))
+                    select(NetworkBan)
+                    .where(NetworkBan.expires_at > datetime.now(UTC))
+                    .order_by(NetworkBan.expires_at.desc())
+                    .limit(10_000)
                 )
             }
         state = State(settings, brazil, bans, lists)

@@ -65,17 +65,22 @@ async def require_admin(request: Request, db: DatabaseDep) -> Principal:
         )
 
     async def read(session):
-        account = await session.get(AdminAccount, account_id)
-        active = await session.scalar(
-            select(AdminSession).where(
-                AdminSession.token_hash == hashlib.sha256(secret.encode()).hexdigest()
+        row = (
+            await session.execute(
+                select(AdminAccount, AdminSession)
+                .join(AdminSession, AdminSession.account_id == AdminAccount.id)
+                .where(
+                    AdminAccount.id == account_id,
+                    AdminSession.token_hash
+                    == hashlib.sha256(secret.encode()).hexdigest(),
+                )
             )
-        )
+        ).first()
+        if row is None:
+            return None
+        account, active = row
         if (
-            not account
-            or not active
-            or active.account_id != account.id
-            or not account.enabled
+            not account.enabled
             or not account.totp_confirmed
             or active.revoked
             or active.expires_at <= datetime.now(UTC)

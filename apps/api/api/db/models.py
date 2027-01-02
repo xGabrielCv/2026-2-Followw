@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
     literal_column,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
@@ -355,6 +356,7 @@ class ClassroomGroup(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Grupo de conversa da turma que qualquer aluno cadastra e edita; não guarda o autor."""
 
     __tablename__ = "classroom_groups"
+    __table_args__ = (Index("ix_classroom_groups_created_at", "created_at"),)
 
     classroom_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("classrooms.id", ondelete="CASCADE"), index=True
@@ -384,6 +386,10 @@ class ProfessorReview(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """
 
     __tablename__ = "professor_reviews"
+    __table_args__ = (
+        Index("ix_professor_reviews_prof_created", "professor_id", "created_at"),
+        Index("ix_professor_reviews_created_at", "created_at"),
+    )
 
     semester: Mapped[str | None] = mapped_column()
     criteria: Mapped[dict[str, int | None] | None] = mapped_column(
@@ -415,6 +421,7 @@ class Material(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         Index("ix_materials_subject_semester", "subject_code", "semester"),
         Index("ix_materials_semester", "semester"),
+        Index("ix_materials_created_at", "created_at"),
     )
 
     subject_code: Mapped[str] = mapped_column()
@@ -439,7 +446,20 @@ class MaterialRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """
 
     __tablename__ = "material_requests"
-    __table_args__ = (Index("ix_material_requests_subject", "subject_code", "status"),)
+    __table_args__ = (
+        Index("ix_material_requests_subject", "subject_code", "status"),
+        Index(
+            "ix_material_requests_material_id",
+            "material_id",
+            postgresql_where=text("material_id IS NOT NULL"),
+        ),
+        Index("ix_material_requests_status_created", "status", "created_at"),
+        Index(
+            "ix_material_requests_fulfilled_at",
+            "fulfilled_at",
+            postgresql_where=text("status = 'fulfilled'"),
+        ),
+    )
 
     subject_code: Mapped[str] = mapped_column(
         ForeignKey("subjects.code", ondelete="CASCADE")
@@ -489,6 +509,11 @@ class Report(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         Index("ix_reports_status", "status", "created_at"),
         Index("ix_reports_target_status", "target_id", "status"),
+        Index(
+            "ix_reports_resolved_at",
+            "resolved_at",
+            postgresql_where=text("status != 'pending'"),
+        ),
     )
 
     target_type: Mapped[str] = mapped_column()
@@ -502,7 +527,10 @@ class Report(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
 class LostItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "lost_items"
-    __table_args__ = (Index("ix_lost_items_day", "day", "id"),)
+    __table_args__ = (
+        Index("ix_lost_items_day", "day", "id"),
+        Index("ix_lost_items_updated_id", "updated_at", "id"),
+    )
 
     day: Mapped[dt.date] = mapped_column()
     campus: Mapped[str] = mapped_column()
@@ -530,6 +558,7 @@ class PendingSubmission(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "pending_submissions"
     __table_args__ = (
         Index("ix_pending_submissions_kind_target", "kind", "target_id"),
+        Index("ix_pending_submissions_target_id", "target_id"),
         Index("ix_pending_submissions_created", "created_at"),
     )
 
@@ -547,7 +576,11 @@ class Tutorial(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """Guia escrito pela comunidade; só aparece depois de aprovado pela moderação."""
 
     __tablename__ = "tutorials"
-    __table_args__ = (Index("ix_tutorials_status", "status", "category"),)
+    __table_args__ = (
+        Index("ix_tutorials_status", "status", "category"),
+        Index("ix_tutorials_status_approved_at", "status", "approved_at"),
+        Index("ix_tutorials_created_at", "created_at"),
+    )
 
     title: Mapped[str] = mapped_column(Encrypted("tutorials.title"))
     summary: Mapped[str] = mapped_column(Encrypted("tutorials.summary"))
@@ -593,6 +626,7 @@ class ForumPost(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
 class ForumReply(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "forum_replies"
+    __table_args__ = (Index("ix_forum_replies_created_at", "created_at"),)
 
     post_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("forum_posts.id", ondelete="CASCADE"), index=True
@@ -657,6 +691,11 @@ class AdminLog(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """O que o administrador fez, para auditoria."""
 
     __tablename__ = "admin_log"
+    __table_args__ = (
+        Index("ix_admin_log_created_id", "created_at", "id"),
+        Index("ix_admin_log_target", "target_type", "target_id", "created_at"),
+        Index("ix_admin_log_action_created", "action", "created_at"),
+    )
     content_proof: Mapped[str | None] = mapped_column(Encrypted("admin.content.proof"))
 
     action: Mapped[str] = mapped_column()

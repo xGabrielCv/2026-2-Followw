@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.db.models import SystemText
+from api.db.texts import read_text
 
 KEY = "statistics_sharing_policy"
 
@@ -22,11 +23,11 @@ class StatisticsSharingPolicy(BaseModel):
 
 
 async def read_sharing_policy(session: AsyncSession) -> StatisticsSharingPolicy:
-    row = await session.get(SystemText, KEY)
-    if row is None:
+    raw = await read_text(session, KEY)
+    if raw is None:
         return StatisticsSharingPolicy()
     try:
-        return StatisticsSharingPolicy.model_validate_json(row.value)
+        return StatisticsSharingPolicy.model_validate_json(raw)
     except ValidationError:
         return StatisticsSharingPolicy()
 

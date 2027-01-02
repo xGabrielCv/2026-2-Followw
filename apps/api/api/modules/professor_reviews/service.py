@@ -261,6 +261,31 @@ def _review(review: ProfessorReview, names: dict[str, str]) -> Review:
 _ATTENDANCE: tuple[Attendance, ...] = ("cobra", "nao_cobra", "varia")
 
 
+async def _rating_for_professor(
+    session: AsyncSession, professor_id: UUID
+) -> RatingSummary | None:
+    row = (
+        await session.execute(
+            select(
+                func.count(),
+                func.round(func.avg(ProfessorReview.rating), 1),
+                *(
+                    func.count().filter(ProfessorReview.attendance == kind)
+                    for kind in _ATTENDANCE
+                ),
+            ).where(ProfessorReview.professor_id == professor_id)
+        )
+    ).one()
+    count, average, *attendance = row
+    if not count:
+        return None
+    return RatingSummary(
+        count=count,
+        average=float(average),
+        attendance=dict(zip(_ATTENDANCE, attendance, strict=True)),
+    )
+
+
 async def ratings_by_siape(
     session: AsyncSession, siapes: set[int]
 ) -> dict[int, RatingSummary]:
@@ -548,7 +573,7 @@ class ReviewService:
                 )
             )
             names = await _names(session, {review.subject_code for review in reviews})
-            summary = (await ratings_by_siape(session, {siape})).get(siape)
+            summary = await _rating_for_professor(session, professor_id)
             everyone = await session.execute(
                 select(ProfessorReview.criteria, ProfessorReview.details).where(
                     ProfessorReview.professor_id == professor_id

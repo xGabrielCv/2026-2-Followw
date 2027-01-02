@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import cebraspe, dpo_anuario
@@ -308,25 +308,49 @@ async def resources(db: DatabaseDep) -> list[Activity]:
     )
 
     async def read(session: AsyncSession) -> list[Activity]:
+        stats_query = union_all(
+            *[
+                select(
+                    literal(key).label("key"),
+                    func.max(model.updated_at).label("last"),
+                    func.count().filter(model.updated_at >= since).label("recent"),
+                    func.count().label("total"),
+                ).select_from(model)
+                for key, _, model in models
+            ],
+            select(
+                literal("forum_reply").label("key"),
+                func.max(ForumReply.updated_at).label("last"),
+                literal(0).label("recent"),
+                literal(0).label("total"),
+            ).select_from(ForumReply),
+        )
+        stats = {
+            row.key: (row.last, int(row.recent or 0), int(row.total or 0))
+            for row in (await session.execute(stats_query)).all()
+        }
+        deletions = dict(
+            (
+                await session.execute(
+                    select(SystemText.key, SystemText.value).where(
+                        SystemText.key.in_([f"activity.{key}" for key, _, _ in models])
+                    )
+                )
+            ).all()
+        )
+        reply_last = stats.get("forum_reply", (None, 0, 0))[0]
         items = []
-        for key, label, model in models:
-            last = await session.scalar(select(func.max(model.updated_at)))
-            deletion = await session.get(SystemText, f"activity.{key}")
-            if deletion:
+        for key, label, _ in models:
+            last, recent, total = stats.get(key, (None, 0, 0))
+            if raw_deleted := deletions.get(f"activity.{key}"):
                 try:
-                    deleted_at = datetime.fromisoformat(deletion.value)
+                    deleted_at = datetime.fromisoformat(raw_deleted)
                     if deleted_at.tzinfo:
                         last = max(last, deleted_at) if last else deleted_at
                 except ValueError:
                     pass
-            if key == "forum":
-                reply_at = await session.scalar(select(func.max(ForumReply.updated_at)))
-                if reply_at:
-                    last = max(last, reply_at) if last else reply_at
-            recent = await session.scalar(
-                select(func.count()).select_from(model).where(model.updated_at >= since)
-            )
-            total = await session.scalar(select(func.count()).select_from(model))
+            if key == "forum" and reply_last:
+                last = max(last, reply_last) if last else reply_last
             items.append(
                 Activity(
                     resource=key,
@@ -334,8 +358,8 @@ async def resources(db: DatabaseDep) -> list[Activity]:
                     last_activity_hour=last.replace(minute=0, second=0, microsecond=0)
                     if last
                     else None,
-                    last_24_hours=recent or 0,
-                    total=total or 0,
+                    last_24_hours=recent,
+                    total=total,
                 )
             )
         return items

@@ -163,14 +163,16 @@ SERIES_DAYS = 14
 
 async def _series(session: AsyncSession, model: Any, where: list) -> list[int]:
     """Envios por dia nos últimos 14 dias (dia de Brasília), do mais antigo ao de hoje."""
-    local = cast(func.timezone("America/Sao_Paulo", model.created_at), Date)
-    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    tz = ZoneInfo("America/Sao_Paulo")
+    today = datetime.now(tz).date()
     first = today - timedelta(days=SERIES_DAYS - 1)
+    first_utc = datetime(first.year, first.month, first.day, tzinfo=tz).astimezone(UTC)
+    local = cast(func.timezone("America/Sao_Paulo", model.created_at), Date)
     found = dict(
         (
             await session.execute(
                 select(local, func.count())
-                .where(*where, local >= first)
+                .where(*where, model.created_at >= first_utc)
                 .group_by(local)
             )
         ).all()
@@ -184,17 +186,49 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
         hub = await read_hub(session)
         moderation = await read_settings(session)
         today = _today_start()
+        pending_by_kind = dict(
+            (
+                await session.execute(
+                    select(PendingSubmission.kind, func.count()).group_by(
+                        PendingSubmission.kind
+                    )
+                )
+            ).all()
+        )
+        pending_tutorials = int(
+            await session.scalar(
+                select(func.count())
+                .select_from(Tutorial)
+                .where(Tutorial.status == "pending")
+            )
+            or 0
+        )
+        reports_by_kind: dict[str, dict[uuid.UUID, int]] = {}
+        for target_type, target_id, number in (
+            await session.execute(
+                select(Report.target_type, Report.target_id, func.count())
+                .where(Report.status == "pending")
+                .group_by(Report.target_type, Report.target_id)
+            )
+        ).all():
+            reports_by_kind.setdefault(target_type, {})[target_id] = int(number)
         cards = []
         for kind, (label, approval_kind) in HUB_KINDS.items():
             model = _model(kind)
             scope = _published(kind)
             where = [] if scope is None else [scope]
-            total = int(
-                await session.scalar(
-                    select(func.count()).select_from(model).where(*where)
+            total_row, new_today_row = (
+                await session.execute(
+                    select(
+                        func.count(),
+                        func.count().filter(model.created_at >= today),
+                    )
+                    .select_from(model)
+                    .where(*where)
                 )
-                or 0
-            )
+            ).one()
+            total = int(total_row or 0)
+            new_today = int(new_today_row or 0)
             reviewed = int(
                 await session.scalar(
                     select(func.count())
@@ -210,43 +244,14 @@ async def overview(db: DatabaseDep) -> dict[str, Any]:
                 )
                 or 0
             )
-            new_today = int(
-                await session.scalar(
-                    select(func.count())
-                    .select_from(model)
-                    .where(*where, model.created_at >= today)
-                )
-                or 0
-            )
-            pending = 0
             if kind == "tutorial":
-                pending = int(
-                    await session.scalar(
-                        select(func.count())
-                        .select_from(Tutorial)
-                        .where(Tutorial.status == "pending")
-                    )
-                    or 0
-                )
+                pending = pending_tutorials
             elif approval_kind:
-                pending = int(
-                    await session.scalar(
-                        select(func.count())
-                        .select_from(PendingSubmission)
-                        .where(PendingSubmission.kind == approval_kind)
-                    )
-                    or 0
-                )
+                pending = int(pending_by_kind.get(approval_kind, 0))
+            else:
+                pending = 0
             series = await _series(session, model, where)
-            counts: dict[uuid.UUID, int] = {}
-            for target, number in (
-                await session.execute(
-                    select(Report.target_id, func.count())
-                    .where(Report.target_type == kind, Report.status == "pending")
-                    .group_by(Report.target_id)
-                )
-            ).all():
-                counts[target] = int(number)
+            counts = reports_by_kind.get(kind, {})
             cards.append(
                 {
                     "kind": kind,
@@ -758,13 +763,45 @@ async def approve(
     """Marca como conferido e aprovado. O item continua no ar; só sai da lista de novos."""
 
     async def write(session: AsyncSession) -> int:
+        unique_ids = list(dict.fromkeys(body.ids))
+        model = _model(kind)
+        found = {
+            item.id: item
+            for item in await session.scalars(
+                select(model).where(model.id.in_(unique_ids))
+            )
+        }
+        existing_reviews = {
+            rev.target_id: rev
+            for rev in await session.scalars(
+                select(ModerationReview).where(
+                    ModerationReview.kind == kind,
+                    ModerationReview.target_id.in_(found.keys()),
+                )
+            )
+        }
         done = 0
-        for item_id in dict.fromkeys(body.ids):
-            item = await session.get(_model(kind), item_id)
+        now = datetime.now(UTC)
+        for item_id in unique_ids:
+            item = found.get(item_id)
             if item is None:
                 continue
             row = _row(kind, item)
-            await _mark(session, kind, item_id, "approved", _content_hash(row))
+            digest = _content_hash(row)
+            if (rev := existing_reviews.get(item_id)) is not None:
+                rev.state = "approved"
+                rev.content_hash = digest
+                rev.reviewed_at = now
+            else:
+                session.add(
+                    ModerationReview(
+                        kind=kind,
+                        target_id=item_id,
+                        state="approved",
+                        content_hash=digest,
+                        reviewed_at=now,
+                    )
+                )
             done += 1
         if done:
             await log(

@@ -21,7 +21,7 @@ UNITS_ORIGIN = OriginGuard(
 
 # Turmas por unidade e semestre: as vagas mudam na matrícula, então a validade é curta (3 min); com o
 # SIGAA fora do ar, a cópia de até 1 h ainda atende. Só dado público entra na chave.
-CLASSROOMS_CACHE = TTLCache(ttl=180, stale_ttl=3600, max_entries=512)
+CLASSROOMS_CACHE = TTLCache(ttl=180, stale_ttl=3600, max_entries=256)
 CLASSROOMS_ORIGIN = OriginGuard(
     "sigaa_classrooms", max_concurrent=3, failure_threshold=5, reset_seconds=60
 )

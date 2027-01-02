@@ -20,7 +20,7 @@ from api.db.models import (
 )
 from api.db.pagination import paginate
 from api.modules.admin import auth
-from api.modules.admin.service import ReportView, TutorialView, _preview, log
+from api.modules.admin.service import ReportView, TutorialView, _previews, log
 from api.modules.reports.service import Reason, TargetType, resolve
 
 router = APIRouter(dependencies=[auth.require_permission("moderate")])
@@ -200,6 +200,9 @@ async def reports(
             if notices
             else {}
         )
+        previews = await _previews(
+            session, [(row.target_type, row.target_id) for row in rows]
+        )
         items = [
             ModeratedReport(
                 id=row.id,
@@ -210,7 +213,7 @@ async def reports(
                 status=row.status,
                 created_at=row.created_at,
                 photos=counts.get(row.target_id, 0),
-                preview=await _preview(session, row.target_type, row.target_id),
+                preview=previews.get((row.target_type, row.target_id)),
                 history=previous.get(str(row.id), []),
             )
             for row in rows

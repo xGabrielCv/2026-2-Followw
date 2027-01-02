@@ -159,16 +159,17 @@ async def _discard_edits(
 
 async def purge_expired(session: AsyncSession, storage: LocalStorage) -> int:
     """Apaga os materiais de semestres que já saíram da janela guardada."""
-    expired = list(
+    keys = list(
         await session.scalars(
-            select(Material).where(Material.semester < oldest_semester())
+            delete(Material)
+            .where(Material.semester < oldest_semester())
+            .returning(Material.storage_key)
         )
     )
-    for material in expired:
-        after_commit(session, partial(storage.delete, material.storage_key))
-        await session.delete(material)
+    for key in keys:
+        after_commit(session, partial(storage.delete, key))
     await session.flush()
-    return len(expired)
+    return len(keys)
 
 
 class MaterialService:

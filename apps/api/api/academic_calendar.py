@@ -22,7 +22,7 @@ from unb_browser import (
 )
 
 from api.db.enums import ClassroomStatus
-from api.db.models import SystemText
+from api.db.texts import read_text
 
 CALENDAR_KEY = "academic_calendar"
 COLLECTED_CALENDAR = (
@@ -210,11 +210,11 @@ async def read_custom_calendar(
     session: AsyncSession, *, include_collected: bool = True
 ) -> dict[str, dict]:
     collected = collected_calendar() if include_collected else {}
-    row = await session.get(SystemText, CALENDAR_KEY)
-    if row is None:
+    raw = await read_text(session, CALENDAR_KEY)
+    if raw is None:
         return collected
     try:
-        parsed = json.loads(row.value)
+        parsed = json.loads(raw)
         payload = (
             parsed.get("semesters")
             if isinstance(parsed, dict) and "semesters" in parsed

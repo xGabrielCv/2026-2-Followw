@@ -81,11 +81,9 @@ async def get_comparison(
         ),
     ] = None,
 ) -> Response:
-    from api.modules.public_courses.service import resolve_include_preliminary
+    from api.modules.public_courses.service import resolve_preliminary_policy
 
-    effective_prelim = await db.read(
-        lambda session: resolve_include_preliminary(session, preliminar)
-    )
+    effective_prelim = await resolve_preliminary_policy(db, preliminar)
     key = f"comparison|{tamburetei.snapshot_version()}|{course}|{int(effective_prelim)}"
 
     async def render() -> bytes:
