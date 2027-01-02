@@ -18,7 +18,7 @@ export const lostItemsOptions = (query: {
         'get',
         '/lost-items',
         { params: { query } },
-        { staleTime: 15000, refetchInterval: 30000, refetchOnWindowFocus: 'always' }
+        { staleTime: 60_000, refetchInterval: 60_000 }
     );
 
 export function photoExtension(file: File) {
@@ -55,7 +55,7 @@ export const photoLimitsOptions = api.queryOptions(
     'get',
     '/lost-items/limits',
     {},
-    { refetchInterval: 15000, refetchOnWindowFocus: 'always', staleTime: 0 }
+    { staleTime: 5 * 60_000 }
 );
 export async function noticePhoto(id: string, position: number, signal: AbortSignal) {
     const response = await apiClient.GET('/lost-items/{item_id}/photos/{position}', {

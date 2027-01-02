@@ -47,7 +47,7 @@ import { reviewMonth } from '#/lib/reviews';
 import { nowInBrasilia } from '#/lib/schedule';
 import { cn } from '#/lib/shadcn';
 import { useFeaturePaused } from '#/queries/app-config';
-import { allClassroomsQueryOptions } from '#/queries/classrooms';
+import { classroomsQueryOptions } from '#/queries/classrooms';
 import {
     apiMessage,
     subjectMaterialsQueryOptions,
@@ -551,7 +551,7 @@ function SubjectPicker({
     const enabled = !value && query.length >= 3;
     const search = useQuery({ ...searchQueryOptions(query, ['subjects']), enabled });
     const { data: user } = useQuery(meQueryOptions);
-    const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: Boolean(user) && !value });
+    const classrooms = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) && !value });
     const listId = useId();
     const results = rankSubjects(search.data?.subjects ?? [], query).slice(0, 8);
     const mine = [

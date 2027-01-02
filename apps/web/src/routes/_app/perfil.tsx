@@ -103,13 +103,13 @@ function PerfilPage() {
                         ) : undefined
                     }
                 />
-                <InstitutionalEvaluation />
                 <ProgressSection user={user} classrooms={classrooms.data} />
                 <AccountSection
                     user={localProfile(user, settings.profile)}
                     displayName={settings.displayName}
                     opened={conta}
                 />
+                <InstitutionalEvaluation />
                 <InstallPromptCard shown={installPlace === 'bottom'} />
             </div>
         </>

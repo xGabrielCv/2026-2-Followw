@@ -73,6 +73,8 @@ export const Route = createFileRoute('/_app/comunidade')({
         minhas: search.minhas,
         q: search.q
     }),
+    // O componente consulta após o debounce; o loader só pré-carrega ao entrar na página.
+    shouldReload: ({ cause }) => cause !== 'stay',
     // A primeira página das conversas vai pronta no HTML; o LCP não espera o JavaScript.
     loader: async ({ context: { queryClient }, deps }) => {
         const [user, config] = await Promise.all([

@@ -43,7 +43,7 @@ const updatesQueryOptions = api.queryOptions(
     'get',
     '/public/config/updates',
     {},
-    { staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 }
+    { staleTime: 5 * 60_000 }
 );
 
 /** Aviso de atualização e lembrete raro: um pop-up por vez, com tudo ligado pelo painel. */
@@ -57,7 +57,8 @@ export function UpdatePopupHost() {
     const sharing = settings.shareStatistics === true;
     const enabled = hydrated && Boolean(popups);
     const updates = useQuery({ ...updatesQueryOptions, enabled });
-    const classrooms = useQuery({ ...classroomsQueryOptions, enabled: enabled && Boolean(user) });
+    // só lê o que a atualização em segundo plano da conta já guardou; este aviso não dispara SIGAA
+    const classrooms = useQuery({ ...classroomsQueryOptions, enabled: false });
     // só lê o que a atualização em segundo plano da conta já guardou; este aviso não pede o mural
     const internships = useQuery({ ...internshipsQueryOptions, enabled: false });
     const state = useSyncExternalStore(

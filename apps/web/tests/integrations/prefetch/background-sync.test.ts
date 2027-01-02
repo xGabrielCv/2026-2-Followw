@@ -76,7 +76,6 @@ describe('carregamento em segundo plano', () => {
                 // as notícias saem das postagens já salvas: nada de /posts/news
                 '/classrooms/T1/posts',
                 '/classrooms/T1/members',
-                '/classrooms/T1/teaching-plan',
                 '/classrooms/OLD/statistics'
             ]);
             expect(maxActive).toBe(1);
@@ -114,9 +113,9 @@ describe('carregamento em segundo plano', () => {
         try {
             const log = await runBackgroundSync(client, new AbortController().signal);
             expect(asked).toEqual([
+                '/classrooms/frequencies',
                 '/classrooms/T1/frequency',
-                '/classrooms/T2/frequency',
-                '/classrooms/T3/frequency'
+                '/classrooms/T2/frequency'
             ]);
             expect(log.slice(2).map((step) => step.outcome)).toEqual([
                 'unavailable',

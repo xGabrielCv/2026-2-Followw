@@ -728,7 +728,7 @@ function CourseStatisticsDialog({
                                             Indicadores DPO/UnB
                                         </h3>
                                         {currentMetrics.preliminar && (
-                                            <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                                            <span className="rounded-full border border-warning/40 bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
                                                 Prévia / Preliminar · Ed. {currentMetrics.ano + 1}
                                             </span>
                                         )}
@@ -742,7 +742,7 @@ function CourseStatisticsDialog({
                                                         preliminary ? 'fechados' : 'incluir'
                                                     )
                                                 }
-                                                className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                                                className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium text-foreground hover:bg-muted"
                                             >
                                                 {preliminary
                                                     ? 'Ocultar prévia (só fechados)'
@@ -775,7 +775,7 @@ function CourseStatisticsDialog({
                                     </div>
                                 </div>
                                 {currentMetrics.preliminar && (
-                                    <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+                                    <p className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-2.5 text-xs leading-relaxed text-foreground">
                                         <Info
                                             className="mt-0.5 size-3.5 shrink-0"
                                             aria-hidden="true"

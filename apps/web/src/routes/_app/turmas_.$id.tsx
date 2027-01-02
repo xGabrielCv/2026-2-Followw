@@ -121,12 +121,12 @@ function ClassroomPage() {
         scroll: false
     });
     const classroom = classrooms.data?.find((item) => item.id === id);
-    const teachingPlan = useQuery({
-        ...classroomTeachingPlanQueryOptions(id),
-        enabled: Boolean(user && classroom)
-    });
     const { classroomScores } = useAppConfig();
     const showScores = classroomScores && Boolean(classroom?.current);
+    const teachingPlan = useQuery({
+        ...classroomTeachingPlanQueryOptions(id),
+        enabled: Boolean(user && classroom && showScores)
+    });
 
     return (
         <>

@@ -58,7 +58,7 @@ export const subjectMaterialsQueryOptions = (code: string) =>
         'get',
         '/materials/{code}',
         { params: { path: { code } } },
-        { staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: true }
+        { staleTime: 60_000 }
     );
 
 export const subjectRequestsQueryOptions = (code: string) =>
@@ -66,7 +66,7 @@ export const subjectRequestsQueryOptions = (code: string) =>
         'get',
         '/materials/{code}/requests',
         { params: { path: { code } } },
-        { staleTime: 0, refetchOnMount: 'always' }
+        { staleTime: 60_000 }
     );
 
 export const allRequestsQueryOptions = (status: 'open' | 'fulfilled', q?: string) =>
@@ -74,7 +74,7 @@ export const allRequestsQueryOptions = (status: 'open' | 'fulfilled', q?: string
         'get',
         '/materials/requests',
         { params: { query: { status, q } } },
-        { staleTime: 0, refetchOnMount: 'always' }
+        { staleTime: 60_000 }
     );
 
 const invalidateRequests = (queryClient: ReturnType<typeof useQueryClient>) =>

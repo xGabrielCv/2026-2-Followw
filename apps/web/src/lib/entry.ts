@@ -101,9 +101,7 @@ export async function resolveEntryRedirect({
         if (ssr && !startsNavigation(ssr.getRequest().headers)) return undefined;
         const configPromise = isServer
             ? serverConfig(queryClient)
-            : Promise.resolve(queryClient.getQueryData<AppConfig>(appConfigQueryOptions.queryKey))
-                  .then(async (cached) => cached ?? (await apiClient.GET('/public/config')).data)
-                  .catch(() => undefined);
+            : loadQuery(queryClient, appConfigQueryOptions).catch(() => undefined);
         const userPromise = loadQuery(queryClient, meQueryOptions).catch(() => null);
         const [config, user] = await Promise.all([configPromise, userPromise]);
         return resolveEntryPage(config, user);

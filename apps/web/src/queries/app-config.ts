@@ -14,12 +14,12 @@ export type PublicWhatsNew = components['schemas']['PublicWhatsNew'];
 export type SemesterAlertConfig = components['schemas']['SemesterAlertConfig'];
 export type MenuKey = keyof AppConfig['menu'];
 
-// o admin liga e desliga funções e avisa semestres; o app relê quando config muda
+// o admin liga e desliga funções e avisa semestres; ContentSync invalida quando /public/config/version muda
 export const appConfigQueryOptions = api.queryOptions(
     'get',
     '/public/config',
     {},
-    { staleTime: 10_000, refetchInterval: 15_000, refetchOnWindowFocus: 'always' }
+    { staleTime: 5 * 60_000 }
 );
 
 export function useAppConfig() {

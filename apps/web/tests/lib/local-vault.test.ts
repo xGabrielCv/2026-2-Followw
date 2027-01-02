@@ -251,3 +251,19 @@ test('cifras adulteradas são recusadas e IVs não se repetem no lote', async ()
         )
     ).toBe(true);
 });
+
+test('abertura limpa do cofre já cifrado não regrava o localStorage', async () => {
+    const storage = new MemoryStorage();
+    const device = await key();
+    const first = new LocalVault(storage, async () => device);
+    await first.initialize();
+    first.set('followw:settings:sintetico', { ok: true });
+    await first.flush();
+
+    const write = spyOn(storage, 'setItem');
+    const second = new LocalVault(storage, async () => device);
+    await second.initialize();
+    expect(write.mock.calls.length).toBe(0);
+    expect(second.get('followw:settings:sintetico')).toEqual({ ok: true });
+    write.mockRestore();
+});

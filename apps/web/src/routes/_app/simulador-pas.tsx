@@ -16,18 +16,18 @@ import {
     Target,
     Trash2
 } from 'lucide-react';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { CourseSelector } from '#/components/courses/CourseSelector';
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { HelpHint } from '#/components/HelpHint';
+import { late } from '#/components/late';
+import { LatePart } from '#/components/LatePart';
 import { LoadingText } from '#/components/LoadingText';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
 import { Input } from '#/components/ui/input';
 import { NativeSelect } from '#/components/ui/native-select';
 import { courseCampusLabel } from '#/lib/course-search';
@@ -69,6 +69,14 @@ import {
     pasParametersQueryOptions,
     type PasProgramParameters
 } from '#/queries/indicators';
+
+const MissingPasChart = () => (
+    <p className="text-xs text-muted-foreground">Não foi possível carregar o gráfico.</p>
+);
+const PasCutoffChart = late(
+    () => import('#/components/courses/PasCutoffChart').then((m) => m.PasCutoffChart),
+    MissingPasChart
+);
 
 export const Route = createFileRoute('/_app/simulador-pas')({
     head: () => ({ meta: [{ title: 'Simulador de nota do PAS | Followw' }] }),
@@ -380,12 +388,20 @@ function PasSimulatorContent() {
         return list.length > 0 ? list : ['2023–2025'];
     }, [paramsList]);
 
+    const didMountRef = useRef(false);
+    useEffect(() => {
+        if (!didMountRef.current) {
+            didMountRef.current = true;
+            return undefined;
+        }
+        const timer = setTimeout(() => {
+            localStorageRepository.set(STORAGE_KEYS.PAS_SIMULATOR, draft);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [draft]);
+
     const updateDraft = (updater: (prev: PasSimulatorDraft) => PasSimulatorDraft) => {
-        setDraft((prev) => {
-            const next = updater(prev);
-            localStorageRepository.set(STORAGE_KEYS.PAS_SIMULATOR, next);
-            return next;
-        });
+        setDraft((prev) => updater(prev));
     };
 
     const updateStage = (idx: 0 | 1 | 2, patch: Partial<PasStageState>) => {
@@ -1498,7 +1514,7 @@ function PasSimulatorContent() {
                                 </Badge>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-3 desk:grid-cols-3">
                                 <label className="flex flex-col gap-1 text-xs">
                                     <span className="text-muted-foreground">
                                         Referência da nota de corte
@@ -1632,7 +1648,7 @@ function PasSimulatorContent() {
                                         </p>
                                     )}
 
-                                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                                    <div className="grid grid-cols-1 gap-3 desk:grid-cols-3">
                                         {targetSolver.scenarios.map((scenario) => (
                                             <div
                                                 key={scenario.id}
@@ -1862,7 +1878,7 @@ function PasSimulatorContent() {
                     )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 desk:grid-cols-3">
                     <div className="md:col-span-2">
                         <CourseSelector
                             label="Curso na UnB (catálogo completo)"
@@ -1926,67 +1942,23 @@ function PasSimulatorContent() {
                                     Evolução histórica do corte na modalidade escolhida
                                     {total.af !== null ? ' vs seu AF simulado' : ''}
                                 </p>
-                                <ChartContainer config={CHART_CONFIG} className="h-52 w-full">
-                                    <LineChart
+                                <LatePart
+                                    placeholder={<div className="h-52 rounded-lg bg-muted/40" />}
+                                >
+                                    <PasCutoffChart
+                                        config={CHART_CONFIG}
                                         data={quotaCutoffs
                                             .filter((r) => r.minimo !== null)
                                             .toReversed()}
-                                        margin={{ top: 10, right: 20, left: 0, bottom: 4 }}
-                                    >
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                        <XAxis
-                                            dataKey="ciclo"
-                                            fontSize={11}
-                                            interval="preserveStartEnd"
-                                            minTickGap={24}
-                                        />
-                                        <YAxis fontSize={11} width={45} />
-                                        <ChartTooltip content={<ChartTooltipContent />} />
-                                        <Line
-                                            type="linear"
-                                            dataKey="minimo"
-                                            name="Nota de corte"
-                                            style={{ stroke: 'var(--info)' }}
-                                            stroke="var(--info)"
-                                            strokeWidth={2.5}
-                                            dot={{
-                                                r: 4,
-                                                fill: 'var(--card)',
-                                                stroke: 'var(--info)',
-                                                strokeWidth: 2
-                                            }}
-                                        />
-                                        <Line
-                                            type="linear"
-                                            dataKey="maximo"
-                                            name="Máxima aprovada"
-                                            style={{ stroke: 'var(--muted-foreground)' }}
-                                            stroke="var(--muted-foreground)"
-                                            strokeDasharray="4 4"
-                                            strokeWidth={1.5}
-                                            dot={{
-                                                r: 2.5,
-                                                fill: 'var(--card)',
-                                                stroke: 'var(--muted-foreground)'
-                                            }}
-                                        />
-                                        {total.af !== null && !total.eliminated && (
-                                            <ReferenceLine
-                                                y={total.af}
-                                                style={{ stroke: 'var(--success)' }}
-                                                stroke="var(--success)"
-                                                strokeWidth={2}
-                                                strokeDasharray="5 3"
-                                                label={{
-                                                    value: `Seu AF (${formatPasScore(total.af)})`,
-                                                    fill: 'var(--success)',
-                                                    fontSize: 11,
-                                                    position: 'insideTopRight'
-                                                }}
-                                            />
-                                        )}
-                                    </LineChart>
-                                </ChartContainer>
+                                        af={total.af}
+                                        eliminated={total.eliminated}
+                                        afLabel={
+                                            total.af !== null
+                                                ? `Seu AF (${formatPasScore(total.af)})`
+                                                : ''
+                                        }
+                                    />
+                                </LatePart>
                             </div>
                         )}
 
@@ -2157,7 +2129,7 @@ function PasSimulatorContent() {
                         </p>
                     ) : (
                         <>
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 desk:grid-cols-3">
                                 {(showAllReachable
                                     ? reachableCourses
                                     : reachableCourses.slice(0, 9)

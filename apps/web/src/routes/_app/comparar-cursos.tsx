@@ -16,7 +16,6 @@ import {
 import { useQueryStates } from 'nuqs';
 import { createStandardSchemaV1, parseAsInteger } from 'nuqs/server';
 import { useMemo, useState, type ReactNode } from 'react';
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 
 import { estimateRegularSemester, getCurrentSemester } from '#/calendar';
 import { CourseSelector } from '#/components/courses/CourseSelector';
@@ -24,12 +23,13 @@ import { CourseIndicatorsDrawer } from '#/components/curriculum/CourseIndicators
 import { ErrorCard, ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { HelpHint } from '#/components/HelpHint';
+import { late } from '#/components/late';
+import { LatePart } from '#/components/LatePart';
 import { LoadingText } from '#/components/LoadingText';
 import { TabFilter } from '#/components/TabFilter';
 import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card } from '#/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
 import { NativeSelect } from '#/components/ui/native-select';
 import {
     buildComparisonSeries,
@@ -60,6 +60,14 @@ import {
     formatPasScore,
     type CourseIndicatorsDetail
 } from '#/queries/indicators';
+
+const MissingCompareChart = () => (
+    <p className="text-xs text-muted-foreground">Não foi possível carregar o gráfico.</p>
+);
+const CourseCompareChart = late(
+    () => import('#/components/courses/CourseCompareChart').then((m) => m.CourseCompareChart),
+    MissingCompareChart
+);
 
 const compareSearchParsers = {
     cursoA: parseAsInteger,
@@ -469,7 +477,7 @@ function CompareCoursesContent() {
                 labels={{ comparar: 'Comparar dois cursos', explorar: 'Explorar um curso' }}
                 onChange={(mode) => setExplore(mode === 'explorar')}
             />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 desk:grid-cols-2">
                 <Card className="p-3.5">
                     <CourseSelector
                         label={explore ? 'Curso' : 'Curso A'}
@@ -1169,53 +1177,18 @@ function CompareCoursesContent() {
                                     </p>
                                 ) : (
                                     <div className="py-2">
-                                        <ChartContainer
-                                            config={SERIES_CHART_CONFIG}
-                                            className="h-56 w-full"
+                                        <LatePart
+                                            placeholder={
+                                                <div className="h-56 rounded-lg bg-muted/40" />
+                                            }
                                         >
-                                            <LineChart
+                                            <CourseCompareChart
+                                                config={SERIES_CHART_CONFIG}
                                                 data={seriesData}
-                                                margin={{ top: 10, right: 20, left: 0, bottom: 4 }}
-                                            >
-                                                <CartesianGrid
-                                                    strokeDasharray="3 3"
-                                                    vertical={false}
-                                                />
-                                                <XAxis dataKey="periodo" fontSize={11} />
-                                                <YAxis fontSize={11} width={45} />
-                                                <ChartTooltip content={<ChartTooltipContent />} />
-                                                <Line
-                                                    type="linear"
-                                                    dataKey="valorA"
-                                                    name={`A · ${courseA?.name ?? 'Curso A'}`}
-                                                    style={{ stroke: 'var(--info)' }}
-                                                    stroke="var(--info)"
-                                                    strokeWidth={2.5}
-                                                    connectNulls
-                                                    dot={{
-                                                        r: 3.5,
-                                                        fill: 'var(--card)',
-                                                        stroke: 'var(--info)',
-                                                        strokeWidth: 2
-                                                    }}
-                                                />
-                                                <Line
-                                                    type="linear"
-                                                    dataKey="valorB"
-                                                    name={`B · ${courseB?.name ?? 'Curso B'}`}
-                                                    style={{ stroke: 'var(--warning)' }}
-                                                    stroke="var(--warning)"
-                                                    strokeWidth={2.5}
-                                                    connectNulls
-                                                    dot={{
-                                                        r: 3.5,
-                                                        fill: 'var(--card)',
-                                                        stroke: 'var(--warning)',
-                                                        strokeWidth: 2
-                                                    }}
-                                                />
-                                            </LineChart>
-                                        </ChartContainer>
+                                                nameA={`A · ${courseA?.name ?? 'Curso A'}`}
+                                                nameB={`B · ${courseB?.name ?? 'Curso B'}`}
+                                            />
+                                        </LatePart>
                                     </div>
                                 )}
                             </CollapsibleSection>

@@ -4,5 +4,5 @@ export const institutionalEvaluationQueryOptions = api.queryOptions(
     'get',
     '/me/institutional-evaluation',
     {},
-    { retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: true }
+    { retry: false, staleTime: 6 * 60 * 60_000 }
 );

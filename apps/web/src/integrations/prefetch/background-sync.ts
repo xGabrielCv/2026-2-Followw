@@ -9,8 +9,10 @@ import {
     classroomMembersQueryOptions,
     classroomPostsQueryOptions,
     classroomStatisticsQueryOptions,
-    classroomTeachingPlanQueryOptions,
-    classroomsQueryOptions
+    classroomsFrequenciesQueryOptions,
+    classroomsMembersQueryOptions,
+    classroomsQueryOptions,
+    classroomsStatisticsQueryOptions
 } from '#/queries/classrooms';
 import { ApiError } from '#/queries/errors';
 import { internshipsQueryOptions } from '#/queries/internships';
@@ -146,6 +148,19 @@ export interface WrappedSyncTarget {
     withClassmates: boolean;
 }
 
+function missingIds(
+    queryClient: QueryClient,
+    ids: readonly string[],
+    options: (id: string) => { queryKey: QueryKey; staleTime?: unknown }
+): string[] {
+    return ids.filter((id) => {
+        const { queryKey, staleTime } = options(id);
+        const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+        if (!query || query.state.data === undefined) return true;
+        return query.isStaleByTime(typeof staleTime === 'number' ? staleTime : 0);
+    });
+}
+
 export async function runBackgroundSync(
     queryClient: QueryClient,
     signal: AbortSignal,
@@ -155,41 +170,86 @@ export async function runBackgroundSync(
     // 1. o básico: a agenda do dia e Minhas Turmas
     const current = (await runner.step('turmas atuais', classroomsQueryOptions)) ?? [];
     const all = (await runner.step('histórico', allClassroomsQueryOptions)) ?? [];
-    // 2. o que mais se abre: a frequência de cada turma atual
+    // 2. o que mais se abre: frequências em lote quando há mais de uma turma pendente
+    const staleFreq = missingIds(
+        queryClient,
+        current.map((c) => c.id),
+        classroomFrequencyQueryOptions
+    );
+    if (staleFreq.length > 1 && !runner.stopped) {
+        const rows = await runner.step(
+            'frequências (lote)',
+            classroomsFrequenciesQueryOptions(staleFreq)
+        );
+        for (const row of rows ?? []) {
+            queryClient.setQueryData(
+                classroomFrequencyQueryOptions(row.classroom.id).queryKey,
+                row.frequency
+            );
+        }
+    }
     await runner.each(current, (classroom) =>
         runner.step(
             `frequência ${classroom.subject.code}`,
             classroomFrequencyQueryOptions(classroom.id)
         )
     );
-    // 3. postagens (de onde saem as notícias da home) e pessoas das turmas atuais
+    // 3. postagens (de onde saem as notícias da home) e pessoas das turmas atuais (em lote)
     await runner.each(current, (classroom) =>
         runner.step(`postagens ${classroom.subject.code}`, classroomPostsQueryOptions(classroom.id))
     );
     // montadas das postagens já salvas: não vão ao SIGAA de novo
     await runner.step('notícias', latestNewsQueryOptions);
+    const staleMembers = missingIds(
+        queryClient,
+        current.map((c) => c.id),
+        classroomMembersQueryOptions
+    );
+    if (staleMembers.length > 1 && !runner.stopped) {
+        const rows = await runner.step(
+            'pessoas (lote)',
+            classroomsMembersQueryOptions(staleMembers)
+        );
+        for (const row of rows ?? []) {
+            queryClient.setQueryData(
+                classroomMembersQueryOptions(row.classroom_id).queryKey,
+                row.members
+            );
+        }
+    }
     await runner.each(current, (classroom) =>
         runner.step(`pessoas ${classroom.subject.code}`, classroomMembersQueryOptions(classroom.id))
     );
-    await runner.each(current, (classroom) =>
-        runner.step(
-            `plano ${classroom.subject.code}`,
-            classroomTeachingPlanQueryOptions(classroom.id)
-        )
-    );
-    // 4. os índices do último semestre encerrado (não mudam mais: só na primeira vez)
+    // 4. os índices do último semestre encerrado em lote (não mudam mais: só na primeira vez)
     const last = all
         .filter((classroom) => !classroom.current)
         .map((classroom) => classroom.semester)
         .toSorted()
         .at(-1);
-    await runner.each(
-        all.filter((item) => !item.current && item.semester === last),
-        (classroom) =>
-            runner.step(
-                `índices ${classroom.subject.code}`,
-                classroomStatisticsQueryOptions(classroom.id)
-            )
+    const lastClosed = all.filter((item) => !item.current && item.semester === last);
+    const staleStats = missingIds(
+        queryClient,
+        lastClosed.map((c) => c.id),
+        classroomStatisticsQueryOptions
+    );
+    if (staleStats.length > 1 && !runner.stopped) {
+        const rows = await runner.step(
+            'índices (lote)',
+            classroomsStatisticsQueryOptions(staleStats)
+        );
+        for (const row of rows ?? []) {
+            if (!row.shares.length) continue;
+            queryClient.setQueryData(
+                classroomStatisticsQueryOptions(row.classroom_id).queryKey,
+                row.shares
+            );
+        }
+    }
+    await runner.each(lastClosed, (classroom) =>
+        runner.step(
+            `índices ${classroom.subject.code}`,
+            classroomStatisticsQueryOptions(classroom.id)
+        )
     );
     // 5. Wrapped em segundo plano, reaproveitando tudo que já entrou no cache acima
     if (wrapped && !runner.stopped) {

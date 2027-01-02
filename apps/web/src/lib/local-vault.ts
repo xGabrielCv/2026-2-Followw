@@ -241,12 +241,18 @@ export class LocalVault {
                     legacy.push(key);
                 }
             }
+            const oldest = Date.now() - retentionDays(this.storage) * DAY;
+            const hasExpired = Object.entries(values).some(
+                ([key, entry]) => !credentialKey(key) && entry.savedAt <= oldest
+            );
             this.values = { ...values, ...this.values };
             this.initialized = true;
-            // Só remove texto antigo depois de confirmar a gravação cifrada.
-            await this.write(values);
-            for (const key of legacy) this.storage.removeItem(key);
-            await this.flush();
+            // Só regrava o cofre cifrado se houver migração, alteração pendente ou expiração real.
+            if (legacy.length > 0 || this.changes.length > 0 || hasExpired) {
+                await this.write(values);
+                for (const key of legacy) this.storage.removeItem(key);
+                await this.flush();
+            }
         } catch {
             this.setError(true);
             throw new Error(

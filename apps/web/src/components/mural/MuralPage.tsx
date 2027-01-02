@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, Pin, PinOff } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { listSemesters } from '#/calendar';
 import { ErrorCard } from '#/components/ErrorState';
@@ -18,7 +18,7 @@ import {
     DialogTitle
 } from '#/components/ui/dialog';
 import { UnbContactsDirectory } from '#/components/UnbContactsDirectory';
-import { STORAGE_KEYS, localStorageRepository } from '#/lib/local-storage';
+import { STORAGE_KEYS, storedValue } from '#/lib/local-storage';
 import { MURAL_CARDS } from '#/lib/mural-unb';
 import { currentSemesterPhase, prioritizeByPhase } from '#/lib/semester-phase';
 import { cn } from '#/lib/shadcn';
@@ -121,14 +121,8 @@ const SECTION_SETS: Record<Exclude<SectionFilter, 'todos'>, Set<CardKey>> = {
     extensao: EXTENSAO_UNIDADES_KEYS
 };
 
-function readFavorites(valid: CardKey[]): CardKey[] {
-    const raw = localStorageRepository.get<string[]>(STORAGE_KEYS.MURAL_FAVORITES);
-    if (!Array.isArray(raw)) return [];
-    const allow = new Set<string>(valid);
-    return raw
-        .filter((item): item is CardKey => isCard(item) && allow.has(item))
-        .slice(0, MAX_MURAL_FAVORITES);
-}
+const EMPTY_FAVORITES: string[] = [];
+const muralFavoritesStore = storedValue<string[]>(STORAGE_KEYS.MURAL_FAVORITES, EMPTY_FAVORITES);
 
 function isCard(key: string): key is CardKey {
     return Object.hasOwn(MURAL_CARDS, key);
@@ -182,7 +176,15 @@ export function MuralPage() {
     const [sectionFilter, setSectionFilter] = useState<SectionFilter>('todos');
     const order = [...new Set([...(config?.menu_order?.['Mural UnB'] ?? []), ...defaultOrder])];
     const keys = order.filter(isCard).filter((key) => menuVisible(config, key));
-    const [favorites, setFavorites] = useState<CardKey[]>(() => readFavorites(keys));
+    const rawFavorites = useSyncExternalStore(
+        muralFavoritesStore.subscribe,
+        muralFavoritesStore.getSnapshot,
+        muralFavoritesStore.getServerSnapshot
+    );
+    const validSet = new Set<string>(keys);
+    const favorites = (Array.isArray(rawFavorites) ? rawFavorites : [])
+        .filter((item): item is CardKey => isCard(item) && validSet.has(item))
+        .slice(0, MAX_MURAL_FAVORITES);
     const card = selected && keys.includes(selected) ? MURAL_CARDS[selected] : undefined;
     const terms = searchable(search).split(/\s+/).filter(Boolean);
     const filteredBySection = keys.filter((key) => {
@@ -207,14 +209,10 @@ export function MuralPage() {
 
     function toggleFavorite(key: CardKey) {
         if (!muralFavorites) return;
-        setFavorites((prev) => {
-            const current = prev.filter((item) => keys.includes(item));
-            const next = current.includes(key)
-                ? current.filter((item) => item !== key)
-                : [key, ...current].slice(0, MAX_MURAL_FAVORITES);
-            localStorageRepository.set(STORAGE_KEYS.MURAL_FAVORITES, next);
-            return next;
-        });
+        const next = favorites.includes(key)
+            ? favorites.filter((item) => item !== key)
+            : [key, ...favorites].slice(0, MAX_MURAL_FAVORITES);
+        muralFavoritesStore.set(next);
     }
     const destinations = resolveDestinations(config, selected);
     const chosenDestination =

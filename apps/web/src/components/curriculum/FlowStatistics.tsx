@@ -1,15 +1,15 @@
 import { Link } from '@tanstack/react-router';
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
 import type { FlowStatistics, HistoryStatistics } from '#/lib/curriculum/statistics';
 import type { FlowSubject } from '#/lib/curriculum/types';
 import type { UserProfile } from '#/queries/me';
 
+import { late } from '#/components/late';
+import { LatePart } from '#/components/LatePart';
 import { ListCard, Meter } from '#/components/ListCard';
 import { SectionHeader } from '#/components/SectionHeader';
 import { Badge } from '#/components/ui/badge';
 import { Card } from '#/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '#/components/ui/chart';
 import { Progress } from '#/components/ui/progress';
 import { GRADES, projectedSemester } from '#/lib/curriculum/statistics';
 import { titleCase } from '#/lib/profile';
@@ -17,7 +17,13 @@ import { cn } from '#/lib/shadcn';
 
 const number = new Intl.NumberFormat('pt-BR');
 const percent = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
-const hoursChart = { hours: { label: 'Horas aprovadas', color: 'var(--color-primary)' } };
+const MissingChart = () => (
+    <p className="text-xs text-muted-foreground">Não foi possível carregar o gráfico.</p>
+);
+const FlowHoursChart = late(
+    () => import('#/components/curriculum/FlowHoursChart').then((m) => m.FlowHoursChart),
+    MissingChart
+);
 
 interface FlowStatisticsViewProps {
     flow: FlowStatistics;
@@ -272,28 +278,9 @@ function HistorySection({ history }: { history: HistoryStatistics }) {
                         <figcaption className="mb-2 text-sm font-medium">
                             Horas aprovadas por semestre
                         </figcaption>
-                        <ChartContainer config={hoursChart} className="aspect-auto h-40 w-full">
-                            <BarChart data={history.hoursBySemester} margin={{ top: 4 }}>
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                                <XAxis dataKey="semester" tickLine={false} axisLine={false} />
-                                <YAxis hide />
-                                <ChartTooltip
-                                    content={
-                                        <ChartTooltipContent
-                                            formatter={(value) =>
-                                                `${number.format(Number(value))}h`
-                                            }
-                                        />
-                                    }
-                                />
-                                <Bar
-                                    dataKey="hours"
-                                    fill="var(--color-hours)"
-                                    radius={[4, 4, 0, 0]}
-                                    isAnimationActive={false}
-                                />
-                            </BarChart>
-                        </ChartContainer>
+                        <LatePart placeholder={<div className="h-40 rounded-lg bg-muted/40" />}>
+                            <FlowHoursChart data={history.hoursBySemester} />
+                        </LatePart>
                     </figure>
                 )}
             </ListCard>

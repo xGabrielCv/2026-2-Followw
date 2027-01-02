@@ -12,15 +12,16 @@ export const CONTENT_PARTS: Record<string, string[]> = {
     forum: ['/forum'],
     tutorials: ['/tutorials'],
     statistics: ['/public/subjects', '/public/professors'],
-    config: ['/public/config', '/materials']
+    lost_items: ['/lost-items'],
+    config: ['/public/config', '/public/config/updates', '/materials']
 };
 
-// barato (uma consulta curta no banco): o app confere com frequência
+// barato (uma consulta curta no banco): apenas a aba líder consulta e avisa as outras
 export const contentVersionQueryOptions = api.queryOptions(
     'get',
     '/public/config/version',
     {},
-    { staleTime: 0, refetchInterval: 2 * 60_000, refetchOnWindowFocus: true }
+    { staleTime: 0, refetchInterval: 45_000, refetchOnWindowFocus: true }
 );
 
 /** Marca como vencido (e relê o que está na tela) só o que mudou entre duas versões. */

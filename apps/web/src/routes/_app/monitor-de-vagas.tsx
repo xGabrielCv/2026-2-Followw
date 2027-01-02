@@ -97,17 +97,17 @@ function update(patch: Partial<ReturnType<typeof savedMonitor.getSnapshot>>) {
 }
 
 function SeatMonitorPage() {
-    // o que o painel muda precisa aparecer logo, inclusive ao voltar para o app
+    const preview = useRouterState({
+        select: (router) => new URLSearchParams(router.location.searchStr).has('previa')
+    });
+    // o que o painel muda precisa aparecer logo; fechado ou em prévia não fica consultando
     const state = useQuery({
         queryKey: ['seat-monitor', 'state'],
         queryFn: () => request<MonitorState>(''),
-        staleTime: 0,
-        refetchInterval: 10_000,
-        refetchOnMount: 'always',
-        refetchOnWindowFocus: 'always'
-    });
-    const preview = useRouterState({
-        select: (router) => new URLSearchParams(router.location.searchStr).has('previa')
+        staleTime: 15_000,
+        refetchInterval: (query) =>
+            query.state.data?.open && query.state.data.visible && !preview ? 60_000 : false,
+        refetchOnMount: 'always'
     });
     const { data: user } = useQuery(meQueryOptions);
     const open = Boolean(state.data?.open && state.data.visible);

@@ -4,7 +4,7 @@ import { createFileRoute, notFound, rootRouteId, useHydrated } from '@tanstack/r
 import { ErrorState } from '#/components/ErrorState';
 import { BackHeader } from '#/components/HeaderBar';
 import { SubjectMaterialsPanel } from '#/components/materials/SubjectMaterialsPanel';
-import { allClassroomsQueryOptions } from '#/queries/classrooms';
+import { classroomsQueryOptions } from '#/queries/classrooms';
 import { subjectMaterialsQueryOptions } from '#/queries/community';
 import { meQueryOptions } from '#/queries/me';
 
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/materiais_/$code')({
 function MaterialPage() {
     const { code } = Route.useParams();
     const { data: user } = useSuspenseQuery(meQueryOptions);
-    const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: Boolean(user) });
+    const classrooms = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     const materials = useQuery(subjectMaterialsQueryOptions(code));
     // o cache pode chegar antes de a página hidratar; o SSR não o tem
     const hydrated = useHydrated();

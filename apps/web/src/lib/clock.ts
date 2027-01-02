@@ -8,7 +8,9 @@ let current: Now | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function update() {
-    current = nowInBrasilia();
+    const next = nowInBrasilia();
+    if (current && next.date === current.date && next.time === current.time) return;
+    current = next;
     for (const listener of listeners) listener();
 }
 

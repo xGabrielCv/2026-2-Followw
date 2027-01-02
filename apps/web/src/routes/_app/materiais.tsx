@@ -15,7 +15,7 @@ import { TabFilter } from '#/components/TabFilter';
 import { Button } from '#/components/ui/button';
 import { useDebounced } from '#/lib/debounce';
 import { useAppConfig } from '#/queries/app-config';
-import { allClassroomsQueryOptions } from '#/queries/classrooms';
+import { classroomsQueryOptions } from '#/queries/classrooms';
 import { allRequestsQueryOptions, materialSubjectsQueryOptions } from '#/queries/community';
 import { stillComing } from '#/queries/load';
 import { meQueryOptions } from '#/queries/me';
@@ -55,7 +55,7 @@ function Materials() {
     });
     const text = useDebounced(q.trim());
     const { data: user } = useSuspenseQuery(meQueryOptions);
-    const classrooms = useQuery({ ...allClassroomsQueryOptions, enabled: Boolean(user) });
+    const classrooms = useQuery({ ...classroomsQueryOptions, enabled: Boolean(user) });
     // o cache pode chegar antes de a página hidratar; o SSR não o tem
     const hydrated = useHydrated();
     const mine = [

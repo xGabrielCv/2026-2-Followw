@@ -590,21 +590,23 @@ function AccountSemesterAlert() {
     const currentCalendar = hydrated ? currentCalendarForDate(today, calendar) : undefined;
     const isFirstDay = Boolean(currentCalendar && startsRegularSemester(currentCalendar, today));
 
+    const alertActive = Boolean(user && alert?.enabled);
     const classroomsQuery = useQuery({
         ...classroomsQueryOptions,
-        enabled: Boolean(user)
+        enabled: alertActive
     });
     // O histórico inteiro é pesado: espera a abertura do app assentar para não disputar a
     // vez com a navegação (Início, Turmas, Cardápio) nos primeiros segundos.
     const [settledAfterOpen, setSettledAfterOpen] = useState(false);
     useEffect(() => {
+        if (!alertActive) return undefined;
         const timer = setTimeout(() => setSettledAfterOpen(true), ALL_CLASSROOMS_DELAY_MS);
         return () => clearTimeout(timer);
-    }, []);
+    }, [alertActive]);
     const allClassroomsQuery = useQuery({
         ...allClassroomsQueryOptions,
         // a lista básica só traz turmas ainda abertas: as já encerradas ficam em "todas"
-        enabled: Boolean(user) && settledAfterOpen
+        enabled: alertActive && settledAfterOpen
     });
     const reviews = useSyncExternalStore(
         ownReviews.subscribe,
