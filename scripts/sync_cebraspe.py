@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from pypdf import PdfReader
@@ -189,25 +189,40 @@ def _retry_delay(response: httpx.Response, attempt: int) -> float:
     return min(1.5 * (attempt + 1), 10.0)
 
 
+_MAX_REDIRECTS = 5
+
+
 def fetch_bytes(client: httpx.Client, url: str, *, max_attempts: int = 3) -> bytes:
     validate_url(url)
     for attempt in range(max_attempts):
-        with client.stream("GET", url) as response:
-            validate_url(str(response.url))
-            if response.status_code in {429, 503} and attempt < max_attempts - 1:
-                time.sleep(_retry_delay(response, attempt))
-                continue
-            response.raise_for_status()
-            chunks: list[bytes] = []
-            total = 0
-            for chunk in response.iter_bytes():
-                total += len(chunk)
-                if total > MAX_RESPONSE_BYTES:
-                    raise ValueError(
-                        "Arquivo Cebraspe excede o limite de tamanho seguro."
-                    )
-                chunks.append(chunk)
-        return b"".join(chunks)
+        current = url
+        retry = False
+        for _ in range(_MAX_REDIRECTS + 1):
+            validate_url(current)
+            with client.stream("GET", current, follow_redirects=False) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ValueError(f"Redirecionamento sem destino: {current}")
+                    current = urljoin(current, location)
+                    continue
+                if response.status_code in {429, 503} and attempt < max_attempts - 1:
+                    time.sleep(_retry_delay(response, attempt))
+                    retry = True
+                    break
+                response.raise_for_status()
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in response.iter_bytes():
+                    total += len(chunk)
+                    if total > MAX_RESPONSE_BYTES:
+                        raise ValueError(
+                            "Arquivo Cebraspe excede o limite de tamanho seguro."
+                        )
+                    chunks.append(chunk)
+                return b"".join(chunks)
+        if not retry:
+            raise ValueError(f"Muitos redirecionamentos: {url}")
     raise RuntimeError(f"Falha ao baixar {url}")
 
 
@@ -1545,7 +1560,7 @@ def sync(
 
     with httpx.Client(
         timeout=60.0,
-        follow_redirects=True,
+        follow_redirects=False,
         headers={"User-Agent": "Followw-cebraspe-sync/1.0 (boletins publicos UnB)"},
     ) as client:
         discovered = discover_sources(client, extra_list)

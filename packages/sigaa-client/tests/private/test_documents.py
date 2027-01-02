@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -130,6 +131,19 @@ async def test_download_sem_menu_nao_faz_postback(method, menu_action):
     assert methods == ["GET"]
 
 
+def _stream_stub(items):
+    iterator = iter(items)
+
+    @asynccontextmanager
+    async def stream(method, url, **kwargs):
+        value = next(iterator)
+        if isinstance(value, BaseException):
+            raise value
+        yield value
+
+    return stream
+
+
 @pytest.mark.parametrize("method,menu_action", DOCUMENTS)
 async def test_documento_reabre_portal_apos_renovacao_da_sessao(method, menu_action):
     session = AsyncMock()
@@ -137,43 +151,61 @@ async def test_documento_reabre_portal_apos_renovacao_da_sessao(method, menu_act
         httpx.Response(200, text=MENU),
         httpx.Response(200, text=MENU.replace("VS1", "VS2")),
     ]
-    session.post.side_effect = [
-        SessionRenewed(),
-        httpx.Response(200, content=CARTEIRINHA_PDF),
-    ]
+    calls = []
+
+    @asynccontextmanager
+    async def stream(method, url, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise SessionRenewed()
+        yield httpx.Response(200, content=CARTEIRINHA_PDF)
+
+    session.stream = stream
     documents = Documents(session)
     assert await getattr(documents, method)() == CARTEIRINHA_PDF
     assert session.get.await_count == 2
-    assert [
-        call.kwargs["data"]["javax.faces.ViewState"]
-        for call in session.post.await_args_list
-    ] == ["VS1", "VS2"]
-    assert all(
-        call.kwargs["data"]["jscook_action"] == menu_action
-        for call in session.post.await_args_list
-    )
+    assert [call["data"]["javax.faces.ViewState"] for call in calls] == ["VS1", "VS2"]
+    assert all(call["data"]["jscook_action"] == menu_action for call in calls)
 
 
 async def test_documento_retenta_sem_novo_relogin():
     session = AsyncMock()
     session.get.return_value = httpx.Response(200, text=MENU)
-    session.post.side_effect = [SessionRenewed(), SessionExpired()]
+    stream_calls = []
+
+    @asynccontextmanager
+    async def stream(method, url, **kwargs):
+        stream_calls.append(kwargs)
+        raise SessionRenewed() if len(stream_calls) == 1 else SessionExpired()
+        yield  # pragma: no cover
+
+    session.stream = stream
     with pytest.raises(SessionExpired):
         await Documents(session).get_transcript_pdf()
-    calls = [*session.get.await_args_list, *session.post.await_args_list]
-    assert [call.kwargs["allow_renewal"] for call in calls] == [
-        True,
-        False,
+    assert [call.kwargs["allow_renewal"] for call in session.get.await_args_list] == [
         True,
         False,
     ]
+    assert [call["allow_renewal"] for call in stream_calls] == [True, False]
 
 
 async def test_documento_aceita_bytes_antes_do_cabecalho_pdf():
     session = AsyncMock()
     session.get.return_value = httpx.Response(200, text=MENU)
-    session.post.return_value = httpx.Response(200, content=b"\r\n" + CARTEIRINHA_PDF)
+    session.stream = _stream_stub(
+        [httpx.Response(200, content=b"\r\n" + CARTEIRINHA_PDF)]
+    )
     assert await Documents(session).get_transcript_pdf() == b"\r\n" + CARTEIRINHA_PDF
+
+
+async def test_documento_acima_do_limite_e_recusado():
+    session = AsyncMock()
+    session.get.return_value = httpx.Response(200, text=MENU)
+    session.stream = _stream_stub(
+        [httpx.Response(200, content=b"%PDF-" + b"x" * (15 * 1024 * 1024))]
+    )
+    with pytest.raises(SigaaParseError, match="limite esperado"):
+        await Documents(session).get_transcript_pdf()
 
 
 async def test_documento_sem_viewstate_nao_envia_postback():

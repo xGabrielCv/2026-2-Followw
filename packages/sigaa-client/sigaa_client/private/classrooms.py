@@ -3,7 +3,7 @@ import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 
@@ -182,8 +182,17 @@ class Classrooms:
         page = await self._read_screen(classroom_id, _open_statistics)
         # O gráfico já foi desenhado e tem URL própria: baixá-lo não depende
         # mais da turma que está aberta na sessão.
-        chart = await self._session.get(_chart_source(BeautifulSoup(page, "lxml")))
-        return await asyncio.to_thread(_parse_statistics, chart.content)
+        chart_url = _chart_source(BeautifulSoup(page, "lxml"))
+        allowed_host = urlsplit(SIGAA_BASE_URL).hostname or ""
+        chunks = bytearray()
+        async with self._session.stream(
+            "GET", chart_url, allowed_hosts=(allowed_host,), allow_renewal=False
+        ) as response:
+            async for chunk in response.aiter_bytes():
+                chunks.extend(chunk)
+                if len(chunks) > _MAX_CHART_BYTES:
+                    raise SigaaParseError("Gráfico do SIGAA excede o limite esperado.")
+        return await asyncio.to_thread(_parse_statistics, bytes(chunks))
 
     async def list_classroom_news(self, classroom_id: str) -> list[News]:
         page = await self._read_screen(classroom_id, _open_news)
@@ -443,12 +452,20 @@ def _parse_news_detail(soup: BeautifulSoup, news_id: int) -> News:
     )
 
 
+_MAX_CHART_BYTES = 5 * 1024 * 1024
+
+
 def _chart_source(soup: BeautifulSoup) -> str:
     content = soup.find("div", id="conteudo")
     image = content.find("img") if isinstance(content, Tag) else None
     if not isinstance(image, Tag) or not image.get("src"):
         raise SigaaParseError("Gráfico de estatísticas não encontrado na turma.")
-    return str(image["src"])
+    resolved = urljoin(SIGAA_BASE_URL, str(image["src"]))
+    parsed = urlsplit(resolved)
+    allowed_host = (urlsplit(SIGAA_BASE_URL).hostname or "").lower()
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() != allowed_host:
+        raise SigaaParseError("Endereço do gráfico do SIGAA fora do domínio esperado.")
+    return resolved
 
 
 def _parse_statistics(chart: bytes) -> tuple[StatisticsShare, ...]:

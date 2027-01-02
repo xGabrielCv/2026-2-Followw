@@ -1,5 +1,6 @@
 """Busca e perfis públicos de docentes do SIGAA."""
 
+import asyncio
 import json
 import re
 from collections import Counter
@@ -139,6 +140,7 @@ def _parse_education(
 class PublicProfessors:
     def __init__(self, session: PublicSession) -> None:
         self._session = session
+        self._profile_lock = asyncio.Lock()
 
     async def list_units(self) -> list[Unit]:
         form = read_form(await self._session.open(PUBLIC_PROFESSORS_PATH), FORM_ID)
@@ -159,16 +161,18 @@ class PublicProfessors:
         return _parse_results(page, units, searched)
 
     async def get_profile(self, professor: Professor) -> ProfessorProfile:
-        # shortcut: o SIGAA troca o docente em sessões compartilhadas; serializar se houver chamadas paralelas.
-        profile = await self._session.open(
-            f"{PUBLIC_PROFESSOR_PROFILE_PATH}?siape={professor.siape}"
-        )
-        disciplines = await self._session.open(
-            f"{PUBLIC_PROFESSOR_DISCIPLINES_PATH}?siape={professor.siape}"
-        )
-        return _parse_profile(profile, professor).model_copy(
-            update={"disciplines": _parse_disciplines(disciplines)}
-        )
+        async with self._profile_lock:
+            profile = await self._session.open(
+                f"{PUBLIC_PROFESSOR_PROFILE_PATH}?siape={professor.siape}"
+            )
+            parsed = _parse_profile(profile, professor)
+            disciplines = await self._session.open(
+                f"{PUBLIC_PROFESSOR_DISCIPLINES_PATH}?siape={professor.siape}"
+            )
+            _assert_profile_header(disciplines, professor)
+            return parsed.model_copy(
+                update={"disciplines": _parse_disciplines(disciplines)}
+            )
 
     async def _search(
         self, unit: Unit | int | str | None, name: str | None
@@ -275,6 +279,16 @@ def _optional_text(cell: Tag | None) -> str | None:
     }:
         return None
     return value or None
+
+
+def _assert_profile_header(page: BeautifulSoup, professor: Professor) -> None:
+    header = page.select_one("#left h3")
+    if isinstance(header, Tag) and lookup_key(clean_text(header)) != lookup_key(
+        professor.name
+    ):
+        raise SigaaParseError(
+            f"Disciplinas de `{clean_text(header)}` onde se esperava `{professor.name}`."
+        )
 
 
 def _parse_profile(page: BeautifulSoup, professor: Professor) -> ProfessorProfile:

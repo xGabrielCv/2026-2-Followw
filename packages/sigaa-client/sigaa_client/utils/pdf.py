@@ -21,10 +21,18 @@ def extract_text(pdf: bytes, *, layout: bool = False) -> str:
         ) from None
 
 
+_MAX_QR_PIXELS = 25_000_000
+
+
 def find_qr_code(pdf: bytes) -> str | None:
     try:
         for page in PdfReader(BytesIO(pdf)).pages:
             for image in page.images:
+                if image.image is None:
+                    continue
+                width, height = image.image.size
+                if width <= 0 or height <= 0 or width * height > _MAX_QR_PIXELS:
+                    continue
                 for barcode in zxingcpp.read_barcodes(image.image.convert("L")):
                     if barcode.format == zxingcpp.BarcodeFormat.QRCode:
                         return barcode.text

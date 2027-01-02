@@ -42,11 +42,16 @@ _CHARS = {glyph: char for char, glyph in _GLYPHS.items()}
 
 def legend_percentages(png: bytes) -> tuple[float, ...]:
     """As porcentagens da legenda, na ordem em que o gráfico lista os itens."""
-    raw = Image.open(BytesIO(png))
-    width, height = raw.size
-    if width <= 0 or height <= 0 or width * height > 4_000_000:
-        raise SigaaParseError("Dimensões inválidas no gráfico do SIGAA.")
-    image = raw.convert("RGB")
+    try:
+        raw = Image.open(BytesIO(png))
+        width, height = raw.size
+        if width <= 0 or height <= 0 or width * height > 4_000_000:
+            raise SigaaParseError("Dimensões inválidas no gráfico do SIGAA.")
+        image = raw.convert("RGB")
+    except (OSError, ValueError) as error:
+        raise SigaaParseError(
+            f"Gráfico do SIGAA inválido ({type(error).__name__})."
+        ) from None
     pixels = image.load()
     if pixels is None:
         raise SigaaParseError("Gráfico do SIGAA veio sem pixels.")

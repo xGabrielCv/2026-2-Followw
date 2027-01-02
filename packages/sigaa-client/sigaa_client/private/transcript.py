@@ -13,7 +13,7 @@ _END_OF_COURSEWORK_RE = re.compile(
     re.IGNORECASE,
 )
 _CUMP_ROW_RE = re.compile(
-    r"^(?:(?:\d{4}\.\d|[-–—]+)\s+)?(?:[*#@&%+e§]+\s*)*"
+    r"^(?:(?:\d{4}\.\d|[-–—]+)\s+)?(?:[*#@&%+e§]+\s+)*[*#@&%+e§]*"
     r"(?P<code>[A-Z]{2,}[0-9]+)\s+.*\s+(?:CUMP|DISP|APR)$"
 )
 

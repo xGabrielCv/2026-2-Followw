@@ -81,16 +81,46 @@ class Restaurant:
         missing = [
             u for u in dict.fromkeys(link.url for link in links) if u not in parsed
         ]
-        pdfs = await asyncio.gather(*(fetch_file(self._http, u) for u in missing))
-        # Parse de PDF é CPU-bound: fora do event loop.
-        weeks = await asyncio.gather(
-            *(asyncio.to_thread(parse_menu, pdf) for pdf in pdfs)
+        fetched = await asyncio.gather(
+            *(fetch_file(self._http, u) for u in missing), return_exceptions=True
         )
-        parsed.update(zip(missing, weeks, strict=True))
+        ok_urls: list[str] = []
+        ok_pdfs: list[bytes] = []
+        first_error: BaseException | None = None
+        for u, result in zip(missing, fetched, strict=True):
+            if isinstance(result, BaseException):
+                if not isinstance(result, (UnbBrowserError, httpx.HTTPError)):
+                    raise result
+                first_error = first_error or result
+            else:
+                ok_urls.append(u)
+                ok_pdfs.append(result)
+        if missing and not ok_urls and first_error is not None:
+            raise first_error
+        # Parse de PDF é CPU-bound: fora do event loop.
+        parsed_weeks = await asyncio.gather(
+            *(asyncio.to_thread(parse_menu, pdf) for pdf in ok_pdfs),
+            return_exceptions=True,
+        )
+        for u, week in zip(ok_urls, parsed_weeks, strict=True):
+            if isinstance(week, BaseException):
+                if not isinstance(week, UnbBrowserError):
+                    raise week
+                first_error = first_error or week
+            else:
+                parsed[u] = week
+        if (
+            missing
+            and not any(u in parsed for u in missing)
+            and first_error is not None
+        ):
+            raise first_error
 
         days = {}
         for link in links:
-            week = parsed[link.url]
+            week = parsed.get(link.url)
+            if week is None:
+                continue
             link_days = set(link.days)
             if any(menu.date in link_days for menu in week):
                 days.update({day: DailyMenu(date=day) for day in link.days})
@@ -129,6 +159,9 @@ def _section_links(
     return links
 
 
+_MAX_MENU_RANGE_DAYS = 31
+
+
 def _menu_days(title: str) -> tuple[date, ...]:
     match = _DATE_RANGE_RE.search(title)
     if match is None:
@@ -141,6 +174,10 @@ def _menu_days(title: str) -> tuple[date, ...]:
         ) from error
     if start > end:
         raise UnbParseError(f"Período `{title}` invertido no link do cardápio do RU.")
+    if (end - start).days + 1 > _MAX_MENU_RANGE_DAYS:
+        raise UnbParseError(
+            f"Período `{title}` longo demais no link do cardápio do RU."
+        )
     return tuple(
         start + timedelta(days=offset) for offset in range((end - start).days + 1)
     )

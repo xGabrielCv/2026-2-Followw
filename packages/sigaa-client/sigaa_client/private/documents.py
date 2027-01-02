@@ -1,9 +1,10 @@
 import asyncio
+from urllib.parse import urlsplit
 
 import httpx
 from bs4 import BeautifulSoup, Tag
 
-from ..config import DASHBOARD_PATH
+from ..config import DASHBOARD_PATH, SIGAA_BASE_URL
 from ..exceptions import (
     DocumentUnavailable,
     MissingProfilePhoto,
@@ -80,9 +81,39 @@ async def download_student_card_pdf(session: Session) -> bytes:
     )
 
 
+_MAX_PDF_BYTES = 15 * 1024 * 1024
+
+
 async def _download_pdf(session: Session, menu_action: str, document: str) -> bytes:
-    """Baixa o PDF de um item do menu do discente."""
-    content = (await _open_item(session, menu_action)).content
+    """Baixa o PDF de um item do menu do discente com limite de tamanho."""
+    allowed_host = urlsplit(SIGAA_BASE_URL).hostname or ""
+
+    async def fetch(allow_renewal: bool) -> bytes:
+        page = await session.get(DASHBOARD_PATH, allow_renewal=allow_renewal)
+        soup = BeautifulSoup(page.text, "lxml")
+        form = soup.find("form", id=_MENU_FORM_ID)
+        if not isinstance(form, Tag):
+            raise SigaaParseError("Menu do discente não encontrado no portal.")
+        read_viewstate(form)
+        action, payload = build_menu_action(form, menu_action)
+        chunks = bytearray()
+        async with session.stream(
+            "POST",
+            action,
+            data=payload,
+            allowed_hosts=(allowed_host,),
+            allow_renewal=allow_renewal,
+        ) as response:
+            async for chunk in response.aiter_bytes():
+                chunks.extend(chunk)
+                if len(chunks) > _MAX_PDF_BYTES:
+                    raise SigaaParseError(f"PDF {document} excede o limite esperado.")
+        return bytes(chunks)
+
+    try:
+        content = await fetch(allow_renewal=True)
+    except SessionRenewed:
+        content = await fetch(allow_renewal=False)
 
     # O PDF pode vir com bytes antes do cabeçalho, o que a especificação tolera.
     if _PDF_HEADER not in content[:1024]:

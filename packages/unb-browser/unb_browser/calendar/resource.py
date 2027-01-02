@@ -55,6 +55,8 @@ class Calendar:
             try:
                 start = date(year, int(match["sm"]), int(match["sd"]))
                 end = date(year, int(match["em"]), int(match["ed"]))
+                if start > end:
+                    start = date(year - 1, int(match["sm"]), int(match["sd"]))
             except ValueError:
                 continue
             if not 30 <= (end - start).days <= 200:

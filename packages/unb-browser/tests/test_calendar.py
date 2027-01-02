@@ -152,3 +152,16 @@ async def test_calendario_remoto_vazio_ou_conflitante_falha_sem_estimar_datas():
         ) as browser:
             with pytest.raises(UnbParseError):
                 await browser.calendar.fetch_periods()
+
+
+async def test_calendario_remoto_aceita_virada_de_ano():
+    import httpx
+
+    html = "<ul><li>2034.4 (verão): 15/12 a 15/02/2035 ( 40 dias letivos )</li></ul>"
+    async with UnbBrowser(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, text=html))
+    ) as browser:
+        result = await browser.calendar.fetch_periods()
+    entry = result.semesters["2034.4"]
+    assert entry.classes.start == date(2034, 12, 15)
+    assert entry.classes.end == date(2035, 2, 15)

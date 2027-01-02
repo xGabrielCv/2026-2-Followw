@@ -229,10 +229,12 @@ def prune_offer(keep: set[str]) -> None:
         reader = csv.DictReader(file)
         columns = reader.fieldnames or []
         rows = [row for row in reader if row["semester"] in keep]
-    with CLASSROOMS.open("w", encoding="utf-8", newline="") as file:
+    temporary = CLASSROOMS.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+    temporary.replace(CLASSROOMS)
 
 
 def collect_professors() -> None:

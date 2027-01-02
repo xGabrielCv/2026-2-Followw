@@ -45,8 +45,9 @@ class PublicSession:
         try:
             return await step()
         except SessionExpired:
-            self._ready = False
-            self._http.cookies.clear()
+            async with self._lock:
+                self._ready = False
+                self._http.cookies.clear()
             return await step()
 
     async def _warm_up(self) -> None:

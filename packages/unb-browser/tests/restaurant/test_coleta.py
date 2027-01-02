@@ -320,18 +320,43 @@ async def test_pagina_do_ru_fora_do_ar_chega_ao_chamador_como_erro_http():
             await browser.restaurant.get_menu(Campus.DARCY_RIBEIRO)
 
 
-async def test_um_pdf_fora_do_ar_derruba_o_cardapio_inteiro():
+async def test_um_pdf_fora_do_ar_preserva_os_demais_e_todos_falhando_propaga():
     pdf_quebrado = next(iter(PDFS))
     site = FakeRuSite()
 
-    def handle(request: httpx.Request) -> httpx.Response:
+    def handle_um(request: httpx.Request) -> httpx.Response:
         if request.url.path == pdf_quebrado:
             return httpx.Response(404)
         return site(request)
 
-    async with UnbBrowser(transport=httpx.MockTransport(handle)) as browser:
+    async with UnbBrowser(transport=httpx.MockTransport(handle_um)) as browser:
+        menu = await browser.restaurant.get_menu(Campus.FAZENDA_AGUA_LIMPA)
+    assert len(menu) > 0
+
+    def handle_todos(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".pdf"):
+            return httpx.Response(404)
+        return site(request)
+
+    async with UnbBrowser(transport=httpx.MockTransport(handle_todos)) as browser:
         with pytest.raises(httpx.HTTPStatusError):
             await browser.restaurant.get_menu(Campus.FAZENDA_AGUA_LIMPA)
+
+
+async def test_intervalo_absurdo_no_link_do_ru_e_recusado():
+    from unb_browser.restaurant.resource import _menu_days
+
+    with pytest.raises(UnbParseError, match="longo demais"):
+        _menu_days("Cardápio 01/01/2026 a 31/12/2026")
+
+
+async def test_redirect_fora_da_unb_no_ru_e_recusado():
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"Location": "https://evil.example/x"})
+
+    async with UnbBrowser(transport=httpx.MockTransport(handle)) as browser:
+        with pytest.raises(UnbParseError, match="fora do domínio"):
+            await browser.restaurant.get_menu(Campus.DARCY_RIBEIRO)
 
 
 @pytest.mark.parametrize("error", [httpx.ConnectError, httpx.ReadTimeout])

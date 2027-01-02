@@ -166,3 +166,76 @@ def test_horario_com_um_intervalo_perde_as_datas_e_com_varios_as_guarda():
         schedule_code("2M12 (11/01/2027 - 15/01/2027) 3M12 (11/01/2027 - 15/01/2027)")
         == "2M12 3M12"
     )
+
+
+def test_regex_de_historico_nao_trava_em_marcadores_repetidos():
+    import time
+
+    from sigaa_client.private.transcript import _CUMP_ROW_RE
+
+    t0 = time.perf_counter()
+    assert _CUMP_ROW_RE.match("*" * 40 + "!") is None
+    assert (time.perf_counter() - t0) < 0.05
+    match = _CUMP_ROW_RE.match("2025.1 * # FGA0030 ESTRUTURAS 60h CUMP")
+    assert match is not None and match["code"] == "FGA0030"
+
+
+def test_grafico_invalido_e_host_externo_levantam_sigaa_parse_error():
+    from bs4 import BeautifulSoup
+
+    from sigaa_client.exceptions import SigaaParseError
+    from sigaa_client.private.classrooms import _chart_source
+    from sigaa_client.private.statistics_chart import legend_percentages
+
+    with pytest.raises(SigaaParseError, match="inválido"):
+        legend_percentages(b"not-a-png")
+    soup = BeautifulSoup(
+        '<div id="conteudo"><img src="https://evil.example/a.png"></div>', "lxml"
+    )
+    with pytest.raises(SigaaParseError, match="fora do domínio"):
+        _chart_source(soup)
+    ok = BeautifulSoup(
+        '<div id="conteudo"><img src="/sigaa/estatisticas.png"></div>', "lxml"
+    )
+    assert _chart_source(ok) == "https://sigaa.unb.br/sigaa/estatisticas.png"
+
+
+def test_find_qr_code_ignora_imagem_sem_objeto_pil(monkeypatch):
+    from types import SimpleNamespace
+
+    from sigaa_client.utils import pdf as pdf_mod
+
+    fake_reader = SimpleNamespace(
+        pages=[SimpleNamespace(images=[SimpleNamespace(image=None)])]
+    )
+    monkeypatch.setattr(pdf_mod, "PdfReader", lambda _: fake_reader)
+    assert pdf_mod.find_qr_code(b"%PDF-1.4") is None
+
+
+def test_sync_dpo_e_cebraspe_bloqueiam_redirect_fora_da_allowlist():
+    import importlib.util
+    from pathlib import Path
+
+    import httpx
+
+    root = Path(__file__).resolve().parents[3]
+    for name, url in (
+        ("sync_dpo", "https://anuario2025.netlify.app/grad.html"),
+        ("sync_cebraspe", "https://www.cebraspe.org.br/pas/"),
+    ):
+        spec = importlib.util.spec_from_file_location(
+            name, root / "scripts" / f"{name}.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fn = mod.fetch if name == "sync_dpo" else mod.fetch_bytes
+        transport = httpx.MockTransport(
+            lambda _: httpx.Response(
+                302, headers={"Location": "https://evil.example/pwn"}
+            )
+        )
+        with (
+            httpx.Client(transport=transport, follow_redirects=False) as client,
+            pytest.raises(ValueError, match="permitido|insegura"),
+        ):
+            fn(client, url)

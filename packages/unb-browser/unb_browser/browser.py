@@ -24,7 +24,7 @@ class UnbBrowser:
     ) -> None:
         self._http = httpx.AsyncClient(
             headers={"User-Agent": USER_AGENT},
-            follow_redirects=True,
+            follow_redirects=False,
             timeout=timeout,
             transport=transport,
             verify=_default_ssl_context() if transport is None else True,

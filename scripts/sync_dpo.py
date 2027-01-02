@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from html import unescape
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -124,19 +124,30 @@ def _validate(url: str) -> None:
         raise ValueError(f"Host não permitido: {url}")
 
 
+_MAX_REDIRECTS = 5
+
+
 def fetch(client: httpx.Client, url: str) -> str:
-    _validate(url)
-    with client.stream("GET", url) as response:
-        _validate(str(response.url))
-        response.raise_for_status()
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in response.iter_bytes():
-            total += len(chunk)
-            if total > MAX_RESPONSE_BYTES:
-                raise ValueError("Resposta acima do limite seguro.")
-            chunks.append(chunk)
-    return b"".join(chunks).decode("utf-8", errors="replace")
+    current = url
+    for _ in range(_MAX_REDIRECTS + 1):
+        _validate(current)
+        with client.stream("GET", current, follow_redirects=False) as response:
+            if response.is_redirect:
+                location = response.headers.get("location")
+                if not location:
+                    raise ValueError(f"Redirecionamento sem destino: {current}")
+                current = urljoin(current, location)
+                continue
+            response.raise_for_status()
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in response.iter_bytes():
+                total += len(chunk)
+                if total > MAX_RESPONSE_BYTES:
+                    raise ValueError("Resposta acima do limite seguro.")
+                chunks.append(chunk)
+            return b"".join(chunks).decode("utf-8", errors="replace")
+    raise ValueError(f"Muitos redirecionamentos: {url}")
 
 
 def split_tables(page: str) -> dict[str, list[list[str]]]:
@@ -530,10 +541,7 @@ def canonical_hash(payload: dict[str, Any]) -> str:
 def catalog_bases(client: httpx.Client) -> list[str]:
     """Endereços de edições web que o repositório do DPO lista (se o catálogo responder)."""
     try:
-        _validate(CATALOG)
-        response = client.get(CATALOG)
-        response.raise_for_status()
-        items = response.json().get("items", [])
+        items = json.loads(fetch(client, CATALOG)).get("items", [])
     except httpx.HTTPError, ValueError, AttributeError:
         return []
     bases = []
@@ -585,7 +593,7 @@ def sync(
     now = today or datetime.now(UTC)
     with httpx.Client(
         timeout=60.0,
-        follow_redirects=True,
+        follow_redirects=False,
         headers={"User-Agent": "Followw-sync/1.0 (dados publicos do DPO/UnB)"},
     ) as client:
         bases = catalog_bases(client)
