@@ -30,6 +30,6 @@ mostra quanto tempo deve levar e o conteúdo fica disponível assim que for apro
 
 ## Denúncias e moderação
 
-Qualquer pessoa, mesmo sem conta, pode **denunciar** um conteúdo. A moderação acompanha os envios pela Central da
-comunidade e pode conferir, editar (por exemplo, para remover um dado pessoal) ou remover o que não respeita as regras:
+Qualquer pessoa, mesmo sem conta, pode **denunciar** um conteúdo. A equipe de moderação acompanha os envios
+e pode conferir, editar (por exemplo, para remover um dado pessoal) ou remover o que não respeita as regras:
 respeito, nada de dados pessoais, nada de spam e nada de conteúdo ofensivo ou que viole direitos autorais.

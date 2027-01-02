@@ -31,8 +31,9 @@ suficiente para você editar ou apagar o que publicou, e **não uma ligação co
 - Não envia sua senha para ninguém além do SIGAA.
 - Não grava ligação entre uma publicação e seu nome ou sua matrícula.
 
-!!! note "Limites" A cifra do aparelho protege cópias em disco, mas não substitui a senha de bloqueio do celular ou do
-computador. O anonimato não é absoluto: o texto que você escreve pode te identificar. Veja [Como funciona a
-comunidade](comunidade/visao-geral.md).
+!!! note "Limites"
+    A cifra do aparelho protege cópias em disco, mas não substitui a senha de bloqueio do celular ou do
+    computador. O anonimato não é absoluto: o texto que você escreve pode te identificar. Veja [Como funciona a
+    comunidade](comunidade/visao-geral.md).
 
 A página **Privacidade** dentro do app traz o texto completo e atualizado.
