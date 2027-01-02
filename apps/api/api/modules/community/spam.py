@@ -204,7 +204,10 @@ def _domain_of(value: str) -> str:
     raw = value.strip().lower()
     if "//" not in raw:
         raw = "http://" + raw
-    host = (urlsplit(raw).hostname or "").removeprefix("www.")
+    try:
+        host = (urlsplit(raw).hostname or "").removeprefix("www.")
+    except ValueError:
+        return ""
     return host
 
 
@@ -262,7 +265,10 @@ def _dangerous_extensions(text: str, blocked_exts: list[str]) -> list[str]:
         raw = match.group(0)
         if "//" not in raw:
             raw = "http://" + raw
-        parts = urlsplit(raw)
+        try:
+            parts = urlsplit(raw)
+        except ValueError:
+            return " "
         return " " + (parts.path or "") + " "
 
     cleaned = _URL.sub(strip_host, text)

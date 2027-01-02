@@ -8,10 +8,10 @@ público e não identifica ninguém: a turma, as aulas pelo horário e os índic
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import Depends, Request, Response
+from fastapi import Depends, Header, Request, Response
 from sigaa_client import Classroom, ClassroomGrade, SigaaClient, UserProfile
 
-from api.cache import CacheControlDep
+from api.cache import CacheControl
 from api.cookies import read_profile_cookie, session_owner, set_profile_cookie
 from api.sigaa import OptionalSigaaConnectionDep, SigaaConnection, SigaaConnectionDep
 
@@ -92,10 +92,11 @@ async def get_optional_account(
     connection: OptionalSigaaConnectionDep,
     request: Request,
     response: Response,
-    cache: CacheControlDep,
+    cache_control: Annotated[str | None, Header(alias="Cache-Control")] = None,
 ) -> Account | None:
     if connection is None:
         return None
+    cache = CacheControl.parse(cache_control)
     return Account(connection, request, response, fresh=cache.no_cache)
 
 

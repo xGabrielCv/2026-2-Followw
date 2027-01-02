@@ -41,6 +41,7 @@ _SEALED = (
     summary="Consultar o perfil do usuário autenticado",
     description="O perfil fica num cookie cifrado do navegador e é renovado no SIGAA a cada 24 h (ou com no-cache); o servidor não o grava.",
     responses=SIGAA_ERRORS,
+    dependencies=[NoStore],
 )
 async def get_me(service: ProfileServiceDep) -> UserProfile:
     return await service.get_profile()

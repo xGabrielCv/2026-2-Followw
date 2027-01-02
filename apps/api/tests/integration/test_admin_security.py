@@ -540,9 +540,80 @@ def test_calendario_alerta_e_bandeira_respeitam_rbac_e_refletem_no_public_config
     assert recusas.status_code == 200
     assert recusas.json()["total"] == 0
 
+    # Administrador não apaga histórico de recusas de segurança; só Owner.
+    negado = client.delete("/admin/api/materials/rejections", headers=HEADERS)
+    assert negado.status_code == 403
+    client.cookies.clear()
+    client.cookies.update(cookies["owner"])
     limpeza = client.delete("/admin/api/materials/rejections", headers=HEADERS)
     assert limpeza.status_code == 200
     assert limpeza.json()["deleted"] == 0
+
+
+def test_seguranca_redos_ipv6_no_store_e_ip_remoto(client):
+    import time
+
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from api.modules.admin.network import _safe_redirect
+    from api.modules.admin.remote import from_another_device
+    from api.modules.community.personal_data import _EMAIL_WRITTEN
+    from api.modules.community.spam import SpamRules, analyze
+
+    t0 = time.perf_counter()
+    assert _EMAIL_WRITTEN.search("a@" + "b." * 10000 + "z") is None
+    assert (time.perf_counter() - t0) < 0.05
+
+    verdict = analyze(SpamRules(), "veja http://[teste e www.[ruim")
+    assert verdict.level in {"baixo", "medio", "alto"}
+
+    try:
+        _safe_redirect("https://[invalido/lista.txt")
+        raise AssertionError("deveria levantar HTTPException 502")
+    except HTTPException as exc:
+        assert exc.status_code == 502
+
+    req = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/admin",
+            "headers": [],
+            "client": ("192.168.1.25", 12345),
+        }
+    )
+    assert from_another_device(req) is True
+
+    link_resp = client.get("/auth/sigaa/link")
+    assert link_resp.status_code == 200
+    assert "no-store" in link_resp.headers.get("cache-control", "")
+
+
+async def test_relatorio_notify_watch_le_contagens_sob_rls(database, async_database):
+    from datetime import date
+    from uuid import uuid4
+
+    from api import notify_watch
+    from api.db.main import Database
+    from api.db.models import Report
+
+    with database.begin() as session:
+        session.add(
+            Report(
+                target_type="post",
+                target_id=uuid4(),
+                reason="spam",
+                status="pending",
+            )
+        )
+    ctx = await notify_watch.build_report_context(
+        Database(async_database),
+        date.today(),
+        weekly=False,
+        cfg=notify_watch.NotifyConfig(),
+    )
+    assert ctx["pending"] >= 1
 
 
 def test_salvar_formulario_antigo_nao_desfaz_campanha_nova_e_publico_reflete_desativacao(

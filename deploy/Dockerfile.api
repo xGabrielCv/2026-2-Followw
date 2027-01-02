@@ -28,7 +28,7 @@ COPY --from=build --chown=followw:followw /app /app
 RUN mkdir -p /app/.local/data /app/packages/sigaa-client/data \
     && chown -R followw:followw /app/.local /app/packages/sigaa-client/data
 USER followw
-ENV ENVIRONMENT=production MATERIALS_DIR=/data/materials WEB_CONCURRENCY=2 FORWARDED_ALLOW_IPS=127.0.0.1,172.16.0.0/12
+ENV ENVIRONMENT=production MATERIALS_DIR=/data/materials WEB_CONCURRENCY=2 FORWARDED_ALLOW_IPS=127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
     CMD python -c "import urllib.request,sys; req = urllib.request.Request('http://127.0.0.1:8000/health', headers={'X-Forwarded-Proto': 'https'}); sys.exit(0 if urllib.request.urlopen(req, timeout=4).status == 200 else 1)"

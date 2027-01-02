@@ -1,4 +1,4 @@
-import { call, confirmation, el, lastPage, notice, when } from './dashboard-core.js';
+import { call, confirmation, el, hasPermission, lastPage, notice, when } from './dashboard-core.js';
 import { attachments } from './dashboard-files.js';
 import { actionName, fmt, pageHeader, sectionNav, tile } from './dashboard-ui.js';
 import { rulesPanel } from './dashboard-community-rules.js';
@@ -61,7 +61,7 @@ export async function moderationView(render, editTutorial, { rules = true } = {}
         el('div', { class: 'panel' },
             el('div', { class: 'toolbar' },
                 el('h2', { class: 'grow' }, `Envios recusados pela segurança (${rejections.total})`),
-                rejections.total ? el('button', { class: 'danger', onclick: async () => {
+                rejections.total && hasPermission('owner') ? el('button', { class: 'danger', onclick: async () => {
                     if (!await confirmation('Limpar histórico de recusas?', 'Remove os registros anônimos de arquivos bloqueados pela varredura de segurança.')) return;
                     try { await call('/materials/rejections', { method: 'DELETE' }); notice('Registros de segurança removidos.'); filters.rejectionPage = 1; void render(); }
                     catch (error) { notice(error.message, true); }

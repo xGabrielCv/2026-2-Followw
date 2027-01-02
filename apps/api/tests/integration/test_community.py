@@ -787,6 +787,7 @@ def test_versao_do_conteudo_muda_so_na_parte_alterada(ana, base):
         "forum",
         "tutorials",
         "statistics",
+        "lost_items",
         "config",
     }
     assert all(len(stamp) == 12 for stamp in antes.values())

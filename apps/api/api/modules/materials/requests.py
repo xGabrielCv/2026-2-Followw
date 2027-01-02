@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, StringConstraints, model_validator
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import academic_calendar
@@ -279,6 +279,10 @@ class RequestService:
             await self._db.read(check_detail)
 
         async def write(session: AsyncSession) -> RequestItem:
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                {"key": f"material_request:{code}"},
+            )
             subject = await session.get(Subject, code)
             if subject is None:
                 raise HTTPException(404, "Matéria não encontrada.")

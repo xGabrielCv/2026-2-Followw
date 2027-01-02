@@ -1,5 +1,6 @@
 """Defesas de toda requisição: cabeçalhos de segurança, origem das escritas e tamanho do corpo."""
 
+import re
 from urllib.parse import urlsplit
 
 from anyio import CapacityLimiter, WouldBlock, current_time, fail_after
@@ -19,8 +20,11 @@ _MAX_BODY = 256 * 1024
 # O corpo já tem limite; evita que o parser grave conteúdo ainda não cifrado no diretório temporário.
 MultiPartParser.spool_max_size = _MAX_UPLOAD
 _UPLOADS = CapacityLimiter(4)
+_PHOTO_UPLOADS = CapacityLimiter(4)
+_MATERIAL_UPLOAD_PATH = re.compile(r"^/materials/[A-Za-z0-9]{3,16}$")
 # O corpo inteiro precisa chegar dentro deste prazo, o mesmo do comprovante de publicação.
 _BODY_SECONDS = 120
+_CHUNK_IDLE_SECONDS = 15
 _HEADERS = {
     b"x-content-type-options": b"nosniff",
     b"referrer-policy": b"no-referrer",
@@ -69,7 +73,7 @@ class SecurityMiddleware:
             return
         headers = dict(scope["headers"])
         method = scope["method"]
-        upload_slot = False
+        upload_slot: CapacityLimiter | None = None
         if method in _UNSAFE:
             # Contra CSRF além do SameSite: escrita só vem do próprio app.
             origin = headers.get(b"origin", b"").decode("latin-1")
@@ -94,22 +98,25 @@ class SecurityMiddleware:
             length = headers.get(b"content-length")
             content_type = headers.get(b"content-type", b"").lower()
             route_path = get_route_path(scope).rstrip("/")
-            is_material_upload = (
+            is_photo_upload = (
                 method == "POST"
-                and (
-                    route_path.startswith("/materials/")
-                    or route_path == "/lost-items/photos"
-                )
+                and route_path == "/lost-items/photos"
                 and content_type.startswith(b"multipart/")
             )
-            limit = _MAX_UPLOAD if is_material_upload else _MAX_BODY
+            is_material_upload = (
+                method == "POST"
+                and _MATERIAL_UPLOAD_PATH.fullmatch(route_path) is not None
+                and content_type.startswith(b"multipart/")
+            )
+            is_upload = is_material_upload or is_photo_upload
+            limit = _MAX_UPLOAD if is_upload else _MAX_BODY
             if length is not None and (not length.isdigit() or int(length) > limit):
                 await JSONResponse({"detail": "Corpo grande demais."}, 413)(
                     scope, receive, send
                 )
                 return
             receive = _capped(receive, limit)
-            if is_material_upload:
+            if is_upload:
                 # A vaga só é ocupada por quem já tem comprovante: sem isso, poucas conexões lentas e
                 # sem conta bloqueariam os envios de todos.
                 from api.modules.community.permissions import read_permission
@@ -127,9 +134,10 @@ class SecurityMiddleware:
                         headers={"Cache-Control": "no-store"},
                     )(scope, receive, send)
                     return
+                limiter = _UPLOADS if is_material_upload else _PHOTO_UPLOADS
                 try:
-                    _UPLOADS.acquire_nowait()
-                    upload_slot = True
+                    limiter.acquire_nowait()
+                    upload_slot = limiter
                 except WouldBlock:
                     await JSONResponse(
                         {"detail": "Envios ocupados. Tente novamente em instantes."},
@@ -167,8 +175,8 @@ class SecurityMiddleware:
         try:
             await self.app(scope, receive, send_with_headers)
         finally:
-            if upload_slot:
-                _UPLOADS.release()
+            if upload_slot is not None:
+                upload_slot.release()
 
 
 class BodyTooLarge(HTTPException):
@@ -191,7 +199,8 @@ def _capped(receive: Receive, limit: int) -> Receive:
         nonlocal total, reading
         if reading:
             try:
-                with fail_after(max(0, deadline - current_time())):
+                wait = max(0, min(deadline - current_time(), _CHUNK_IDLE_SECONDS))
+                with fail_after(wait):
                     message = await receive()
             except TimeoutError:
                 raise BodyTooSlow from None

@@ -13,7 +13,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 
 from api import trial_devices
 from api.anonymous import anonymous_key
@@ -201,6 +201,7 @@ async def put_box(body: BoxInput, verifier: BoxKey, db: DatabaseDep) -> dict:
         current = await _open(session)
         if await session.get(Subject, body.code) is None:
             raise HTTPException(422, "Disciplina desconhecida.")
+        await session.execute(text("SELECT pg_advisory_xact_lock(865942131)"))
         box = await session.scalar(select(SeatBox).where(SeatBox.verifier == verifier))
         if box is None:
             if not current.settings.registrations_open:
@@ -254,8 +255,11 @@ async def delete_box(verifier: BoxKey, db: DatabaseDep) -> None:
 async def put_vault(body: VaultInput, verifier: VaultKey, db: DatabaseDep) -> None:
     async def write(session):
         current = await _open(session)
+        await session.execute(text("SELECT pg_advisory_xact_lock(865942132)"))
         vault = await session.get(SeatVault, verifier)
         if vault is None:
+            if not current.settings.registrations_open:
+                raise HTTPException(409, current.settings.closed_message)
             total = await session.scalar(select(func.count(SeatVault.verifier))) or 0
             if total >= current.settings.max_boxes:
                 raise HTTPException(409, "O monitor está lotado. Tente mais tarde.")

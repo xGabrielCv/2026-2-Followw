@@ -144,8 +144,13 @@ def parse_list(text: str) -> list[str]:
 
 
 def _safe_redirect(target: str) -> str:
-    parts = urlsplit(target)
-    host = parts.hostname or ""
+    try:
+        parts = urlsplit(target)
+        host = parts.hostname or ""
+    except ValueError:
+        raise HTTPException(
+            502, "Redirecionamento inválido na origem da lista."
+        ) from None
     if parts.scheme != "https" or not host or parts.username is not None:
         raise HTTPException(502, "Redirecionamento inválido na origem da lista.")
     try:

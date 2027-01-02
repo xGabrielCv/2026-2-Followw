@@ -1,6 +1,7 @@
 """Seção "Monitor de vagas" do painel. Só números somados: não há como listar pessoas."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -307,8 +308,13 @@ async def preview(body: Preview) -> dict:
     }
 
 
+class PurgeConfirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: Literal["APAGAR MONITOR"]
+
+
 @router.post("/purge", dependencies=[auth.require_permission("configure")])
-async def purge_all(request: Request, db: DatabaseDep) -> dict:
+async def purge_all(body: PurgeConfirm, request: Request, db: DatabaseDep) -> dict:
     async def write(session):
         # Nova geração: os navegadores esquecem o código em vez de recadastrar.
         settings = await config.load(session)

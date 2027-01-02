@@ -21,7 +21,13 @@ router = APIRouter()
 
 
 def from_another_device(request: HTTPConnection) -> bool:
-    """Veio pelo Tailscale? O `serve` sempre informa o endereço de quem chamou."""
+    """Veio de fora do próprio computador? Confere IP direto e cabeçalhos do proxy."""
+    if request.client and request.client.host:
+        try:
+            if not ip_address(request.client.host).is_loopback:
+                return True
+        except ValueError:
+            pass
     for hop in request.headers.get("x-forwarded-for", "").split(","):
         try:
             if not ip_address(hop.strip()).is_loopback:

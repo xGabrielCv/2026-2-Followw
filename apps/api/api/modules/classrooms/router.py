@@ -28,7 +28,7 @@ from api.modules.classrooms.service import (
     ParticipantClassroom,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[NoStore])
 
 CLASSROOM_ERRORS = {
     **SIGAA_ERRORS,

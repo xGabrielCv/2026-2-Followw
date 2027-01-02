@@ -416,7 +416,7 @@ async def list_material_rejections(
     return await db.read(read)
 
 
-@router.delete("/materials/rejections")
+@router.delete("/materials/rejections", dependencies=[auth.require_permission("owner")])
 async def clear_material_rejections(
     request: Request, db: DatabaseDep
 ) -> dict[str, int]:

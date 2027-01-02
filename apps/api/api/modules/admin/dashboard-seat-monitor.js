@@ -327,8 +327,8 @@ function test(data, render) {
 function erase(data, render) {
     if (!canEdit()) return [el('section', { class: 'panel' }, el('p', { class: 'muted' }, 'Sem permissão para apagar.'))];
     const purge = async () => {
-        if (!await confirmation('Apagar todos os cadastros do monitor?', 'Turmas acompanhadas, cofres e avisos somem. Não dá para desfazer.')) return;
-        await act(() => call('/seat-monitor/purge', { method: 'POST' }), (result) => `${fmt(result.removed)} turma(s) acompanhada(s) apagada(s).`, render);
+        if (!await confirmation('Apagar todos os cadastros do monitor?', 'Turmas acompanhadas, cofres e avisos somem. Não dá para desfazer.', { text: 'APAGAR MONITOR', label: 'Apagar tudo' })) return;
+        await act(() => call('/seat-monitor/purge', { method: 'POST', body: JSON.stringify({ confirm: 'APAGAR MONITOR' }) }), (result) => `${fmt(result.removed)} turma(s) acompanhada(s) apagada(s).`, render);
     };
     return [el('section', { class: 'panel' },
         el('h3', {}, 'Apagar dados do monitor'),

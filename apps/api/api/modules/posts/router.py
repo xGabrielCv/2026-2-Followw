@@ -15,6 +15,7 @@ router = APIRouter()
     summary="Consultar até cinco notícias recentes das turmas atuais",
     description="Consulta as postagens das turmas atuais no SIGAA, em sequência e sem persistência no servidor. O navegador pode reutilizar seu cache local cifrado. O detalhe da notícia é consultado sob demanda; a identidade é o par turma e ID da postagem.",
     responses=SIGAA_ERRORS,
+    dependencies=[NoStore],
 )
 async def get_latest_news(service: ClassroomPostsServiceDep) -> LatestNewsFeed:
     return await service.latest_news()

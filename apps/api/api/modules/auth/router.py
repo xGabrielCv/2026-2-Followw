@@ -16,6 +16,7 @@ from sigaa_client import (
 from api import test_account
 from api.account import Account
 from api.anonymous import UsageDep
+from api.cache import NoStore
 from api.cookies import (
     LINK_COOKIE_NAME,
     clear_cookies,
@@ -38,7 +39,7 @@ from api.modules.community.permissions import router as community_permissions_ro
 from api.rate_limit import limit_registration
 from api.sigaa import SigaaConnection, SigaaConnectionDep
 
-router = APIRouter()
+router = APIRouter(dependencies=[NoStore])
 _SIGAA_LOGOUT_TIMEOUT = 1.0
 router.include_router(community_permissions_router)
 

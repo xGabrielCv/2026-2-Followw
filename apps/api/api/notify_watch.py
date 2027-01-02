@@ -431,7 +431,10 @@ async def build_report_context(
         return {"users": users, "pending": pending}
 
     try:
-        data = await db.read(read)
+        from api.db.context import use_context
+
+        with use_context(scope="admin"):
+            data = await db.read(read)
     except Exception:  # noqa: BLE001
         data = {"users": None, "pending": 0}
 

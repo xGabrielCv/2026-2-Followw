@@ -41,16 +41,25 @@ def clear() -> None:
     _devices.clear()
 
 
-def later(delay: float, send) -> None:
+MAX_PENDING_TASKS = 64
+
+
+def later(delay: float, send) -> bool:
     """Agenda um envio para dar tempo de fechar o navegador do aparelho."""
+    if len(_tasks) >= MAX_PENDING_TASKS:
+        return False
 
     async def run() -> None:
-        await asyncio.sleep(delay)
-        await send()
+        try:
+            await asyncio.sleep(delay)
+            await send()
+        except Exception:  # noqa: BLE001 — envio de teste não pode deixar exceção solta
+            return
 
     task = asyncio.create_task(run())
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+    return True
 
 
 async def notify(courier, message: dict[str, str]) -> dict[str, int]:

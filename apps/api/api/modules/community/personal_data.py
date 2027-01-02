@@ -176,7 +176,7 @@ _DOT = r"(?:\(\s*(?:dot|ponto)\s*\)|\[\s*(?:dot|ponto)\s*\]|\bponto\b|\bdot\b|\.
 _EMAIL = re.compile(r"[\w.+%\-]+@[\w\-]+(?:\.[\w\-]+)+")
 # com espaços ou por extenso: exige terminação conhecida para não pegar "@fulano. Oi"
 _EMAIL_WRITTEN = re.compile(
-    rf"[\w.+%\-]+\s*{_AT}\s*[\w\-]+(?:\s*{_DOT}\s*[\w\-]+)*?\s*{_DOT}\s*{_TLD}",
+    rf"(?<![\w.+%\-])[\w.+%\-]{{1,64}}\s*{_AT}\s*[\w\-]{{1,63}}(?:\s*{_DOT}\s*[\w\-]{{1,63}}){{0,5}}\s*{_DOT}\s*{_TLD}",
     re.IGNORECASE,
 )
 

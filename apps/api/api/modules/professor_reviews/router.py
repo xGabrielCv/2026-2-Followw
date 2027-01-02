@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header
 
+from api.cache import NoStore
 from api.errors import SIGAA_ERRORS
 from api.flags import require_enabled
 from api.modules.community.permissions import CommunityWriteDep
@@ -37,7 +38,7 @@ _NOT_FOUND = {404: {"description": "Avaliação não encontrada ou segredo errad
     status_code=201,
     summary="Avaliar um docente anonimamente",
     responses={**SIGAA_ERRORS, 404: {"description": "Docente não encontrado."}},
-    dependencies=[require_enabled("reviews"), publish_quota("reviews", 30)],
+    dependencies=[NoStore, require_enabled("reviews"), publish_quota("reviews", 30)],
 )
 async def create_review(
     _: CommunityWriteDep, service: ReviewServiceDep, body: NewReview
@@ -51,7 +52,7 @@ async def create_review(
     response_model=Review,
     summary="Editar a própria avaliação",
     responses=_NOT_FOUND,
-    dependencies=[require_enabled("reviews"), publish_quota("reviews", 30)],
+    dependencies=[NoStore, require_enabled("reviews"), publish_quota("reviews", 30)],
 )
 async def update_review(
     _: CommunityWriteDep,
